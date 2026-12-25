@@ -5,6 +5,7 @@ import app_2chat from './catalog/2chat.json' with { type: 'json' };
 import app_airtable from './catalog/airtable.json' with { type: 'json' };
 import app_akiflow from './catalog/akiflow.json' with { type: 'json' };
 import app_algolia from './catalog/algolia.json' with { type: 'json' };
+import app_ando from './catalog/ando.json' with { type: 'json' };
 import app_appsignal from './catalog/appsignal.json' with { type: 'json' };
 import app_atlassian from './catalog/atlassian.json' with { type: 'json' };
 import app_attio from './catalog/attio.json' with { type: 'json' };
@@ -22,6 +23,7 @@ import app_clickup from './catalog/clickup.json' with { type: 'json' };
 import app_close from './catalog/close.json' with { type: 'json' };
 import app_cloud66 from './catalog/cloud66.json' with { type: 'json' };
 import app_cloudflare from './catalog/cloudflare.json' with { type: 'json' };
+import app_cobrain from './catalog/cobrain.json' with { type: 'json' };
 import app_coda from './catalog/coda.json' with { type: 'json' };
 import app_context7 from './catalog/context7.json' with { type: 'json' };
 import app_craft from './catalog/craft.json' with { type: 'json' };
@@ -32,7 +34,9 @@ import app_deepwiki from './catalog/deepwiki.json' with { type: 'json' };
 import app_dida365 from './catalog/dida365.json' with { type: 'json' };
 import app_digitalocean from './catalog/digitalocean.json' with { type: 'json' };
 import app_eden from './catalog/eden.json' with { type: 'json' };
+import app_era from './catalog/era.json' with { type: 'json' };
 import app_evernote from './catalog/evernote.json' with { type: 'json' };
+import app_fastmail from './catalog/fastmail.json' with { type: 'json' };
 import app_fathom from './catalog/fathom.json' with { type: 'json' };
 import app_fellow from './catalog/fellow.json' with { type: 'json' };
 import app_fireflies from './catalog/fireflies.json' with { type: 'json' };
@@ -82,6 +86,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_airtable,
   app_akiflow,
   app_algolia,
+  app_ando,
   app_appsignal,
   app_atlassian,
   app_attio,
@@ -99,6 +104,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_close,
   app_cloud66,
   app_cloudflare,
+  app_cobrain,
   app_coda,
   app_context7,
   app_craft,
@@ -109,7 +115,9 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_dida365,
   app_digitalocean,
   app_eden,
+  app_era,
   app_evernote,
+  app_fastmail,
   app_fathom,
   app_fellow,
   app_fireflies,
