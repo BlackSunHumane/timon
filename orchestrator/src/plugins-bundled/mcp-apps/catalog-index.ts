@@ -2,6 +2,7 @@
 // Do not edit: add or remove a JSON file and run it again, merge conflicts included.
 import app_21st from './catalog/21st.json' with { type: 'json' };
 import app_adobe_analytics from './catalog/adobe-analytics.json' with { type: 'json' };
+import app_agentmail from './catalog/agentmail.json' with { type: 'json' };
 import app_airtable from './catalog/airtable.json' with { type: 'json' };
 import app_aleph from './catalog/aleph.json' with { type: 'json' };
 import app_algolia from './catalog/algolia.json' with { type: 'json' };
@@ -10,11 +11,14 @@ import app_atlassian from './catalog/atlassian.json' with { type: 'json' };
 import app_aws_knowledge from './catalog/aws-knowledge.json' with { type: 'json' };
 import app_base44 from './catalog/base44.json' with { type: 'json' };
 import app_betterstack from './catalog/betterstack.json' with { type: 'json' };
+import app_bird from './catalog/bird.json' with { type: 'json' };
 import app_buildkite from './catalog/buildkite.json' with { type: 'json' };
 import app_canva from './catalog/canva.json' with { type: 'json' };
+import app_cartesia from './catalog/cartesia.json' with { type: 'json' };
 import app_clerk from './catalog/clerk.json' with { type: 'json' };
 import app_cloud66 from './catalog/cloud66.json' with { type: 'json' };
 import app_cloudflare from './catalog/cloudflare.json' with { type: 'json' };
+import app_cloudinary from './catalog/cloudinary.json' with { type: 'json' };
 import app_coda from './catalog/coda.json' with { type: 'json' };
 import app_context7 from './catalog/context7.json' with { type: 'json' };
 import app_craft from './catalog/craft.json' with { type: 'json' };
@@ -26,6 +30,7 @@ import app_deepwiki from './catalog/deepwiki.json' with { type: 'json' };
 import app_digitalocean from './catalog/digitalocean.json' with { type: 'json' };
 import app_evernote from './catalog/evernote.json' with { type: 'json' };
 import app_exa from './catalog/exa.json' with { type: 'json' };
+import app_fal from './catalog/fal.json' with { type: 'json' };
 import app_floot from './catalog/floot.json' with { type: 'json' };
 import app_gitbook from './catalog/gitbook.json' with { type: 'json' };
 import app_github from './catalog/github.json' with { type: 'json' };
@@ -36,6 +41,7 @@ import app_greenhouse from './catalog/greenhouse.json' with { type: 'json' };
 import app_guru from './catalog/guru.json' with { type: 'json' };
 import app_harmonic from './catalog/harmonic.json' with { type: 'json' };
 import app_helpscout from './catalog/helpscout.json' with { type: 'json' };
+import app_higgsfield from './catalog/higgsfield.json' with { type: 'json' };
 import app_hindsight from './catalog/hindsight.json' with { type: 'json' };
 import app_honcho from './catalog/honcho.json' with { type: 'json' };
 import app_hospitable from './catalog/hospitable.json' with { type: 'json' };
@@ -44,6 +50,7 @@ import app_huggingface from './catalog/huggingface.json' with { type: 'json' };
 import app_incidentio from './catalog/incidentio.json' with { type: 'json' };
 import app_instantly from './catalog/instantly.json' with { type: 'json' };
 import app_intercom from './catalog/intercom.json' with { type: 'json' };
+import app_invideo from './catalog/invideo.json' with { type: 'json' };
 import app_kajabi from './catalog/kajabi.json' with { type: 'json' };
 import app_kit from './catalog/kit.json' with { type: 'json' };
 import app_klaviyo from './catalog/klaviyo.json' with { type: 'json' };
@@ -55,19 +62,27 @@ import app_littlebird from './catalog/littlebird.json' with { type: 'json' };
 import app_localmcp from './catalog/localmcp.json' with { type: 'json' };
 import app_lovable from './catalog/lovable.json' with { type: 'json' };
 import app_lusha from './catalog/lusha.json' with { type: 'json' };
+import app_magicpatterns from './catalog/magicpatterns.json' with { type: 'json' };
+import app_magnific from './catalog/magnific.json' with { type: 'json' };
 import app_mailerlite from './catalog/mailerlite.json' with { type: 'json' };
 import app_mem from './catalog/mem.json' with { type: 'json' };
 import app_mem0 from './catalog/mem0.json' with { type: 'json' };
 import app_miro from './catalog/miro.json' with { type: 'json' };
+import app_mobbin from './catalog/mobbin.json' with { type: 'json' };
 import app_monday from './catalog/monday.json' with { type: 'json' };
 import app_monid from './catalog/monid.json' with { type: 'json' };
+import app_mural from './catalog/mural.json' with { type: 'json' };
 import app_neon from './catalog/neon.json' with { type: 'json' };
 import app_notion from './catalog/notion.json' with { type: 'json' };
+import app_openart from './catalog/openart.json' with { type: 'json' };
+import app_opusclip from './catalog/opusclip.json' with { type: 'json' };
 import app_otter from './catalog/otter.json' with { type: 'json' };
 import app_outer from './catalog/outer.json' with { type: 'json' };
 import app_pandadoc from './catalog/pandadoc.json' with { type: 'json' };
+import app_paper_cloud from './catalog/paper-cloud.json' with { type: 'json' };
 import app_parallel from './catalog/parallel.json' with { type: 'json' };
 import app_paypal from './catalog/paypal.json' with { type: 'json' };
+import app_picsart from './catalog/picsart.json' with { type: 'json' };
 import app_pipedrive from './catalog/pipedrive.json' with { type: 'json' };
 import app_planetscale from './catalog/planetscale.json' with { type: 'json' };
 import app_planningcenter from './catalog/planningcenter.json' with { type: 'json' };
@@ -76,8 +91,11 @@ import app_postman from './catalog/postman.json' with { type: 'json' };
 import app_prisma from './catalog/prisma.json' with { type: 'json' };
 import app_railway from './catalog/railway.json' with { type: 'json' };
 import app_readwise from './catalog/readwise.json' with { type: 'json' };
+import app_refero from './catalog/refero.json' with { type: 'json' };
 import app_render from './catalog/render.json' with { type: 'json' };
+import app_riverside from './catalog/riverside.json' with { type: 'json' };
 import app_runpod from './catalog/runpod.json' with { type: 'json' };
+import app_runway from './catalog/runway.json' with { type: 'json' };
 import app_sanity from './catalog/sanity.json' with { type: 'json' };
 import app_scrapecreators from './catalog/scrapecreators.json' with { type: 'json' };
 import app_searchatlas from './catalog/searchatlas.json' with { type: 'json' };
@@ -86,12 +104,14 @@ import app_sentry from './catalog/sentry.json' with { type: 'json' };
 import app_seranking from './catalog/seranking.json' with { type: 'json' };
 import app_statsig from './catalog/statsig.json' with { type: 'json' };
 import app_stripe from './catalog/stripe.json' with { type: 'json' };
+import app_sunra from './catalog/sunra.json' with { type: 'json' };
 import app_supabase from './catalog/supabase.json' with { type: 'json' };
 import app_tavily from './catalog/tavily.json' with { type: 'json' };
 import app_transcriptapi from './catalog/transcriptapi.json' with { type: 'json' };
 import app_turso from './catalog/turso.json' with { type: 'json' };
 import app_twilio_docs from './catalog/twilio-docs.json' with { type: 'json' };
 import app_vercel from './catalog/vercel.json' with { type: 'json' };
+import app_videogen from './catalog/videogen.json' with { type: 'json' };
 import app_webflow from './catalog/webflow.json' with { type: 'json' };
 import app_wix from './catalog/wix.json' with { type: 'json' };
 import app_workos from './catalog/workos.json' with { type: 'json' };
@@ -100,6 +120,7 @@ import app_you from './catalog/you.json' with { type: 'json' };
 export const CATALOG_FILES: readonly unknown[] = [
   app_21st,
   app_adobe_analytics,
+  app_agentmail,
   app_airtable,
   app_aleph,
   app_algolia,
@@ -108,11 +129,14 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_aws_knowledge,
   app_base44,
   app_betterstack,
+  app_bird,
   app_buildkite,
   app_canva,
+  app_cartesia,
   app_clerk,
   app_cloud66,
   app_cloudflare,
+  app_cloudinary,
   app_coda,
   app_context7,
   app_craft,
@@ -124,6 +148,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_digitalocean,
   app_evernote,
   app_exa,
+  app_fal,
   app_floot,
   app_gitbook,
   app_github,
@@ -134,6 +159,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_guru,
   app_harmonic,
   app_helpscout,
+  app_higgsfield,
   app_hindsight,
   app_honcho,
   app_hospitable,
@@ -142,6 +168,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_incidentio,
   app_instantly,
   app_intercom,
+  app_invideo,
   app_kajabi,
   app_kit,
   app_klaviyo,
@@ -153,19 +180,27 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_localmcp,
   app_lovable,
   app_lusha,
+  app_magicpatterns,
+  app_magnific,
   app_mailerlite,
   app_mem,
   app_mem0,
   app_miro,
+  app_mobbin,
   app_monday,
   app_monid,
+  app_mural,
   app_neon,
   app_notion,
+  app_openart,
+  app_opusclip,
   app_otter,
   app_outer,
   app_pandadoc,
+  app_paper_cloud,
   app_parallel,
   app_paypal,
+  app_picsart,
   app_pipedrive,
   app_planetscale,
   app_planningcenter,
@@ -174,8 +209,11 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_prisma,
   app_railway,
   app_readwise,
+  app_refero,
   app_render,
+  app_riverside,
   app_runpod,
+  app_runway,
   app_sanity,
   app_scrapecreators,
   app_searchatlas,
@@ -184,12 +222,14 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_seranking,
   app_statsig,
   app_stripe,
+  app_sunra,
   app_supabase,
   app_tavily,
   app_transcriptapi,
   app_turso,
   app_twilio_docs,
   app_vercel,
+  app_videogen,
   app_webflow,
   app_wix,
   app_workos,
