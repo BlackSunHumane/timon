@@ -4,15 +4,21 @@ import app_airtable from './catalog/airtable.json' with { type: 'json' };
 import app_atlassian from './catalog/atlassian.json' with { type: 'json' };
 import app_canva from './catalog/canva.json' with { type: 'json' };
 import app_cloudflare from './catalog/cloudflare.json' with { type: 'json' };
+import app_coda from './catalog/coda.json' with { type: 'json' };
 import app_context7 from './catalog/context7.json' with { type: 'json' };
+import app_craft from './catalog/craft.json' with { type: 'json' };
+import app_evernote from './catalog/evernote.json' with { type: 'json' };
+import app_gitbook from './catalog/gitbook.json' with { type: 'json' };
 import app_github from './catalog/github.json' with { type: 'json' };
 import app_gitlab from './catalog/gitlab.json' with { type: 'json' };
+import app_guru from './catalog/guru.json' with { type: 'json' };
 import app_huggingface from './catalog/huggingface.json' with { type: 'json' };
 import app_linear from './catalog/linear.json' with { type: 'json' };
 import app_miro from './catalog/miro.json' with { type: 'json' };
 import app_monday from './catalog/monday.json' with { type: 'json' };
 import app_neon from './catalog/neon.json' with { type: 'json' };
 import app_notion from './catalog/notion.json' with { type: 'json' };
+import app_pandadoc from './catalog/pandadoc.json' with { type: 'json' };
 import app_paypal from './catalog/paypal.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
 import app_sentry from './catalog/sentry.json' with { type: 'json' };
@@ -26,15 +32,21 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_atlassian,
   app_canva,
   app_cloudflare,
+  app_coda,
   app_context7,
+  app_craft,
+  app_evernote,
+  app_gitbook,
   app_github,
   app_gitlab,
+  app_guru,
   app_huggingface,
   app_linear,
   app_miro,
   app_monday,
   app_neon,
   app_notion,
+  app_pandadoc,
   app_paypal,
   app_posthog,
   app_sentry,
