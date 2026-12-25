@@ -1,6 +1,6 @@
 /**
  * The reviewed entries ship as they were reviewed: every file of `catalog/`
- * is loaded (a file left out of `catalog.ts` is a publisher that silently
+ * is loaded (a file left out of `catalog-index.ts` is a publisher that silently
  * disappears), each one validates, and none carries anything that looks like
  * a credential (docs/MCP-APPS.md §3: no secret in the data).
  */
@@ -20,14 +20,35 @@ test('every file of catalog/ is loaded, under its own slug', () => {
   assert.ok(APP_CATALOG.length >= 15, 'the first catalogue holds about fifteen publishers');
 });
 
-test('each entry validates on its own and each category is used', () => {
+test('each entry validates on its own, and no endpoint is listed twice', () => {
   for (const file of files) {
     const parsed = appEntrySchema.safeParse(JSON.parse(readFileSync(join(DIR, file), 'utf8')));
     assert.ok(parsed.success, `${file}: ${parsed.success ? '' : parsed.error.message}`);
   }
-  for (const category of APP_CATEGORIES) {
+  const urls = APP_CATALOG.map((e) => e.mcp.url.replace(/\/$/, ''));
+  assert.deepEqual(urls.filter((url, i) => urls.indexOf(url) !== i), []);
+});
+
+test('the categories of the first catalogue are all used', () => {
+  // `marketing`, `research` and `automation` fill up as entries arrive: the screens show no
+  // empty category. Once they hold entries, this asks for every one of APP_CATEGORIES.
+  const asked = ['code', 'data', 'design', 'productivity', 'business'] as const;
+  for (const category of asked) {
     assert.ok(APP_CATALOG.some((e) => e.category === category), `category ${category} is empty`);
   }
+  assert.ok(APP_CATALOG.every((e) => APP_CATEGORIES.includes(e.category)));
+});
+
+test('proof "publisher": no registry name, and an https evidence page', () => {
+  const sample = JSON.parse(readFileSync(join(DIR, files[0]!), 'utf8')) as Record<string, unknown>;
+  const withProof = (registry: unknown) => appEntrySchema.safeParse({ ...sample, registry }).success;
+  assert.equal(withProof({ proof: 'publisher', evidence: 'https://acme.com/docs/mcp' }), true);
+  assert.equal(withProof({ proof: 'publisher' }), false);
+  assert.equal(withProof({ proof: 'publisher', evidence: 'http://acme.com/docs/mcp' }), false);
+  assert.equal(withProof({ proof: 'publisher', evidence: 'https://acme.com/docs/mcp', name: 'com.acme/mcp' }), false);
+  // The two registry proofs still need their name.
+  assert.equal(withProof({ proof: 'domain' }), false);
+  assert.equal(withProof({ proof: 'documented', evidence: 'https://acme.com/docs/mcp' }), false);
 });
 
 test('an unknown key is refused: a typo must not drop a field silently', () => {
