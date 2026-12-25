@@ -17,7 +17,11 @@ import app_paypal from './catalog/paypal.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
 import app_sentry from './catalog/sentry.json' with { type: 'json' };
 import app_stripe from './catalog/stripe.json' with { type: 'json' };
+import app_sunsama from './catalog/sunsama.json' with { type: 'json' };
 import app_supabase from './catalog/supabase.json' with { type: 'json' };
+import app_ticktick from './catalog/ticktick.json' with { type: 'json' };
+import app_todoist from './catalog/todoist.json' with { type: 'json' };
+import app_trello from './catalog/trello.json' with { type: 'json' };
 import app_vercel from './catalog/vercel.json' with { type: 'json' };
 import app_webflow from './catalog/webflow.json' with { type: 'json' };
 
@@ -39,7 +43,11 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_posthog,
   app_sentry,
   app_stripe,
+  app_sunsama,
   app_supabase,
+  app_ticktick,
+  app_todoist,
+  app_trello,
   app_vercel,
   app_webflow,
 ];
