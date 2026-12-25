@@ -4,11 +4,15 @@ import app_21st from './catalog/21st.json' with { type: 'json' };
 import app_2chat from './catalog/2chat.json' with { type: 'json' };
 import app_adobe_analytics from './catalog/adobe-analytics.json' with { type: 'json' };
 import app_agentmail from './catalog/agentmail.json' with { type: 'json' };
+import app_ahrefs from './catalog/ahrefs.json' with { type: 'json' };
 import app_airtable from './catalog/airtable.json' with { type: 'json' };
 import app_akiflow from './catalog/akiflow.json' with { type: 'json' };
 import app_aleph from './catalog/aleph.json' with { type: 'json' };
 import app_algolia from './catalog/algolia.json' with { type: 'json' };
+import app_amplemarket from './catalog/amplemarket.json' with { type: 'json' };
 import app_ando from './catalog/ando.json' with { type: 'json' };
+import app_apify from './catalog/apify.json' with { type: 'json' };
+import app_apollo from './catalog/apollo.json' with { type: 'json' };
 import app_appsignal from './catalog/appsignal.json' with { type: 'json' };
 import app_atlassian from './catalog/atlassian.json' with { type: 'json' };
 import app_attio from './catalog/attio.json' with { type: 'json' };
@@ -18,7 +22,11 @@ import app_basecamp from './catalog/basecamp.json' with { type: 'json' };
 import app_beehiiv from './catalog/beehiiv.json' with { type: 'json' };
 import app_betterstack from './catalog/betterstack.json' with { type: 'json' };
 import app_bird from './catalog/bird.json' with { type: 'json' };
+import app_brightdata from './catalog/brightdata.json' with { type: 'json' };
+import app_browserless from './catalog/browserless.json' with { type: 'json' };
+import app_buffer from './catalog/buffer.json' with { type: 'json' };
 import app_buildkite from './catalog/buildkite.json' with { type: 'json' };
+import app_bulkpublish from './catalog/bulkpublish.json' with { type: 'json' };
 import app_calendly from './catalog/calendly.json' with { type: 'json' };
 import app_canva from './catalog/canva.json' with { type: 'json' };
 import app_cartesia from './catalog/cartesia.json' with { type: 'json' };
@@ -31,8 +39,12 @@ import app_cloudflare from './catalog/cloudflare.json' with { type: 'json' };
 import app_cloudinary from './catalog/cloudinary.json' with { type: 'json' };
 import app_cobrain from './catalog/cobrain.json' with { type: 'json' };
 import app_coda from './catalog/coda.json' with { type: 'json' };
+import app_composio from './catalog/composio.json' with { type: 'json' };
 import app_context7 from './catalog/context7.json' with { type: 'json' };
 import app_craft from './catalog/craft.json' with { type: 'json' };
+import app_crustdata from './catalog/crustdata.json' with { type: 'json' };
+import app_customerio from './catalog/customerio.json' with { type: 'json' };
+import app_customerio_eu from './catalog/customerio-eu.json' with { type: 'json' };
 import app_dart from './catalog/dart.json' with { type: 'json' };
 import app_datadog from './catalog/datadog.json' with { type: 'json' };
 import app_datadog_eu from './catalog/datadog-eu.json' with { type: 'json' };
@@ -86,6 +98,7 @@ import app_lusha from './catalog/lusha.json' with { type: 'json' };
 import app_magicpatterns from './catalog/magicpatterns.json' with { type: 'json' };
 import app_magnific from './catalog/magnific.json' with { type: 'json' };
 import app_mailerlite from './catalog/mailerlite.json' with { type: 'json' };
+import app_make from './catalog/make.json' with { type: 'json' };
 import app_mem from './catalog/mem.json' with { type: 'json' };
 import app_mem0 from './catalog/mem0.json' with { type: 'json' };
 import app_miro from './catalog/miro.json' with { type: 'json' };
@@ -108,7 +121,9 @@ import app_pipedrive from './catalog/pipedrive.json' with { type: 'json' };
 import app_planetscale from './catalog/planetscale.json' with { type: 'json' };
 import app_planningcenter from './catalog/planningcenter.json' with { type: 'json' };
 import app_plaud from './catalog/plaud.json' with { type: 'json' };
+import app_plugent from './catalog/plugent.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
+import app_postiz from './catalog/postiz.json' with { type: 'json' };
 import app_postman from './catalog/postman.json' with { type: 'json' };
 import app_prisma from './catalog/prisma.json' with { type: 'json' };
 import app_pylon from './catalog/pylon.json' with { type: 'json' };
@@ -130,7 +145,9 @@ import app_searchatlas from './catalog/searchatlas.json' with { type: 'json' };
 import app_semrush from './catalog/semrush.json' with { type: 'json' };
 import app_sentry from './catalog/sentry.json' with { type: 'json' };
 import app_seranking from './catalog/seranking.json' with { type: 'json' };
+import app_smartlead from './catalog/smartlead.json' with { type: 'json' };
 import app_spacefast from './catalog/spacefast.json' with { type: 'json' };
+import app_speko from './catalog/speko.json' with { type: 'json' };
 import app_statsig from './catalog/statsig.json' with { type: 'json' };
 import app_stripe from './catalog/stripe.json' with { type: 'json' };
 import app_sunra from './catalog/sunra.json' with { type: 'json' };
@@ -141,9 +158,11 @@ import app_supermemory from './catalog/supermemory.json' with { type: 'json' };
 import app_syncro from './catalog/syncro.json' with { type: 'json' };
 import app_tavily from './catalog/tavily.json' with { type: 'json' };
 import app_ticktick from './catalog/ticktick.json' with { type: 'json' };
+import app_tinyfish from './catalog/tinyfish.json' with { type: 'json' };
 import app_todoist from './catalog/todoist.json' with { type: 'json' };
 import app_transcriptapi from './catalog/transcriptapi.json' with { type: 'json' };
 import app_trello from './catalog/trello.json' with { type: 'json' };
+import app_trypost from './catalog/trypost.json' with { type: 'json' };
 import app_turso from './catalog/turso.json' with { type: 'json' };
 import app_twilio_docs from './catalog/twilio-docs.json' with { type: 'json' };
 import app_typeform from './catalog/typeform.json' with { type: 'json' };
@@ -157,17 +176,22 @@ import app_workable from './catalog/workable.json' with { type: 'json' };
 import app_workos from './catalog/workos.json' with { type: 'json' };
 import app_wpvibe from './catalog/wpvibe.json' with { type: 'json' };
 import app_you from './catalog/you.json' with { type: 'json' };
+import app_zapier from './catalog/zapier.json' with { type: 'json' };
 
 export const CATALOG_FILES: readonly unknown[] = [
   app_21st,
   app_2chat,
   app_adobe_analytics,
   app_agentmail,
+  app_ahrefs,
   app_airtable,
   app_akiflow,
   app_aleph,
   app_algolia,
+  app_amplemarket,
   app_ando,
+  app_apify,
+  app_apollo,
   app_appsignal,
   app_atlassian,
   app_attio,
@@ -177,7 +201,11 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_beehiiv,
   app_betterstack,
   app_bird,
+  app_brightdata,
+  app_browserless,
+  app_buffer,
   app_buildkite,
+  app_bulkpublish,
   app_calendly,
   app_canva,
   app_cartesia,
@@ -190,8 +218,12 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_cloudinary,
   app_cobrain,
   app_coda,
+  app_composio,
   app_context7,
   app_craft,
+  app_crustdata,
+  app_customerio,
+  app_customerio_eu,
   app_dart,
   app_datadog,
   app_datadog_eu,
@@ -245,6 +277,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_magicpatterns,
   app_magnific,
   app_mailerlite,
+  app_make,
   app_mem,
   app_mem0,
   app_miro,
@@ -267,7 +300,9 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_planetscale,
   app_planningcenter,
   app_plaud,
+  app_plugent,
   app_posthog,
+  app_postiz,
   app_postman,
   app_prisma,
   app_pylon,
@@ -289,7 +324,9 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_semrush,
   app_sentry,
   app_seranking,
+  app_smartlead,
   app_spacefast,
+  app_speko,
   app_statsig,
   app_stripe,
   app_sunra,
@@ -300,9 +337,11 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_syncro,
   app_tavily,
   app_ticktick,
+  app_tinyfish,
   app_todoist,
   app_transcriptapi,
   app_trello,
+  app_trypost,
   app_turso,
   app_twilio_docs,
   app_typeform,
@@ -316,4 +355,5 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_workos,
   app_wpvibe,
   app_you,
+  app_zapier,
 ];
