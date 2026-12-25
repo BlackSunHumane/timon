@@ -20,6 +20,7 @@ import app_pylon from './catalog/pylon.json' with { type: 'json' };
 import app_quo from './catalog/quo.json' with { type: 'json' };
 import app_raindrop from './catalog/raindrop.json' with { type: 'json' };
 import app_readai from './catalog/readai.json' with { type: 'json' };
+import app_restream from './catalog/restream.json' with { type: 'json' };
 import app_roam from './catalog/roam.json' with { type: 'json' };
 import app_sentry from './catalog/sentry.json' with { type: 'json' };
 import app_spacefast from './catalog/spacefast.json' with { type: 'json' };
@@ -32,9 +33,13 @@ import app_syncro from './catalog/syncro.json' with { type: 'json' };
 import app_ticktick from './catalog/ticktick.json' with { type: 'json' };
 import app_todoist from './catalog/todoist.json' with { type: 'json' };
 import app_trello from './catalog/trello.json' with { type: 'json' };
+import app_typeform from './catalog/typeform.json' with { type: 'json' };
+import app_typefully from './catalog/typefully.json' with { type: 'json' };
 import app_vercel from './catalog/vercel.json' with { type: 'json' };
 import app_webflow from './catalog/webflow.json' with { type: 'json' };
+import app_wordpress from './catalog/wordpress.json' with { type: 'json' };
 import app_workable from './catalog/workable.json' with { type: 'json' };
+import app_wpvibe from './catalog/wpvibe.json' with { type: 'json' };
 
 export const CATALOG_FILES: readonly unknown[] = [
   app_airtable,
@@ -57,6 +62,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_quo,
   app_raindrop,
   app_readai,
+  app_restream,
   app_roam,
   app_sentry,
   app_spacefast,
@@ -69,7 +75,11 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_ticktick,
   app_todoist,
   app_trello,
+  app_typeform,
+  app_typefully,
   app_vercel,
   app_webflow,
+  app_wordpress,
   app_workable,
+  app_wpvibe,
 ];
