@@ -8,8 +8,8 @@
     "fr": "Conversations, contacts et articles d’aide"
   },
   "description": {
-    "en": "Lets your agents search conversations, contacts and companies, create and update Help Center articles, add internal notes and update conversations. For workspaces hosted in the United States.",
-    "fr": "Vos agents cherchent les conversations, contacts et entreprises, créent et modifient des articles du centre d’aide, ajoutent des notes internes et mettent à jour les conversations. Pour les espaces hébergés aux États-Unis."
+    "en": "Lets your agents search conversations, contacts and companies, create and update Help Center articles, add internal notes and update conversations. This connector serves US-hosted workspaces only.",
+    "fr": "Vos agents cherchent les conversations, contacts et entreprises, créent et modifient des articles du centre d’aide, ajoutent des notes internes et mettent à jour les conversations. Ce connecteur ne sert que les espaces hébergés aux États-Unis."
   },
   "examples": {
     "en": [
