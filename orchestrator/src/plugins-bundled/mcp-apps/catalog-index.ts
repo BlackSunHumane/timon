@@ -2,44 +2,58 @@
 // Do not edit: add or remove a JSON file and run it again, merge conflicts included.
 import app_airtable from './catalog/airtable.json' with { type: 'json' };
 import app_atlassian from './catalog/atlassian.json' with { type: 'json' };
+import app_browserless from './catalog/browserless.json' with { type: 'json' };
 import app_canva from './catalog/canva.json' with { type: 'json' };
 import app_cloudflare from './catalog/cloudflare.json' with { type: 'json' };
+import app_composio from './catalog/composio.json' with { type: 'json' };
 import app_context7 from './catalog/context7.json' with { type: 'json' };
 import app_github from './catalog/github.json' with { type: 'json' };
 import app_gitlab from './catalog/gitlab.json' with { type: 'json' };
 import app_huggingface from './catalog/huggingface.json' with { type: 'json' };
 import app_linear from './catalog/linear.json' with { type: 'json' };
+import app_make from './catalog/make.json' with { type: 'json' };
 import app_miro from './catalog/miro.json' with { type: 'json' };
 import app_monday from './catalog/monday.json' with { type: 'json' };
 import app_neon from './catalog/neon.json' with { type: 'json' };
 import app_notion from './catalog/notion.json' with { type: 'json' };
 import app_paypal from './catalog/paypal.json' with { type: 'json' };
+import app_plugent from './catalog/plugent.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
 import app_sentry from './catalog/sentry.json' with { type: 'json' };
+import app_speko from './catalog/speko.json' with { type: 'json' };
 import app_stripe from './catalog/stripe.json' with { type: 'json' };
 import app_supabase from './catalog/supabase.json' with { type: 'json' };
+import app_tinyfish from './catalog/tinyfish.json' with { type: 'json' };
 import app_vercel from './catalog/vercel.json' with { type: 'json' };
 import app_webflow from './catalog/webflow.json' with { type: 'json' };
+import app_zapier from './catalog/zapier.json' with { type: 'json' };
 
 export const CATALOG_FILES: readonly unknown[] = [
   app_airtable,
   app_atlassian,
+  app_browserless,
   app_canva,
   app_cloudflare,
+  app_composio,
   app_context7,
   app_github,
   app_gitlab,
   app_huggingface,
   app_linear,
+  app_make,
   app_miro,
   app_monday,
   app_neon,
   app_notion,
   app_paypal,
+  app_plugent,
   app_posthog,
   app_sentry,
+  app_speko,
   app_stripe,
   app_supabase,
+  app_tinyfish,
   app_vercel,
   app_webflow,
+  app_zapier,
 ];
