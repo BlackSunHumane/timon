@@ -9,7 +9,8 @@ import type { ReactElement } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
   Activity, AudioLines, Blocks, Briefcase, CodeXml, Compass, CreditCard, Database, Download, FolderGit2, Globe,
-  MessageCircle, Package, PackageCheck, Palette, PenLine, Plug, Plus, ScrollText, Users, type LucideIcon,
+  Megaphone, MessageCircle, Package, PackageCheck, Palette, PenLine, Plug, Plus, ScrollText, Telescope, Users,
+  Workflow, type LucideIcon,
 } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { domainCounts, type BrowseDomain } from '@/lib/plugin-browse';
@@ -46,6 +47,9 @@ const DOMAIN_ICONS: Record<BrowseDomain, LucideIcon> = {
   data: Database,
   design: Palette,
   payments: CreditCard,
+  marketing: Megaphone,
+  research: Telescope,
+  automation: Workflow,
   other: Blocks,
 };
 

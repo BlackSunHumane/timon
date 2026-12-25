@@ -1760,12 +1760,18 @@ declare module '@timon/ui' {
   export function formatList(items: readonly string[], type?: 'and' | 'or', locale?: string): string;
   /** The language's text order, for `array.sort((a, b) => compareText(a, b))`. */
   export function compareText(a: string, b: string, locale?: string): number;
+  /**
+   * What an official connector is for. `business` is finance, payments and back office. New values
+   * may be added with the catalogue: paint an unknown one as a connector with no category.
+   */
+  export type AppCardCategory =
+    'code' | 'data' | 'design' | 'productivity' | 'business' | 'marketing' | 'research' | 'automation';
   /** An entry of the Apps catalogue, its texts in the viewer's language. Client API 15. */
   export type AppCardApp = {
     slug: string;
     name: string;
     publisher: string;
-    category: 'code' | 'data' | 'design' | 'productivity' | 'business';
+    category: AppCardCategory;
     tagline: string;
     description: string;
     examples: readonly string[];
@@ -1802,7 +1808,7 @@ declare module '@timon/ui' {
    */
   export function useMcpTab(): {
     query: string;
-    category?: 'code' | 'data' | 'design' | 'productivity' | 'business';
+    category?: AppCardCategory;
     connectedOnly?: boolean;
   } | null;
   export function useAppCard(): {

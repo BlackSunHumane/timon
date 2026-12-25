@@ -8,7 +8,8 @@
  */
 import { z } from 'zod';
 
-export const APP_CATEGORIES = ['code', 'data', 'design', 'productivity', 'business'] as const;
+/** `business` is finance, payments and back office; `research` is search, scraping, SEO data and knowledge. */
+export const APP_CATEGORIES = ['code', 'data', 'design', 'productivity', 'business', 'marketing', 'research', 'automation'] as const;
 export type AppCategory = typeof APP_CATEGORIES[number];
 
 const https = z.string().max(2_048).refine((value) => {
@@ -44,16 +45,23 @@ const auth = z.discriminatedUnion('type', [
   z.object({ type: z.literal('none') }).strict(),
 ]);
 
+const registryName = z.string().regex(/^[A-Za-z0-9.-]+\/[A-Za-z0-9._-]+$/);
+
 /**
  * Why the entry is the publisher's own (docs/MCP-APPS.md §2). `domain`: the
  * registry verified the namespace by domain and the endpoint is hosted on that
  * domain. `documented`: the namespace is verified (domain or GitHub
  * organisation) but the endpoint lives elsewhere; `evidence` is a page of the
- * publisher that names the endpoint.
+ * publisher that names the endpoint. `publisher`: the server is not in the
+ * registry, so there is no `name`; `evidence` is a page of the publisher's own
+ * site that gives the endpoint's address. Whose site it is, is checked by
+ * `scripts/mcp-apps-catalog.mjs` (`evidenceProblems`), run over every entry by
+ * its test.
  */
 const registry = z.discriminatedUnion('proof', [
-  z.object({ name: z.string().regex(/^[A-Za-z0-9.-]+\/[A-Za-z0-9._-]+$/), proof: z.literal('domain') }).strict(),
-  z.object({ name: z.string().regex(/^[A-Za-z0-9.-]+\/[A-Za-z0-9._-]+$/), proof: z.literal('documented'), evidence: https }).strict(),
+  z.object({ name: registryName, proof: z.literal('domain') }).strict(),
+  z.object({ name: registryName, proof: z.literal('documented'), evidence: https }).strict(),
+  z.object({ proof: z.literal('publisher'), evidence: https }).strict(),
 ]);
 
 export const appEntrySchema = z.object({

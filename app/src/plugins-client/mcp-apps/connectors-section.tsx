@@ -10,13 +10,15 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import Link from 'next/link';
 import { useMcpTab } from '@/lib/mcp-tab-context';
 import { AppCardHost } from '@/components/app-card/app-card';
 import type { AppCardApp, AppCardCategory, AppCardLogo, AppCardStatus } from '@/components/app-card/app-card-context';
 import { useConnectorActions } from '@/components/plugins-area/connectors/actions-context';
 import { CONNECTORS_CHANGED } from '@/components/plugins-area/connectors/source';
-import { getLocale, t } from '@/lib/i18n';
+import { t } from '@/lib/i18n';
 import { connectorCategoriesInOrder, connectorDomainKey } from '@/lib/plugin-browse';
+import { connectorsCategoryHref } from '@/lib/plugins-routes';
 
 type Localized = { en: string; fr: string };
 
@@ -100,6 +102,9 @@ export function sectionViews(apps: readonly AppView[], view: { category?: AppCar
   return view.inSpace ? apps.filter((app) => !app.state.connected) : connectorsInOrder(apps);
 }
 
+/** How many cards of a category the home paints; the category's own view has the rest. */
+export const HOME_PER_CATEGORY = 6;
+
 export function ConnectorsSection(): ReactElement | null {
   const tab = useMcpTab();
   const actions = useConnectorActions();
@@ -110,7 +115,6 @@ export function ConnectorsSection(): ReactElement | null {
   const [apps, setApps] = useState<AppView[] | null>(null);
   const [vaultOff, setVaultOff] = useState(false);
   const [failed, setFailed] = useState(false);
-  const locale = getLocale();
   const mounted = useRef(true);
 
   const refresh = useCallback(async () => {
@@ -137,15 +141,16 @@ export function ConnectorsSection(): ReactElement | null {
   }, [refresh]);
 
   const groups = useMemo(() => {
-    const out = new Map<AppCardCategory, { view: AppView; app: AppCardApp }[]>();
+    const out = new Map<AppCardCategory, AppView[]>();
     for (const view of sectionViews(apps ?? [], { category, inSpace })) {
-      const app = appCardApp(view, locale);
       const list = out.get(view.category) ?? [];
-      list.push({ view, app });
+      list.push(view);
       out.set(view.category, list);
     }
     return connectorCategoriesInOrder().filter((c) => out.has(c)).map((c) => ({ category: c, items: out.get(c)! }));
-  }, [apps, locale, category, inSpace]);
+  }, [apps, category, inSpace]);
+  // The home holds every category: each shows a few, and leads to the rest.
+  const bounded = inSpace && !category;
 
   if (listedElsewhere) return null;
   if (failed && !apps) return <p className="mb-2 text-[12.5px] text-muted-foreground">{t('apps.loadFailed')}</p>;
@@ -157,17 +162,30 @@ export function ConnectorsSection(): ReactElement | null {
         <section key={category} aria-label={t(connectorDomainKey(category))}>
           {/* The category's own view is already headed by its name. */}
           {!tab?.category && (
-            <h2
-              id={`mcp-connectors-${category}`}
-              data-toc={t(connectorDomainKey(category))}
-              data-toc-count={items.length}
-              className="m-0 mb-3 text-[18px] font-semibold -tracking-[0.01em]"
-            >
-              {t(connectorDomainKey(category))} <span className="ml-1 font-normal tabular-nums text-muted-foreground">{items.length}</span>
-            </h2>
+            <div className="mb-3 flex items-baseline gap-3">
+              <h2
+                id={`mcp-connectors-${category}`}
+                data-toc={t(connectorDomainKey(category))}
+                data-toc-count={items.length}
+                className="m-0 text-[18px] font-semibold -tracking-[0.01em]"
+              >
+                {t(connectorDomainKey(category))} <span className="ml-1 font-normal tabular-nums text-muted-foreground">{items.length}</span>
+              </h2>
+              {bounded && items.length > HOME_PER_CATEGORY && (
+                <Link
+                  href={connectorsCategoryHref(category)}
+                  aria-label={t('apps.seeAllNamed', { name: t(connectorDomainKey(category)) })}
+                  className="ml-auto text-[13px] font-medium text-primary hover:underline focus-visible:underline"
+                >
+                  {t('apps.seeAll')}
+                </Link>
+              )}
+            </div>
           )}
           <div className={CARD_GRID}>
-            {items.map(({ view }) => <AppCardHost key={view.slug} value={actions.cardValue(view, vaultOff)} />)}
+            {(bounded ? items.slice(0, HOME_PER_CATEGORY) : items).map((view) => (
+              <AppCardHost key={view.slug} value={actions.cardValue(view, vaultOff)} />
+            ))}
           </div>
         </section>
       ))}
