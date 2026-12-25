@@ -6,6 +6,7 @@ import app_artie from './catalog/artie.json' with { type: 'json' };
 import app_atlan from './catalog/atlan.json' with { type: 'json' };
 import app_atlassian from './catalog/atlassian.json' with { type: 'json' };
 import app_canva from './catalog/canva.json' with { type: 'json' };
+import app_clarify from './catalog/clarify.json' with { type: 'json' };
 import app_clickhouse from './catalog/clickhouse.json' with { type: 'json' };
 import app_cloudflare from './catalog/cloudflare.json' with { type: 'json' };
 import app_context7 from './catalog/context7.json' with { type: 'json' };
@@ -21,10 +22,12 @@ import app_incidentio from './catalog/incidentio.json' with { type: 'json' };
 import app_launchdarkly from './catalog/launchdarkly.json' with { type: 'json' };
 import app_linear from './catalog/linear.json' with { type: 'json' };
 import app_lovable from './catalog/lovable.json' with { type: 'json' };
+import app_metricool from './catalog/metricool.json' with { type: 'json' };
 import app_miro from './catalog/miro.json' with { type: 'json' };
 import app_mixpanel from './catalog/mixpanel.json' with { type: 'json' };
 import app_monday from './catalog/monday.json' with { type: 'json' };
 import app_neon from './catalog/neon.json' with { type: 'json' };
+import app_northbeam from './catalog/northbeam.json' with { type: 'json' };
 import app_notion from './catalog/notion.json' with { type: 'json' };
 import app_openpanel from './catalog/openpanel.json' with { type: 'json' };
 import app_outer from './catalog/outer.json' with { type: 'json' };
@@ -33,9 +36,11 @@ import app_planetscale from './catalog/planetscale.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
 import app_postman from './catalog/postman.json' with { type: 'json' };
 import app_prisma from './catalog/prisma.json' with { type: 'json' };
+import app_profound from './catalog/profound.json' with { type: 'json' };
 import app_railway from './catalog/railway.json' with { type: 'json' };
 import app_render from './catalog/render.json' with { type: 'json' };
 import app_runpod from './catalog/runpod.json' with { type: 'json' };
+import app_ryze from './catalog/ryze.json' with { type: 'json' };
 import app_sanity from './catalog/sanity.json' with { type: 'json' };
 import app_sentry from './catalog/sentry.json' with { type: 'json' };
 import app_statsig from './catalog/statsig.json' with { type: 'json' };
@@ -55,6 +60,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_atlan,
   app_atlassian,
   app_canva,
+  app_clarify,
   app_clickhouse,
   app_cloudflare,
   app_context7,
@@ -70,10 +76,12 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_launchdarkly,
   app_linear,
   app_lovable,
+  app_metricool,
   app_miro,
   app_mixpanel,
   app_monday,
   app_neon,
+  app_northbeam,
   app_notion,
   app_openpanel,
   app_outer,
@@ -82,9 +90,11 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_posthog,
   app_postman,
   app_prisma,
+  app_profound,
   app_railway,
   app_render,
   app_runpod,
+  app_ryze,
   app_sanity,
   app_sentry,
   app_statsig,
