@@ -1,0 +1,61 @@
+{
+  "slug": "restream",
+  "name": "Restream",
+  "publisher": "Restream",
+  "category": "marketing",
+  "tagline": {
+    "en": "Live streams, destinations and their audience figures",
+    "fr": "Directs, plateformes de diffusion et audiences"
+  },
+  "description": {
+    "en": "Lets your agents create, schedule, rename and remove Restream events, pick the platforms each one streams to, prepare the studio, upload videos, cut clips and manage webinars, then read viewer counts, chat and transcripts. An event can go live on your public channels.",
+    "fr": "Vos agents créent, programment, renomment et retirent des événements Restream, choisissent les plateformes, préparent le studio, importent des vidéos, taillent des extraits et gèrent des webinaires, puis lisent audiences, chat et transcriptions. Un direct peut partir sur vos chaînes publiques."
+  },
+  "examples": {
+    "en": [
+      "Schedule my usual Friday stream for 6 pm",
+      "How many viewers did my last stream get on each platform?",
+      "What did the chat ask most during yesterday’s stream?"
+    ],
+    "fr": [
+      "Programme mon direct habituel de vendredi à 18 h",
+      "Combien de spectateurs par plateforme pour mon dernier direct ?",
+      "Quelles questions revenaient le plus dans le chat d’hier ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.restream.io/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://restream.io",
+    "privacy": "https://restream.io/privacy-policy",
+    "terms": "https://restream.io/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://support.restream.io/en/articles/15645895-connect-restream-mcp-server-to-your-ai-assistant"
+  },
+  "icon": {
+    "monogram": "Rs",
+    "color": "#000000",
+    "logo": {
+      "viewBox": "49.75 45 90 90",
+      "paths": [
+        {
+          "d": "M56 45H100C117 45 128.3 58 128.3 74C128.3 86 122 94.5 112.5 98.7L133.5 135H106L88.5 104H82V135H56ZM82 64V86H95C100 86 103 81.5 103 75C103 68.5 100 64 95 64Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://restream.io/apple-touch-icon.png"
+    }
+  },
+  "palette": ["#000000", "#5683FF"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}

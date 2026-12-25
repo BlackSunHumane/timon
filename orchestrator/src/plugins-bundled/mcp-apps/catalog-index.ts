@@ -86,14 +86,21 @@ import app_picsart from './catalog/picsart.json' with { type: 'json' };
 import app_pipedrive from './catalog/pipedrive.json' with { type: 'json' };
 import app_planetscale from './catalog/planetscale.json' with { type: 'json' };
 import app_planningcenter from './catalog/planningcenter.json' with { type: 'json' };
+import app_plaud from './catalog/plaud.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
 import app_postman from './catalog/postman.json' with { type: 'json' };
 import app_prisma from './catalog/prisma.json' with { type: 'json' };
+import app_pylon from './catalog/pylon.json' with { type: 'json' };
+import app_quo from './catalog/quo.json' with { type: 'json' };
 import app_railway from './catalog/railway.json' with { type: 'json' };
+import app_raindrop from './catalog/raindrop.json' with { type: 'json' };
+import app_readai from './catalog/readai.json' with { type: 'json' };
 import app_readwise from './catalog/readwise.json' with { type: 'json' };
 import app_refero from './catalog/refero.json' with { type: 'json' };
 import app_render from './catalog/render.json' with { type: 'json' };
+import app_restream from './catalog/restream.json' with { type: 'json' };
 import app_riverside from './catalog/riverside.json' with { type: 'json' };
+import app_roam from './catalog/roam.json' with { type: 'json' };
 import app_runpod from './catalog/runpod.json' with { type: 'json' };
 import app_runway from './catalog/runway.json' with { type: 'json' };
 import app_sanity from './catalog/sanity.json' with { type: 'json' };
@@ -102,19 +109,32 @@ import app_searchatlas from './catalog/searchatlas.json' with { type: 'json' };
 import app_semrush from './catalog/semrush.json' with { type: 'json' };
 import app_sentry from './catalog/sentry.json' with { type: 'json' };
 import app_seranking from './catalog/seranking.json' with { type: 'json' };
+import app_spacefast from './catalog/spacefast.json' with { type: 'json' };
 import app_statsig from './catalog/statsig.json' with { type: 'json' };
 import app_stripe from './catalog/stripe.json' with { type: 'json' };
 import app_sunra from './catalog/sunra.json' with { type: 'json' };
+import app_sunsama from './catalog/sunsama.json' with { type: 'json' };
 import app_supabase from './catalog/supabase.json' with { type: 'json' };
+import app_superhuman from './catalog/superhuman.json' with { type: 'json' };
+import app_supermemory from './catalog/supermemory.json' with { type: 'json' };
+import app_syncro from './catalog/syncro.json' with { type: 'json' };
 import app_tavily from './catalog/tavily.json' with { type: 'json' };
+import app_ticktick from './catalog/ticktick.json' with { type: 'json' };
+import app_todoist from './catalog/todoist.json' with { type: 'json' };
 import app_transcriptapi from './catalog/transcriptapi.json' with { type: 'json' };
+import app_trello from './catalog/trello.json' with { type: 'json' };
 import app_turso from './catalog/turso.json' with { type: 'json' };
 import app_twilio_docs from './catalog/twilio-docs.json' with { type: 'json' };
+import app_typeform from './catalog/typeform.json' with { type: 'json' };
+import app_typefully from './catalog/typefully.json' with { type: 'json' };
 import app_vercel from './catalog/vercel.json' with { type: 'json' };
 import app_videogen from './catalog/videogen.json' with { type: 'json' };
 import app_webflow from './catalog/webflow.json' with { type: 'json' };
 import app_wix from './catalog/wix.json' with { type: 'json' };
+import app_wordpress from './catalog/wordpress.json' with { type: 'json' };
+import app_workable from './catalog/workable.json' with { type: 'json' };
 import app_workos from './catalog/workos.json' with { type: 'json' };
+import app_wpvibe from './catalog/wpvibe.json' with { type: 'json' };
 import app_you from './catalog/you.json' with { type: 'json' };
 
 export const CATALOG_FILES: readonly unknown[] = [
@@ -204,14 +224,21 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_pipedrive,
   app_planetscale,
   app_planningcenter,
+  app_plaud,
   app_posthog,
   app_postman,
   app_prisma,
+  app_pylon,
+  app_quo,
   app_railway,
+  app_raindrop,
+  app_readai,
   app_readwise,
   app_refero,
   app_render,
+  app_restream,
   app_riverside,
+  app_roam,
   app_runpod,
   app_runway,
   app_sanity,
@@ -220,18 +247,31 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_semrush,
   app_sentry,
   app_seranking,
+  app_spacefast,
   app_statsig,
   app_stripe,
   app_sunra,
+  app_sunsama,
   app_supabase,
+  app_superhuman,
+  app_supermemory,
+  app_syncro,
   app_tavily,
+  app_ticktick,
+  app_todoist,
   app_transcriptapi,
+  app_trello,
   app_turso,
   app_twilio_docs,
+  app_typeform,
+  app_typefully,
   app_vercel,
   app_videogen,
   app_webflow,
   app_wix,
+  app_wordpress,
+  app_workable,
   app_workos,
+  app_wpvibe,
   app_you,
 ];

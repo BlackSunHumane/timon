@@ -1,0 +1,73 @@
+{
+  "slug": "wpvibe",
+  "name": "WPVibe",
+  "publisher": "SeedProd",
+  "category": "marketing",
+  "tagline": {
+    "en": "Manage your self-hosted WordPress sites",
+    "fr": "Gérez vos sites WordPress auto-hébergés"
+  },
+  "description": {
+    "en": "Lets your agents manage content, media, themes, plugins and WooCommerce on the self-hosted WordPress sites you connect. Edits can go live at once and some deletions are permanent; riskier operations such as SQL writes or refunds wait for your approval.",
+    "fr": "Vos agents gèrent contenus, médias, thèmes, extensions et WooCommerce sur les sites WordPress auto-hébergés que vous reliez. Des modifications peuvent être en ligne aussitôt et certaines suppressions sont définitives ; le plus risqué (écritures SQL, remboursements) attend votre accord."
+  },
+  "examples": {
+    "en": [
+      "Which plugins on my site need an update?",
+      "Draft a page for our new service",
+      "List last week’s WooCommerce orders"
+    ],
+    "fr": [
+      "Quelles extensions de mon site sont à mettre à jour ?",
+      "Prépare un brouillon de page pour notre nouveau service",
+      "Liste les commandes WooCommerce de la semaine dernière"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.wpvibe.ai/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://wpvibe.ai",
+    "privacy": "https://wpvibe.ai/privacy/",
+    "terms": "https://wpvibe.ai/terms/"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://wpvibe.ai/docs/"
+  },
+  "icon": {
+    "monogram": "Wv",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "57 28.5 398 398",
+      "paths": [
+        {
+          "d": "M122.2 340.1A166 92 -36 1 1 390.8 144.9A166 92 -36 1 1 122.2 340.1ZM133.5 331.8A152 78 -36 1 0 379.5 153.2A152 78 -36 1 0 133.5 331.8Z",
+          "fill": "#B8D3FB"
+        },
+        {
+          "d": "M256 29 284.5 199.2 455 227.7 284.5 256.2 256 426 227.8 256.2 57 227.7 227.8 199.2Z",
+          "fill": "#4486F3"
+        },
+        {
+          "d": "M341.4 127.9a28.4 28.4 0 1 0 56.8 0a28.4 28.4 0 1 0-56.8 0Z",
+          "fill": "#60A5FA"
+        },
+        {
+          "d": "M117 355.4a25 25 0 1 0 50 0a25 25 0 1 0-50 0Z",
+          "fill": "#2563EB"
+        }
+      ],
+      "source": "https://wpvibe.ai"
+    }
+  },
+  "palette": ["#4486F3", "#2563EB", "#60A5FA"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata, dynamic client registration accepted (201)"
+  }
+}
