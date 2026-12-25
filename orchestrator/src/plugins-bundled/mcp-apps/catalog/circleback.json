@@ -1,0 +1,69 @@
+{
+  "slug": "circleback",
+  "name": "Circleback",
+  "publisher": "Circleback",
+  "category": "productivity",
+  "tagline": {
+    "en": "Meeting notes, transcripts and action items",
+    "fr": "Comptes rendus, transcriptions et actions"
+  },
+  "description": {
+    "en": "Lets your agents search your Circleback meetings, transcripts, calendar and connected email, and create or update notes, action items, tags and folders. They can share meetings and folders, including by public link, and delete action items, tags and folders.",
+    "fr": "Vos agents cherchent dans vos réunions, transcriptions, agenda et e-mails reliés à Circleback, et créent ou modifient notes, actions, étiquettes et dossiers. Ils peuvent partager réunions et dossiers, y compris par lien public, et supprimer des actions, étiquettes et dossiers."
+  },
+  "examples": {
+    "en": [
+      "What did we decide with this client last week?",
+      "List my pending action items",
+      "Create an action item to send the quote"
+    ],
+    "fr": [
+      "Qu’avons-nous décidé avec ce client la semaine dernière ?",
+      "Liste mes actions en attente",
+      "Crée une action pour envoyer le devis"
+    ]
+  },
+  "mcp": {
+    "url": "https://circleback.ai/api/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://circleback.ai",
+    "privacy": "https://circleback.ai/privacy",
+    "terms": "https://circleback.ai/terms"
+  },
+  "registry": {
+    "name": "ai.circleback/circleback",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "Cb",
+    "color": "#FFFFFF",
+    "logo": {
+      "viewBox": "120 109 802 802",
+      "paths": [
+        {
+          "d": "M418.5 186.5L380.5 190.3L340.5 199.45L309.5 210.51L278.5 225.41L242.5 248.92L214.5 272.94L192.5 296.59L168.5 329.85L152.26 359.5L137.36 396.5L128.38 428.5L121.27 474.5L120.07 519.5L122.76 557.5L130.26 597.5L139.39 627.5L150.18 653.5L161.5 675.24L183.26 708.5L201.5 730.77L223.5 752.92L255.84 778.5L292.77 800.5L332.5 816.91L375.5 827.83L402.17 831.5L427.5 832.93L467.5 831.86L506.5 826.23L530.06 820.5L572.5 804.15L602.5 787.8L626.5 771.16L652.92 747.5L674.34 722.5L692.71 693.5L701.76 673.5L704.03 667.5L703.5 665.33L590.5 610.6L588.7 611.5L580.5 630.44L568.25 650.5L555.5 665.72L540.5 679.95L516.5 696.39L496.5 705.5L467.5 712.97L447.5 714.95L417.5 714.65L392.5 710.9L368.5 703.88L344.5 692.83L322.5 678.1L306.16 663.5L287.5 641.03L276.5 623.7L265.37 599.5L256.16 568.5L250.67 527.5L250.86 487.5L254.39 458.5L258.18 441.5L269.39 409.5L276.5 395.23L289.2 375.5L302.45 359.5L312.61 349.5L325.95 338.5L342.36 327.5L360.5 318.35L374.5 313.15L406.5 305.65L427.5 303.88L445.5 303.92L465.5 305.85L488.5 311.2L502.93 316.5L518.5 324.31L538.5 338.25L551.5 349.57L562.5 361.54L572.18 374.5L581.1 389.5L589.5 408.29L703.89 353.5L701.8 345.5L692.67 325.5L683.5 309.88L668.96 289.5L655.82 274.5L634.59 254.5L615.5 239.79L595.5 227.02L554.5 207.02L513.5 194.3L494.65 190.5L463.5 186.87Z",
+          "fill": "#F24E1D"
+        },
+        {
+          "d": "M797 771.5A62.5 62.5 0 1 1 922 771.5A62.5 62.5 0 1 1 797 771.5Z",
+          "fill": "#4262FF"
+        }
+      ],
+      "source": "https://circleback.ai/apple-touch-icon.png"
+    }
+  },
+  "palette": [
+    "#F24E1D",
+    "#4262FF",
+    "#FFB59E"
+  ],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
+  }
+}

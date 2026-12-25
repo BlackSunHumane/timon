@@ -10,6 +10,7 @@ import app_base44 from './catalog/base44.json' with { type: 'json' };
 import app_betterstack from './catalog/betterstack.json' with { type: 'json' };
 import app_buildkite from './catalog/buildkite.json' with { type: 'json' };
 import app_canva from './catalog/canva.json' with { type: 'json' };
+import app_circleback from './catalog/circleback.json' with { type: 'json' };
 import app_clerk from './catalog/clerk.json' with { type: 'json' };
 import app_cloud66 from './catalog/cloud66.json' with { type: 'json' };
 import app_cloudflare from './catalog/cloudflare.json' with { type: 'json' };
@@ -21,11 +22,15 @@ import app_datadog_eu from './catalog/datadog-eu.json' with { type: 'json' };
 import app_deepwiki from './catalog/deepwiki.json' with { type: 'json' };
 import app_digitalocean from './catalog/digitalocean.json' with { type: 'json' };
 import app_evernote from './catalog/evernote.json' with { type: 'json' };
+import app_fathom from './catalog/fathom.json' with { type: 'json' };
+import app_fellow from './catalog/fellow.json' with { type: 'json' };
+import app_fireflies from './catalog/fireflies.json' with { type: 'json' };
 import app_floot from './catalog/floot.json' with { type: 'json' };
 import app_gitbook from './catalog/gitbook.json' with { type: 'json' };
 import app_github from './catalog/github.json' with { type: 'json' };
 import app_gitlab from './catalog/gitlab.json' with { type: 'json' };
 import app_grafana from './catalog/grafana.json' with { type: 'json' };
+import app_granola from './catalog/granola.json' with { type: 'json' };
 import app_guru from './catalog/guru.json' with { type: 'json' };
 import app_hostinger from './catalog/hostinger.json' with { type: 'json' };
 import app_huggingface from './catalog/huggingface.json' with { type: 'json' };
@@ -70,6 +75,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_betterstack,
   app_buildkite,
   app_canva,
+  app_circleback,
   app_clerk,
   app_cloud66,
   app_cloudflare,
@@ -81,11 +87,15 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_deepwiki,
   app_digitalocean,
   app_evernote,
+  app_fathom,
+  app_fellow,
+  app_fireflies,
   app_floot,
   app_gitbook,
   app_github,
   app_gitlab,
   app_grafana,
+  app_granola,
   app_guru,
   app_hostinger,
   app_huggingface,
