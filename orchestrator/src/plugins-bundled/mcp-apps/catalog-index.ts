@@ -12,6 +12,8 @@ import app_gitlab from './catalog/gitlab.json' with { type: 'json' };
 import app_grafana from './catalog/grafana.json' with { type: 'json' };
 import app_hostinger from './catalog/hostinger.json' with { type: 'json' };
 import app_huggingface from './catalog/huggingface.json' with { type: 'json' };
+import app_incidentio from './catalog/incidentio.json' with { type: 'json' };
+import app_launchdarkly from './catalog/launchdarkly.json' with { type: 'json' };
 import app_linear from './catalog/linear.json' with { type: 'json' };
 import app_lovable from './catalog/lovable.json' with { type: 'json' };
 import app_miro from './catalog/miro.json' with { type: 'json' };
@@ -22,18 +24,22 @@ import app_outer from './catalog/outer.json' with { type: 'json' };
 import app_paypal from './catalog/paypal.json' with { type: 'json' };
 import app_planetscale from './catalog/planetscale.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
+import app_postman from './catalog/postman.json' with { type: 'json' };
 import app_prisma from './catalog/prisma.json' with { type: 'json' };
 import app_railway from './catalog/railway.json' with { type: 'json' };
 import app_render from './catalog/render.json' with { type: 'json' };
 import app_runpod from './catalog/runpod.json' with { type: 'json' };
 import app_sanity from './catalog/sanity.json' with { type: 'json' };
 import app_sentry from './catalog/sentry.json' with { type: 'json' };
+import app_statsig from './catalog/statsig.json' with { type: 'json' };
 import app_stripe from './catalog/stripe.json' with { type: 'json' };
 import app_supabase from './catalog/supabase.json' with { type: 'json' };
 import app_turso from './catalog/turso.json' with { type: 'json' };
+import app_twilio_docs from './catalog/twilio-docs.json' with { type: 'json' };
 import app_vercel from './catalog/vercel.json' with { type: 'json' };
 import app_webflow from './catalog/webflow.json' with { type: 'json' };
 import app_wix from './catalog/wix.json' with { type: 'json' };
+import app_workos from './catalog/workos.json' with { type: 'json' };
 
 export const CATALOG_FILES: readonly unknown[] = [
   app_airtable,
@@ -48,6 +54,8 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_grafana,
   app_hostinger,
   app_huggingface,
+  app_incidentio,
+  app_launchdarkly,
   app_linear,
   app_lovable,
   app_miro,
@@ -58,16 +66,20 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_paypal,
   app_planetscale,
   app_posthog,
+  app_postman,
   app_prisma,
   app_railway,
   app_render,
   app_runpod,
   app_sanity,
   app_sentry,
+  app_statsig,
   app_stripe,
   app_supabase,
   app_turso,
+  app_twilio_docs,
   app_vercel,
   app_webflow,
   app_wix,
+  app_workos,
 ];
