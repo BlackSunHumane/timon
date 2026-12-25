@@ -13,6 +13,8 @@
     "typecheck": "tsc --noEmit",
     "pretest": "node scripts/build-locales.mjs",
     "test": "node ../scripts/run-tests.mjs",
+    "preconnectors:sheet": "node scripts/build-locales.mjs",
+    "connectors:sheet": "tsx --import ./scripts/test-locale-preload.mjs scripts/connector-contact-sheet.tsx",
     "worker:telegram": "tsx src/workers/telegram-poll.ts",
     "worker:reply": "tsx src/workers/mission-watcher.ts"
   },
