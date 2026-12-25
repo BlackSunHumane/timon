@@ -5,8 +5,10 @@ import app_atlassian from './catalog/atlassian.json' with { type: 'json' };
 import app_canva from './catalog/canva.json' with { type: 'json' };
 import app_cloudflare from './catalog/cloudflare.json' with { type: 'json' };
 import app_context7 from './catalog/context7.json' with { type: 'json' };
+import app_digitalocean from './catalog/digitalocean.json' with { type: 'json' };
 import app_github from './catalog/github.json' with { type: 'json' };
 import app_gitlab from './catalog/gitlab.json' with { type: 'json' };
+import app_hostinger from './catalog/hostinger.json' with { type: 'json' };
 import app_huggingface from './catalog/huggingface.json' with { type: 'json' };
 import app_linear from './catalog/linear.json' with { type: 'json' };
 import app_miro from './catalog/miro.json' with { type: 'json' };
@@ -15,6 +17,9 @@ import app_neon from './catalog/neon.json' with { type: 'json' };
 import app_notion from './catalog/notion.json' with { type: 'json' };
 import app_paypal from './catalog/paypal.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
+import app_railway from './catalog/railway.json' with { type: 'json' };
+import app_render from './catalog/render.json' with { type: 'json' };
+import app_runpod from './catalog/runpod.json' with { type: 'json' };
 import app_sentry from './catalog/sentry.json' with { type: 'json' };
 import app_stripe from './catalog/stripe.json' with { type: 'json' };
 import app_supabase from './catalog/supabase.json' with { type: 'json' };
@@ -27,8 +32,10 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_canva,
   app_cloudflare,
   app_context7,
+  app_digitalocean,
   app_github,
   app_gitlab,
+  app_hostinger,
   app_huggingface,
   app_linear,
   app_miro,
@@ -37,6 +44,9 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_notion,
   app_paypal,
   app_posthog,
+  app_railway,
+  app_render,
+  app_runpod,
   app_sentry,
   app_stripe,
   app_supabase,
