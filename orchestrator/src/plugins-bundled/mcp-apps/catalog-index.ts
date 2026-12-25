@@ -14,11 +14,15 @@ import app_monday from './catalog/monday.json' with { type: 'json' };
 import app_neon from './catalog/neon.json' with { type: 'json' };
 import app_notion from './catalog/notion.json' with { type: 'json' };
 import app_paypal from './catalog/paypal.json' with { type: 'json' };
+import app_plaud from './catalog/plaud.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
+import app_readai from './catalog/readai.json' with { type: 'json' };
+import app_roam from './catalog/roam.json' with { type: 'json' };
 import app_sentry from './catalog/sentry.json' with { type: 'json' };
 import app_stripe from './catalog/stripe.json' with { type: 'json' };
 import app_sunsama from './catalog/sunsama.json' with { type: 'json' };
 import app_supabase from './catalog/supabase.json' with { type: 'json' };
+import app_superhuman from './catalog/superhuman.json' with { type: 'json' };
 import app_ticktick from './catalog/ticktick.json' with { type: 'json' };
 import app_todoist from './catalog/todoist.json' with { type: 'json' };
 import app_trello from './catalog/trello.json' with { type: 'json' };
@@ -40,11 +44,15 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_neon,
   app_notion,
   app_paypal,
+  app_plaud,
   app_posthog,
+  app_readai,
+  app_roam,
   app_sentry,
   app_stripe,
   app_sunsama,
   app_supabase,
+  app_superhuman,
   app_ticktick,
   app_todoist,
   app_trello,
