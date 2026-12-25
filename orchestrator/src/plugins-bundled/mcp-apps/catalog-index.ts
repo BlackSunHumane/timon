@@ -4,19 +4,27 @@ import app_airtable from './catalog/airtable.json' with { type: 'json' };
 import app_atlassian from './catalog/atlassian.json' with { type: 'json' };
 import app_canva from './catalog/canva.json' with { type: 'json' };
 import app_cloudflare from './catalog/cloudflare.json' with { type: 'json' };
+import app_cloudinary from './catalog/cloudinary.json' with { type: 'json' };
 import app_context7 from './catalog/context7.json' with { type: 'json' };
+import app_fal from './catalog/fal.json' with { type: 'json' };
 import app_github from './catalog/github.json' with { type: 'json' };
 import app_gitlab from './catalog/gitlab.json' with { type: 'json' };
+import app_higgsfield from './catalog/higgsfield.json' with { type: 'json' };
 import app_huggingface from './catalog/huggingface.json' with { type: 'json' };
 import app_linear from './catalog/linear.json' with { type: 'json' };
+import app_magnific from './catalog/magnific.json' with { type: 'json' };
 import app_miro from './catalog/miro.json' with { type: 'json' };
 import app_monday from './catalog/monday.json' with { type: 'json' };
 import app_neon from './catalog/neon.json' with { type: 'json' };
 import app_notion from './catalog/notion.json' with { type: 'json' };
+import app_openart from './catalog/openart.json' with { type: 'json' };
 import app_paypal from './catalog/paypal.json' with { type: 'json' };
+import app_picsart from './catalog/picsart.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
+import app_runway from './catalog/runway.json' with { type: 'json' };
 import app_sentry from './catalog/sentry.json' with { type: 'json' };
 import app_stripe from './catalog/stripe.json' with { type: 'json' };
+import app_sunra from './catalog/sunra.json' with { type: 'json' };
 import app_supabase from './catalog/supabase.json' with { type: 'json' };
 import app_vercel from './catalog/vercel.json' with { type: 'json' };
 import app_webflow from './catalog/webflow.json' with { type: 'json' };
@@ -26,19 +34,27 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_atlassian,
   app_canva,
   app_cloudflare,
+  app_cloudinary,
   app_context7,
+  app_fal,
   app_github,
   app_gitlab,
+  app_higgsfield,
   app_huggingface,
   app_linear,
+  app_magnific,
   app_miro,
   app_monday,
   app_neon,
   app_notion,
+  app_openart,
   app_paypal,
+  app_picsart,
   app_posthog,
+  app_runway,
   app_sentry,
   app_stripe,
+  app_sunra,
   app_supabase,
   app_vercel,
   app_webflow,
