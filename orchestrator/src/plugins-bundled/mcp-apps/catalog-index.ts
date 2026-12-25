@@ -2,8 +2,11 @@
 // Do not edit: add or remove a JSON file and run it again, merge conflicts included.
 import app_21st from './catalog/21st.json' with { type: 'json' };
 import app_2chat from './catalog/2chat.json' with { type: 'json' };
+import app_adobe_analytics from './catalog/adobe-analytics.json' with { type: 'json' };
+import app_agentmail from './catalog/agentmail.json' with { type: 'json' };
 import app_airtable from './catalog/airtable.json' with { type: 'json' };
 import app_akiflow from './catalog/akiflow.json' with { type: 'json' };
+import app_aleph from './catalog/aleph.json' with { type: 'json' };
 import app_algolia from './catalog/algolia.json' with { type: 'json' };
 import app_ando from './catalog/ando.json' with { type: 'json' };
 import app_appsignal from './catalog/appsignal.json' with { type: 'json' };
@@ -14,15 +17,18 @@ import app_base44 from './catalog/base44.json' with { type: 'json' };
 import app_basecamp from './catalog/basecamp.json' with { type: 'json' };
 import app_beehiiv from './catalog/beehiiv.json' with { type: 'json' };
 import app_betterstack from './catalog/betterstack.json' with { type: 'json' };
+import app_bird from './catalog/bird.json' with { type: 'json' };
 import app_buildkite from './catalog/buildkite.json' with { type: 'json' };
 import app_calendly from './catalog/calendly.json' with { type: 'json' };
 import app_canva from './catalog/canva.json' with { type: 'json' };
+import app_cartesia from './catalog/cartesia.json' with { type: 'json' };
 import app_circleback from './catalog/circleback.json' with { type: 'json' };
 import app_clerk from './catalog/clerk.json' with { type: 'json' };
 import app_clickup from './catalog/clickup.json' with { type: 'json' };
 import app_close from './catalog/close.json' with { type: 'json' };
 import app_cloud66 from './catalog/cloud66.json' with { type: 'json' };
 import app_cloudflare from './catalog/cloudflare.json' with { type: 'json' };
+import app_cloudinary from './catalog/cloudinary.json' with { type: 'json' };
 import app_cobrain from './catalog/cobrain.json' with { type: 'json' };
 import app_coda from './catalog/coda.json' with { type: 'json' };
 import app_context7 from './catalog/context7.json' with { type: 'json' };
@@ -30,12 +36,16 @@ import app_craft from './catalog/craft.json' with { type: 'json' };
 import app_dart from './catalog/dart.json' with { type: 'json' };
 import app_datadog from './catalog/datadog.json' with { type: 'json' };
 import app_datadog_eu from './catalog/datadog-eu.json' with { type: 'json' };
+import app_dataforseo from './catalog/dataforseo.json' with { type: 'json' };
+import app_dealroom from './catalog/dealroom.json' with { type: 'json' };
 import app_deepwiki from './catalog/deepwiki.json' with { type: 'json' };
 import app_dida365 from './catalog/dida365.json' with { type: 'json' };
 import app_digitalocean from './catalog/digitalocean.json' with { type: 'json' };
 import app_eden from './catalog/eden.json' with { type: 'json' };
 import app_era from './catalog/era.json' with { type: 'json' };
 import app_evernote from './catalog/evernote.json' with { type: 'json' };
+import app_exa from './catalog/exa.json' with { type: 'json' };
+import app_fal from './catalog/fal.json' with { type: 'json' };
 import app_fastmail from './catalog/fastmail.json' with { type: 'json' };
 import app_fathom from './catalog/fathom.json' with { type: 'json' };
 import app_fellow from './catalog/fellow.json' with { type: 'json' };
@@ -45,46 +55,117 @@ import app_folk from './catalog/folk.json' with { type: 'json' };
 import app_gitbook from './catalog/gitbook.json' with { type: 'json' };
 import app_github from './catalog/github.json' with { type: 'json' };
 import app_gitlab from './catalog/gitlab.json' with { type: 'json' };
+import app_gojiberry from './catalog/gojiberry.json' with { type: 'json' };
 import app_grafana from './catalog/grafana.json' with { type: 'json' };
 import app_granola from './catalog/granola.json' with { type: 'json' };
+import app_greenhouse from './catalog/greenhouse.json' with { type: 'json' };
 import app_guru from './catalog/guru.json' with { type: 'json' };
+import app_harmonic from './catalog/harmonic.json' with { type: 'json' };
+import app_helpscout from './catalog/helpscout.json' with { type: 'json' };
+import app_higgsfield from './catalog/higgsfield.json' with { type: 'json' };
+import app_hindsight from './catalog/hindsight.json' with { type: 'json' };
+import app_honcho from './catalog/honcho.json' with { type: 'json' };
+import app_hospitable from './catalog/hospitable.json' with { type: 'json' };
 import app_hostinger from './catalog/hostinger.json' with { type: 'json' };
 import app_huggingface from './catalog/huggingface.json' with { type: 'json' };
 import app_incidentio from './catalog/incidentio.json' with { type: 'json' };
+import app_instantly from './catalog/instantly.json' with { type: 'json' };
+import app_intercom from './catalog/intercom.json' with { type: 'json' };
+import app_invideo from './catalog/invideo.json' with { type: 'json' };
+import app_kajabi from './catalog/kajabi.json' with { type: 'json' };
+import app_kit from './catalog/kit.json' with { type: 'json' };
+import app_klaviyo from './catalog/klaviyo.json' with { type: 'json' };
+import app_krisp from './catalog/krisp.json' with { type: 'json' };
 import app_launchdarkly from './catalog/launchdarkly.json' with { type: 'json' };
+import app_lemlist from './catalog/lemlist.json' with { type: 'json' };
 import app_linear from './catalog/linear.json' with { type: 'json' };
+import app_littlebird from './catalog/littlebird.json' with { type: 'json' };
+import app_localmcp from './catalog/localmcp.json' with { type: 'json' };
 import app_lovable from './catalog/lovable.json' with { type: 'json' };
+import app_lusha from './catalog/lusha.json' with { type: 'json' };
+import app_magicpatterns from './catalog/magicpatterns.json' with { type: 'json' };
+import app_magnific from './catalog/magnific.json' with { type: 'json' };
+import app_mailerlite from './catalog/mailerlite.json' with { type: 'json' };
+import app_mem from './catalog/mem.json' with { type: 'json' };
+import app_mem0 from './catalog/mem0.json' with { type: 'json' };
 import app_miro from './catalog/miro.json' with { type: 'json' };
+import app_mobbin from './catalog/mobbin.json' with { type: 'json' };
 import app_monday from './catalog/monday.json' with { type: 'json' };
+import app_monid from './catalog/monid.json' with { type: 'json' };
+import app_mural from './catalog/mural.json' with { type: 'json' };
 import app_neon from './catalog/neon.json' with { type: 'json' };
 import app_notion from './catalog/notion.json' with { type: 'json' };
+import app_openart from './catalog/openart.json' with { type: 'json' };
+import app_opusclip from './catalog/opusclip.json' with { type: 'json' };
+import app_otter from './catalog/otter.json' with { type: 'json' };
 import app_outer from './catalog/outer.json' with { type: 'json' };
 import app_pandadoc from './catalog/pandadoc.json' with { type: 'json' };
+import app_paper_cloud from './catalog/paper-cloud.json' with { type: 'json' };
+import app_parallel from './catalog/parallel.json' with { type: 'json' };
 import app_paypal from './catalog/paypal.json' with { type: 'json' };
+import app_picsart from './catalog/picsart.json' with { type: 'json' };
+import app_pipedrive from './catalog/pipedrive.json' with { type: 'json' };
 import app_planetscale from './catalog/planetscale.json' with { type: 'json' };
+import app_planningcenter from './catalog/planningcenter.json' with { type: 'json' };
+import app_plaud from './catalog/plaud.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
 import app_postman from './catalog/postman.json' with { type: 'json' };
 import app_prisma from './catalog/prisma.json' with { type: 'json' };
+import app_pylon from './catalog/pylon.json' with { type: 'json' };
+import app_quo from './catalog/quo.json' with { type: 'json' };
 import app_railway from './catalog/railway.json' with { type: 'json' };
+import app_raindrop from './catalog/raindrop.json' with { type: 'json' };
+import app_readai from './catalog/readai.json' with { type: 'json' };
+import app_readwise from './catalog/readwise.json' with { type: 'json' };
+import app_refero from './catalog/refero.json' with { type: 'json' };
 import app_render from './catalog/render.json' with { type: 'json' };
+import app_restream from './catalog/restream.json' with { type: 'json' };
+import app_riverside from './catalog/riverside.json' with { type: 'json' };
+import app_roam from './catalog/roam.json' with { type: 'json' };
 import app_runpod from './catalog/runpod.json' with { type: 'json' };
+import app_runway from './catalog/runway.json' with { type: 'json' };
 import app_sanity from './catalog/sanity.json' with { type: 'json' };
+import app_scrapecreators from './catalog/scrapecreators.json' with { type: 'json' };
+import app_searchatlas from './catalog/searchatlas.json' with { type: 'json' };
+import app_semrush from './catalog/semrush.json' with { type: 'json' };
 import app_sentry from './catalog/sentry.json' with { type: 'json' };
+import app_seranking from './catalog/seranking.json' with { type: 'json' };
+import app_spacefast from './catalog/spacefast.json' with { type: 'json' };
 import app_statsig from './catalog/statsig.json' with { type: 'json' };
 import app_stripe from './catalog/stripe.json' with { type: 'json' };
+import app_sunra from './catalog/sunra.json' with { type: 'json' };
+import app_sunsama from './catalog/sunsama.json' with { type: 'json' };
 import app_supabase from './catalog/supabase.json' with { type: 'json' };
+import app_superhuman from './catalog/superhuman.json' with { type: 'json' };
+import app_supermemory from './catalog/supermemory.json' with { type: 'json' };
+import app_syncro from './catalog/syncro.json' with { type: 'json' };
+import app_tavily from './catalog/tavily.json' with { type: 'json' };
+import app_ticktick from './catalog/ticktick.json' with { type: 'json' };
+import app_todoist from './catalog/todoist.json' with { type: 'json' };
+import app_transcriptapi from './catalog/transcriptapi.json' with { type: 'json' };
+import app_trello from './catalog/trello.json' with { type: 'json' };
 import app_turso from './catalog/turso.json' with { type: 'json' };
 import app_twilio_docs from './catalog/twilio-docs.json' with { type: 'json' };
+import app_typeform from './catalog/typeform.json' with { type: 'json' };
+import app_typefully from './catalog/typefully.json' with { type: 'json' };
 import app_vercel from './catalog/vercel.json' with { type: 'json' };
+import app_videogen from './catalog/videogen.json' with { type: 'json' };
 import app_webflow from './catalog/webflow.json' with { type: 'json' };
 import app_wix from './catalog/wix.json' with { type: 'json' };
+import app_wordpress from './catalog/wordpress.json' with { type: 'json' };
+import app_workable from './catalog/workable.json' with { type: 'json' };
 import app_workos from './catalog/workos.json' with { type: 'json' };
+import app_wpvibe from './catalog/wpvibe.json' with { type: 'json' };
+import app_you from './catalog/you.json' with { type: 'json' };
 
 export const CATALOG_FILES: readonly unknown[] = [
   app_21st,
   app_2chat,
+  app_adobe_analytics,
+  app_agentmail,
   app_airtable,
   app_akiflow,
+  app_aleph,
   app_algolia,
   app_ando,
   app_appsignal,
@@ -95,15 +176,18 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_basecamp,
   app_beehiiv,
   app_betterstack,
+  app_bird,
   app_buildkite,
   app_calendly,
   app_canva,
+  app_cartesia,
   app_circleback,
   app_clerk,
   app_clickup,
   app_close,
   app_cloud66,
   app_cloudflare,
+  app_cloudinary,
   app_cobrain,
   app_coda,
   app_context7,
@@ -111,12 +195,16 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_dart,
   app_datadog,
   app_datadog_eu,
+  app_dataforseo,
+  app_dealroom,
   app_deepwiki,
   app_dida365,
   app_digitalocean,
   app_eden,
   app_era,
   app_evernote,
+  app_exa,
+  app_fal,
   app_fastmail,
   app_fathom,
   app_fellow,
@@ -126,38 +214,106 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_gitbook,
   app_github,
   app_gitlab,
+  app_gojiberry,
   app_grafana,
   app_granola,
+  app_greenhouse,
   app_guru,
+  app_harmonic,
+  app_helpscout,
+  app_higgsfield,
+  app_hindsight,
+  app_honcho,
+  app_hospitable,
   app_hostinger,
   app_huggingface,
   app_incidentio,
+  app_instantly,
+  app_intercom,
+  app_invideo,
+  app_kajabi,
+  app_kit,
+  app_klaviyo,
+  app_krisp,
   app_launchdarkly,
+  app_lemlist,
   app_linear,
+  app_littlebird,
+  app_localmcp,
   app_lovable,
+  app_lusha,
+  app_magicpatterns,
+  app_magnific,
+  app_mailerlite,
+  app_mem,
+  app_mem0,
   app_miro,
+  app_mobbin,
   app_monday,
+  app_monid,
+  app_mural,
   app_neon,
   app_notion,
+  app_openart,
+  app_opusclip,
+  app_otter,
   app_outer,
   app_pandadoc,
+  app_paper_cloud,
+  app_parallel,
   app_paypal,
+  app_picsart,
+  app_pipedrive,
   app_planetscale,
+  app_planningcenter,
+  app_plaud,
   app_posthog,
   app_postman,
   app_prisma,
+  app_pylon,
+  app_quo,
   app_railway,
+  app_raindrop,
+  app_readai,
+  app_readwise,
+  app_refero,
   app_render,
+  app_restream,
+  app_riverside,
+  app_roam,
   app_runpod,
+  app_runway,
   app_sanity,
+  app_scrapecreators,
+  app_searchatlas,
+  app_semrush,
   app_sentry,
+  app_seranking,
+  app_spacefast,
   app_statsig,
   app_stripe,
+  app_sunra,
+  app_sunsama,
   app_supabase,
+  app_superhuman,
+  app_supermemory,
+  app_syncro,
+  app_tavily,
+  app_ticktick,
+  app_todoist,
+  app_transcriptapi,
+  app_trello,
   app_turso,
   app_twilio_docs,
+  app_typeform,
+  app_typefully,
   app_vercel,
+  app_videogen,
   app_webflow,
   app_wix,
+  app_wordpress,
+  app_workable,
   app_workos,
+  app_wpvibe,
+  app_you,
 ];
