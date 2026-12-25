@@ -8,7 +8,8 @@
  */
 import { z } from 'zod';
 
-export const APP_CATEGORIES = ['code', 'data', 'design', 'productivity', 'business'] as const;
+/** `business` is finance, payments and back office; `research` is search, scraping, SEO data and knowledge. */
+export const APP_CATEGORIES = ['code', 'data', 'design', 'productivity', 'business', 'marketing', 'research', 'automation'] as const;
 export type AppCategory = typeof APP_CATEGORIES[number];
 
 const https = z.string().max(2_048).refine((value) => {
