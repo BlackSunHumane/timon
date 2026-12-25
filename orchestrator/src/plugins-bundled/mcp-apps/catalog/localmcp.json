@@ -1,0 +1,82 @@
+{
+  "slug": "localmcp",
+  "name": "LMCP",
+  "publisher": "Colibird",
+  "category": "automation",
+  "tagline": {
+    "en": "Mail, calendar and apps of your own computer",
+    "fr": "Courrier, agenda et applications de votre ordinateur"
+  },
+  "description": {
+    "en": "Lets your agents use the mail, calendar, messaging apps and files of your Mac or Windows computer through the LMCP app, which must be installed and running. They can send messages, delete events and run commands there.",
+    "fr": "Vos agents utilisent le courrier, l’agenda, les messageries et les fichiers de votre Mac ou PC via l’application LMCP, qui doit être installée et lancée. Ils peuvent y envoyer des messages, supprimer des événements et exécuter des commandes."
+  },
+  "examples": {
+    "en": [
+      "Find the last email from the accountant",
+      "What is on my calendar tomorrow?"
+    ],
+    "fr": [
+      "Retrouve le dernier e-mail du comptable",
+      "Qu’ai-je à l’agenda demain ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://www.local-mcp.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.local-mcp.com",
+    "privacy": "https://www.local-mcp.com/en/privacy",
+    "terms": "https://www.local-mcp.com/en/tos"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://www.local-mcp.com/llms.txt"
+  },
+  "icon": {
+    "monogram": "LM",
+    "color": "#0C0C12",
+    "logo": {
+      "viewBox": "21 21 470 470",
+      "paths": [
+        {
+          "d": "M259.0 185.0L259.0 86.0L253.0 86.0L253.0 185.0ZM318.5 222.6L404.5 173.6L401.5 168.4L315.5 217.4ZM315.5 294.6L401.5 343.6L404.5 338.4L318.5 289.4ZM253.0 327.0L253.0 426.0L259.0 426.0L259.0 327.0ZM193.5 289.4L107.5 338.4L110.5 343.6L196.5 294.6ZM196.5 217.4L110.5 168.4L107.5 173.6L193.5 222.6Z",
+          "fill": "#41408C"
+        },
+        {
+          "d": "M204 86a52 52 0 1 0 104 0a52 52 0 1 0 -104 0Z",
+          "fill": "#5254BF"
+        },
+        {
+          "d": "M351 171a52 52 0 1 0 104 0a52 52 0 1 0 -104 0ZM57 171a52 52 0 1 0 104 0a52 52 0 1 0 -104 0Z",
+          "fill": "#5E52C0"
+        },
+        {
+          "d": "M351 341a52 52 0 1 0 104 0a52 52 0 1 0 -104 0ZM57 341a52 52 0 1 0 104 0a52 52 0 1 0 -104 0Z",
+          "fill": "#764EC2"
+        },
+        {
+          "d": "M204 426a52 52 0 1 0 104 0a52 52 0 1 0 -104 0Z",
+          "fill": "#8545C3"
+        },
+        {
+          "d": "M185 256a71 71 0 1 0 142 0a71 71 0 1 0 -142 0Z",
+          "fill": "#8B5CF6"
+        },
+        {
+          "d": "M238 256a18 18 0 1 0 36 0a18 18 0 1 0 -36 0Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://www.local-mcp.com/logo.svg"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (200)"
+  }
+}
