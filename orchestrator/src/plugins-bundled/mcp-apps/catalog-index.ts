@@ -16,6 +16,8 @@ import app_notion from './catalog/notion.json' with { type: 'json' };
 import app_paypal from './catalog/paypal.json' with { type: 'json' };
 import app_plaud from './catalog/plaud.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
+import app_pylon from './catalog/pylon.json' with { type: 'json' };
+import app_quo from './catalog/quo.json' with { type: 'json' };
 import app_raindrop from './catalog/raindrop.json' with { type: 'json' };
 import app_readai from './catalog/readai.json' with { type: 'json' };
 import app_roam from './catalog/roam.json' with { type: 'json' };
@@ -26,11 +28,13 @@ import app_sunsama from './catalog/sunsama.json' with { type: 'json' };
 import app_supabase from './catalog/supabase.json' with { type: 'json' };
 import app_superhuman from './catalog/superhuman.json' with { type: 'json' };
 import app_supermemory from './catalog/supermemory.json' with { type: 'json' };
+import app_syncro from './catalog/syncro.json' with { type: 'json' };
 import app_ticktick from './catalog/ticktick.json' with { type: 'json' };
 import app_todoist from './catalog/todoist.json' with { type: 'json' };
 import app_trello from './catalog/trello.json' with { type: 'json' };
 import app_vercel from './catalog/vercel.json' with { type: 'json' };
 import app_webflow from './catalog/webflow.json' with { type: 'json' };
+import app_workable from './catalog/workable.json' with { type: 'json' };
 
 export const CATALOG_FILES: readonly unknown[] = [
   app_airtable,
@@ -49,6 +53,8 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_paypal,
   app_plaud,
   app_posthog,
+  app_pylon,
+  app_quo,
   app_raindrop,
   app_readai,
   app_roam,
@@ -59,9 +65,11 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_supabase,
   app_superhuman,
   app_supermemory,
+  app_syncro,
   app_ticktick,
   app_todoist,
   app_trello,
   app_vercel,
   app_webflow,
+  app_workable,
 ];
