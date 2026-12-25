@@ -6,24 +6,32 @@ import app_canva from './catalog/canva.json' with { type: 'json' };
 import app_cloudflare from './catalog/cloudflare.json' with { type: 'json' };
 import app_context7 from './catalog/context7.json' with { type: 'json' };
 import app_dataforseo from './catalog/dataforseo.json' with { type: 'json' };
+import app_exa from './catalog/exa.json' with { type: 'json' };
 import app_github from './catalog/github.json' with { type: 'json' };
 import app_gitlab from './catalog/gitlab.json' with { type: 'json' };
 import app_huggingface from './catalog/huggingface.json' with { type: 'json' };
 import app_linear from './catalog/linear.json' with { type: 'json' };
 import app_miro from './catalog/miro.json' with { type: 'json' };
 import app_monday from './catalog/monday.json' with { type: 'json' };
+import app_monid from './catalog/monid.json' with { type: 'json' };
 import app_neon from './catalog/neon.json' with { type: 'json' };
 import app_notion from './catalog/notion.json' with { type: 'json' };
+import app_parallel from './catalog/parallel.json' with { type: 'json' };
 import app_paypal from './catalog/paypal.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
+import app_readwise from './catalog/readwise.json' with { type: 'json' };
+import app_scrapecreators from './catalog/scrapecreators.json' with { type: 'json' };
 import app_searchatlas from './catalog/searchatlas.json' with { type: 'json' };
 import app_semrush from './catalog/semrush.json' with { type: 'json' };
 import app_sentry from './catalog/sentry.json' with { type: 'json' };
 import app_seranking from './catalog/seranking.json' with { type: 'json' };
 import app_stripe from './catalog/stripe.json' with { type: 'json' };
 import app_supabase from './catalog/supabase.json' with { type: 'json' };
+import app_tavily from './catalog/tavily.json' with { type: 'json' };
+import app_transcriptapi from './catalog/transcriptapi.json' with { type: 'json' };
 import app_vercel from './catalog/vercel.json' with { type: 'json' };
 import app_webflow from './catalog/webflow.json' with { type: 'json' };
+import app_you from './catalog/you.json' with { type: 'json' };
 
 export const CATALOG_FILES: readonly unknown[] = [
   app_airtable,
@@ -32,22 +40,30 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_cloudflare,
   app_context7,
   app_dataforseo,
+  app_exa,
   app_github,
   app_gitlab,
   app_huggingface,
   app_linear,
   app_miro,
   app_monday,
+  app_monid,
   app_neon,
   app_notion,
+  app_parallel,
   app_paypal,
   app_posthog,
+  app_readwise,
+  app_scrapecreators,
   app_searchatlas,
   app_semrush,
   app_sentry,
   app_seranking,
   app_stripe,
   app_supabase,
+  app_tavily,
+  app_transcriptapi,
   app_vercel,
   app_webflow,
+  app_you,
 ];
