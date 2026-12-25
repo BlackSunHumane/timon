@@ -1,0 +1,60 @@
+{
+  "slug": "hospitable",
+  "name": "Hospitable",
+  "publisher": "Hospitable",
+  "category": "business",
+  "tagline": {
+    "en": "Short-term rentals: bookings, guests, payouts",
+    "fr": "Locations courte durée : réservations, voyageurs, revenus"
+  },
+  "description": {
+    "en": "Lets your agents read your Hospitable properties, reservations, calendars, transactions, owner statements and tasks, and send messages to guests from your account. Not included in the Essentials plan.",
+    "fr": "Vos agents lisent les logements, réservations, calendriers, transactions, relevés propriétaires et tâches Hospitable, et envoient des messages aux voyageurs depuis votre compte. Non inclus dans l’offre Essentials."
+  },
+  "examples": {
+    "en": [
+      "Which guests arrive this week?",
+      "Send the check-in instructions to tomorrow’s guest",
+      "What did the beach flat earn last month?"
+    ],
+    "fr": [
+      "Quels voyageurs arrivent cette semaine ?",
+      "Envoie les consignes d’arrivée au voyageur de demain",
+      "Combien a rapporté l’appartement de la plage le mois dernier ?"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.hospitable.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://hospitable.com",
+    "privacy": "https://hospitable.com/legal/privacy-policy",
+    "terms": "https://hospitable.com/legal/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://help.hospitable.com/en/articles/14424057-connect-an-ai-agent-to-hospitable-using-mcp"
+  },
+  "icon": {
+    "monogram": "Ho",
+    "color": "#E1295A",
+    "logo": {
+      "viewBox": "162.64 174.47 677.18 677.18",
+      "paths": [
+        {
+          "d": "M484 192L517 191L537 193L567 200L589 207L628 226L648 239L669 256L698 288L711 307L724 331L740 372L746 399L749 427L747 467L743 490L736 518L730 534L717 561L704 581L685 605L670 620L647 639L609 662L586 672L562 679L519 685L490 686L472 685L434 677L404 666L387 658L366 646L339 626L322 609L303 587L280 550L269 524L264 507L258 481L255 457L254 435L256 408L260 385L265 364L273 343L287 315L311 280L345 247L385 220L410 208L438 199L466 193ZM500 290L468 294L440 303L412 320L389 342L374 363L362 388L354 417L353 447L356 471L364 495L381 526L396 544L415 560L437 573L456 581L472 585L502 587L531 585L565 573L593 556L611 539L624 523L639 494L645 476L649 457L650 429L645 399L634 371L620 349L601 328L578 311L554 300L526 292ZM391 737L604 736L620 740L630 745L639 754L645 763L649 775L649 796L643 810L635 821L622 830L610 834L401 835L386 832L373 825L360 810L355 799L353 781L357 766L364 754L377 743Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://framerusercontent.com/images/JXdZWJdlR7H6AvJLRxqTcU8Qqo.png"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (200)"
+  }
+}
