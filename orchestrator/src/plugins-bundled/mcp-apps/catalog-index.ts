@@ -6,16 +6,19 @@ import app_canva from './catalog/canva.json' with { type: 'json' };
 import app_cloudflare from './catalog/cloudflare.json' with { type: 'json' };
 import app_context7 from './catalog/context7.json' with { type: 'json' };
 import app_digitalocean from './catalog/digitalocean.json' with { type: 'json' };
+import app_floot from './catalog/floot.json' with { type: 'json' };
 import app_github from './catalog/github.json' with { type: 'json' };
 import app_gitlab from './catalog/gitlab.json' with { type: 'json' };
 import app_grafana from './catalog/grafana.json' with { type: 'json' };
 import app_hostinger from './catalog/hostinger.json' with { type: 'json' };
 import app_huggingface from './catalog/huggingface.json' with { type: 'json' };
 import app_linear from './catalog/linear.json' with { type: 'json' };
+import app_lovable from './catalog/lovable.json' with { type: 'json' };
 import app_miro from './catalog/miro.json' with { type: 'json' };
 import app_monday from './catalog/monday.json' with { type: 'json' };
 import app_neon from './catalog/neon.json' with { type: 'json' };
 import app_notion from './catalog/notion.json' with { type: 'json' };
+import app_outer from './catalog/outer.json' with { type: 'json' };
 import app_paypal from './catalog/paypal.json' with { type: 'json' };
 import app_planetscale from './catalog/planetscale.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
@@ -30,6 +33,7 @@ import app_supabase from './catalog/supabase.json' with { type: 'json' };
 import app_turso from './catalog/turso.json' with { type: 'json' };
 import app_vercel from './catalog/vercel.json' with { type: 'json' };
 import app_webflow from './catalog/webflow.json' with { type: 'json' };
+import app_wix from './catalog/wix.json' with { type: 'json' };
 
 export const CATALOG_FILES: readonly unknown[] = [
   app_airtable,
@@ -38,16 +42,19 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_cloudflare,
   app_context7,
   app_digitalocean,
+  app_floot,
   app_github,
   app_gitlab,
   app_grafana,
   app_hostinger,
   app_huggingface,
   app_linear,
+  app_lovable,
   app_miro,
   app_monday,
   app_neon,
   app_notion,
+  app_outer,
   app_paypal,
   app_planetscale,
   app_posthog,
@@ -62,4 +69,5 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_turso,
   app_vercel,
   app_webflow,
+  app_wix,
 ];
