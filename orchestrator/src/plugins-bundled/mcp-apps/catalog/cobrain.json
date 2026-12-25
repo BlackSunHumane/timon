@@ -8,8 +8,8 @@
     "fr": "Une mémoire Markdown partagée entre vos outils d’IA"
   },
   "description": {
-    "en": "Lets your agents search and read the Markdown notes of your Cobrain, and write to it. They work with your permissions: your own notes and the folders others shared with you, where you may write.",
-    "fr": "Vos agents cherchent et lisent les notes Markdown de votre Cobrain, et y écrivent. Ils ont exactement vos droits : vos notes et les dossiers que d’autres ont partagés avec vous, là où vous pouvez écrire."
+    "en": "Lets your agents search, read, write and reorganise the Markdown notes of your Cobrain, and delete them: deleted notes go to the trash. They have your permissions, on your own notes and on the folders others shared with you.",
+    "fr": "Vos agents cherchent, lisent, écrivent et réorganisent les notes Markdown de votre Cobrain, et peuvent les supprimer : elles vont à la corbeille. Ils ont exactement vos droits, sur vos notes comme sur les dossiers partagés avec vous."
   },
   "examples": {
     "en": [

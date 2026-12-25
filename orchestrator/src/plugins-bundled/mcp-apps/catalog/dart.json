@@ -8,8 +8,8 @@
     "fr": "Tâches et documents pour les équipes projet"
   },
   "description": {
-    "en": "Lets your agents list, create and update tasks and documents in your Dart workspace on your behalf.",
-    "fr": "Vos agents listent, créent et mettent à jour les tâches et les documents de votre espace Dart en votre nom."
+    "en": "Lets your agents list, create, update and comment tasks and documents in your Dart workspace on your behalf. They can also delete them: deleted items go to the trash.",
+    "fr": "Vos agents listent, créent, modifient et commentent les tâches et les documents de votre espace Dart en votre nom. Ils peuvent aussi les supprimer : les éléments supprimés vont à la corbeille."
   },
   "examples": {
     "en": [
