@@ -41,7 +41,10 @@
       "productivity": { "name": "Productivité", "text": "Les documents, les tâches et les outils de tous les jours." },
       "data": { "name": "Données", "text": "Les bases, les chiffres et ce que vous mesurez." },
       "design": { "name": "Design", "text": "Les maquettes, les images et les outils de création." },
-      "payments": { "name": "Paiements", "text": "La facturation, les abonnements et l'argent." },
+      "payments": { "name": "Finance", "text": "Les paiements, la comptabilité et l'administratif." },
+      "marketing": { "name": "Marketing et ventes", "text": "Les clients, les e-mails, les réseaux sociaux et l'assistance." },
+      "research": { "name": "Recherche", "text": "La recherche web, la collecte de données, le SEO et les connaissances." },
+      "automation": { "name": "Automatisation", "text": "Les workflows et les outils pour vos agents." },
       "other": { "name": "Autres", "text": "Tout ce qui n'entre nulle part ailleurs." }
     },
     "pieces": {

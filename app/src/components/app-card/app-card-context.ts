@@ -14,7 +14,7 @@
 
 import { createContext, useContext } from 'react';
 
-export type AppCardCategory = 'code' | 'data' | 'design' | 'productivity' | 'business';
+export type AppCardCategory = 'code' | 'data' | 'design' | 'productivity' | 'business' | 'marketing' | 'research' | 'automation';
 
 /**
  * - `available`: not connected.
