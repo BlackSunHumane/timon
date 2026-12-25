@@ -54,9 +54,10 @@ function viewOf(entry: AppEntry, servers: ReadonlyMap<string, McpSummary>): AppV
   };
 }
 
-export function listAppViews(): AppView[] {
+export function listAppViews(catalog: readonly AppEntry[] = APP_CATALOG): AppView[] {
+  // One read of the servers for the whole catalogue, whatever its size.
   const servers = new Map(listMcp().map((s) => [s.id, s]));
-  return APP_CATALOG.map((entry) => viewOf(entry, servers));
+  return catalog.map((entry) => viewOf(entry, servers));
 }
 
 // A header value: no line break (header injection), a bound that no real key reaches.
@@ -80,10 +81,11 @@ function rejectAppWrite(req: Request, res: Response): boolean {
   return rejectIfDenied(req, res, 'mcp:manage');
 }
 
-export function registerMcpAppsRoutes(router: Router): void {
+/** `catalog`: what the list shows, the shipped one but for a test of its size. */
+export function registerMcpAppsRoutes(router: Router, catalog: readonly AppEntry[] = APP_CATALOG): void {
   router.get('/api/mcp-apps', (req, res) => {
     if (!requireAuth(req, res)) return;
-    res.json({ apps: listAppViews(), vault: vaultEnabled() });
+    res.json({ apps: listAppViews(catalog), vault: vaultEnabled() });
   });
 
   router.post('/api/mcp-apps/:slug/connect', (req, res) => {
