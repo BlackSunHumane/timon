@@ -1,0 +1,60 @@
+{
+  "slug": "instantly",
+  "name": "Instantly",
+  "publisher": "Instantly",
+  "category": "marketing",
+  "tagline": {
+    "en": "Cold email campaigns, leads and inboxes",
+    "fr": "Campagnes de prospection, prospects et boîtes d’envoi"
+  },
+  "description": {
+    "en": "Lets your agents manage Instantly email accounts, campaigns, leads and analytics. They can start campaigns, send, reply to and forward emails from your accounts, and delete data.",
+    "fr": "Vos agents gèrent les comptes d’envoi, campagnes, prospects et statistiques Instantly. Ils peuvent lancer des campagnes, envoyer, répondre et transférer des e-mails depuis vos comptes, et supprimer des données."
+  },
+  "examples": {
+    "en": [
+      "How did my campaigns perform this week?",
+      "Add these leads to the autumn campaign",
+      "Draft a reply to the interested leads in my inbox"
+    ],
+    "fr": [
+      "Quels résultats ont donnés mes campagnes cette semaine ?",
+      "Ajoute ces prospects à la campagne d’automne",
+      "Prépare une réponse aux prospects intéressés de ma boîte"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.instantly.ai",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://instantly.ai",
+    "privacy": "https://instantly.ai/privacy",
+    "terms": "https://instantly.ai/terms"
+  },
+  "registry": {
+    "name": "ai.instantly/mcp",
+    "proof": "domain"
+  },
+  "icon": {
+    "monogram": "In",
+    "color": "#0281FF",
+    "logo": {
+      "viewBox": "5.07 6.25 25.64 25.64",
+      "paths": [
+        {
+          "d": "M8.18 20.6L12.96 20.6C13.11 20.6 13.21 20.73 13.18 20.87L10.71 30.89C10.65 31.11 10.91 31.26 11.07 31.1L27.72 15.08C27.87 14.94 27.77 14.7 27.57 14.7L21.73 14.7C21.54 14.7 21.44 14.49 21.55 14.35L27.03 7.25C27.14 7.1 27.03 6.89 26.85 6.89L15.65 6.89L7.99 20.27C7.91 20.42 8.02 20.6 8.18 20.6Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://cdn.prod.website-files.com/63860c8c65e7bef4a1eeebeb/69bc17673305621eae92328e_instantly-logo.svg"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}

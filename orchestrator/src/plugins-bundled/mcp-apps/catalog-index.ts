@@ -7,13 +7,22 @@ import app_cloudflare from './catalog/cloudflare.json' with { type: 'json' };
 import app_context7 from './catalog/context7.json' with { type: 'json' };
 import app_github from './catalog/github.json' with { type: 'json' };
 import app_gitlab from './catalog/gitlab.json' with { type: 'json' };
+import app_helpscout from './catalog/helpscout.json' with { type: 'json' };
 import app_huggingface from './catalog/huggingface.json' with { type: 'json' };
+import app_instantly from './catalog/instantly.json' with { type: 'json' };
+import app_intercom from './catalog/intercom.json' with { type: 'json' };
+import app_kajabi from './catalog/kajabi.json' with { type: 'json' };
+import app_kit from './catalog/kit.json' with { type: 'json' };
+import app_klaviyo from './catalog/klaviyo.json' with { type: 'json' };
+import app_lemlist from './catalog/lemlist.json' with { type: 'json' };
 import app_linear from './catalog/linear.json' with { type: 'json' };
+import app_mailerlite from './catalog/mailerlite.json' with { type: 'json' };
 import app_miro from './catalog/miro.json' with { type: 'json' };
 import app_monday from './catalog/monday.json' with { type: 'json' };
 import app_neon from './catalog/neon.json' with { type: 'json' };
 import app_notion from './catalog/notion.json' with { type: 'json' };
 import app_paypal from './catalog/paypal.json' with { type: 'json' };
+import app_pipedrive from './catalog/pipedrive.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
 import app_sentry from './catalog/sentry.json' with { type: 'json' };
 import app_stripe from './catalog/stripe.json' with { type: 'json' };
@@ -29,13 +38,22 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_context7,
   app_github,
   app_gitlab,
+  app_helpscout,
   app_huggingface,
+  app_instantly,
+  app_intercom,
+  app_kajabi,
+  app_kit,
+  app_klaviyo,
+  app_lemlist,
   app_linear,
+  app_mailerlite,
   app_miro,
   app_monday,
   app_neon,
   app_notion,
   app_paypal,
+  app_pipedrive,
   app_posthog,
   app_sentry,
   app_stripe,
