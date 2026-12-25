@@ -2,24 +2,30 @@
 // Do not edit: add or remove a JSON file and run it again, merge conflicts included.
 import app_21st from './catalog/21st.json' with { type: 'json' };
 import app_airtable from './catalog/airtable.json' with { type: 'json' };
+import app_akiflow from './catalog/akiflow.json' with { type: 'json' };
 import app_algolia from './catalog/algolia.json' with { type: 'json' };
 import app_appsignal from './catalog/appsignal.json' with { type: 'json' };
 import app_atlassian from './catalog/atlassian.json' with { type: 'json' };
 import app_aws_knowledge from './catalog/aws-knowledge.json' with { type: 'json' };
 import app_base44 from './catalog/base44.json' with { type: 'json' };
+import app_basecamp from './catalog/basecamp.json' with { type: 'json' };
 import app_betterstack from './catalog/betterstack.json' with { type: 'json' };
 import app_buildkite from './catalog/buildkite.json' with { type: 'json' };
+import app_calendly from './catalog/calendly.json' with { type: 'json' };
 import app_canva from './catalog/canva.json' with { type: 'json' };
 import app_circleback from './catalog/circleback.json' with { type: 'json' };
 import app_clerk from './catalog/clerk.json' with { type: 'json' };
+import app_clickup from './catalog/clickup.json' with { type: 'json' };
 import app_cloud66 from './catalog/cloud66.json' with { type: 'json' };
 import app_cloudflare from './catalog/cloudflare.json' with { type: 'json' };
 import app_coda from './catalog/coda.json' with { type: 'json' };
 import app_context7 from './catalog/context7.json' with { type: 'json' };
 import app_craft from './catalog/craft.json' with { type: 'json' };
+import app_dart from './catalog/dart.json' with { type: 'json' };
 import app_datadog from './catalog/datadog.json' with { type: 'json' };
 import app_datadog_eu from './catalog/datadog-eu.json' with { type: 'json' };
 import app_deepwiki from './catalog/deepwiki.json' with { type: 'json' };
+import app_dida365 from './catalog/dida365.json' with { type: 'json' };
 import app_digitalocean from './catalog/digitalocean.json' with { type: 'json' };
 import app_evernote from './catalog/evernote.json' with { type: 'json' };
 import app_fathom from './catalog/fathom.json' with { type: 'json' };
@@ -67,24 +73,30 @@ import app_workos from './catalog/workos.json' with { type: 'json' };
 export const CATALOG_FILES: readonly unknown[] = [
   app_21st,
   app_airtable,
+  app_akiflow,
   app_algolia,
   app_appsignal,
   app_atlassian,
   app_aws_knowledge,
   app_base44,
+  app_basecamp,
   app_betterstack,
   app_buildkite,
+  app_calendly,
   app_canva,
   app_circleback,
   app_clerk,
+  app_clickup,
   app_cloud66,
   app_cloudflare,
   app_coda,
   app_context7,
   app_craft,
+  app_dart,
   app_datadog,
   app_datadog_eu,
   app_deepwiki,
+  app_dida365,
   app_digitalocean,
   app_evernote,
   app_fathom,
