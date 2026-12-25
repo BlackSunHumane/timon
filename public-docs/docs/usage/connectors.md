@@ -140,6 +140,6 @@ Which agents pass these requests on to you depends on their backend: Claude Code
 
 ## What a connector receives
 
-A connector receives what your agents send it: the requests they make and the data they include. The publisher processes that data under its own privacy policy and terms, linked from each connector's page. Timon only lists servers whose publisher is verified by the official MCP registry. Each one is reviewed before it ships, and its address and sign-in are checked. The publishers' logos ship with Timon, so nothing is loaded from a publisher's site to display them.
+A connector receives what your agents send it: the requests they make and the data they include. The publisher processes that data under its own privacy policy and terms, linked from each connector's page. Timon only lists a publisher's own server: the official MCP registry has verified who publishes it, or the publisher gives its address on its own site. Each one is reviewed before it ships, and its address and sign-in are checked. The publishers' logos ship with Timon, so nothing is loaded from a publisher's site to display them.
 
 Who can connect connectors: an account that holds the `mcp:manage` permission (administrators by default). Other accounts see the connectors and their state, without the buttons that change them. Agents cannot connect or disconnect one, because a connector acts with your own account at the publisher.
