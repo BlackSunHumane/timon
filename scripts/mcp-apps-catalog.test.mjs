@@ -127,6 +127,20 @@ test('probe reads the evidence of a "publisher" entry, and follows no redirect o
   assert.match((await probeEntry(entry)).detail, /not a page of the publisher/);
 });
 
+test('probe finds the OAuth metadata the daemon would: the path\'s own before the origin\'s', async (t) => {
+  const answers = {
+    'https://acme.com/.well-known/oauth-protected-resource/mcp': { authorization_servers: ['https://auth.acme.com'] },
+    'https://auth.acme.com/.well-known/oauth-authorization-server': {
+      authorization_endpoint: 'https://auth.acme.com/a', token_endpoint: 'https://auth.acme.com/t', registration_endpoint: 'https://auth.acme.com/r',
+    },
+  };
+  t.mock.method(globalThis, 'fetch', async (asked) => (answers[asked]
+    ? { ok: true, status: 200, json: async () => answers[asked], headers: new Headers() }
+    : { ok: false, status: asked.endsWith('/mcp') ? 401 : 404, headers: new Headers() }));
+  const result = await probeEntry({ mcp: { url: 'https://acme.com/mcp' }, auth: { type: 'oauth' }, registry: { proof: 'domain' } });
+  assert.equal(result.ok, true, result.detail);
+});
+
 test('the registry is read to the end of its cursor', async () => {
   const pages = {
     '': { servers: [{ server: { name: 'a/1' } }], metadata: { nextCursor: 'c1' } },

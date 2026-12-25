@@ -346,8 +346,14 @@ async function probeEndpoint(entry) {
     for (const as of Array.isArray(rmd?.authorization_servers) ? rmd.authorization_servers : []) issuers.push(asMetadataUrl(as));
   }
   if (!issuers.length) {
-    const rmd = await safeJson(origin + '/.well-known/oauth-protected-resource');
-    for (const as of Array.isArray(rmd?.authorization_servers) ? rmd.authorization_servers : []) issuers.push(asMetadataUrl(as));
+    // The metadata of this very path comes before the origin's.
+    const { pathname } = new URL(url);
+    const wellKnown = origin + '/.well-known/oauth-protected-resource';
+    for (const candidate of pathname === '/' ? [wellKnown] : [wellKnown + pathname, wellKnown]) {
+      const rmd = await safeJson(candidate);
+      for (const as of Array.isArray(rmd?.authorization_servers) ? rmd.authorization_servers : []) issuers.push(asMetadataUrl(as));
+      if (issuers.length || rmd?.resource) break;
+    }
   }
   if (!issuers.length) issuers.push(origin + '/.well-known/oauth-authorization-server');
   for (const metaUrl of issuers) {
