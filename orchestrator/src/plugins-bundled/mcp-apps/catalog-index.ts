@@ -31,17 +31,34 @@ import app_gitbook from './catalog/gitbook.json' with { type: 'json' };
 import app_github from './catalog/github.json' with { type: 'json' };
 import app_gitlab from './catalog/gitlab.json' with { type: 'json' };
 import app_grafana from './catalog/grafana.json' with { type: 'json' };
+import app_greenhouse from './catalog/greenhouse.json' with { type: 'json' };
 import app_guru from './catalog/guru.json' with { type: 'json' };
+import app_helpscout from './catalog/helpscout.json' with { type: 'json' };
 import app_higgsfield from './catalog/higgsfield.json' with { type: 'json' };
+import app_hindsight from './catalog/hindsight.json' with { type: 'json' };
+import app_honcho from './catalog/honcho.json' with { type: 'json' };
+import app_hospitable from './catalog/hospitable.json' with { type: 'json' };
 import app_hostinger from './catalog/hostinger.json' with { type: 'json' };
 import app_huggingface from './catalog/huggingface.json' with { type: 'json' };
 import app_incidentio from './catalog/incidentio.json' with { type: 'json' };
+import app_instantly from './catalog/instantly.json' with { type: 'json' };
+import app_intercom from './catalog/intercom.json' with { type: 'json' };
 import app_invideo from './catalog/invideo.json' with { type: 'json' };
+import app_kajabi from './catalog/kajabi.json' with { type: 'json' };
+import app_kit from './catalog/kit.json' with { type: 'json' };
+import app_klaviyo from './catalog/klaviyo.json' with { type: 'json' };
+import app_krisp from './catalog/krisp.json' with { type: 'json' };
 import app_launchdarkly from './catalog/launchdarkly.json' with { type: 'json' };
+import app_lemlist from './catalog/lemlist.json' with { type: 'json' };
 import app_linear from './catalog/linear.json' with { type: 'json' };
+import app_littlebird from './catalog/littlebird.json' with { type: 'json' };
+import app_localmcp from './catalog/localmcp.json' with { type: 'json' };
 import app_lovable from './catalog/lovable.json' with { type: 'json' };
 import app_magicpatterns from './catalog/magicpatterns.json' with { type: 'json' };
 import app_magnific from './catalog/magnific.json' with { type: 'json' };
+import app_mailerlite from './catalog/mailerlite.json' with { type: 'json' };
+import app_mem from './catalog/mem.json' with { type: 'json' };
+import app_mem0 from './catalog/mem0.json' with { type: 'json' };
 import app_miro from './catalog/miro.json' with { type: 'json' };
 import app_mobbin from './catalog/mobbin.json' with { type: 'json' };
 import app_monday from './catalog/monday.json' with { type: 'json' };
@@ -50,12 +67,15 @@ import app_neon from './catalog/neon.json' with { type: 'json' };
 import app_notion from './catalog/notion.json' with { type: 'json' };
 import app_openart from './catalog/openart.json' with { type: 'json' };
 import app_opusclip from './catalog/opusclip.json' with { type: 'json' };
+import app_otter from './catalog/otter.json' with { type: 'json' };
 import app_outer from './catalog/outer.json' with { type: 'json' };
 import app_pandadoc from './catalog/pandadoc.json' with { type: 'json' };
 import app_paper_cloud from './catalog/paper-cloud.json' with { type: 'json' };
 import app_paypal from './catalog/paypal.json' with { type: 'json' };
 import app_picsart from './catalog/picsart.json' with { type: 'json' };
+import app_pipedrive from './catalog/pipedrive.json' with { type: 'json' };
 import app_planetscale from './catalog/planetscale.json' with { type: 'json' };
+import app_planningcenter from './catalog/planningcenter.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
 import app_postman from './catalog/postman.json' with { type: 'json' };
 import app_prisma from './catalog/prisma.json' with { type: 'json' };
@@ -111,17 +131,34 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_github,
   app_gitlab,
   app_grafana,
+  app_greenhouse,
   app_guru,
+  app_helpscout,
   app_higgsfield,
+  app_hindsight,
+  app_honcho,
+  app_hospitable,
   app_hostinger,
   app_huggingface,
   app_incidentio,
+  app_instantly,
+  app_intercom,
   app_invideo,
+  app_kajabi,
+  app_kit,
+  app_klaviyo,
+  app_krisp,
   app_launchdarkly,
+  app_lemlist,
   app_linear,
+  app_littlebird,
+  app_localmcp,
   app_lovable,
   app_magicpatterns,
   app_magnific,
+  app_mailerlite,
+  app_mem,
+  app_mem0,
   app_miro,
   app_mobbin,
   app_monday,
@@ -130,12 +167,15 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_notion,
   app_openart,
   app_opusclip,
+  app_otter,
   app_outer,
   app_pandadoc,
   app_paper_cloud,
   app_paypal,
   app_picsart,
+  app_pipedrive,
   app_planetscale,
+  app_planningcenter,
   app_posthog,
   app_postman,
   app_prisma,

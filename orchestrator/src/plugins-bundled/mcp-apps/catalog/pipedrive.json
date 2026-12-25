@@ -1,0 +1,60 @@
+{
+  "slug": "pipedrive",
+  "name": "Pipedrive",
+  "publisher": "Pipedrive",
+  "category": "marketing",
+  "tagline": {
+    "en": "Sales CRM: deals, contacts and pipeline",
+    "fr": "CRM de vente : affaires, contacts et pipeline"
+  },
+  "description": {
+    "en": "Lets your agents find deals, contacts and organisations, read the pipeline and linked emails, and create or update records and activities. The tools listed neither delete records nor send emails.",
+    "fr": "Vos agents trouvent affaires, contacts et organisations, lisent le pipeline et les e-mails liés, créent ou mettent à jour fiches et activités. Les outils listés ne suppriment pas de fiches et n’envoient pas d’e-mails."
+  },
+  "examples": {
+    "en": [
+      "Which deals have had no activity for two weeks?",
+      "Create a follow-up call for this deal on Friday",
+      "Update the value of the Acme deal"
+    ],
+    "fr": [
+      "Quelles affaires sont sans activité depuis deux semaines ?",
+      "Crée un appel de relance vendredi pour cette affaire",
+      "Mets à jour le montant de l’affaire Acme"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.pipedrive.ai/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://www.pipedrive.com",
+    "privacy": "https://www.pipedrive.com/en/privacy",
+    "terms": "https://www.pipedrive.com/en/terms-of-service"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://support.pipedrive.com/en/article/mcp"
+  },
+  "icon": {
+    "monogram": "Pi",
+    "color": "#017737",
+    "logo": {
+      "viewBox": "182.37 174.07 690.53 690.53",
+      "paths": [
+        {
+          "d": "M566 192L598 191L645 199L672 208L680 214L691 218L716 235L753 272L762 286L766 295L771 300L774 311L779 318L783 333L789 346L797 382L799 400L799 443L797 475L793 489L789 514L783 524L780 537L775 544L770 558L762 572L756 578L752 586L723 617L711 627L704 631L698 637L683 645L673 649L665 654L652 657L634 664L587 669L569 669L530 664L495 654L489 649L478 645L474 640L464 635L454 625L448 623L445 624L444 629L447 644L446 817L446 841L443 845L438 847L322 847L317 846L313 841L313 321L311 317L304 314L265 314L260 312L257 309L256 212L260 205L268 202L370 202L393 206L410 216L421 227L430 244L432 257L436 260L460 235L486 217L524 199ZM554 304L524 306L498 316L486 325L469 342L460 355L451 375L443 414L441 430L444 456L450 485L456 495L460 506L465 512L469 520L496 546L514 555L533 558L552 558L582 556L592 550L603 547L618 537L636 519L644 507L655 485L662 459L664 429L662 410L654 378L649 369L645 359L635 343L618 325L609 321L602 315L579 306Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://www.pipedrive.com"
+    }
+  },
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401 then metadata; dynamic client registration accepted (201)"
+  }
+}
