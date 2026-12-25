@@ -13,16 +13,21 @@ import app_higgsfield from './catalog/higgsfield.json' with { type: 'json' };
 import app_huggingface from './catalog/huggingface.json' with { type: 'json' };
 import app_invideo from './catalog/invideo.json' with { type: 'json' };
 import app_linear from './catalog/linear.json' with { type: 'json' };
+import app_magicpatterns from './catalog/magicpatterns.json' with { type: 'json' };
 import app_magnific from './catalog/magnific.json' with { type: 'json' };
 import app_miro from './catalog/miro.json' with { type: 'json' };
+import app_mobbin from './catalog/mobbin.json' with { type: 'json' };
 import app_monday from './catalog/monday.json' with { type: 'json' };
+import app_mural from './catalog/mural.json' with { type: 'json' };
 import app_neon from './catalog/neon.json' with { type: 'json' };
 import app_notion from './catalog/notion.json' with { type: 'json' };
 import app_openart from './catalog/openart.json' with { type: 'json' };
 import app_opusclip from './catalog/opusclip.json' with { type: 'json' };
+import app_paper_cloud from './catalog/paper-cloud.json' with { type: 'json' };
 import app_paypal from './catalog/paypal.json' with { type: 'json' };
 import app_picsart from './catalog/picsart.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
+import app_refero from './catalog/refero.json' with { type: 'json' };
 import app_riverside from './catalog/riverside.json' with { type: 'json' };
 import app_runway from './catalog/runway.json' with { type: 'json' };
 import app_sentry from './catalog/sentry.json' with { type: 'json' };
@@ -47,16 +52,21 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_huggingface,
   app_invideo,
   app_linear,
+  app_magicpatterns,
   app_magnific,
   app_miro,
+  app_mobbin,
   app_monday,
+  app_mural,
   app_neon,
   app_notion,
   app_openart,
   app_opusclip,
+  app_paper_cloud,
   app_paypal,
   app_picsart,
   app_posthog,
+  app_refero,
   app_riverside,
   app_runway,
   app_sentry,
