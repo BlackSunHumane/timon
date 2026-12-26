@@ -50,7 +50,7 @@ class Rest {
   // Learn the bucket before the next request checks it. An exhausted bucket
   // returns a retry delay to the kit without holding up other channels.
   request(method: string, path: string, body?: object): Promise<unknown> {
-    // An upload can last: the other conversations must not wait behind it.
+    // An upload can last nearly as long as Timon gives it: the other conversations must not wait behind it.
     if (body instanceof FormData) return this.run(method, path, body);
     const next = this.tail.then(() => this.run(method, path, body));
     this.tail = next.then(() => undefined, () => undefined);
@@ -69,7 +69,7 @@ class Rest {
     let response: Response;
     try {
       response = await this.session.fetch(API + path, {
-        method, redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(form ? 28_000 : 20_000)]),
+        method, redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(form ? 110_000 : 20_000)]),
         headers: { Authorization: 'Bot ' + secrets.token, ...(form ? {} : { 'Content-Type': 'application/json' }) },
         body: form ? body : JSON.stringify(body),
       });

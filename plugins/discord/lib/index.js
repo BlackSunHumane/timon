@@ -3847,7 +3847,7 @@ var Rest = class {
       response = await this.session.fetch(API + path, {
         method,
         redirect: "error",
-        signal: AbortSignal.any([signal2, AbortSignal.timeout(form ? 28e3 : 2e4)]),
+        signal: AbortSignal.any([signal2, AbortSignal.timeout(form ? 11e4 : 2e4)]),
         headers: { Authorization: "Bot " + secrets.token, ...form ? {} : { "Content-Type": "application/json" } },
         body: form ? body2 : JSON.stringify(body2)
       });
