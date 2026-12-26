@@ -49,7 +49,9 @@ Leave out `own` or `official` when the platform does not have it. `identify` run
 before anything is saved: throw a `DriverError`, `not_allowed` for a credential
 that is refused. `ownerOf` answers only when the route proves who the person is.
 A platform whose user ids are unique inside one workspace says
-`senderIds: 'route'`.
+`senderIds: 'route'`: its senders are then named `<route.external>/<user id>`, and
+the `id` that `ownerOf` returns must be written the same way, or the owner is
+taken for a stranger.
 
 ## Writing a driver
 
@@ -61,6 +63,9 @@ A platform whose user ids are unique inside one workspace says
 - **Acknowledge after `receive`.** It resolves once Timon has kept the message.
   When it rejects, do not acknowledge: the platform must offer the event again.
   `externalId` is the same both times, and the event is handled once.
+- **Hand events over as they come**, without waiting for the one before: the kit
+  keeps the messages of a conversation in order, and lets a `/stop` or a button
+  pass ahead of a file that still downloads.
 - **Give everything a person writes to `receive`**, with `addressed` telling
   whether it is meant for the bot. Decide nothing about who may talk: Timon does,
   and the text of a stranger never reaches an agent.

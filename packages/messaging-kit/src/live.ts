@@ -5,8 +5,8 @@
  * and saying more to them than Timon asks.
  */
 import type {
-  PluginConnectionAccess, PluginInboundAttachment, PluginJsonObject, PluginJsonValue, PluginLog, PluginReplyProgress, PluginReplyStatus,
-  PluginTransportDelivery, PluginTransportPlaces, PluginTransportPost, PluginTransportPrompt, PluginTransportReply, PluginTransportSink,
+  PluginConnectionAccess, PluginInboundAttachment, PluginInboundResult, PluginJsonObject, PluginJsonValue, PluginLog, PluginReplyProgress,
+  PluginReplyStatus, PluginTransportDelivery, PluginTransportPlaces, PluginTransportPost, PluginTransportPrompt, PluginTransportReply, PluginTransportSink,
 } from '../../sdk/src/index.js';
 import type { ChatText } from './chat-texts.js';
 import type { Driver, InboundEvent, ReactionState, RemoteFile, Reply } from './driver.js';
@@ -45,6 +45,8 @@ export class Live {
   /** Events already handled. Timon knows its messages; a button or a `/stop` would count twice. */
   readonly #handled = new Set<string>();
   readonly #handling = new Map<string, Promise<void>>();
+  /** By conversation, the end of its last message: the next one waits for it. */
+  readonly #lines = new Map<string, Promise<void>>();
   #voice: Voice | undefined;
   #open!: () => void;
   readonly #opened = new Promise<void>((resolve) => { this.#open = resolve; });
@@ -58,9 +60,9 @@ export class Live {
     prompts.attach({
       voice, text, answer: (id, choice, sender) => sink.answer(id, choice, sender),
       isOwner: async (id) => (await this.#options.access()).owner?.id === id,
+      mayTalk: async (event) => mayTalk(await this.#options.access(), event),
     }).catch(() => { log.warn('an earlier question kept its buttons'); });
     this.#open();
-      mayTalk: async (event) => mayTalk(await this.#options.access(), event),
   }
 
   /** Throws while the connection opens: Timon tries again. */
@@ -98,42 +100,68 @@ export class Live {
   async #message(event: InboundEvent): Promise<void> {
     const { sink, prompts, text } = this.#options;
     const here = { reply: event.reply, place: event.place.id };
+    // Counted from its arrival: waiting for its turn takes from the same time.
+    const deadline = Date.now() + FILES_DEADLINE_MS;
+    // Ahead of the messages that wait: it is about what already runs.
     if (STOP.test(event.text)) {
       if (await sink.stop(event.conversation, event.sender.id)) return;
       if (mayTalk(await this.#options.access(), event)) { await this.#say(here, text('nothingToStop')); return; }
       // Somebody unknown: Timon hears about them, and answers once a day.
     }
-    if (await prompts.typed(event)) return;
-    const known = !event.files?.length || mayTalk(await this.#options.access(), event);
-    const { attachments, skipped } = known ? await this.#download(event.files ?? []) : { attachments: [], skipped: [] };
+    const handed = await this.#inTurn(event.conversation, () => this.#hand(event, deadline));
+    if (!handed) return;
+    // The message is dealt with: a notice that fails must not bring it back, nor hold the next one.
+    const { result, skipped } = handed;
     if (skipped.length) await this.#say(here, text('filesSkipped', { names: skipped.join(', ') }));
+    if (result?.status === 'claimed') await this.#say(here, text('claimed'));
+    else if (result?.status === 'refused' && result.notify) await this.#say(here, text('requested'));
+    else if (result?.status === 'accepted') await prompts.answeredInWords(event).catch(() => undefined);
+  }
+
+  /** One at a time in a conversation, in the order they came. One that fails does not hold the others. */
+  #inTurn<T>(conversation: string, work: () => Promise<T>): Promise<T> {
+    const mine = (this.#lines.get(conversation) ?? Promise.resolve()).then(work);
+    const line = mine.then(() => undefined, () => undefined).then(() => { if (this.#lines.get(conversation) === line) this.#lines.delete(conversation); });
+    this.#lines.set(conversation, line);
+    return mine;
+  }
+
+  /** Gives a message to Timon. Null: it was the answer to a question. */
+  async #hand(event: InboundEvent, deadline: number): Promise<{ result?: PluginInboundResult; skipped: string[] } | null> {
+    const { sink, prompts } = this.#options;
+    if (await prompts.typed(event)) return null;
+    const known = !event.files?.length || mayTalk(await this.#options.access(), event);
+    const { attachments, skipped } = known ? await this.#download(event.files ?? [], deadline) : { attachments: [], skipped: [] };
     const words = event.text.replace(NEW, '/new');
-    if (known && !words.trim() && !attachments.length) return;
+    if (known && !words.trim() && !attachments.length) return { skipped };
     const result = await sink.message({
       externalId: event.externalId, text: words.trim() || attachments.length ? words : '(file)', conversationKey: event.conversation,
       sender: { id: event.sender.id, ...(event.sender.name ? { name: event.sender.name } : {}) }, place: event.place,
       replyContext: { reply: event.reply, place: event.place.id, sender: event.sender.id, event: event.externalId },
       ...(attachments.length ? { attachments } : {}),
     });
-    // From here on Timon holds the message: a notice that fails must not bring it back.
-    if (result.status === 'claimed') await this.#say(here, text('claimed'));
-    else if (result.status === 'refused' && result.notify) await this.#say(here, text('requested'));
-    else if (result.status === 'accepted') await prompts.answeredInWords(event).catch(() => undefined);
+    return { result, skipped };
   }
 
   async #say(to: { reply: Reply; place: string }, words: string): Promise<void> {
     await this.#speaking.say(to, words).catch(() => { this.#options.log.warn('a notice could not be sent'); });
   }
 
-  async #download(files: readonly RemoteFile[]): Promise<{ attachments: PluginInboundAttachment[]; skipped: string[] }> {
-    const { driver } = this.#speaking;
-    const signal = AbortSignal.any([this.#options.signal, AbortSignal.timeout(FILES_DEADLINE_MS)]);
+  async #download(files: readonly RemoteFile[], deadline: number): Promise<{ attachments: PluginInboundAttachment[]; skipped: string[] }> {
     const attachments: PluginInboundAttachment[] = [];
     const skipped: string[] = [];
+    if (!files.length) return { attachments, skipped };
+    const { driver } = this.#speaking;
+    const signal = AbortSignal.any([this.#options.signal, AbortSignal.timeout(Math.max(0, deadline - Date.now()))]);
+    // A driver that forgets the signal must not hold the conversation.
+    const late = new Promise<null>((resolve) => {
+      if (signal.aborted) resolve(null);
+      else signal.addEventListener('abort', () => resolve(null), { once: true });
+    });
     let left = MAX_FILE_BYTES;
     for (const file of files) {
       const data = attachments.length < MAX_FILES && file.size <= left && driver.getFile
-        ? await driver.getFile(file, signal).catch(() => null)
+        ? await Promise.race([driver.getFile(file, signal).catch(() => null), late])
         : null;
       // The announced size is the sender's word.
       if (!data || data.byteLength > left) { skipped.push(file.name); continue; }

@@ -27,6 +27,8 @@ export class FakeChat {
   readonly messages: FakeMessage[] = [];
   readonly reactions: { chat: string; state: ReactionState }[] = [];
   readonly downloads: string[] = [];
+  /** A file arrives once this resolves. */
+  filesReady: Promise<void> = Promise.resolve();
   typed = 0;
   /** Readers of the same bot at once, at most: two would share its messages. */
   mostReaders = 0;
@@ -136,6 +138,7 @@ export class FakeChat {
       getFile: async ({ id }) => {
         this.#take('getFile');
         this.downloads.push(id);
+        await this.filesReady;
         return this.#files.get(id) ?? new Uint8Array();
       },
       close: () => { this.#sessions.delete(session); },

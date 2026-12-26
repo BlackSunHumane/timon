@@ -30,9 +30,9 @@ async function setUp(options: FakeOptions = {}) {
   const chat = new FakeChat({ limit: 1_000, ...options });
   const answers: { id: string; choice: PluginPromptChoice; sender: string }[] = [];
   const heard: string[] = [];
-  const timon: { outcome: PluginPromptOutcome } = { outcome: 'accepted' };
+  const timon: { outcome: PluginPromptOutcome; refused?: string } = { outcome: 'accepted' };
   const sink = {
-    message: async ({ text }: { text: string }) => { heard.push(text); return { status: 'accepted', receiptId: 'r', duplicate: false }; },
+    message: async ({ text }: { text: string }) => { if (text === timon.refused) throw new Error('Timon is busy'); heard.push(text); return { status: 'accepted', receiptId: 'r', duplicate: false }; },
     answer: async (id: string, choice: PluginPromptChoice, sender: string) => { answers.push({ id, choice, sender }); return timon.outcome; },
     stop: async () => false, status: () => undefined, claimOwner: async () => ({ status: 'claimed' }),
   } as unknown as PluginTransportSink;
@@ -157,6 +157,44 @@ test('an event offered again while its files download is treated once', async ()
   const said = { externalId: 'same', text: 'look', files: [{ name: 'a.txt', data: new Uint8Array(3) }] };
   await Promise.all([chat.say(said), chat.say(said)]);
   assert.deepEqual([heard.length, chat.downloads.length], [1, 1]);
+});
+
+const file = { name: 'a.txt', data: new Uint8Array(3) };
+
+test('a message waits for the file of the one before; another conversation, a button and `/stop` do not', async () => {
+  const { chat, live, heard, answers } = await setUp();
+  let arrive!: () => void;
+  chat.filesReady = new Promise((resolve) => { arrive = resolve; });
+  await live.ask(question([{ label: 'Red' }, { label: 'Blue' }]));
+  const first = chat.say({ text: 'first', files: [file] });
+  const second = chat.say('second');
+  await chat.say({ text: 'elsewhere', conversation: 'thread' });
+  await chat.press('Red');
+  await chat.say('/stop');
+  assert.deepEqual([heard, answers.length, chat.last!.text], [['elsewhere'], 1, 'Nothing is running here.']);
+  arrive();
+  await Promise.all([first, second]);
+  assert.deepEqual(heard, ['elsewhere', 'first', 'second']);
+});
+
+test('a message Timon could not take is offered again, and does not hold the next one', async () => {
+  const { chat, heard, timon } = await setUp();
+  timon.refused = 'first';
+  const first = chat.say({ text: 'first', files: [file] });
+  const second = chat.say('second');
+  await assert.rejects(first, /Timon is busy/);
+  await second;
+  assert.deepEqual(heard, ['second']);
+});
+
+test('a driver that never gives a file up does not hold the conversation once the time is over', async (t) => {
+  // `AbortSignal.timeout` is not under the clock of the test.
+  t.mock.method(AbortSignal, 'timeout', () => AbortSignal.abort());
+  const { chat, heard } = await setUp();
+  chat.filesReady = new Promise(() => undefined);
+  await Promise.all([chat.say({ text: 'first', files: [file] }), chat.say('second')]);
+  assert.deepEqual(heard, ['first', 'second']);
+  assert.match(chat.last!.text, /^Not read: a\.txt\./);
 });
 
 test('a delivery resumes at the piece that failed, and waits for a platform that asks for it', async () => {
