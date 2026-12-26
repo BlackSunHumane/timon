@@ -17,7 +17,7 @@ export type ConnectionView = {
   mode: MessagingMode;
   bot: { name: string; url: string | null } | null;
   /** Official mode: whether the relay answers right now, and what is linked. Empty while it does not. */
-  relay: { online: boolean; routes: { id: string; label: string }[] } | null;
+  relay: { online: boolean; /** It answers, without this platform. */ off?: boolean; routes: { id: string; label: string }[] } | null;
 };
 export type MessagingView = { modes: Record<MessagingMode, boolean>; connections: ConnectionView[] };
 

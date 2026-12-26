@@ -1677,7 +1677,7 @@ var REASONS = [
   "failed"
 ];
 var sentence = (reason, name) => t(`error.${REASONS.find((known) => known === reason) ?? "failed"}`, { name });
-function messagingApi({ pluginId, name }) {
+function messagingApi({ pluginId, name, credentialError }) {
   const call = async (method, path, body) => {
     let response;
     try {
@@ -1690,7 +1690,11 @@ function messagingApi({ pluginId, name }) {
       throw new Error(sentence("failed", name));
     }
     const answer = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(sentence(answer?.reason, name));
+    if (!response.ok) {
+      const { reason, error } = answer ?? {};
+      const detail = reason === "bot_refused" && typeof error === "string" ? credentialError?.(error) : void 0;
+      throw new Error(detail ?? sentence(reason, name));
+    }
     return answer;
   };
   const one = (id) => `/connections/${encodeURIComponent(id)}`;
@@ -1852,7 +1856,7 @@ function useSecretFields({ own }) {
   return {
     values,
     complete: fields.every(({ name }) => values[name]?.trim()),
-    inputs: /* @__PURE__ */ createElement4(Fragment, null, fields.map(({ name, label, placeholder }) => /* @__PURE__ */ createElement4("div", { key: name, className: "space-y-1.5" }, /* @__PURE__ */ createElement4(Label2, { htmlFor: `${prefix}${name}`, className: "text-[13px]" }, label), /* @__PURE__ */ createElement4(
+    inputs: /* @__PURE__ */ createElement4(Fragment, null, own?.help ? /* @__PURE__ */ createElement4("a", { href: own.help.url, target: "_blank", rel: "noopener noreferrer", className: "inline-flex items-center gap-1 text-[13px] text-primary underline-offset-4 hover:underline" }, own.help.label, /* @__PURE__ */ createElement4(ExternalLink, { "aria-hidden": true, className: "size-3" })) : null, own?.help?.template ? /* @__PURE__ */ createElement4(CopyField, { ...own.help.template }) : null, fields.map(({ name, label, placeholder }) => /* @__PURE__ */ createElement4("div", { key: name, className: "space-y-1.5" }, /* @__PURE__ */ createElement4(Label2, { htmlFor: `${prefix}${name}`, className: "text-[13px]" }, label), /* @__PURE__ */ createElement4(
       Input2,
       {
         id: `${prefix}${name}`,
@@ -1866,7 +1870,7 @@ function useSecretFields({ own }) {
           setValues((before) => ({ ...before, [name]: value }));
         }
       }
-    ))), own?.help ? /* @__PURE__ */ createElement4("a", { href: own.help.url, target: "_blank", rel: "noopener noreferrer", className: "inline-flex items-center gap-1 text-[13px] text-primary underline-offset-4 hover:underline" }, own.help.label, /* @__PURE__ */ createElement4(ExternalLink, { "aria-hidden": true, className: "size-3" })) : null)
+    ))))
   };
 }
 function ConnectDialog({ screens, api, mode, agents, onClose, onConnected }) {
@@ -1882,7 +1886,7 @@ function ConnectDialog({ screens, api, mode, agents, onClose, onConnected }) {
       onConnected(await api.connect({ mode, agent, ...mode === "own" ? { secrets: secrets.values } : {} }));
     });
   };
-  return /* @__PURE__ */ createElement4(Window, { title: t("mode.title", { name: screens.name }), onClose, footer: /* @__PURE__ */ createElement4(Fragment, null, /* @__PURE__ */ createElement4(Button2, { type: "button", variant: "ghost", onClick: onClose }, t("action.cancel")), /* @__PURE__ */ createElement4(Button2, { type: "submit", form, disabled: !ready || busy }, t("action.connect"))) }, /* @__PURE__ */ createElement4("form", { id: form, className: "space-y-4", onSubmit: submit }, /* @__PURE__ */ createElement4("div", { className: "space-y-1.5" }, /* @__PURE__ */ createElement4(Label2, { htmlFor: `${form}agent`, className: "text-[13px]" }, t("agent.row")), /* @__PURE__ */ createElement4(AgentSelect, { id: `${form}agent`, agents, value: agent, disabled: busy, onChange: setChosen })), mode === "own" ? secrets.inputs : null));
+  return /* @__PURE__ */ createElement4(Window, { title: t("mode.title", { name: screens.name }), onClose, footer: /* @__PURE__ */ createElement4(Fragment, null, /* @__PURE__ */ createElement4(Button2, { type: "button", variant: "ghost", onClick: onClose }, t("action.cancel")), /* @__PURE__ */ createElement4(Button2, { type: "submit", form, disabled: !ready || busy }, t("action.connect"))) }, /* @__PURE__ */ createElement4("form", { id: form, className: "space-y-4", onSubmit: submit }, /* @__PURE__ */ createElement4("div", { className: "space-y-1.5" }, /* @__PURE__ */ createElement4(Label2, { htmlFor: `${form}agent`, className: "text-[13px]" }, t("agent.row")), /* @__PURE__ */ createElement4(AgentSelect, { id: `${form}agent`, agents, value: agent, disabled: busy, onChange: setChosen })), mode === "own" ? secrets.inputs : null, mode === "official" && screens.official?.notice ? /* @__PURE__ */ createElement4("div", { className: "space-y-1 text-[13px] text-muted-foreground", "data-official-notice": "" }, screens.official.notice.map((sentence2) => /* @__PURE__ */ createElement4("p", { key: sentence2, className: "m-0" }, sentence2))) : null));
 }
 function CredentialsDialog({ screens, api, connection, onClose }) {
   const secrets = useSecretFields(screens);
@@ -1923,7 +1927,8 @@ function useOpening(work, onClose) {
   return start;
 }
 function LinkDialog({ screens, api, timon, connection, known, onClose, onLinked }) {
-  const { name } = screens;
+  const { name, official } = screens;
+  const Scan = official?.scan;
   const [link, setLink] = useState3();
   const [before] = useState3(() => new Set(connection.relay?.routes.map(({ id }) => id)));
   const owned = Boolean(known?.access.owner);
@@ -1948,7 +1953,7 @@ function LinkDialog({ screens, api, timon, connection, known, onClose, onLinked 
   return /* @__PURE__ */ createElement4(Window, { title: t("link.title", { name }), onClose, footer: expired && !made ? /* @__PURE__ */ createElement4(Button2, { type: "button", onClick: () => {
     setLink(void 0);
     start();
-  } }, t("action.again")) : link && !made ? /* @__PURE__ */ createElement4(Fragment, null, link.groupUrl ? /* @__PURE__ */ createElement4(OpenLink, { href: link.groupUrl, variant: "outline" }, t("action.openGroup")) : null, /* @__PURE__ */ createElement4(OpenLink, { href: link.url }, t("action.open", { name }))) : null }, made ? /* @__PURE__ */ createElement4("p", { role: "status", className: "m-0 text-[13px]" }, t("link.done", { label: made.label })) : expired ? /* @__PURE__ */ createElement4("p", { role: "status", className: "m-0 text-[13px]" }, t("link.expired")) : link ? /* @__PURE__ */ createElement4(Fragment, null, /* @__PURE__ */ createElement4("div", { className: "space-y-1 rounded-xl bg-muted px-4 py-3 text-center", "data-link-check": "" }, /* @__PURE__ */ createElement4("div", { className: "text-2xl font-semibold tabular-nums tracking-[0.2em]" }, link.check.slice(0, 3), " ", link.check.slice(3)), /* @__PURE__ */ createElement4("div", { className: "text-[13px]" }, t("link.check", { name })), /* @__PURE__ */ createElement4("div", { className: "text-xs text-muted-foreground" }, t("link.asked"))), link.directUrl && link.code ? /* @__PURE__ */ createElement4("div", { className: "space-y-2" }, /* @__PURE__ */ createElement4(CopyField, { label: t("link.code"), value: link.code }), /* @__PURE__ */ createElement4(OpenLink, { href: link.directUrl, variant: "outline" }, t("action.openDirect"))) : null, /* @__PURE__ */ createElement4(Waiting, null, t("link.waiting", { name }))) : /* @__PURE__ */ createElement4(Waiting, null, t("mode.checking")));
+  } }, t("action.again")) : link && !made ? /* @__PURE__ */ createElement4(Fragment, null, link.groupUrl ? /* @__PURE__ */ createElement4(OpenLink, { href: link.groupUrl, variant: "outline" }, t("action.openGroup")) : null, /* @__PURE__ */ createElement4(OpenLink, { href: link.url }, t("action.open", { name }))) : null }, made ? /* @__PURE__ */ createElement4("p", { role: "status", className: "m-0 text-[13px]" }, t("link.done", { label: made.label })) : expired ? /* @__PURE__ */ createElement4("p", { role: "status", className: "m-0 text-[13px]" }, t("link.expired")) : link ? /* @__PURE__ */ createElement4(Fragment, null, /* @__PURE__ */ createElement4("div", { className: "space-y-1 rounded-xl bg-muted px-4 py-3 text-center", "data-link-check": "" }, /* @__PURE__ */ createElement4("div", { className: "text-2xl font-semibold tabular-nums tracking-[0.2em]" }, link.check.slice(0, 3), " ", link.check.slice(3)), /* @__PURE__ */ createElement4("div", { className: "text-[13px]" }, t("link.check", { name })), /* @__PURE__ */ createElement4("div", { className: "text-xs text-muted-foreground" }, t("link.asked"))), Scan ? /* @__PURE__ */ createElement4(Scan, { url: link.url }) : null, link.directUrl && link.code ? /* @__PURE__ */ createElement4("div", { className: "space-y-2" }, /* @__PURE__ */ createElement4(CopyField, { label: t("link.code"), value: link.code }), /* @__PURE__ */ createElement4(OpenLink, { href: link.directUrl, variant: "outline" }, t("action.openDirect"))) : null, /* @__PURE__ */ createElement4(Waiting, null, t("link.waiting", { name })), official?.silent ? /* @__PURE__ */ createElement4("p", { className: "m-0 text-xs text-muted-foreground" }, official.silent) : null) : /* @__PURE__ */ createElement4(Waiting, null, t("mode.checking")));
 }
 function ClaimDialog({ screens, timon, connection, known, onClose }) {
   const [claim, setClaim] = useState3();
@@ -2011,8 +2016,8 @@ function PlaceDialog({ timon, connection, place, onClose }) {
 // ../../packages/messaging-kit/src/client/settings.tsx
 var TONES = { online: "ready", connecting: "action", error: "blocked", off: "off" };
 function MessagingSettings(screens) {
-  const { pluginId, name } = screens;
-  const api = useMemo(() => messagingApi({ pluginId, name }), [pluginId, name]);
+  const { pluginId, name, credentialError } = screens;
+  const api = useMemo(() => messagingApi({ pluginId, name, credentialError }), [pluginId, name, credentialError]);
   const { view, error, refresh } = useMessagingView(api);
   const timon = useMessagingConnections(pluginId);
   const agents = useAgentChoices();
@@ -2061,7 +2066,8 @@ function Modes({ screens, api, modes, another, onChoose }) {
   }, [api, modes.official]);
   const connect = (mode) => /* @__PURE__ */ createElement5(Button3, { type: "button", size: "sm", variant: "outline", className: "h-8", onClick: () => onChoose(mode), "data-connect": mode }, t("action.connect"));
   const status = official === "available" ? "officialHint" : official;
-  return /* @__PURE__ */ createElement5(ProviderSection, { title: another ? t("mode.another") : t("mode.title", { name: screens.name }) }, modes.official ? /* @__PURE__ */ createElement5(ProviderSettingRow, { title: t("mode.official"), status: t(`mode.${status}`, { name: screens.name }), action: official === "available" ? connect("official") : void 0 }) : null, modes.own ? /* @__PURE__ */ createElement5(ProviderSettingRow, { title: t("mode.own"), status: t("mode.ownHint"), action: connect("own") }) : null);
+  const closed = !modes.own && (official === "off" || official === "unreachable");
+  return /* @__PURE__ */ createElement5(ProviderSection, { title: another ? t("mode.another") : closed ? screens.name : t("mode.title", { name: screens.name }) }, modes.official ? /* @__PURE__ */ createElement5(ProviderSettingRow, { title: t("mode.official"), status: t(`mode.${status}`, { name: screens.name }), action: official === "available" ? connect("official") : void 0 }) : null, modes.own ? /* @__PURE__ */ createElement5(ProviderSettingRow, { title: t("mode.own"), status: t("mode.ownHint"), action: connect("own") }) : null);
 }
 function Connection({ screens, api, timon, agents, connection, known, onOpen, readAgain }) {
   const { busy, run } = useGesture();
@@ -2086,11 +2092,18 @@ function Connection({ screens, api, timon, agents, connection, known, onOpen, re
     if (await confirmAction({ title: t("leave.title", { name: screens.name }), description: t("leave.detail"), confirmLabel: t("action.disconnect"), destructive: true })) change(() => api.disconnect(id));
   };
   const state = known.enabled ? status.state : "off";
+  const closed = known.enabled && relay?.off === true;
+  const reachable = state !== "off" && !closed && (!relay || relay.routes.length > 0);
+  const { owner } = access;
+  const direct = screens.directOnly && offers.posts ? [
+    ...owner ? [{ id: owner.id, name: owner.name ?? void 0, post: access.places.some((place) => place.id === owner.id && place.post) }] : [],
+    ...access.places.filter((place) => place.post && place.id !== owner?.id)
+  ] : [];
   return /* @__PURE__ */ createElement5("div", { className: "space-y-5", "data-messaging-connection": id }, /* @__PURE__ */ createElement5(ProviderSection, { title: connection.bot?.name ?? t("mode.official") }, /* @__PURE__ */ createElement5(
     ProviderSettingRow,
     {
       title: t("state.row"),
-      status: /* @__PURE__ */ createElement5(Fragment2, null, /* @__PURE__ */ createElement5(TonePill, { tone: TONES[state] }, t(`state.${state}`)), (state === "error" || state === "connecting") && status.reason ? /* @__PURE__ */ createElement5("span", { className: "block [overflow-wrap:anywhere]" }, status.reason) : null),
+      status: closed ? t("mode.off", { name: screens.name }) : /* @__PURE__ */ createElement5(Fragment2, null, /* @__PURE__ */ createElement5(TonePill, { tone: TONES[state] }, t(`state.${state}`)), (state === "error" || state === "connecting") && status.reason ? /* @__PURE__ */ createElement5("span", { className: "block [overflow-wrap:anywhere]" }, status.reason) : null),
       action: /* @__PURE__ */ createElement5(Switch2, { checked: known.enabled, disabled: busy, "aria-label": t("state.row"), onCheckedChange: (enabled) => change(() => api.change(id, { enabled })) })
     }
   ), /* @__PURE__ */ createElement5(
@@ -2104,15 +2117,31 @@ function Connection({ screens, api, timon, agents, connection, known, onOpen, re
     {
       title: t("owner.row"),
       status: access.owner ? nameOf(access.owner) : t("owner.none"),
-      action: state !== "off" ? small(t(access.owner ? "action.change" : "action.claim"), () => onOpen({ what: "claim", id })) : void 0
+      action: reachable ? small(t(access.owner ? "action.change" : "action.claim"), () => onOpen({ what: "claim", id })) : void 0
     }
-  ), connection.mode === "own" ? /* @__PURE__ */ createElement5(ProviderSettingRow, { title: t("key.row"), status: t("key.kept"), action: small(t("action.replace"), () => onOpen({ what: "credentials", id })) }) : null, /* @__PURE__ */ createElement5(
+  ), direct.map(({ id: place, name, post }) => /* @__PURE__ */ createElement5(
+    ProviderSettingRow,
+    {
+      key: place,
+      title: t("places.post"),
+      status: place === owner?.id ? screens.directOnly?.posts : name || place,
+      action: /* @__PURE__ */ createElement5(
+        Switch2,
+        {
+          checked: post,
+          disabled: busy,
+          "aria-label": t("places.post"),
+          onCheckedChange: (on) => change(() => timon.setPlace(id, { id: place, ...name ? { name } : {}, kind: "direct", members: "listed", post: on }))
+        }
+      )
+    }
+  )), connection.mode === "own" ? /* @__PURE__ */ createElement5(ProviderSettingRow, { title: t("key.row"), status: t("key.kept"), action: small(t("action.replace"), () => onOpen({ what: "credentials", id })) }) : null, /* @__PURE__ */ createElement5(
     ProviderSettingRow,
     {
       title: t("leave.row", { name: screens.name }),
       action: /* @__PURE__ */ createElement5(Button3, { type: "button", size: "sm", variant: "ghost", className: "h-8 text-destructive", disabled: busy, onClick: () => void disconnect() }, t("action.disconnect"))
     }
-  )), relay ? /* @__PURE__ */ createElement5(ProviderSection, { title: t("chats.section"), actions: relay.online ? /* @__PURE__ */ createElement5(Button3, { type: "button", size: "sm", variant: "ghost", className: "h-7", onClick: () => onOpen({ what: "link", id }) }, /* @__PURE__ */ createElement5(Plus, { "aria-hidden": true }), t("action.link")) : void 0 }, relay.routes.length === 0 ? /* @__PURE__ */ createElement5(ProviderSettingRow, { title: /* @__PURE__ */ createElement5("span", { className: "font-normal text-muted-foreground" }, t(relay.online ? "chats.none" : "chats.offline")) }) : relay.routes.map((route) => /* @__PURE__ */ createElement5(
+  )), relay ? /* @__PURE__ */ createElement5(ProviderSection, { title: t("chats.section"), actions: relay.online ? /* @__PURE__ */ createElement5(Button3, { type: "button", size: "sm", variant: "ghost", className: "h-7", onClick: () => onOpen({ what: "link", id }) }, /* @__PURE__ */ createElement5(Plus, { "aria-hidden": true }), t("action.link")) : void 0 }, relay.routes.length === 0 ? /* @__PURE__ */ createElement5(ProviderSettingRow, { title: /* @__PURE__ */ createElement5("span", { className: "font-normal text-muted-foreground" }, t(relay.online || relay.off ? "chats.none" : "chats.offline")) }) : relay.routes.map((route) => /* @__PURE__ */ createElement5(
     ProviderSettingRow,
     {
       key: route.id,
@@ -2127,7 +2156,7 @@ function Connection({ screens, api, timon, agents, connection, known, onOpen, re
       status: refused ? `${t("people.refused")} · ${placeOf(person)}` : placeOf(person),
       action: /* @__PURE__ */ createElement5(RowIcon, { icon: X, label: t("action.forget", { name: nameOf(person) }), disabled: busy, onClick: () => decide(person, "forget") })
     }
-  ))) : null, offers.choosesPlaces && (access.owner || access.places.length > 0) ? /* @__PURE__ */ createElement5(ProviderSection, { title: t("places.section"), actions: state === "online" ? /* @__PURE__ */ createElement5(Button3, { type: "button", size: "sm", variant: "ghost", className: "h-7", onClick: () => onOpen({ what: "place", id }) }, /* @__PURE__ */ createElement5(Plus, { "aria-hidden": true }), t("action.add")) : void 0 }, access.places.length === 0 ? /* @__PURE__ */ createElement5(ProviderSettingRow, { title: /* @__PURE__ */ createElement5("span", { className: "font-normal text-muted-foreground" }, t("places.none")) }) : access.places.map((place) => /* @__PURE__ */ createElement5(
+  ))) : null, offers.choosesPlaces && (access.owner || access.places.length > 0) && !screens.directOnly ? /* @__PURE__ */ createElement5(ProviderSection, { title: t("places.section"), actions: state === "online" ? /* @__PURE__ */ createElement5(Button3, { type: "button", size: "sm", variant: "ghost", className: "h-7", onClick: () => onOpen({ what: "place", id }) }, /* @__PURE__ */ createElement5(Plus, { "aria-hidden": true }), t("action.add")) : void 0 }, access.places.length === 0 ? /* @__PURE__ */ createElement5(ProviderSettingRow, { title: /* @__PURE__ */ createElement5("span", { className: "font-normal text-muted-foreground" }, t("places.none")) }) : access.places.map((place) => /* @__PURE__ */ createElement5(
     ProviderSettingRow,
     {
       key: place.id,

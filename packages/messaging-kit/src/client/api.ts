@@ -1,5 +1,5 @@
 /** What the screens ask of their plugin (`../routes.ts`, whose answers are `../views.ts`). Access, codes and places are Timon's: `useMessagingConnections`. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { sharedGet } from '@timon/system';
 import { getLocale } from '@timon/ui';
 import type { ConnectionView, LinkView, MessagingView, OfficialAvailability, RefusalReason } from '../views.js';
@@ -13,7 +13,22 @@ export type MessagingScreens = {
   /** The platform, as people call it. */
   name: string;
   /** The own mode: what a person types, in their language, and where to find it. */
-  own?: { fields: readonly { name: string; label: string; placeholder?: string }[]; help?: { label: string; url: string } };
+  own?: {
+    fields: readonly { name: string; label: string; placeholder?: string }[];
+    help?: { label: string; url: string; template?: { label: string; value: string } };
+  };
+  /** Translate known credential errors only. Unknown responses keep the generic refusal. */
+  credentialError?: (error: string) => string | undefined;
+  official?: {
+    /** What a person must know before they connect: short sentences, one a line. */
+    notice?: readonly string[];
+    /** Draws the link for a phone to scan. */
+    scan?: ComponentType<{ url: string }>;
+    /** What to think when the platform does not answer the link. */
+    silent?: string;
+  };
+  /** The platform has direct chats alone: no channel nor group to open. `posts`: when the agent may write there on its own. */
+  directOnly?: { posts: string };
 };
 
 const REASONS: readonly RefusalReason[] = [
@@ -23,7 +38,7 @@ const sentence = (reason: unknown, name: string): string => t(`error.${REASONS.f
 
 export type MessagingApi = ReturnType<typeof messagingApi>;
 
-export function messagingApi({ pluginId, name }: MessagingScreens) {
+export function messagingApi({ pluginId, name, credentialError }: MessagingScreens) {
   const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     let response: Response;
     try {
@@ -32,7 +47,11 @@ export function messagingApi({ pluginId, name }: MessagingScreens) {
       });
     } catch { throw new Error(sentence('failed', name)); }
     const answer: unknown = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(sentence((answer as { reason?: unknown } | null)?.reason, name));
+    if (!response.ok) {
+      const { reason, error } = (answer ?? {}) as { reason?: unknown; error?: unknown };
+      const detail = reason === 'bot_refused' && typeof error === 'string' ? credentialError?.(error) : undefined;
+      throw new Error(detail ?? sentence(reason, name));
+    }
     return answer as T;
   };
   const one = (id: string): string => `/connections/${encodeURIComponent(id)}`;

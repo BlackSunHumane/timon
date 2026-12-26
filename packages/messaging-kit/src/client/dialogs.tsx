@@ -24,6 +24,12 @@ function useSecretFields({ own }: MessagingScreens) {
     complete: fields.every(({ name }) => values[name]?.trim()),
     inputs: (
       <>
+        {own?.help ? (
+          <a href={own.help.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[13px] text-primary underline-offset-4 hover:underline">
+            {own.help.label}<ExternalLink aria-hidden className="size-3" />
+          </a>
+        ) : null}
+        {own?.help?.template ? <CopyField {...own.help.template} /> : null}
         {fields.map(({ name, label, placeholder }) => (
           <div key={name} className="space-y-1.5">
             <Label htmlFor={`${prefix}${name}`} className="text-[13px]">{label}</Label>
@@ -31,11 +37,6 @@ function useSecretFields({ own }: MessagingScreens) {
               onChange={(event) => { const { value } = event.target; setValues((before) => ({ ...before, [name]: value })); }} />
           </div>
         ))}
-        {own?.help ? (
-          <a href={own.help.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[13px] text-primary underline-offset-4 hover:underline">
-            {own.help.label}<ExternalLink aria-hidden className="size-3" />
-          </a>
-        ) : null}
       </>
     ),
   };
@@ -67,6 +68,11 @@ export function ConnectDialog({ screens, api, mode, agents, onClose, onConnected
           <AgentSelect id={`${form}agent`} agents={agents} value={agent} disabled={busy} onChange={setChosen} />
         </div>
         {mode === 'own' ? secrets.inputs : null}
+        {mode === 'official' && screens.official?.notice ? (
+          <div className="space-y-1 text-[13px] text-muted-foreground" data-official-notice="">
+            {screens.official.notice.map((sentence) => <p key={sentence} className="m-0">{sentence}</p>)}
+          </div>
+        ) : null}
       </form>
     </Window>
   );
@@ -128,7 +134,8 @@ function useOpening(work: () => Promise<void>, onClose: () => void): () => void 
 export function LinkDialog({ screens, api, timon, connection, known, onClose, onLinked }: {
   screens: MessagingScreens; api: MessagingApi; timon: Timon; connection: ConnectionView; known: TimonConnection | undefined; onClose: () => void; onLinked: () => void;
 }): ReactElement {
-  const { name } = screens;
+  const { name, official } = screens;
+  const Scan = official?.scan;
   const [link, setLink] = useState<LinkView>();
   const [before] = useState(() => new Set(connection.relay?.routes.map(({ id }) => id)));
   const owned = Boolean(known?.access.owner);
@@ -170,6 +177,7 @@ export function LinkDialog({ screens, api, timon, connection, known, onClose, on
                 <div className="text-[13px]">{t('link.check', { name })}</div>
                 <div className="text-xs text-muted-foreground">{t('link.asked')}</div>
               </div>
+              {Scan ? <Scan url={link.url} /> : null}
               {link.directUrl && link.code ? (
                 <div className="space-y-2">
                   <CopyField label={t('link.code')} value={link.code} />
@@ -177,6 +185,7 @@ export function LinkDialog({ screens, api, timon, connection, known, onClose, on
                 </div>
               ) : null}
               <Waiting>{t('link.waiting', { name })}</Waiting>
+              {official?.silent ? <p className="m-0 text-xs text-muted-foreground">{official.silent}</p> : null}
             </>
           ) : <Waiting>{t('mode.checking')}</Waiting>}
     </Window>

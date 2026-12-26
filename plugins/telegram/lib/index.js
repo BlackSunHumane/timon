@@ -218,6 +218,24 @@ function chatTexts(language) {
   return (key, vars = {}) => texts[key].replace(/\{(\w+)\}/g, (whole, name) => vars[name] ?? whole);
 }
 
+// ../../packages/messaging-kit/src/driver.ts
+var DriverError = class _DriverError extends Error {
+  constructor(code, message, retryAfterMs) {
+    super(message);
+    this.code = code;
+    this.retryAfterMs = retryAfterMs;
+    this.name = "DriverError";
+  }
+  code;
+  retryAfterMs;
+  /** What an HTTP status means, for a platform reached over HTTP. */
+  static fromStatus(platform, status, retryAfterMs) {
+    const code = status === 429 ? "rate_limited" : status === 401 || status === 403 ? "not_allowed" : status === 413 ? "too_large" : status >= 500 ? "unavailable" : "platform_error";
+    return new _DriverError(code, `${platform} answered ${status}`, retryAfterMs);
+  }
+};
+var isDriverError = (error, code) => error instanceof DriverError && (code === void 0 || error.code === code);
+
 // ../../packages/messaging-kit/src/keep.ts
 import { randomBytes } from "node:crypto";
 
@@ -312,7 +330,7 @@ function parseEvent(value) {
     text: value.text,
     ...isFields(action) && typeof action.id === "string" && typeof action.value === "string" ? { action: { id: action.id, value: action.value } } : {},
     files: files.flatMap(({ id, name, mime, size }) => isText(id, 4e3) ? [{ id, name: isText(name, 512) ? name : "file", mime: isText(mime, 255) ? mime : "application/octet-stream", size: typeof size === "number" ? size : 0 }] : []),
-    at: typeof value.at === "number" ? value.at : Date.now(),
+    at: Number.isSafeInteger(value.at) ? Number(value.at) : 0,
     reply
   };
 }
@@ -386,24 +404,6 @@ function relayAddress(ctx) {
 
 // ../../packages/messaging-kit/src/voice.ts
 import { createHash, randomUUID } from "node:crypto";
-
-// ../../packages/messaging-kit/src/driver.ts
-var DriverError = class _DriverError extends Error {
-  constructor(code, message, retryAfterMs) {
-    super(message);
-    this.code = code;
-    this.retryAfterMs = retryAfterMs;
-    this.name = "DriverError";
-  }
-  code;
-  retryAfterMs;
-  /** What an HTTP status means, for a platform reached over HTTP. */
-  static fromStatus(platform, status, retryAfterMs) {
-    const code = status === 429 ? "rate_limited" : status === 401 || status === 403 ? "not_allowed" : status === 413 ? "too_large" : status >= 500 ? "unavailable" : "platform_error";
-    return new _DriverError(code, `${platform} answered ${status}`, retryAfterMs);
-  }
-};
-var isDriverError = (error, code) => error instanceof DriverError && (code === void 0 || error.code === code);
 
 // ../../packages/messaging-kit/src/pace.ts
 function sleep(ms, signal2) {
@@ -1225,7 +1225,7 @@ function officialDriver(client, official) {
     maxButtons: official.platform === "whatsapp" ? 10 : 25,
     async send(to, message) {
       const { route, reply } = target2(to);
-      return messageOf2(await client.call(route, "send", { reply, ...content2(message) }));
+      return messageOf2(await client.call(route, "send", { reply, ...content2(message) }, void 0, message.key));
     },
     // A message sent on WhatsApp cannot be changed.
     ...official.platform === "whatsapp" ? {} : {
@@ -1541,8 +1541,8 @@ var RelayClient = class {
     await this.#request({ t: "forget" });
     await this.close();
   }
-  call(route, op, args, timeoutMs = this.#timing.requestMs) {
-    return this.#request({ t: "call", route, op, args }, timeoutMs);
+  call(route, op, args, timeoutMs = this.#timing.requestMs, messageKey2) {
+    return this.#request({ t: "call", route, op, args }, timeoutMs, messageKey2);
   }
   /** A whole file, in pieces. More than `maxBytes` is `too_large`. */
   async getFile(route, file, options) {
@@ -1572,10 +1572,16 @@ var RelayClient = class {
       offset = end;
     } while (offset < data.length);
   }
-  async #request(frame, timeoutMs = this.#timing.requestMs) {
+  async #request(frame, timeoutMs = this.#timing.requestMs, messageKey2) {
     await this.#turn();
     try {
       const { socket } = await this.#connection();
+      if (frame.t === "call" && this.#options.beforeCall) {
+        const route = this.route(String(frame.route));
+        if (!route) throw new DriverError("not_linked", "This chat is no longer linked");
+        await this.#options.beforeCall(route, String(frame.op), messageKey2);
+        if (socket !== this.#online?.socket || this.route(route.id) !== route) throw new DriverError("unavailable", "The connection changed");
+      }
       const id = `q${this.#nextId++}`;
       const text = JSON.stringify({ ...frame, id });
       if (Buffer.byteLength(text) > MAX_FRAME_BYTES) throw new DriverError("too_large", "The message is too large for the relay");
@@ -1849,11 +1855,20 @@ function mountRoutes(messaging) {
   const view = (connection) => {
     const { mode, bot } = parseConfig(platform, connection.config);
     const { client, known = bot } = open.get(connection.id) ?? {};
+    const official = platform.official;
+    const offered = official && client?.offers(official.platform);
     return {
       id: connection.id,
       mode,
       bot: known ? { name: known.name, url: known.url ?? null } : null,
-      relay: mode === "official" ? { online: client?.online === true, routes: (client?.routes ?? []).map(({ id, label, external }) => ({ id, label: label || external })) } : null
+      relay: mode === "official" ? {
+        online: offered === true,
+        ...offered === false ? { off: true } : {},
+        routes: (client?.routes ?? []).filter((route) => route.platform === official?.platform).map((route) => ({
+          id: route.id,
+          label: route.label || route.external
+        }))
+      } : null
     };
   };
   router.get("/connections", answer(async () => ({
@@ -1912,21 +1927,28 @@ function mountRoutes(messaging) {
   router.delete("/connections/:id", answer(async (req) => {
     const { connection, config } = await mine(req);
     await ctx.connections.remove(connection.id);
-    if (config.mode === "official") await messaging.farewell(config);
-    else await vault.erase(config.vault, platform.own.secrets);
+    if (config.mode === "official") {
+      await messaging.farewell(config);
+      await platform.official?.forget?.(connection.id);
+    } else await vault.erase(config.vault, platform.own.secrets);
     for (const { key } of await ctx.storage.kv.list(promptsKey(connection.id))) await ctx.storage.kv.del(key);
   }));
   router.post("/connections/:id/link", answer(async (req) => {
     const { connection } = await mine(req);
     const client = open.get(connection.id)?.client;
     if (!client) throw new Refusal("relay_unreachable", "The connection to the relay is not open");
-    return client.startLink(platform.official.platform);
+    const official = platform.official;
+    const link = await client.startLink(official.platform);
+    if (!official.validateLink) return link;
+    if (!official.validateLink(link.url)) throw new Refusal("invalid", "The relay returned an invalid link");
+    return { url: link.url, check: link.check, expiresAt: link.expiresAt };
   }));
   router.delete("/connections/:id/routes/:route", answer(async (req) => {
     const { connection } = await mine(req);
     const client = open.get(connection.id)?.client;
     if (!client) throw new Refusal("relay_unreachable", "The connection to the relay is not open");
     await client.unlink(String(req.params.route));
+    await platform.official?.forget?.(connection.id, String(req.params.route));
   }));
   router.use((error, _req, res, _next) => {
     const { reason, message } = refusalOf(error);
@@ -2084,7 +2106,7 @@ async function listen(messaging, context, sink, prompts) {
   tell("connecting");
   let driver;
   try {
-    driver = config.mode === "official" ? openOfficial(messaging, config, secrets[RELAY_KEY] ?? "", session, sink, entry) : await platform.own.open(session);
+    driver = config.mode === "official" ? openOfficial(messaging, connection.id, config, secrets[RELAY_KEY] ?? "", session, sink, entry) : await platform.own.open(session);
     await live.attach(driver);
   } catch (error) {
     closing.abort();
@@ -2102,20 +2124,32 @@ async function listen(messaging, context, sink, prompts) {
     }
   };
 }
-function openOfficial(messaging, config, key, session, sink, entry) {
+function openOfficial(messaging, id, config, key, session, sink, entry) {
   const official = messaging.platform.official;
   const client = new RelayClient({
     url: config.relay,
     identity: openIdentity(key),
     client: messaging.client,
     ...messaging.options.relayTiming ? { timing: messaging.options.relayTiming } : {},
-    onEvent: (route, event) => session.receive(eventOfRoute(route, event, official)),
+    async onEvent(route, event) {
+      if (route.platform !== official.platform || !client.offers(official.platform)) return;
+      if (official.accept && !await official.accept(id, route, event)) return;
+      await session.receive(eventOfRoute(route, event, official));
+    },
+    async beforeCall(route, op, messageKey2) {
+      if (route.platform !== official.platform || !client.offers(official.platform)) throw new DriverError("platform_off", "The Timon app is switched off for this platform");
+      await official.beforeCall?.(id, route, op, messageKey2);
+    },
+    onRouteRemoved: (route) => {
+      void official.forget?.(id, route.id).catch(() => messaging.ctx.log.warn("Could not clear the chat state"));
+    },
     onOnline: () => {
       if (client.offers(official.platform)) session.online();
       else session.connecting("The Timon app is switched off for this platform");
     },
     onOffline: (reason) => session.connecting(reason),
     onRouteAdded: (route) => {
+      if (route.platform !== official.platform || !client.offers(official.platform)) return;
       const owner = official.ownerOf(route);
       if (owner) sink.claimOwner({ ...owner, ...owner.name ?? route.label ? { name: owner.name ?? route.label } : {} }).catch(() => void 0);
     }

@@ -4,7 +4,7 @@ var styles_default = ":where([data-timon-in-telegram]) .visible, :where([data-ti
 // ../../packages/messaging-kit/src/client/index.tsx
 import { createElement, lazy, Suspense } from "react";
 import { installPackageStyles, scopedToPackage } from "@timon/system";
-var Settings = lazy(() => import("/api/ui/plugin-bundles/telegram/client-settings-TT3ANNHM.js").then((m) => ({ default: m.MessagingSettings })));
+var Settings = lazy(() => import("/api/ui/plugin-bundles/telegram/client-settings-4LEFL7WT.js").then((m) => ({ default: m.MessagingSettings })));
 function registerMessagingSettings(ctx, css, screens) {
   const { pluginId } = screens();
   ctx.effect(() => installPackageStyles(pluginId, css));

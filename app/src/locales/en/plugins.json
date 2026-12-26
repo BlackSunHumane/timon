@@ -262,9 +262,17 @@
         "label": "Host terminal",
         "description": "Opens a terminal or the file manager on this machine."
       },
+      "slack": {
+        "label": "Slack",
+        "description": "Talk to an agent in direct messages and channel threads with your own Slack app or the Timon app."
+      },
       "telegram": {
         "label": "Telegram",
         "description": "Talk to an agent from Telegram."
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Talk to an agent from WhatsApp, through Timon's relay."
       },
       "resources-guard": {
         "label": "Resource guard",

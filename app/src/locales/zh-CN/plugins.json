@@ -194,9 +194,17 @@
         "label": "主机终端",
         "description": "在桌面窗口中打开设备的终端或文件管理器。需要图形会话。"
       },
+      "slack": {
+        "label": "Slack",
+        "description": "使用自己的 Slack 应用或 Timon 应用，通过私信和消息串与智能体对话。"
+      },
       "telegram": {
         "label": "Telegram",
         "description": "接收来自 Telegram 的消息，让你在聊天中与智能体对话。"
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "通过 Timon 中继，在 WhatsApp 中与智能体对话。"
       },
       "resources-guard": {
         "label": "资源守卫",

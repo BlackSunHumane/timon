@@ -523,9 +523,17 @@
         "label": "Host-Terminal",
         "description": "Öffnet das Terminal oder den Dateimanager des Rechners in einem Desktop-Fenster. Braucht eine grafische Sitzung."
       },
+      "slack": {
+        "label": "Slack",
+        "description": "Sprich per Direktnachricht oder in einem Thread mit einem Agenten über deine Slack-App oder die Timon-App."
+      },
       "telegram": {
         "label": "Telegram",
         "description": "Eingehender Telegram-Kanal: Sprich aus einem Chat mit einem Agenten."
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Sprich in WhatsApp mit einem Agenten, über das Relay von Timon."
       },
       "resources-guard": {
         "label": "Ressourcenwächter",

@@ -523,9 +523,17 @@
         "label": "Terminal do host",
         "description": "Abre o terminal ou o gerenciador de arquivos da máquina em uma janela de desktop. Exige uma sessão gráfica."
       },
+      "slack": {
+        "label": "Slack",
+        "description": "Converse com um agente em mensagens diretas e conversas com seu app do Slack ou o app do Timon."
+      },
       "telegram": {
         "label": "Telegram",
         "description": "Canal de entrada do Telegram: converse com um agente a partir de um chat."
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Converse com um agente pelo WhatsApp, por meio do relay do Timon."
       },
       "resources-guard": {
         "label": "Guarda de recursos",

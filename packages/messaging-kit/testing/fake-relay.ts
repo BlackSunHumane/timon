@@ -232,7 +232,8 @@ export class FakeRelay {
       const code = randomBytes(16).toString('base64url');
       this.#links.set(code, { host, platform });
       return {
-        url: `${this.url}/${platform}?code=${code}`, check: this.check, expiresAt: Date.now() + 15 * 60_000,
+        url: platform === 'whatsapp' ? `https://wa.me/15550100123?text=${code}` : `${this.url}/${platform}?code=${code}`,
+        check: this.check, expiresAt: Date.now() + 15 * 60_000,
         ...(platform === 'telegram' ? { groupUrl: `${this.url}/telegram?group=${code}` } : {}),
         ...(platform === 'discord' ? { directUrl: `${this.url}/discord/direct`, code } : {}),
       };

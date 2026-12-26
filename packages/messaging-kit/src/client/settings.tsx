@@ -20,9 +20,9 @@ type Opened =
 const TONES = { online: 'ready', connecting: 'action', error: 'blocked', off: 'off' } as const;
 
 export function MessagingSettings(screens: MessagingScreens): ReactElement | null {
-  const { pluginId, name } = screens;
+  const { pluginId, name, credentialError } = screens;
   // The plugin gives the same description for as long as it is there.
-  const api = useMemo(() => messagingApi({ pluginId, name }), [pluginId, name]);
+  const api = useMemo(() => messagingApi({ pluginId, name, credentialError }), [pluginId, name, credentialError]);
   const { view, error, refresh } = useMessagingView(api);
   const timon = useMessagingConnections(pluginId);
   const agents = useAgentChoices();
@@ -79,8 +79,10 @@ function Modes({ screens, api, modes, another, onChoose }: {
     <Button type="button" size="sm" variant="outline" className="h-8" onClick={() => onChoose(mode)} data-connect={mode}>{t('action.connect')}</Button>
   );
   const status = official === 'available' ? 'officialHint' : official;
+  // Nothing to connect with: the title must not say so.
+  const closed = !modes.own && (official === 'off' || official === 'unreachable');
   return (
-    <ProviderSection title={another ? t('mode.another') : t('mode.title', { name: screens.name })}>
+    <ProviderSection title={another ? t('mode.another') : closed ? screens.name : t('mode.title', { name: screens.name })}>
       {modes.official ? <ProviderSettingRow title={t('mode.official')} status={t(`mode.${status}`, { name: screens.name })} action={official === 'available' ? connect('official') : undefined} /> : null}
       {modes.own ? <ProviderSettingRow title={t('mode.own')} status={t('mode.ownHint')} action={connect('own')} /> : null}
     </ProviderSection>
@@ -107,12 +109,22 @@ function Connection({ screens, api, timon, agents, connection, known, onOpen, re
     if (await confirmAction({ title: t('leave.title', { name: screens.name }), description: t('leave.detail'), confirmLabel: t('action.disconnect'), destructive: true })) change(() => api.disconnect(id));
   };
   const state = known.enabled ? status.state : 'off';
+  // The relay answers, without this platform: it is not a connection on its way.
+  const closed = known.enabled && relay?.off === true;
+  // The code of the owner travels by a chat: through the relay, one must be linked first.
+  const reachable = state !== 'off' && !closed && (!relay || relay.routes.length > 0);
+  const { owner } = access;
+  /** Direct chats the agent may write to: the owner's, and any that was opened before the owner changed. */
+  const direct = screens.directOnly && offers.posts
+    ? [...(owner ? [{ id: owner.id, name: owner.name ?? undefined, post: access.places.some((place) => place.id === owner.id && place.post) }] : []),
+      ...access.places.filter((place) => place.post && place.id !== owner?.id)]
+    : [];
 
   return (
     <div className="space-y-5" data-messaging-connection={id}>
       <ProviderSection title={connection.bot?.name ?? t('mode.official')}>
         <ProviderSettingRow title={t('state.row')}
-          status={(
+          status={closed ? t('mode.off', { name: screens.name }) : (
             <>
               <TonePill tone={TONES[state]}>{t(`state.${state}`)}</TonePill>
               {/* It says what to do: whole, however narrow the page. */}
@@ -123,7 +135,12 @@ function Connection({ screens, api, timon, agents, connection, known, onOpen, re
         <ProviderSettingRow title={t('agent.row')}
           action={<AgentSelect agents={agents} value={known.agent} disabled={busy} className="h-8 w-36 text-xs sm:w-48" onChange={(agent) => change(() => api.change(id, { agent }))} />} />
         <ProviderSettingRow title={t('owner.row')} status={access.owner ? nameOf(access.owner) : t('owner.none')}
-          action={state !== 'off' ? small(t(access.owner ? 'action.change' : 'action.claim'), () => onOpen({ what: 'claim', id })) : undefined} />
+          action={reachable ? small(t(access.owner ? 'action.change' : 'action.claim'), () => onOpen({ what: 'claim', id })) : undefined} />
+        {direct.map(({ id: place, name, post }) => (
+          <ProviderSettingRow key={place} title={t('places.post')} status={place === owner?.id ? screens.directOnly?.posts : name || place}
+            action={<Switch checked={post} disabled={busy} aria-label={t('places.post')}
+              onCheckedChange={(on) => change(() => timon.setPlace(id, { id: place, ...(name ? { name } : {}), kind: 'direct', members: 'listed', post: on }))} />} />
+        ))}
         {connection.mode === 'own' ? <ProviderSettingRow title={t('key.row')} status={t('key.kept')} action={small(t('action.replace'), () => onOpen({ what: 'credentials', id }))} /> : null}
         <ProviderSettingRow title={t('leave.row', { name: screens.name })}
           action={<Button type="button" size="sm" variant="ghost" className="h-8 text-destructive" disabled={busy} onClick={() => void disconnect()}>{t('action.disconnect')}</Button>} />
@@ -132,7 +149,7 @@ function Connection({ screens, api, timon, agents, connection, known, onOpen, re
       {relay ? (
         <ProviderSection title={t('chats.section')} actions={relay.online
           ? <Button type="button" size="sm" variant="ghost" className="h-7" onClick={() => onOpen({ what: 'link', id })}><Plus aria-hidden />{t('action.link')}</Button> : undefined}>
-          {relay.routes.length === 0 ? <ProviderSettingRow title={<span className="font-normal text-muted-foreground">{t(relay.online ? 'chats.none' : 'chats.offline')}</span>} /> : relay.routes.map((route) => (
+          {relay.routes.length === 0 ? <ProviderSettingRow title={<span className="font-normal text-muted-foreground">{t(relay.online || relay.off ? 'chats.none' : 'chats.offline')}</span>} /> : relay.routes.map((route) => (
             <ProviderSettingRow key={route.id} title={<span className="truncate">{route.label}</span>}
               action={<RowIcon icon={Unlink} label={t('action.unlink', { name: route.label })} disabled={busy} onClick={() => change(() => api.unlink(id, route.id))} />} />
           ))}
@@ -162,7 +179,7 @@ function Connection({ screens, api, timon, agents, connection, known, onOpen, re
         </ProviderSection>
       ) : null}
 
-      {offers.choosesPlaces && (access.owner || access.places.length > 0) ? (
+      {offers.choosesPlaces && (access.owner || access.places.length > 0) && !screens.directOnly ? (
         <ProviderSection title={t('places.section')} actions={state === 'online'
           ? <Button type="button" size="sm" variant="ghost" className="h-7" onClick={() => onOpen({ what: 'place', id })}><Plus aria-hidden />{t('action.add')}</Button> : undefined}>
           {access.places.length === 0 ? <ProviderSettingRow title={<span className="font-normal text-muted-foreground">{t('places.none')}</span>} /> : access.places.map((place) => (
