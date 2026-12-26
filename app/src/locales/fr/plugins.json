@@ -262,6 +262,10 @@
         "label": "Terminal hôte",
         "description": "Ouvre un terminal ou le gestionnaire de fichiers de cette machine."
       },
+      "slack": {
+        "label": "Slack",
+        "description": "Parlez à un agent en message privé ou dans un fil avec votre application Slack ou celle de Timon."
+      },
       "telegram": {
         "label": "Telegram",
         "description": "Parlez à un agent depuis Telegram."

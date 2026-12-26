@@ -5,11 +5,11 @@
   "private": true,
   "type": "module",
   "main": "lib/index.js",
-  "exports": { ".": "./lib/index.js" },
-  "files": ["lib", "NOTICE", "README.md"],
+  "exports": { ".": "./lib/index.js", "./client": "./lib/client.js" },
+  "files": ["lib", "NOTICE", "README.md", "icon.svg", "screenshots"],
   "scripts": {
     "build": "node ../../scripts/build-package.mjs .",
-    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../app/node_modules/typescript/bin/tsc -p tsconfig.client.json"
   },
   "timon": {
     "id": "slack",
@@ -17,6 +17,18 @@
     "categories": ["communication"],
     "kind": ["behavior"],
     "label": "Slack",
+    "title": "Timon for Slack workspaces",
+    "summary": "Ask an agent in a direct message or mention it in a channel. Answers stay in the thread.",
+    "keywords": ["Slack", "Socket Mode", "messaging", "threads"],
+    "homepage": "https://docs.timon-ai.com/usage/slack",
+    "icon": "icon.svg",
+    "screenshots": ["screenshots/connect.webp", "screenshots/settings.webp"],
+    "client": {
+      "slots": ["settings.section"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
+    "system": ["kit"],
     "description": "Talk to an agent in direct messages and channel threads with your own Slack app or the Timon app.",
     "author": "Timon",
     "permissions": [

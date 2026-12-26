@@ -523,6 +523,10 @@
         "label": "Terminale dell’host",
         "description": "Apre il terminale o il file manager della macchina in una finestra desktop. Richiede una sessione grafica."
       },
+      "slack": {
+        "label": "Slack",
+        "description": "Parla con un agente nei messaggi diretti e nelle discussioni con la tua app Slack o quella di Timon."
+      },
       "telegram": {
         "label": "Telegram",
         "description": "Canale Telegram in ingresso: parla con un agente da una chat."

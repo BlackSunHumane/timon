@@ -523,6 +523,10 @@
         "label": "호스트 터미널",
         "description": "컴퓨터의 터미널이나 파일 관리자를 데스크톱 창에서 엽니다. 그래픽 세션이 필요합니다."
       },
+      "slack": {
+        "label": "Slack",
+        "description": "자체 Slack 앱이나 Timon 앱으로 다이렉트 메시지와 스레드에서 에이전트와 대화하세요."
+      },
       "telegram": {
         "label": "Telegram",
         "description": "Telegram 수신 채널: 채팅에서 에이전트와 대화합니다."
