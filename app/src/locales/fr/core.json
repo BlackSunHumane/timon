@@ -4876,6 +4876,14 @@
     "savedProject": "Dossiers enregistrés : ils s'appliquent aux prochaines missions du projet"
   },
   "agencyOffer": {
+    "usage": {
+      "title": "Pour qui utilisez-vous Timon ?",
+      "optional": "Facultatif",
+      "solo": "Pour moi",
+      "team": "Pour mon équipe ou mon entreprise",
+      "agency": "Pour mon agence / mes clients",
+      "failed": "Votre réponse n’a pas pu être enregistrée. Réessayez."
+    },
     "label": "Partenaires",
     "title": "Programme partenaires",
     "status": {

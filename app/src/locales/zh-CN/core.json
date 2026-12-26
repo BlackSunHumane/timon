@@ -3661,6 +3661,14 @@
     }
   },
   "agencyOffer": {
+    "usage": {
+      "title": "你为谁使用 Timon？",
+      "optional": "可选",
+      "solo": "为我自己",
+      "team": "为我的团队或公司",
+      "agency": "为我的代理机构或客户",
+      "failed": "无法保存你的回答。请重试。"
+    },
     "label": "合作伙伴",
     "title": "合作伙伴计划",
     "status": {

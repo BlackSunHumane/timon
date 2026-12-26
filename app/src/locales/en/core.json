@@ -4876,6 +4876,14 @@
     "savedProject": "Folders saved: they apply to the project's next missions"
   },
   "agencyOffer": {
+    "usage": {
+      "title": "Who do you use Timon for?",
+      "optional": "Optional",
+      "solo": "For me",
+      "team": "For my team or company",
+      "agency": "For my agency or my clients",
+      "failed": "Your answer could not be saved. Try again."
+    },
     "label": "Partners",
     "title": "Partner program",
     "status": {

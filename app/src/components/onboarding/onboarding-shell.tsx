@@ -26,7 +26,7 @@ import { applyLanguage } from './language';
 import { SchemeSwitch } from './scheme-switch';
 import { OnboardingProvider, type OnboardingNav } from './onboarding-context';
 import {
-  asksFormerChatStep, canGoBack, DOTTED_STEPS, isLastStep, nextStep, previousStep, progressDots, stepFromSearch, stepHref, type OnboardingStepId,
+  canGoBack, DOTTED_STEPS, isLastStep, nextStep, previousStep, progressDots, stepFromSearch, stepHref, type OnboardingStepId,
 } from './onboarding-flow';
 import { ONBOARDING_COMPANIONS, ONBOARDING_GATE, ONBOARDING_STEPS, type OnboardingCompanion, type OnboardingStepEntry } from './steps/registry';
 import type { OnboardingGate } from './service-gate';
@@ -98,11 +98,12 @@ export function OnboardingShell({
   }, []);
 
   useEffect(() => {
-    // A tab still on the former chat step goes where that conversation lives now.
-    if (asksFormerChatStep(window.location.search)) { finishRef.current(); return; }
     const step = stepFromSearch(window.location.search);
+    if (opened.current) return;
+    opened.current = true;
+    if (step === 'welcome') { finishRef.current(); return; }
     current.current = step;
-    if (!opened.current) { opened.current = true; shows(step); }
+    shows(step);
     setAt({ step, direction: 1 });
   }, [shows]);
 
@@ -145,7 +146,7 @@ export function OnboardingShell({
     else advance();
   }, [advance, goTo, left]);
 
-  /** A step that leads elsewhere by itself (the welcome to the background or the sign-in) is done with. */
+  /** A step that leads elsewhere by itself (the welcome to the account or the sign-in) is done with. */
   const goForward = useCallback((id: OnboardingStepId): void => {
     if (id === current.current) return;
     left('completed');
@@ -219,7 +220,7 @@ export function OnboardingShell({
           {at.step === 'splash' && <MascotStyleToggle />}
           <SchemeSwitch />
         </div>
-        <main className="absolute inset-0 flex flex-col items-center justify-center overflow-auto p-8">
+        <main key={at.step} className="absolute inset-0 flex flex-col items-center overflow-auto px-8 pb-8 pt-14 [&>*]:my-auto [&>*]:shrink-0">
           {Step && <Gate step={at.step}><Step key={at.step} /></Gate>}
         </main>
         {companions.map((Companion, i) => <Companion key={i} step={at.step} stays={stays} />)}

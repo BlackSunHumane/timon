@@ -1,14 +1,6 @@
-/**
- * The profile step, rendered (jsdom) against a fake daemon: the second
- * question is optional and written on click, the agency card carries its
- * badge and one button that opens the partner program application panel
- * (address prefilled, box unticked), "Continue" waits for a profile and never
- * sends anything, the panel refuses an incomplete form without a request,
- * sends a complete one, and keeps the person in it when the site refuses.
- */
+/** Usage preferences and partner applications are independent settings. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resetOnboardingProfile } from './onboarding-profile';
 import {
   EMPTY_APPLICATION, applicationBody, applicationProblems, looksLikeEmail, parseAgencyOffer,
 } from '@/lib/agency-offer';
@@ -31,7 +23,6 @@ function daemon(override: Answer = () => undefined): { calls: Call[]; fetcher: (
       if (call.url === '/api/ui/auth/me') {
         return Response.json({ user: { id: 'u1', email: 'boss@agency.example', name: 'Boss', is_superadmin: true, status: 'active' }, needsSetup: false });
       }
-      if (call.url === '/api/ui/onboarding/profile') return Response.json(call.method === 'PUT' ? { ...(call.body as object), at: 1 } : { profile: null, at: null });
       if (call.url === '/api/ui/onboarding/usage-kind') return Response.json(call.method === 'PUT' ? { ...(call.body as object), at: 1 } : { usageKind: null, at: null });
       if (call.url === '/api/ui/partners/lead') {
         return Response.json(call.method === 'GET' ? NO_OFFER : { state: 'subscribed', email: 'boss@agency.example', error: null, at: 1 });
@@ -45,7 +36,7 @@ type Dom = { window: Window & typeof globalThis };
 
 async function withDom<T>(run: (dom: Dom, react: typeof import('react')) => Promise<T>): Promise<T> {
   const { JSDOM } = await import('jsdom');
-  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/onboarding?step=profile', pretendToBeVisual: true });
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/settings/profile', pretendToBeVisual: true });
   Object.defineProperty(dom.window, 'matchMedia', {
     configurable: true,
     value: (query: string) => ({ matches: query.includes('reduce'), media: query, addEventListener: () => undefined, removeEventListener: () => undefined }),
@@ -78,34 +69,25 @@ async function withDom<T>(run: (dom: Dom, react: typeof import('react')) => Prom
   }
 }
 
-type Rendered = { host: HTMLElement; calls: Call[]; nexts: () => number; react: typeof import('react'); dom: Dom };
+type Rendered = { host: HTMLElement; calls: Call[]; react: typeof import('react'); dom: Dom };
 
 async function renderStep(run: (r: Rendered) => Promise<void>, override?: Answer): Promise<void> {
   await withDom(async (dom, React) => {
-    resetOnboardingProfile();
     const { createRoot } = await import('react-dom/client');
-    const { OnboardingProvider } = await import('./onboarding-context');
-    const { ProfileStep } = await import('./steps/profile');
+    const { AgencyOfferRow } = await import('../settings/agency-offer-row');
     const fake = daemon(override);
     const savedFetch = globalThis.fetch;
     globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => fake.fetcher(String(input), init)) as typeof fetch;
-    let nexts = 0;
-    const nav = {
-      step: 'profile' as const, direction: 1 as const,
-      next: () => { nexts += 1; }, back: () => undefined, goTo: () => undefined,
-      setLanguage: async (tag: string) => tag, setBackHandler: () => undefined, skip: () => undefined, setOutcome: () => undefined,
-    };
     const host = document.getElementById('root');
     assert.ok(host);
     const root = createRoot(host);
     try {
-      await React.act(async () => { root.render(React.createElement(OnboardingProvider, { value: nav }, React.createElement(ProfileStep))); });
+      await React.act(async () => { root.render(React.createElement(AgencyOfferRow)); });
       await settle(React);
-      await run({ host, calls: fake.calls, nexts: () => nexts, react: React, dom });
+      await run({ host, calls: fake.calls, react: React, dom });
     } finally {
       await React.act(async () => { root.unmount(); });
       globalThis.fetch = savedFetch;
-      resetOnboardingProfile();
     }
   });
 }
@@ -137,10 +119,18 @@ const press = async (r: Rendered, selector: string): Promise<void> => {
   await settle(r.react);
 };
 
+async function choose(r: Rendered, value: string): Promise<void> {
+  await r.react.act(async () => {
+    const select = q<HTMLSelectElement>(r.host, 'select');
+    select.value = value;
+    select.dispatchEvent(new r.dom.window.Event('change', { bubbles: true }));
+  });
+  await settle(r.react);
+}
+
 async function openPanel(r: Rendered): Promise<void> {
-  await click(r, '[data-profile="beginner"]');
-  await click(r, '[data-usage-kind="agency"]');
-  await click(r, '[data-agency-apply]');
+  await choose(r, 'agency');
+  await click(r, '[data-agency-subscribe]');
 }
 
 async function fillForm(r: Rendered): Promise<void> {
@@ -151,33 +141,27 @@ async function fillForm(r: Rendered): Promise<void> {
   await press(r, '[data-agency-consent]');
 }
 
-test('the second question is optional: a profile alone opens the agent step', async () => {
+test('usage is optional and editable without applying to the partner program', async () => {
   await renderStep(async (r) => {
-    assert.equal(q<HTMLButtonElement>(r.host, '[data-profile-continue]').disabled, true, 'a profile is needed first');
-    await click(r, '[data-profile="developer"]');
-    assert.equal(r.nexts(), 0, 'a profile no longer leaves the step by itself');
-    assert.ok(!r.host.querySelector('[data-agency-offer]'));
-    await click(r, '[data-profile-continue]');
-    assert.equal(r.nexts(), 1);
+    assert.equal(q<HTMLSelectElement>(r.host, 'select').value, '');
     assert.deepEqual(writes(r.calls, '/api/ui/onboarding/usage-kind'), []);
+    for (const kind of ['solo', 'team', 'agency']) {
+      await choose(r, kind);
+      assert.equal(Boolean(r.host.querySelector('[data-agency-subscribe]')), kind === 'agency');
+    }
+    assert.deepEqual(writes(r.calls, '/api/ui/onboarding/usage-kind').map((c) => c.body),
+      [{ usageKind: 'solo' }, { usageKind: 'team' }, { usageKind: 'agency' }]);
     assert.deepEqual(writes(r.calls, '/api/ui/partners/lead'), []);
   });
 });
 
-test('the agency card carries its badge and one button; "Continue" sends nothing', async () => {
+test('a refused change preserves the saved selection', async () => {
   await renderStep(async (r) => {
-    assert.ok(q(r.host, '[data-usage-kind="agency"] [data-agency-badge]'));
-    await click(r, '[data-usage-kind="team"]');
-    await click(r, '[data-usage-kind="agency"]');
-    assert.deepEqual(writes(r.calls, '/api/ui/onboarding/usage-kind').map((c) => c.body), [{ usageKind: 'team' }, { usageKind: 'agency' }]);
-    assert.equal(q(r.host, '[data-usage-kind="agency"]').getAttribute('aria-pressed'), 'true');
-    assert.ok(q(r.host, '[data-agency-apply]'));
-    assert.ok(!r.host.querySelector('[data-agency-consent], [data-agency-email]'), 'no form on the card itself');
-    await click(r, '[data-profile="automation"]');
-    await click(r, '[data-profile-continue]');
-    assert.equal(r.nexts(), 1);
-    assert.deepEqual(writes(r.calls, '/api/ui/partners/lead'), []);
-  });
+    await choose(r, 'agency');
+    assert.equal(q<HTMLSelectElement>(r.host, 'select').value, 'team');
+    assert.ok(!r.host.querySelector('[data-agency-subscribe]'));
+  }, (c) => c.url.endsWith('/usage-kind')
+    ? Response.json({ usageKind: 'team' }, { status: c.method === 'GET' ? 200 : 403 }) : undefined);
 });
 
 test('the panel opens with the account\'s address and an unticked box; an incomplete form sends nothing', async () => {
@@ -210,9 +194,8 @@ test('a complete form is sent once, trimmed, without the empty optional fields; 
       email: 'boss@agency.example', locale: 'x', consent: true, agencyName: 'Acme Agency', firstName: 'Ada', lastName: 'Lovelace', country: 'BE',
     });
     assert.ok(!document.body.querySelector('[data-agency-application]'), 'the panel closed');
-    assert.ok(q(r.host, '[data-agency-applied]'));
-    assert.ok(!r.host.querySelector('[data-agency-apply]'));
-    assert.equal(r.nexts(), 0, 'applying does not leave the step');
+    assert.ok(q(r.host, '[data-agency-offer="subscribed"]'));
+    assert.ok(!r.host.querySelector('[data-agency-subscribe]'));
   });
 });
 
@@ -222,16 +205,15 @@ test('a refused application keeps the person in the panel with a readable error'
     await fillForm(r);
     await press(r, '[data-agency-submit]');
     assert.ok(q(panel(), '[role="alert"]'));
-    assert.ok(!r.host.querySelector('[data-agency-applied]'));
+    assert.ok(!r.host.querySelector('[data-agency-offer="subscribed"]'));
   }, (c) => (c.url === '/api/ui/partners/lead' && c.method === 'POST'
     ? Response.json({ state: 'rejected', email: 'boss@agency.example', error: 'invalid', at: 1 })
     : undefined));
 });
 
-test('an application sent earlier shows as sent when the step comes back', async () => {
+test('an application sent earlier shows as sent even without an agency usage choice', async () => {
   await renderStep(async (r) => {
-    await click(r, '[data-usage-kind="agency"]');
-    assert.ok(q(r.host, '[data-agency-applied]'));
+    assert.ok(q(r.host, '[data-agency-offer="subscribed"]'));
   }, (c) => (c.url === '/api/ui/partners/lead' && c.method === 'GET'
     ? Response.json({ state: 'subscribed', email: 'boss@agency.example', error: null, at: 1 })
     : undefined));

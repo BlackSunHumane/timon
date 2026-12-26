@@ -1,16 +1,6 @@
 'use client';
 
-/**
- * The profile chosen in the onboarding (developer, automation, beginner), as
- * the steps read it: the profile step writes it, the agent step reads it to
- * open the matching creation view, without either importing the other.
- *
- * The daemon holds it (`PUT /api/onboarding/profile`, row `onboarding.profile`
- * of the account) — the same row the guided tour reads through
- * `onboarding_profile_get`, so a profile chosen here is never asked again
- * there. This module only keeps the last answer for the document, so the step
- * after a choice gets it at once instead of a second round trip.
- */
+/** An earlier installation may still have a profile to recommend an agent view. */
 import { useEffect, useSyncExternalStore } from 'react';
 
 /** The daemon's list (`onboarding-profile-routes.ts`), mirrored: the app and the daemon are separate packages. */
@@ -94,18 +84,6 @@ async function fetchProfile(fetcher: Fetcher, started: number): Promise<Onboardi
   }
 }
 
-/** Records `profile` for the signed-in account; rejects (and keeps the previous answer) when the daemon refuses. */
-export async function saveOnboardingProfile(profile: OnboardingProfile, fetcher: Fetcher = fetch): Promise<void> {
-  const res = await fetcher(ONBOARDING_PROFILE_PATH, {
-    method: 'PUT',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ profile }),
-  });
-  if (!res.ok) throw new OnboardingProfileError(res.status);
-  generation += 1;
-  publish({ status: 'ready', profile });
-}
-
 /** Forgets the document's answer; the next reader asks the daemon again. */
 export function resetOnboardingProfile(): void {
   generation += 1;
@@ -114,24 +92,16 @@ export function resetOnboardingProfile(): void {
 }
 
 export type UseOnboardingProfile = OnboardingProfileSnapshot & {
-  save: (profile: OnboardingProfile) => Promise<void>;
   /** Asks the daemon again — after `status: 'error'`, the reader's "Retry". */
   reload: () => void;
 };
 
 const reload = (): void => { loadOnboardingProfile().catch(() => undefined); };
 
-/**
- * The profile for a step: the one just chosen, or the daemon's, fetched on
- * first use. `profile` stays `null` while loading, when none was chosen, and
- * when the daemon could not answer (`status: 'error'`). A step that mounts
- * after a failed read asks again: an unreachable daemon at the profile step
- * must not settle the agent step on the default view for good.
- */
 export function useOnboardingProfile(): UseOnboardingProfile {
   const current = useSyncExternalStore(subscribe, read, readOnServer);
   useEffect(() => {
     if (snapshot.status === 'idle' || snapshot.status === 'error') reload();
   }, []);
-  return { ...current, save: saveOnboardingProfile, reload };
+  return { ...current, reload };
 }

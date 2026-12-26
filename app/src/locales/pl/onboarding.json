@@ -18,21 +18,6 @@
       "previous": "Poprzedni język",
       "next": "Następny język"
     },
-    "background": {
-      "title": "Czy Timon ma dalej pracować, gdy się wylogujesz?",
-      "subtitle": "Timon działa na tym komputerze jako usługa w tle. Wybierz, czy ma się zatrzymywać razem z twoją sesją, czy działać dalej.",
-      "recommended": "Zalecane",
-      "session": {
-        "title": "Tylko gdy jestem zalogowany",
-        "description": "Timon zatrzymuje się, gdy się wylogujesz, i uruchamia ponownie, gdy znów się zalogujesz. Zablokowanie ekranu go nie zatrzymuje.",
-        "lingerNote": "Lingering jest już włączony dla twojego konta: ten wybór go wyłącza, więc po wylogowaniu zatrzymają się też inne twoje usługi użytkownika."
-      },
-      "always": {
-        "title": "Nawet gdy jestem wylogowany",
-        "description": "Rutyny, nocne zadania i webhooki działają dalej, nawet gdy nikogo nie ma przy ekranie, dopóki komputer jest włączony. Na Macu wymaga to podania hasła administratora."
-      },
-      "later": "Możesz to zmienić w dowolnej chwili w {settingsPath}."
-    },
     "account": {
       "title": "Utwórz konto lokalne",
       "subtitle": "Za jego pomocą logujesz się do Timona. Jesteś jego administratorem.",
@@ -46,7 +31,10 @@
       "mismatch": "Hasła nie są takie same.",
       "tooShort": "Co najmniej {min} znaków.",
       "create": "Utwórz moje konto",
-      "privacy": "Twoje konto i hasło pozostają na tym komputerze. Twój adres e-mail i jego kody przechodzą przez nasz serwer, który wysyła je do ciebie. Anonimowe statystyki użycia są domyślnie udostępniane; możesz je wyłączyć w Ustawieniach."
+      "privacy": "Twoje konto i hasło pozostają na tym komputerze. Twój adres e-mail i jego kody przechodzą przez nasz serwer, który wysyła je do ciebie. Anonimowe statystyki użycia są domyślnie udostępniane; możesz je wyłączyć w Ustawieniach.",
+      "legal": "Kontynuując, akceptujesz {terms} i potwierdzasz zapoznanie się z dokumentem {privacy}.",
+      "terms": "Warunki korzystania",
+      "privacyPolicy": "Polityka prywatności"
     },
     "legacy": {
       "opening": "Otwieranie następnego ekranu…"
@@ -68,27 +56,7 @@
         "hint": "Twoi agenci działają na własnych modelach tego komputera.",
         "ollama": "Uruchamia otwarte modele (Llama, Qwen, Mistral…) lokalnie.",
         "connect": "Gdy Ollama będzie działać, dodaj ją jako dostawcę w {settingsPath}."
-      },
-      "legal": "Kontynuując, akceptujesz {terms} i potwierdzasz zapoznanie się z dokumentem {privacy}.",
-      "terms": "Warunki korzystania",
-      "privacy": "Polityka prywatności"
-    },
-    "profile": {
-      "title": "Co cię tu sprowadza?",
-      "subtitle": "Timon dopasuje ustawienia domyślne i przewodnik do twojej odpowiedzi.",
-      "developer": {
-        "title": "Piszę kod",
-        "description": "Agenci, którzy kodują, robią review i mergują w moich repozytoriach."
-      },
-      "automation": {
-        "title": "Automatyzuję",
-        "description": "Poczta, kalendarz, monitoring, rutyny: praca, która dzieje się sama."
-      },
-      "beginner": {
-        "title": "Dopiero poznaję",
-        "description": "Chcę krok po kroku zrozumieć agentów AI."
-      },
-      "failed": "Nie udało się zapisać twojego wyboru. Spróbuj ponownie."
+      }
     },
     "agent": {
       "names": "Nova, Pixel, Ziggy, Misty, Oslo, Kiwi, Lumen, Sasha, Tempo, Pico",
@@ -311,90 +279,6 @@
       "skip": "Nie teraz",
       "later": "Możesz to zmienić w dowolnej chwili w karcie Awatar agenta.",
       "failed": "Nie udało się zapisać wyglądu. Spróbuj ponownie lub wybierz „Nie teraz”."
-    },
-    "discover": {
-      "label": "Poznaj Timona",
-      "slide": "Slajd {current} z {total}",
-      "next": "Dalej",
-      "skip": "Pomiń wszystko",
-      "finish": "Przejdź do: {name}",
-      "finishNoName": "Zaczynamy",
-      "autonomous": {
-        "title": "Twoje TIM-y pracują samodzielnie",
-        "body": "Daj TIM-owi misję, godzinę albo wyzwalacz: sam wybierze umiejętności i narzędzia, zapamięta, czego się nauczy, i zda raport po skończonej pracy.",
-        "nodes": {
-          "skills": "Umiejętności",
-          "tools": "Narzędzia",
-          "memory": "Pamięć",
-          "schedule": "Harmonogram"
-        },
-        "done": "Raport wysłany"
-      },
-      "teams": {
-        "title": "Twórz zespoły TIM-ów",
-        "body": "Jeden planuje, drugi koduje, trzeci sprawdza: zadania przechodzą od TIM-a do TIM-a na Kanbanie, a w Multichacie rozmawiasz ze wszystkimi naraz.",
-        "columns": {
-          "todo": "Do zrobienia",
-          "doing": "W toku",
-          "done": "Gotowe"
-        },
-        "card": "Strona główna"
-      },
-      "projects": {
-        "title": "Projekty z własnymi TIM-ami",
-        "body": "Asystent ogólny wie po trochu o wszystkim. TIM-y projektu pracują tylko w tym projekcie, z jego własnymi zasadami i własną pamięcią, i nigdy go nie opuszczają.",
-        "general": "Twoje TIM-y są wszędzie",
-        "alpha": "Strona WWW",
-        "beta": "Księgowość",
-        "rules": "Własne zasady",
-        "memory": "Własna pamięć"
-      },
-      "connected": {
-        "title": "Podłącz całą resztę",
-        "body": "Konektory wnoszą pocztę, kalendarz i narzędzia; workflowy łączą kroki; wtyczki dodają to, czego brakuje, aż po interfejs."
-      },
-      "views": {
-        "label": "Gdzie to znaleźć",
-        "canvas": "Kanwa agenta",
-        "chat": "Czat",
-        "kanban": "Kanban",
-        "multichat": "Multichat",
-        "projectChat": "Czat projektu",
-        "widgets": "Widżety",
-        "connectors": "Konektory",
-        "workflows": "Workflowy",
-        "plugins": "Marketplace"
-      }
-    },
-    "usage": {
-      "title": "Dla kogo używasz Timona?",
-      "optional": "Opcjonalnie",
-      "solo": {
-        "title": "Dla siebie",
-        "description": "Moje własne projekty i codzienna praca."
-      },
-      "team": {
-        "title": "Dla mojego zespołu lub firmy",
-        "description": "Kilka osób, wspólni agenci i projekty."
-      },
-      "agency": {
-        "title": "Dla mojej agencji lub moich klientów",
-        "description": "Tworzę i prowadzę agentów dla klientów.",
-        "badge": "Program partnerski"
-      },
-      "offer": {
-        "title": "Stworzone dla agencji",
-        "early": "Wczesny dostęp do ofert dla agencji i bezpośredni kontakt z zespołem",
-        "partners": "Miejsce w programie partnerskim",
-        "apply": "Zgłoś się do programu partnerskiego",
-        "sent": "Zgłoszenie wysłane",
-        "waiting": "Zgłoszenie zapisane: Timon wyśle je, gdy tylko będzie online.",
-        "notice": "Możesz je wycofać w dowolnej chwili w {settingsPath}.",
-        "refused": "Twoje zgłoszenie zostało odrzucone. Sprawdź je i zgłoś się ponownie."
-      },
-      "failed": "Nie udało się zapisać twojej odpowiedzi. Spróbuj ponownie.",
-      "continue": "Dalej",
-      "pickProfile": "Aby kontynuować, wybierz, co cię tu sprowadza."
     }
   }
 }
