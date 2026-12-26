@@ -6,6 +6,7 @@ import app_adobe_analytics from './catalog/adobe-analytics.json' with { type: 'j
 import app_agentmail from './catalog/agentmail.json' with { type: 'json' };
 import app_ahrefs from './catalog/ahrefs.json' with { type: 'json' };
 import app_airtable from './catalog/airtable.json' with { type: 'json' };
+import app_airwallex from './catalog/airwallex.json' with { type: 'json' };
 import app_akiflow from './catalog/akiflow.json' with { type: 'json' };
 import app_aleph from './catalog/aleph.json' with { type: 'json' };
 import app_algolia from './catalog/algolia.json' with { type: 'json' };
@@ -26,6 +27,7 @@ import app_basecamp from './catalog/basecamp.json' with { type: 'json' };
 import app_beehiiv from './catalog/beehiiv.json' with { type: 'json' };
 import app_betterstack from './catalog/betterstack.json' with { type: 'json' };
 import app_bird from './catalog/bird.json' with { type: 'json' };
+import app_brex from './catalog/brex.json' with { type: 'json' };
 import app_brightdata from './catalog/brightdata.json' with { type: 'json' };
 import app_browserless from './catalog/browserless.json' with { type: 'json' };
 import app_buffer from './catalog/buffer.json' with { type: 'json' };
@@ -58,6 +60,7 @@ import app_datadog from './catalog/datadog.json' with { type: 'json' };
 import app_datadog_eu from './catalog/datadog-eu.json' with { type: 'json' };
 import app_dataforseo from './catalog/dataforseo.json' with { type: 'json' };
 import app_dealroom from './catalog/dealroom.json' with { type: 'json' };
+import app_deepledger from './catalog/deepledger.json' with { type: 'json' };
 import app_deepwiki from './catalog/deepwiki.json' with { type: 'json' };
 import app_dida365 from './catalog/dida365.json' with { type: 'json' };
 import app_digitalocean from './catalog/digitalocean.json' with { type: 'json' };
@@ -66,15 +69,18 @@ import app_era from './catalog/era.json' with { type: 'json' };
 import app_evernote from './catalog/evernote.json' with { type: 'json' };
 import app_exa from './catalog/exa.json' with { type: 'json' };
 import app_fal from './catalog/fal.json' with { type: 'json' };
+import app_fanvue from './catalog/fanvue.json' with { type: 'json' };
 import app_fastmail from './catalog/fastmail.json' with { type: 'json' };
 import app_fathom from './catalog/fathom.json' with { type: 'json' };
 import app_fellow from './catalog/fellow.json' with { type: 'json' };
 import app_fireflies from './catalog/fireflies.json' with { type: 'json' };
 import app_floot from './catalog/floot.json' with { type: 'json' };
 import app_folk from './catalog/folk.json' with { type: 'json' };
+import app_freee from './catalog/freee.json' with { type: 'json' };
 import app_gitbook from './catalog/gitbook.json' with { type: 'json' };
 import app_github from './catalog/github.json' with { type: 'json' };
 import app_gitlab from './catalog/gitlab.json' with { type: 'json' };
+import app_godaddy from './catalog/godaddy.json' with { type: 'json' };
 import app_gojiberry from './catalog/gojiberry.json' with { type: 'json' };
 import app_grafana from './catalog/grafana.json' with { type: 'json' };
 import app_granola from './catalog/granola.json' with { type: 'json' };
@@ -110,6 +116,7 @@ import app_mailerlite from './catalog/mailerlite.json' with { type: 'json' };
 import app_make from './catalog/make.json' with { type: 'json' };
 import app_mem from './catalog/mem.json' with { type: 'json' };
 import app_mem0 from './catalog/mem0.json' with { type: 'json' };
+import app_mercury from './catalog/mercury.json' with { type: 'json' };
 import app_metricool from './catalog/metricool.json' with { type: 'json' };
 import app_miro from './catalog/miro.json' with { type: 'json' };
 import app_mixpanel from './catalog/mixpanel.json' with { type: 'json' };
@@ -130,6 +137,7 @@ import app_pandadoc from './catalog/pandadoc.json' with { type: 'json' };
 import app_paper_cloud from './catalog/paper-cloud.json' with { type: 'json' };
 import app_parallel from './catalog/parallel.json' with { type: 'json' };
 import app_paypal from './catalog/paypal.json' with { type: 'json' };
+import app_pennylane from './catalog/pennylane.json' with { type: 'json' };
 import app_picsart from './catalog/picsart.json' with { type: 'json' };
 import app_pipedrive from './catalog/pipedrive.json' with { type: 'json' };
 import app_planetscale from './catalog/planetscale.json' with { type: 'json' };
@@ -142,6 +150,7 @@ import app_postman from './catalog/postman.json' with { type: 'json' };
 import app_prisma from './catalog/prisma.json' with { type: 'json' };
 import app_profound from './catalog/profound.json' with { type: 'json' };
 import app_pylon from './catalog/pylon.json' with { type: 'json' };
+import app_qonto from './catalog/qonto.json' with { type: 'json' };
 import app_quo from './catalog/quo.json' with { type: 'json' };
 import app_railway from './catalog/railway.json' with { type: 'json' };
 import app_raindrop from './catalog/raindrop.json' with { type: 'json' };
@@ -150,6 +159,7 @@ import app_readwise from './catalog/readwise.json' with { type: 'json' };
 import app_refero from './catalog/refero.json' with { type: 'json' };
 import app_render from './catalog/render.json' with { type: 'json' };
 import app_restream from './catalog/restream.json' with { type: 'json' };
+import app_revenuecat from './catalog/revenuecat.json' with { type: 'json' };
 import app_riverside from './catalog/riverside.json' with { type: 'json' };
 import app_roam from './catalog/roam.json' with { type: 'json' };
 import app_runpod from './catalog/runpod.json' with { type: 'json' };
@@ -164,6 +174,7 @@ import app_seranking from './catalog/seranking.json' with { type: 'json' };
 import app_smartlead from './catalog/smartlead.json' with { type: 'json' };
 import app_spacefast from './catalog/spacefast.json' with { type: 'json' };
 import app_speko from './catalog/speko.json' with { type: 'json' };
+import app_square from './catalog/square.json' with { type: 'json' };
 import app_statsig from './catalog/statsig.json' with { type: 'json' };
 import app_stripe from './catalog/stripe.json' with { type: 'json' };
 import app_sunra from './catalog/sunra.json' with { type: 'json' };
@@ -173,6 +184,7 @@ import app_superhuman from './catalog/superhuman.json' with { type: 'json' };
 import app_supermemory from './catalog/supermemory.json' with { type: 'json' };
 import app_syncro from './catalog/syncro.json' with { type: 'json' };
 import app_tavily from './catalog/tavily.json' with { type: 'json' };
+import app_tessie from './catalog/tessie.json' with { type: 'json' };
 import app_ticktick from './catalog/ticktick.json' with { type: 'json' };
 import app_tinyfish from './catalog/tinyfish.json' with { type: 'json' };
 import app_todoist from './catalog/todoist.json' with { type: 'json' };
@@ -184,9 +196,14 @@ import app_turso from './catalog/turso.json' with { type: 'json' };
 import app_twilio_docs from './catalog/twilio-docs.json' with { type: 'json' };
 import app_typeform from './catalog/typeform.json' with { type: 'json' };
 import app_typefully from './catalog/typefully.json' with { type: 'json' };
+import app_upwork from './catalog/upwork.json' with { type: 'json' };
 import app_vercel from './catalog/vercel.json' with { type: 'json' };
 import app_videogen from './catalog/videogen.json' with { type: 'json' };
+import app_vidiq from './catalog/vidiq.json' with { type: 'json' };
 import app_webflow from './catalog/webflow.json' with { type: 'json' };
+import app_whop from './catalog/whop.json' with { type: 'json' };
+import app_windsor from './catalog/windsor.json' with { type: 'json' };
+import app_withings from './catalog/withings.json' with { type: 'json' };
 import app_wix from './catalog/wix.json' with { type: 'json' };
 import app_wordpress from './catalog/wordpress.json' with { type: 'json' };
 import app_workable from './catalog/workable.json' with { type: 'json' };
@@ -202,6 +219,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_agentmail,
   app_ahrefs,
   app_airtable,
+  app_airwallex,
   app_akiflow,
   app_aleph,
   app_algolia,
@@ -222,6 +240,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_beehiiv,
   app_betterstack,
   app_bird,
+  app_brex,
   app_brightdata,
   app_browserless,
   app_buffer,
@@ -254,6 +273,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_datadog_eu,
   app_dataforseo,
   app_dealroom,
+  app_deepledger,
   app_deepwiki,
   app_dida365,
   app_digitalocean,
@@ -262,15 +282,18 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_evernote,
   app_exa,
   app_fal,
+  app_fanvue,
   app_fastmail,
   app_fathom,
   app_fellow,
   app_fireflies,
   app_floot,
   app_folk,
+  app_freee,
   app_gitbook,
   app_github,
   app_gitlab,
+  app_godaddy,
   app_gojiberry,
   app_grafana,
   app_granola,
@@ -306,6 +329,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_make,
   app_mem,
   app_mem0,
+  app_mercury,
   app_metricool,
   app_miro,
   app_mixpanel,
@@ -326,6 +350,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_paper_cloud,
   app_parallel,
   app_paypal,
+  app_pennylane,
   app_picsart,
   app_pipedrive,
   app_planetscale,
@@ -338,6 +363,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_prisma,
   app_profound,
   app_pylon,
+  app_qonto,
   app_quo,
   app_railway,
   app_raindrop,
@@ -346,6 +372,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_refero,
   app_render,
   app_restream,
+  app_revenuecat,
   app_riverside,
   app_roam,
   app_runpod,
@@ -360,6 +387,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_smartlead,
   app_spacefast,
   app_speko,
+  app_square,
   app_statsig,
   app_stripe,
   app_sunra,
@@ -369,6 +397,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_supermemory,
   app_syncro,
   app_tavily,
+  app_tessie,
   app_ticktick,
   app_tinyfish,
   app_todoist,
@@ -380,9 +409,14 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_twilio_docs,
   app_typeform,
   app_typefully,
+  app_upwork,
   app_vercel,
   app_videogen,
+  app_vidiq,
   app_webflow,
+  app_whop,
+  app_windsor,
+  app_withings,
   app_wix,
   app_wordpress,
   app_workable,

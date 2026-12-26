@@ -1,0 +1,68 @@
+{
+  "slug": "tessie",
+  "name": "Tessie",
+  "publisher": "Tessie",
+  "category": "automation",
+  "tagline": {
+    "en": "Check and control your Tesla",
+    "fr": "Consulter et commander votre Tesla"
+  },
+  "description": {
+    "en": "Lets your agents read your vehicle’s data through Tessie, such as charge, location and lock status, and control it: door locks, trunks, windows, charging, climate and Sentry Mode. Connects with a Tessie access token, which gives control of the car: only give the connector to agents you trust.",
+    "fr": "Vos agents lisent les données de votre véhicule via Tessie, comme la charge, la position et le verrouillage, et le commandent : portes, coffres, vitres, recharge, climatisation et mode Sentinelle. La connexion se fait avec un jeton Tessie, qui donne la main sur la voiture : ne l’ouvrez qu’aux agents de confiance."
+  },
+  "examples": {
+    "en": [
+      "What is the battery level of my car?",
+      "Is the car locked? Lock it if it is not",
+      "Turn on the climate in the car"
+    ],
+    "fr": [
+      "Quel est le niveau de batterie de ma voiture ?",
+      "La voiture est-elle verrouillée ? Sinon verrouille-la",
+      "Lance la climatisation de la voiture"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.tessie.com",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "key",
+    "header": "Authorization",
+    "prefix": "Bearer ",
+    "help_url": "https://dash.tessie.com/settings/developer",
+    "label": {
+      "en": "Access token",
+      "fr": "Jeton d’accès"
+    }
+  },
+  "links": {
+    "website": "https://www.tessie.com",
+    "privacy": "https://www.tessie.com/privacy",
+    "terms": "https://www.tessie.com/terms"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://developer.tessie.com/reference/mcp"
+  },
+  "icon": {
+    "monogram": "Te",
+    "color": "#000000",
+    "logo": {
+      "viewBox": "0 0 256 256",
+      "paths": [
+        {
+          "d": "M134.5 203.5L125.5 203.9L116.5 202.7L107.5 200L97.9 194.5L96.2 190.5L93.8 175.5L90.8 165.5L85.7 153.5L80.7 144.5L74.7 135.5L68.5 128L60.5 120.1L52.5 113.9L48.9 109.5L48.4 103.5L49.4 95.5L51.2 88.5L55.2 79.5L59.1 73.5L65.5 66.2L71.5 61.3L78.5 57.3L84.5 58.2L96.5 62.9L107.5 65.6L116.5 66.9L129.5 67.3L140.5 66.8L152.5 64.8L162.5 61.9L171.5 58.2L176.5 57.1L184.5 61.3L192.8 68.5L199.6 77.5L203.6 85.5L206.8 96.5L207.6 103.5L207.1 109.5L203.5 113.9L195.5 120.1L186.2 129.5L179.2 138.5L174.2 146.5L169.4 155.5L164.2 168.5L158.8 193.5L154.5 197L146.5 200.8ZM128.5 178L130.2 167.5L133.4 156.5L137.3 146.5L144.2 132.5L150.3 122.5L158.2 111.5L168.5 100.1L177.4 92.5L176.5 91.8L164.5 95.9L150.5 98.7L140.5 99.9L125.5 100.2L114.5 99.8L99.5 97.7L87.5 94.7L79.5 91.8L78.6 92.5L87.5 100.1L97.8 111.5L105.8 122.5L111.8 132.5L120.8 151.5L125.8 167.5L127.5 178Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://www.tessie.com"
+    }
+  },
+  "palette": ["#245BD6", "#000000", "#8BB5FF"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "key: anonymous initialize refused (401), Bearer token as the publisher documents it"
+  }
+}
