@@ -40,6 +40,7 @@ export type RelayClientOptions = {
   client: string;
   /** Resolved: the event is acknowledged. Rejected: the relay sends it again. */
   onEvent(route: RelayRoute, event: InboundEvent): Promise<void>;
+  beforeCall?(route: RelayRoute, op: string, messageKey?: string): Promise<void>;
   onOnline?(): void;
   onOffline?(reason: string): void;
   /** A route that was not there: linked just now, or while the connection was cut. */
@@ -121,8 +122,8 @@ export class RelayClient {
     await this.close();
   }
 
-  call(route: string, op: string, args: Record<string, unknown>, timeoutMs = this.#timing.requestMs): Promise<unknown> {
-    return this.#request({ t: 'call', route, op, args }, timeoutMs);
+  call(route: string, op: string, args: Record<string, unknown>, timeoutMs = this.#timing.requestMs, messageKey?: string): Promise<unknown> {
+    return this.#request({ t: 'call', route, op, args }, timeoutMs, messageKey);
   }
 
   /** A whole file, in pieces. More than `maxBytes` is `too_large`. */
@@ -156,10 +157,17 @@ export class RelayClient {
     } while (offset < data.length);
   }
 
-  async #request(frame: Record<string, unknown>, timeoutMs = this.#timing.requestMs): Promise<unknown> {
+  async #request(frame: Record<string, unknown>, timeoutMs = this.#timing.requestMs, messageKey?: string): Promise<unknown> {
     await this.#turn();
     try {
       const { socket } = await this.#connection();
+      // Check after queueing and reconnecting, including retries and every chunk of a file.
+      if (frame.t === 'call' && this.#options.beforeCall) {
+        const route = this.route(String(frame.route));
+        if (!route) throw new DriverError('not_linked', 'This chat is no longer linked');
+        await this.#options.beforeCall(route, String(frame.op), messageKey);
+        if (socket !== this.#online?.socket || this.route(route.id) !== route) throw new DriverError('unavailable', 'The connection changed');
+      }
       const id = `q${this.#nextId++}`;
       const text = JSON.stringify({ ...frame, id });
       if (Buffer.byteLength(text) > MAX_FRAME_BYTES) throw new DriverError('too_large', 'The message is too large for the relay');

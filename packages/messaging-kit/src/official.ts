@@ -43,7 +43,7 @@ export function officialDriver(client: RelayClient, official: OfficialMode): Dri
     maxButtons: official.platform === 'whatsapp' ? 10 : 25,
     async send(to, message) {
       const { route, reply } = target(to);
-      return messageOf(await client.call(route, 'send', { reply, ...content(message) }));
+      return messageOf(await client.call(route, 'send', { reply, ...content(message) }, undefined, message.key));
     },
     // A message sent on WhatsApp cannot be changed.
     ...(official.platform === 'whatsapp' ? {} : {

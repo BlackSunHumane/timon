@@ -50,9 +50,16 @@ export function mountRoutes(messaging: Messaging): void {
   const view = (connection: PluginMessagingConnection): ConnectionView => {
     const { mode, bot } = parseConfig(platform, connection.config);
     const client = open.get(connection.id)?.client;
+    const official = platform.official;
+    const offered = official && client?.offers(official.platform);
     return {
       id: connection.id, mode, bot: bot ? { name: bot.name, url: bot.url ?? null } : null,
-      relay: mode === 'official' ? { online: client?.online === true, routes: (client?.routes ?? []).map(({ id, label, external }) => ({ id, label: label || external })) } : null,
+      relay: mode === 'official' ? {
+        online: offered === true, ...(offered === false ? { off: true } : {}),
+        routes: (client?.routes ?? []).filter((route) => route.platform === official?.platform).map((route) => ({
+          id: route.id, label: route.label || route.external,
+        })),
+      } : null,
     };
   };
 
@@ -118,8 +125,10 @@ export function mountRoutes(messaging: Messaging): void {
   router.delete('/connections/:id', answer(async (req) => {
     const { connection, config } = await mine(req);
     await ctx.connections.remove(connection.id);
-    if (config.mode === 'official') await messaging.farewell(config);
-    else await vault.erase(config.vault, platform.own!.secrets);
+    if (config.mode === 'official') {
+      await messaging.farewell(config);
+      await platform.official?.forget?.(connection.id);
+    } else await vault.erase(config.vault, platform.own!.secrets);
     for (const { key } of await ctx.storage.kv.list(promptsKey(connection.id))) await ctx.storage.kv.del(key);
   }));
 
@@ -127,7 +136,11 @@ export function mountRoutes(messaging: Messaging): void {
     const { connection } = await mine(req);
     const client = open.get(connection.id)?.client;
     if (!client) throw new Refusal('relay_unreachable', 'The connection to the relay is not open');
-    return client.startLink(platform.official!.platform);
+    const official = platform.official!;
+    const link = await client.startLink(official.platform);
+    if (!official.validateLink) return link;
+    if (!official.validateLink(link.url)) throw new Refusal('invalid', 'The relay returned an invalid link');
+    return { url: link.url, check: link.check, expiresAt: link.expiresAt };
   }));
 
   router.delete('/connections/:id/routes/:route', answer(async (req) => {
@@ -135,6 +148,7 @@ export function mountRoutes(messaging: Messaging): void {
     const client = open.get(connection.id)?.client;
     if (!client) throw new Refusal('relay_unreachable', 'The connection to the relay is not open');
     await client.unlink(String(req.params.route));
+    await platform.official?.forget?.(connection.id, String(req.params.route));
   }));
 
   // Express knows an error handler by its four arguments.

@@ -5,7 +5,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { PluginContext, PluginTransportContext, PluginTransportSink } from '../../sdk/src/index.js';
 import { chatTexts } from './chat-texts.js';
-import type { Driver, DriverSession, MessagingPlatform } from './driver.js';
+import { DriverError, type Driver, type DriverSession, type MessagingPlatform } from './driver.js';
 import { messageOf, networkOf, parseConfig, RELAY_KEY, scrubber, Vault, type ConnectionConfig } from './keep.js';
 import { Live } from './live.js';
 import { eventOfRoute, officialDriver } from './official.js';
@@ -114,7 +114,7 @@ async function listen(messaging: Messaging, context: PluginTransportContext, sin
   tell('connecting');
   let driver: Driver;
   try {
-    driver = config.mode === 'official' ? openOfficial(messaging, config, secrets[RELAY_KEY] ?? '', session, sink, entry) : await platform.own!.open(session);
+    driver = config.mode === 'official' ? openOfficial(messaging, connection.id, config, secrets[RELAY_KEY] ?? '', session, sink, entry) : await platform.own!.open(session);
     await live.attach(driver);
   } catch (error) {
     closing.abort();
@@ -129,14 +129,24 @@ async function listen(messaging: Messaging, context: PluginTransportContext, sin
   };
 }
 
-function openOfficial(messaging: Messaging, config: ConnectionConfig, key: string, session: DriverSession, sink: PluginTransportSink, entry: OpenConnection): Driver {
+function openOfficial(messaging: Messaging, id: string, config: ConnectionConfig, key: string, session: DriverSession, sink: PluginTransportSink, entry: OpenConnection): Driver {
   const official = messaging.platform.official!;
   const client = new RelayClient({
     url: config.relay!, identity: openIdentity(key), client: messaging.client, ...(messaging.options.relayTiming ? { timing: messaging.options.relayTiming } : {}),
-    onEvent: (route, event) => session.receive(eventOfRoute(route, event, official)),
+    async onEvent(route, event) {
+      if (route.platform !== official.platform || !client.offers(official.platform)) return;
+      if (official.accept && !await official.accept(id, route, event)) return;
+      await session.receive(eventOfRoute(route, event, official));
+    },
+    async beforeCall(route, op, messageKey) {
+      if (route.platform !== official.platform || !client.offers(official.platform)) throw new DriverError('platform_off', 'The Timon app is switched off for this platform');
+      await official.beforeCall?.(id, route, op, messageKey);
+    },
+    onRouteRemoved: (route) => { void official.forget?.(id, route.id).catch(() => messaging.ctx.log.warn('Could not clear the chat state')); },
     onOnline: () => { if (client.offers(official.platform)) session.online(); else session.connecting('The Timon app is switched off for this platform'); },
     onOffline: (reason) => session.connecting(reason),
     onRouteAdded: (route) => {
+      if (route.platform !== official.platform || !client.offers(official.platform)) return;
       const owner = official.ownerOf(route);
       // Counts only while a person waits for it in Timon; otherwise this chat asks like any other.
       if (owner) sink.claimOwner({ ...owner, ...(owner.name ?? route.label ? { name: owner.name ?? route.label } : {}) }).catch(() => undefined);

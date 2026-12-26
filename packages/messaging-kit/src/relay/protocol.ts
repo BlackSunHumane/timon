@@ -109,7 +109,7 @@ export function parseEvent(value: unknown): InboundEvent | null {
     files: files.flatMap(({ id, name, mime, size }) => (isText(id, 4_000)
       ? [{ id, name: isText(name, 512) ? name : 'file', mime: isText(mime, 255) ? mime : 'application/octet-stream', size: typeof size === 'number' ? size : 0 }]
       : [])),
-    at: typeof value.at === 'number' ? value.at : Date.now(),
+    at: Number.isSafeInteger(value.at) ? Number(value.at) : 0,
     reply: reply as Record<string, string>,
   };
 }
