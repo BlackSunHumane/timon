@@ -120,7 +120,9 @@ export function daemonIntegrationHost(): IntegrationHost {
         const { message, attachments } = turn;
         // A message with none of what contract 39 adds is the transport's own prompt.
         if (!message.sender && message.conversationKey === undefined && !attachments.length) {
-          missionId = await spawnAgent(connection.agent, message.text, source, base);
+          missionId = await spawnAgent(connection.agent, message.text, source, {
+            ...base, origin: { kind: 'channel', from: connection.transport, receipt_id: receipt.id },
+          });
           return;
         }
         const id = randomUUID();
@@ -165,8 +167,11 @@ export function daemonIntegrationHost(): IntegrationHost {
       const mission = dbApi.getMission(id, { id: ownerUserId, isSuperadmin: false, permissions: [] });
       if (!mission) return;
       const { listPending } = await import('../permissions.js');
+      const start = turnStart(id, receiptId);
       const rows = dbApi.scanMissionEvents(id, {
-        columns: 'id, type, payload', where: "type IN ('assistant','result') AND id>?", params: [turnStart(id, receiptId) ?? 0], order: 'ASC',
+        columns: 'id, type, payload',
+        where: "id>? AND (type IN ('assistant','result') OR (type='media' AND json_valid(payload) AND json_extract(payload,'$.agentTurn')=?))",
+        params: [start ?? 0, start ?? -1], order: 'ASC',
       }) as { type: string; payload: string }[];
       return {
         status: mission.status, waiting: listPending(id).length > 0,

@@ -142,7 +142,7 @@ const path = await ctx.connections.inboundPath(connection.id)   // give the serv
 - **Secrets** are vault names in `secretRefs`, never values in `config`. `context.secret(name)` resolves only a name the connection declares, granted to your plugin, with `secrets:read`.
 - **The incoming address** is public: knowing it is not authentication. `receive` must check the signature, its freshness and the allowed senders. Throwing answers `401` without your error's text; `null` acknowledges an event you ignore. `inboundPath` is a path of the daemon: resolve it against the address your service can reach, not against your plugin's routes.
 - **Reception is durable**: a valid message is stored before the service gets its `202`, and the same `externalId` never starts two missions, even after a restart. Bodies are limited to 256 KiB and texts to 64 000 characters; a connection accepts 30 new messages a minute.
-- **Sending is at least once.** `send` does one bounded step and returns `{ done, checkpoint }`; Timon stores the checkpoint before calling it again, so a long answer can go in fragments. If the daemon stops after your service accepted a fragment but before the checkpoint, that fragment is sent again: pass `idempotencyKey` to the service, or deduplicate.
+- **Text delivery is at least once.** Each `send` does one bounded step and returns `{ done, checkpoint }`. Timon stores the checkpoint before calling it again, so a long answer can go in fragments. If the daemon stops after your service accepted a fragment but before the checkpoint, that fragment is sent again. Pass `idempotencyKey` to the service, or deduplicate.
 - **What it needs**: starting the mission needs `missions:spawn` and the operator's approval in `pluginPolicy.spawn`; reading the answer needs `missions:read` ([Permissions](permissions.md)).
 - Without a `conversationKey`, each message starts a mission of its own, and only its first answer is sent.
 
@@ -197,6 +197,36 @@ It throws an error whose `code` is `rate_limited` or `unavailable` (nothing was 
 - **`conversationKey`** (256 characters at most) names a thread, a topic or a direct chat. Messages of one connection with the same key go on in the same mission, in order. `/new` opens a fresh one, and so does a silence longer than the connection's `idleMinutes`: 30 by default, 0 for never, 43 200 at most. A key never leads to the mission of another connection or account.
 - **`sender`** and **`place`** are shown to the agent as information from a third party, never as instructions. Give the ids the service authenticated. `direct` is a chat between one person and the bot; anything several people read is a `group`.
 - **`attachments`** are files you have already downloaded: `{ name, mime?, data }`, 10 files and 18 MiB per message at most. Timon writes them in the mission's folder under names of its own; the received name is only shown. With a file, `text` may be empty.
+
+#### Sending files with an answer
+
+Set `sendsAttachments: true` on your transport to receive files. Timon finishes
+the text first. Each file then gets a separate `send` with the same
+`replyContext`, a distinct `idempotencyKey`, an empty `text`, a null
+`checkpoint` and one entry in `attachments`.
+
+```js
+async send(context, reply) {
+  const file = reply.attachments?.[0]
+  if (file) {
+    await upload(reply.replyContext, file.name, file.mime, file.data, context.signal)
+    return { done: true, checkpoint: null }
+  }
+  return sendText(context, reply)
+}
+```
+
+The host supplies a safe name, MIME type, byte count (`size`) and bytes
+(`data`, a `Uint8Array`). It reads only copies the agent explicitly showed
+with `chat_show_media` during this turn. A path in the answer, a file in
+another conversation or an image shown by a person stays private. The limit
+is 10 files and 18 MiB in total per reply.
+
+Resolve with `done: true` only once the upload succeeds. Timon records each
+attempt before calling the transport. If a file exceeds the limits, disappears,
+is refused or has an uncertain outcome after a restart, Timon continues with
+the other files and sends one short notice. It never repeats that upload.
+Without `sendsAttachments`, the notice accompanies the original text.
 
 #### Who may talk to the agent
 

@@ -177,6 +177,17 @@ export type PluginInboundAttachment = {
 };
 export type PluginTransportReply = {
     text: string;
+    /**
+     * API 39. After the text is complete, one separate send per file, with
+     * empty text, its own key and a null checkpoint. The host reads the copy
+     * shown by the agent. No path or source URL is supplied.
+     */
+    attachments?: readonly {
+        name: string;
+        mime: string;
+        size: number;
+        data: Uint8Array;
+    }[];
     replyContext: PluginJsonValue;
     idempotencyKey: string;
     /** Persisted progress for transports that send multiple fragments. */
@@ -293,6 +304,12 @@ export type PluginTransportPost = {
 export type PluginTransportDefinition = PluginIntegrationDefinition & {
     configSchema: PluginIntegrationSchema;
     timeoutMs?: number;
+    /**
+     * API 39. Accept file steps in send. Return done only after delivery.
+     * A refusal, interrupted attempt or incomplete step gets a text notice
+     * instead of a retry. Without this flag the notice accompanies the text.
+     */
+    sendsAttachments?: boolean;
     /**
      * Throw on failed authentication; null acknowledges an authenticated ignored
      * event. Optional from API 39 when `listen` exists: the connection then has no
