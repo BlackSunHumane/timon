@@ -97,7 +97,7 @@ A version that needs a newer Timon than yours is not offered: the page says **Re
 
 ## Updates
 
-Timon compares the plugins you installed from the catalog with the catalog about a minute after it starts, then every 6 hours. When newer versions appear, you get **one** notification that lists them all, and **Installed**, in the side column, shows how many are waiting. You are not told twice about the same versions.
+Timon compares the plugins you installed from the catalog with the catalog about a minute after it starts, then every 6 hours. When newer versions appear, you get **one** notification that lists them all, and **Installed**, in the side column, shows how many are waiting. You are not told twice about the same versions. To look right away, open **Installed** and click **Check for updates**.
 
 - Only a plugin installed from the catalog is compared. A plugin installed from a file or a folder is not, even if the catalog signed it.
 - Only a version Timon can run is offered. One that needs a newer Timon, or a Node.js version Timon does not run plugins on, is not. A version withdrawn by its publisher or revoked by Timon is not offered either.
@@ -111,9 +111,9 @@ Timon keeps the version an update replaced, one per plugin. To put it back, open
 
 ## Revoked plugins
 
-Timon can revoke a plugin of the catalog, for example when a version turns out to be malicious. It keeps a signed list of revoked plugins: it reads the last copy it received when it starts, then asks for a newer one every 6 hours.
+Timon can revoke a plugin of the catalog, for example when a version turns out to be malicious. It keeps a signed list of revoked plugins: it reads the last copy it received when it starts, then asks for a newer one every hour, and each time you click **Check for updates**.
 
-A revoked plugin stops at once, without a restart: its pages, widgets and routes disappear, and the reason Timon gives shows in red. It stays installed and **its data is kept**: if the revocation is lifted, it runs again by itself. You get one notification per batch of revoked plugins, with the command that uninstalls each one (`timon plugin remove <npm name>`). Nothing is uninstalled for you.
+As soon as that list names it, a revoked plugin stops, without a restart: its pages, widgets and routes disappear, and the reason Timon gives shows in red. It stays installed and **its data is kept**: if the revocation is lifted, it runs again by itself. You get one notification per batch of revoked plugins, with the command that uninstalls each one (`timon plugin remove <npm name>`). Nothing is uninstalled for you.
 
 - The list also reaches a plugin installed from a file or a folder when the catalog signed it. A plugin the catalog never signed, or one you load unsigned in developer mode, is never affected.
 - Timon asks for the list only while at least one installed plugin comes from the catalog, even if you turned the **Plugin catalog** plugin off.
@@ -136,7 +136,7 @@ The terminal shows the same facts as the consent sheet and asks before installin
 
 ## What the catalog learns
 
-Browsing the catalog sends no account and no identifier of yours: Timon downloads the signed list of plugins and the pages you open. Downloading a Timon Pro plugin is the exception: your licence goes with that one request, so the catalog can check it. A catalog set by your organisation with `TIMON_MARKETPLACE_URL` never receives it. If you share [usage statistics](privacy.md), Timon also counts each install and uninstall of a catalog plugin, by its name and version only, without the random identifier of your installation. Turn statistics off and nothing is counted.
+Without a licence, browsing the catalog sends no account and no identifier of yours: Timon downloads the signed list of plugins and the pages you open. With an active licence, that licence goes with the requests to Timon's own catalog, so it can show and deliver the plugins reserved to it: Timon Pro plugins, and those offered to beta testers first. A catalog set by your organisation with `TIMON_MARKETPLACE_URL` never receives it. If you share [usage statistics](privacy.md), Timon also counts each install and uninstall of a catalog plugin, by its name and version only, without the random identifier of your installation. Turn statistics off and nothing is counted.
 
 ## For plugin authors
 
