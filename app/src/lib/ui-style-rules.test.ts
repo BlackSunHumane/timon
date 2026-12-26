@@ -83,6 +83,8 @@ import { MENU_DIMMED, MENU_FOLLOWS } from './menu-colours';
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
 const EXAMPLES = join(SRC, '..', '..', 'examples');
 const PLUGINS = join(SRC, '..', '..', 'plugins');
+/** Screens several plugins compile into themselves. */
+const KIT = join(SRC, '..', '..', 'packages', 'messaging-kit', 'src');
 
 type Kind = 'mono' | 'separator' | 'vseparator';
 const KINDS = ['mono', 'separator', 'vseparator'] as const;
@@ -286,6 +288,7 @@ function scanMenuPictos(): string[] {
   const files = [
     ...sourceFiles(SRC, /\.tsx?$/),
     ...sourceFiles(EXAMPLES, /\.(?:m?js|tsx?)$/),
+    ...sourceFiles(KIT, /\.tsx?$/),
     ...(existsSync(PLUGINS) ? readdirSync(PLUGINS).flatMap((name) => {
       const src = join(PLUGINS, name, 'src');
       return existsSync(src) ? sourceFiles(src, /\.tsx?$/) : [];
@@ -295,7 +298,7 @@ function scanMenuPictos(): string[] {
 }
 
 function scan(): Offences {
-  const files = [...sourceFiles(SRC, /\.tsx?$/), ...sourceFiles(EXAMPLES, /\.(?:m?js|tsx?)$/)];
+  const files = [...sourceFiles(SRC, /\.tsx?$/), ...sourceFiles(EXAMPLES, /\.(?:m?js|tsx?)$/), ...sourceFiles(KIT, /\.tsx?$/)];
   const out: Offences = { mono: {}, separator: {}, vseparator: {} };
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
