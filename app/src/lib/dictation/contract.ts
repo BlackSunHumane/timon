@@ -1,3 +1,6 @@
+import { ENGINE_ID_RE, MAX_DICTATION_TEXT, MAX_LABEL, MAX_MESSAGE, record, readLanguages } from '../audio/contract';
+export { MAX_DICTATION_TEXT, readDictationAvailability } from '../audio/contract';
+
 /**
  * The dictation engine contract (client API 14, TODO #484), as the browser
  * half of the product reads it.
@@ -62,30 +65,7 @@ export type DictationEngine = {
   start(options: DictationStartOptions): Promise<DictationSession>;
 };
 
-/** Same grammar as the manifest's `dictation.engines[].id` (`orchestrator/src/plugins/manifest.ts`). */
-const ENGINE_ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
-/** What the SDK promises an event carries at most (`DictationEvent`). */
-export const MAX_DICTATION_TEXT = 20_000;
-const MAX_LABEL = 80;
-const MAX_MESSAGE = 2_000;
-const MAX_LANGUAGES = 200;
-const LANGUAGE_RE = /^[a-z]{2,3}$/;
-const LANGUAGE_MODES: readonly string[] = ['auto', 'forced', 'required'];
 const INTERIM_MODES: readonly string[] = ['live', 'delayed', 'final-only'];
-const AVAILABILITY_STATES: readonly string[] = ['ready', 'needs-setup', 'unavailable'];
-
-function record(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' ? value as Record<string, unknown> : null;
-}
-
-function readLanguages(value: unknown): DictationLanguages | null {
-  const v = record(value);
-  if (!v || typeof v.mode !== 'string' || !LANGUAGE_MODES.includes(v.mode)) return null;
-  if (!Array.isArray(v.codes) || v.codes.length > MAX_LANGUAGES) return null;
-  if (!v.codes.every((code): code is string => typeof code === 'string' && LANGUAGE_RE.test(code))) return null;
-  return { codes: v.codes, mode: v.mode as DictationLanguages['mode'] };
-}
-
 /**
  * Why `value` cannot be registered as an engine, or null. Read once, at
  * registration: the registry refuses a malformed engine with this reason
@@ -101,14 +81,6 @@ export function dictationEngineProblem(value: unknown): string | null {
   if (typeof v.availability !== 'function') return '`availability` must be a function';
   if (typeof v.start !== 'function') return '`start` must be a function';
   return null;
-}
-
-/** An engine's answer to `availability()`, or null when it is not one. */
-export function readDictationAvailability(value: unknown): DictationAvailability | null {
-  const v = record(value);
-  if (!v || typeof v.state !== 'string' || !AVAILABILITY_STATES.includes(v.state)) return null;
-  const reason = typeof v.reason === 'string' ? v.reason.slice(0, MAX_MESSAGE) : undefined;
-  return reason ? { state: v.state as DictationAvailability['state'], reason } : { state: v.state as DictationAvailability['state'] };
 }
 
 /**

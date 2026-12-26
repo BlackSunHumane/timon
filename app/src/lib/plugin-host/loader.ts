@@ -7,6 +7,8 @@ import { fetchCapabilities } from '@/lib/capabilities';
 import { sharedGet } from '@/lib/shared-read';
 import { sseOn } from '@/lib/sse-stream';
 import type { UsageEntry } from './usage-types';
+import type { VoiceEngine, SpeechEngine } from '../voice/contract';
+import { recordCallDeclarations } from '../voice/destination';
 import type { DictationEngine } from '@/lib/dictation/contract';
 import { recordDictationDeclarations } from '@/lib/dictation/destination';
 import type { MascotPart } from '@/lib/mascot/parts-contract';
@@ -33,6 +35,8 @@ export type PublicPlugin = {
   label?: string | null;
   /** `kind: dictation` only: where each engine sends the voice (`lib/dictation/destination.ts`). */
   dictation?: unknown;
+  voice?: unknown;
+  speech?: unknown;
   /** A mascot pack's parts, by look field (`timon.mascot`): what its drawings are admitted against. */
   mascot?: unknown;
   /**
@@ -231,6 +235,8 @@ export function clientContext(id: string, declaredSlots: readonly string[], subs
           view?: AgentsViewOptions;
           /** API 14: read for `dictation.engine` only, refused without `dictation:engine`. */
           dictation?: DictationEngine;
+          voice?: VoiceEngine;
+          speech?: SpeechEngine;
           /** API 15: read for `mascot.parts` only, a part the manifest declares (`timon.mascot`). */
           mascotPart?: MascotPart;
           /** API 37: read for `project.settings` only, the panel section the row goes in. */
@@ -359,6 +365,7 @@ async function syncClientPluginPass(epoch: number): Promise<void> {
   // Before any browser half mounts: an engine registers knowing where its
   // plugin says the voice goes, or finds no destination and stays unused.
   recordDictationDeclarations(plugins);
+  recordCallDeclarations(plugins);
   // Same for a mascot pack: its drawings are admitted against its manifest.
   recordMascotDeclarations(plugins);
   // Read fresh, and only when a half asks for the whole interface: when the

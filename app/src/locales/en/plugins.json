@@ -170,6 +170,15 @@
     }
   },
   "pluginsPage": {
+    "calls": {
+      "audio": "call audio and replies",
+      "history": "call audio, replies and recent messages",
+      "text": "reply text",
+      "window": "this window only",
+      "machine": "active machine",
+      "route": "{engine} · {data} → {destination}",
+      "rtc": "{line} · WebRTC ({service})"
+    },
     "kind": {
       "widget": "Widget",
       "page": "Page",
@@ -181,6 +190,8 @@
       "behavior": "Backend",
       "provider": "Provider",
       "dictation": "Dictation",
+      "voice": "Voice calls",
+      "speech": "Text to speech",
       "bundle": "Bundle",
       "team": "Team"
     },
@@ -738,6 +749,9 @@
         "chat": "Add media or commands to the chat",
         "onboarding": "Read your onboarding answers",
         "dictation": "Provide a dictation engine",
+        "voiceEngine": "Hear your voice and speak during calls",
+        "speechEngine": "Read replies aloud",
+        "callBubble": "Show the call bubble and read recent turns",
         "forge": "Read or propose changes on code forges",
         "google": "Use your Google connection"
       },

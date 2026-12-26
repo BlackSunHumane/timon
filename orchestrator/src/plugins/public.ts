@@ -145,6 +145,8 @@ export type PluginPublic = {
    * engine's `egress` changes — an engine never says it of itself. `null`
    * for any other plugin and for a bundled module.
    */
+  voice?: import('./manifest.js').PluginVoiceDecl;
+  speech?: import('./manifest.js').PluginSpeechDecl;
   dictation: { engines: PluginDictationEngineDecl[]; models: string | null } | null;
   /**
    * The parts of a mascot pack (API 15), as its manifest declares them. The
@@ -201,6 +203,8 @@ export function toPublicPlugin(
     settings: [...(status.manifest?.settings ?? [])],
     webhooks: (status.manifest?.webhooks ?? []).map((w) => w.name),
     ...(status.backends ? { backends: status.backends.map((p) => ({ ...p })) } : {}),
+    ...(manifest?.voice && { voice: structuredClone(manifest.voice) }),
+    ...(manifest?.speech && { speech: structuredClone(manifest.speech) }),
     dictation: manifest?.kind.includes('dictation') && manifest.dictation
       ? {
         engines: manifest.dictation.engines.map((e) => ({ ...e, egress: Array.isArray(e.egress) ? [...e.egress] : e.egress })),

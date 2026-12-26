@@ -1,0 +1,37 @@
+# Voice calls and speech synthesis
+
+API 40 defines three browser slots. A plugin can supply both kinds of engine. Register one settings component per engine through `ctx.slots.register`. Use the engine ID as the key. An ID must be unique within its slot across plugins.
+
+| Manifest kind | Slot | Permission | Registration field |
+| --- | --- | --- | --- |
+| `voice` | `voice.engine` (keyed) | `voice:engine` | `voice` of type [VoiceEngine](api-reference/type-aliases/VoiceEngine.md) |
+| `speech` | `speech.engine` (keyed) | `speech:engine` | `speech` of type [SpeechEngine](api-reference/type-aliases/SpeechEngine.md) |
+| `overlay` | `call.bubble` (single) | `call:bubble` | The component reads [CallBubbleContext](api-reference/type-aliases/CallBubbleContext.md) through `useCallBubble()` from `@timon/ui` |
+
+## Destinations and consent
+
+Name each slot in `client.slots`. Both engine kinds require a matching manifest block, `voice.engines` or `speech.engines`, with one to eight distinct entries.
+
+| Field | Contract |
+| --- | --- |
+| `id` | 2–40 lowercase letters, digits or hyphens, starting with a letter or digit |
+| `runtime` | `page` or `daemon`. The latter requires a host half. |
+| `egress` | `none` for processing entirely in the page, `daemon` for the active machine, or up to eight distinct lowercase hostnames (including `*.example.org`). Hosts require `http:outbound`. |
+| `webrtc` | Optional service name, up to 80 characters. Requires an egress other than `none`. |
+| `context` | Only for `voice`. Set to `history` to request recent messages and conversation details. Otherwise the engine receives `null`. |
+
+Timon remembers the choice and consent separately for each account and machine. A missing or unavailable choice never selects another engine. Consent covers the plugin, engine, runtime, destinations and history. Changing these requires a new decision. A speech engine receives reply text and has no microphone access through this API.
+
+The page allows HTTPS and secure WebSocket connections to the hosts of active page engines. This policy applies to the whole page. It cannot enforce a WebRTC destination or isolate installed JavaScript. Only install plugins you trust with this data.
+
+## Engine lifetime
+
+`availability()` reports `ready`, `needs-setup` or `unavailable`. Timon waits up to five seconds. `start()` and `voices()` each have a 20-second deadline. Speech has none: `say()` and `speak()` last as long as the reading. Respect the abort signal and release resources synchronously on `stop()`. Send audio to the supplied output. Use only the microphone Timon supplies after consent.
+
+A complete engine reports [events](api-reference/type-aliases/VoiceEngineEvent.md). Reuse a turn ID for revisions through the final text. Emit one request ID per request. A null request text asks the call host to use the turns it heard. `say()` returns `said`, `interrupted` or `dropped`. A speech engine lists voices with `voices()` and returns `done` or `interrupted` from `speak()`. When the call ends during speech, Timon stops waiting and counts it as `dropped` for `say()` and `interrupted` for `speak()`. `ended` is the last event of a session: Timon ignores anything sent after it.
+
+A complete engine with a host half can use [ctx.voice](api-reference/type-aliases/VoiceHostApi.md). Check `ownsCall(req, callId)` on each route. Only a signed-in person who owns that engine's live call passes. Return true from `onAnswer`'s handler only when the engine handled the utterance. Timon waits for the result until the call ends, however long the reading. Return false, or throw, as soon as the engine cannot say it: the page then says it instead. Release call resources on `onCallEnded`.
+
+## Call bubble
+
+The bubble can read recent turns and control the call. Use `levels()` for animation and the supplied commands for user actions. If the component throws during rendering, the product bubble takes over for the rest of the call. The call session lives outside the component.

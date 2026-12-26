@@ -108,6 +108,7 @@ const sidebars: SidebarsConfig = {
         "plugins/secrets",
         "plugins/providers",
         "plugins/dictation",
+        "plugins/voice",
         "plugins/mascot-pack",
         "plugins/remote-mcp",
         "plugins/ui-documents",

@@ -55,6 +55,7 @@ import { useCapabilities } from '@/lib/capabilities';
 import {
   DEVELOPER_MODE_TARGET, fetchDeveloperMode, previewHasUnsignedCode, setDeveloperMode, type DeveloperModeState,
 } from '@/lib/developer-mode';
+import { callLines } from '@/lib/voice/lines';
 import { declarationLines, readDictationDecl } from '@/lib/dictation/destination';
 import { t } from '@/lib/i18n';
 import {
@@ -342,7 +343,7 @@ export function InstallConsents({ consents, notice, page = false }: {
         />
       )}
 
-      <VoiceDestinationLines lines={dictation ? declarationLines(dictation) : []} />
+      <VoiceDestinationLines lines={[...(dictation ? declarationLines(dictation) : []), ...callLines(preview)]} />
 
       {preview.catalog && (
         <Block surface={surface}><PluginInstallCatalog catalog={preview.catalog} bundled={preview.catalogChildren ?? []} /></Block>

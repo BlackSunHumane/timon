@@ -17,6 +17,9 @@
  */
 
 declare module '@timon/ui' {
+  /** API 40. Available inside the active call.bubble occupant. */
+  export function useCallBubble(): import('./voice.js').CallBubbleContext;
+
   /** A component the product owns, rendered by the host's React. */
   export type PlatformComponent = (props: Record<string, unknown>) => unknown;
 

@@ -67,6 +67,7 @@ import { useUpdateDialog } from '@/components/updates/update-dialog-context';
 import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prompt-history';
 import { MessageActionButton, useChatMessage, useComposerReply } from '@/components/chat/message-actions';
 import { useChatMission } from '@/components/chat/chat-mission';
+import { useCallBubble } from '../voice/bubble';
 import { useModelPicker } from '@/components/model-picker/picker-context';
 import { useProviderCliCards } from '@/components/provider-cli/provider-cli-context';
 import { useTaskForm } from '@/components/task-form/task-form-context';
@@ -192,7 +193,7 @@ export const UI_KIT = {
   // The model selector (client API 13, `model.picker`): the host a replacement
   // is painted for, and the catalogue, ordering, search and favourites the
   // product's picker reads — a replacement needs nothing of the core beyond these.
-  useModelPicker, useBackendCatalog, vendorLabel, isPickable, accountStateHint,
+  useCallBubble, useModelPicker, useBackendCatalog, vendorLabel, isPickable, accountStateHint,
   byPower, matchesQuery, formatWindow, useModelFavorites,
   // What the product's rows and header show beyond the catalogue's names: the
   // "new" badge, the provider's declared limits, an account's state.
