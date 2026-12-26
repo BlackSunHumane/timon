@@ -26,7 +26,7 @@ async function fakeSlack(t: TestContext) {
   const peers: Peer[] = [];
   const acks: string[] = [];
   const calls: { method: string; args: Record<string, unknown> }[] = [];
-  const state = { app: 'A1', scopes, limited: false, download: 'https://files.slack.com/download', bytes: '', pause: false, spoke: false };
+  const state = { app: 'A1', scopes, limited: false, download: 'https://files.slack.com/download', pause: false, spoke: false };
   server.on('connection', (ws) => {
     peers.push(ws);
     ws.on('message', (raw) => acks.push(JSON.parse(raw.toString()).envelope_id));
@@ -40,7 +40,7 @@ async function fakeSlack(t: TestContext) {
     const token = new Headers(init?.headers).get('authorization');
     if (method === 'upload') {
       assert.equal(token, null);
-      state.bytes = new TextDecoder().decode(init?.body as Uint8Array);
+      calls.push({ method, args: { bytes: [...init?.body as Uint8Array] } });
       return new Response('OK');
     }
     assert.equal(url.hostname, method === 'download' ? 'files.slack.com' : 'slack.com');
@@ -89,7 +89,8 @@ test('Slack ships disabled and refuses credentials without quoting them', async 
   await assert.rejects(identify(), /different apps/);
 });
 
-test('Socket Mode through the daemon: claim, refusal, thread, deduplication and refresh with overlapping sockets', async (t) => {
+/** The plugin in a daemon, connected in the own mode, and U2 its owner. */
+async function connected(t: TestContext) {
   const fake = await fakeSlack(t);
   const daemon = await startMessagingDaemon({ id: 'slack', apply: (ctx) => installMessaging({ ...ctx, fetch: fake.fetchSlack }, fake.platform, { paceMs: 0 }) });
   t.after(() => daemon.close());
@@ -102,6 +103,11 @@ test('Socket Mode through the daemon: claim, refusal, thread, deduplication and 
   const { body } = await daemon.connection('POST', id, 'claim', {});
   fake.emit('claim', { ts: '1.0', text: body.code });
   await waitUntil(() => fake.acks.includes('claim'), 'owner');
+  return { fake, daemon };
+}
+
+test('Socket Mode through the daemon: claim, refusal, thread, deduplication and refresh with overlapping sockets', async (t) => {
+  const { fake, daemon } = await connected(t);
   const old = fake.peers.at(-1)!;
   fake.state.pause = true;
   old.send(JSON.stringify({ type: 'disconnect', reason: 'refresh_requested' }));
@@ -110,8 +116,8 @@ test('Socket Mode through the daemon: claim, refusal, thread, deduplication and 
   fake.emit('edit', { ts: '3.0', text: 'ignore', subtype: 'message_changed' }, old);
   fake.emit('bot', { ts: '4.0', text: 'ignore', bot_id: 'B2' }, old);
   fake.emit('ambient', { ts: '5.0', text: 'ignore', channel: 'C1' }, old);
-  const mention = { ts: '6.0', channel: 'C1', text: '<@U1> **hello**', files: [{ id: 'F1', name: 'a.txt', size: 3 }] };
-  fake.emit('mention', { ...mention, type: 'app_mention' }, old);
+  const mention = { ts: '6.0', channel: 'C1', subtype: 'file_share', text: '<@U1> **hello**', files: [{ id: 'F1', name: 'a.txt', size: 3 }] };
+  fake.emit('mention', mention, old);
   await waitUntil(() => fake.acks.length === 6, 'every envelope');
   fake.peers.at(-1)!.send(JSON.stringify({ type: 'hello', connection_info: { app_id: 'A1' } }));
   await waitUntil(() => old.readyState === old.CLOSED, 'retired socket');
@@ -133,6 +139,28 @@ test('Socket Mode through the daemon: claim, refusal, thread, deduplication and 
   fake.emit('direct', { ts: '8.0', text: 'in private' });
   await daemon.until(() => fake.of('chat.postMessage').some((p) => p.channel === 'D1' && p.text === 'the answer'), 'the direct chat');
   assert.ok(fake.of('chat.postMessage').filter((p) => p.channel === 'D1').every((p) => p.thread_ts === undefined), 'a direct chat goes on without a thread');
+});
+
+test('a file the agent shows goes back where it was asked: the thread of a mention, or the direct chat', async (t) => {
+  const { fake, daemon } = await connected(t);
+  const steps = ['chat.postMessage', 'files.getUploadURLExternal', 'upload', 'files.completeUploadExternal'];
+  const ask = async (event: { ts: string; text: string; channel?: string }, marker: number) => {
+    const bytes = [255, 216, 255, marker];
+    daemon.agent.shows = [`data:image/jpeg;base64,${Buffer.from(bytes).toString('base64')}`];
+    const from = fake.calls.length;
+    fake.emit(event.ts, event);
+    await daemon.until(() => fake.calls.slice(from).some(({ method }) => method === 'files.completeUploadExternal'), 'the file');
+    const made = fake.calls.slice(from).filter(({ method }) => steps.includes(method));
+    assert.deepEqual(made.map(({ method }) => method), steps, 'the words first, then the three steps');
+    const [words, slot, upload, end] = made.map(({ args }) => args);
+    assert.match(String(slot!.filename), /^[a-f0-9-]+\.jpg$/);
+    assert.equal(slot!.length, '4');
+    assert.deepEqual(upload, { bytes });
+    assert.deepEqual(end!.files, [{ id: 'F1', title: slot!.filename }]);
+    return [[words!.channel, words!.thread_ts], [end!.channel_id, end!.thread_ts]];
+  };
+  assert.deepEqual(await ask({ ts: '6.0', channel: 'C1', text: '<@U1> show me' }, 1), [['C1', '6.0'], ['C1', '6.0']]);
+  assert.deepEqual(await ask({ ts: '8.0', text: 'and here' }, 2), [['D1', undefined], ['D1', undefined]]);
 });
 
 test('what is for the bot: threads from before a restart, plain links, order kept while Slack is asked', async (t) => {
@@ -197,7 +225,7 @@ test('buttons, reactions, rate limits and the three steps of a file upload', asy
   assert.equal(fake.of('reactions.remove')[0]?.name, 'eyes');
   assert.equal((await driver.places!()).cursor, 'page');
   await driver.sendFile!(reply, { name: 'a.txt', mime: 'text/plain', data: new TextEncoder().encode('abc') });
-  assert.equal(fake.state.bytes, 'abc');
+  assert.deepEqual(fake.of('upload'), [{ bytes: [97, 98, 99] }]);
   assert.deepEqual(fake.of('files.completeUploadExternal'), [{ channel_id: 'C1', thread_ts: '1.2', files: [{ id: 'F1', title: 'a.txt' }] }]);
   fake.state.download = 'https://example.test/secret';
   await assert.rejects(driver.getFile!({ name: 'a', id: 'F1', size: 3, mime: 'text/plain' }, AbortSignal.timeout(1000)), /Unexpected response/);
