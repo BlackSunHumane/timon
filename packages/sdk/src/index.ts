@@ -500,6 +500,15 @@ export type {
   PluginIntegrationReceiptCounts, PluginIntegrationReceiptStatus,
 } from './contract/integration.js';
 
+/** Listening transports, followed conversations, prompts and access, available from apiVersion 39. */
+export type {
+  PluginConnectionAccess, PluginConnectionPerson, PluginConnectionPlace, PluginConnectionStatus,
+  PluginInboundAttachment, PluginInboundResult, PluginListenerState, PluginMessagePlace,
+  PluginMessageSender, PluginPromptChoice, PluginPromptOutcome, PluginReplyProgress,
+  PluginReplyStatus, PluginReplyTarget, PluginSinkErrorCode, PluginTransportPlaces,
+  PluginTransportPost, PluginTransportPrompt, PluginTransportSink,
+} from './contract/integration.js';
+
 /** Quota shapes carried by `ctx.usage` / `clientCtx.usage`. */
 export type { AccountUsage, UsageProbeOptions, UsageWindow } from './provider/types.js';
 

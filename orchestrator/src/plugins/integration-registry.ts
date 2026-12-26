@@ -234,12 +234,23 @@ export function createIntegrationRegistries() {
       };
     }),
     transports: new IntegrationRegistry<PluginTransportDefinition>((definition) => {
-      requireFunction(definition.receive, 'receive');
+      if (definition.listen === undefined) requireFunction(definition.receive, 'receive');
       requireFunction(definition.send, 'send');
+      if (definition.access !== undefined && definition.access !== 'host' && definition.access !== 'transport') {
+        throw new PluginIntegrationError('invalid', "access must be 'host' or 'transport'");
+      }
+      const optional: Partial<PluginTransportDefinition> = {};
+      for (const member of ['receive', 'listen', 'onAccepted', 'onProgress', 'onFinished', 'onQuestion', 'places', 'post'] as const) {
+        const value = definition[member];
+        if (value === undefined) continue;
+        requireFunction(value, member);
+        Object.assign(optional, { [member]: value.bind(definition) });
+      }
       return {
         name: definition.name, version: definition.version, configSchema: schemaSnapshot(definition.configSchema),
         timeoutMs: integrationTimeout(definition.timeoutMs),
-        receive: definition.receive.bind(definition), send: definition.send.bind(definition),
+        send: definition.send.bind(definition), ...optional,
+        access: definition.access ?? (definition.listen ? 'host' : 'transport'),
       };
     }),
     connectionTypes: new IntegrationRegistry<PluginConnectionTypeDefinition>(normalizeConnectionType),

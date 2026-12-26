@@ -37,12 +37,19 @@ export type PluginConnectionInput = {
   agent: string;
   config?: PluginJsonObject;
   secretRefs?: Record<string, string>;
+  /** API 39: see `PluginMessagingConnection.idleMinutes`. */
+  idleMinutes?: number;
 };
 
 export type PluginMessagingConnection = PluginConnection & {
   readonly agent: string;
   readonly enabled: boolean;
   readonly revision: number;
+  /**
+   * API 39: minutes without a message after which the next one of a followed
+   * conversation opens a new mission. 0 = never. Absent: 30.
+   */
+  readonly idleMinutes?: number;
 };
 
 export type PluginConnectionPatch = {
@@ -50,6 +57,8 @@ export type PluginConnectionPatch = {
   config?: PluginJsonObject;
   secretRefs?: Record<string, string>;
   enabled?: boolean;
+  /** API 39. 0 to 43200 (30 days). */
+  idleMinutes?: number;
 };
 
 export type PluginBusinessEventDefinition = PluginIntegrationDefinition & {
@@ -145,7 +154,32 @@ export type PluginInboundMessage = {
   text: string;
   /** JSON persisted for the response; must not contain credentials. */
   replyContext: PluginJsonValue;
+  /**
+   * API 39. Same connection and same key: the message goes on in the same
+   * mission, after the earlier ones. A thread, a topic, a direct chat; at most
+   * 256 characters. Absent: one mission per message, as before.
+   */
+  conversationKey?: string;
+  /** API 39. Who wrote it, by an id the platform authenticated. */
+  sender?: PluginMessageSender;
+  /** API 39. Where it was written. */
+  place?: PluginMessagePlace;
+  /**
+   * API 39. At most 10 files and 18 MB in all, already downloaded. The host
+   * writes them in the mission's folder under names of its own. With one, `text`
+   * may be empty.
+   */
+  attachments?: readonly PluginInboundAttachment[];
 };
+
+/** `id`: at most 256 characters, unique and stable on the platform. `name` is only ever shown. */
+export type PluginMessageSender = { id: string; name?: string };
+
+/** `direct`: a chat between one person and the bot. Anything several people read is a `group`. */
+export type PluginMessagePlace = { id: string; name?: string; kind: 'direct' | 'group' };
+
+/** `name` is shown to the agent, never used as a path. */
+export type PluginInboundAttachment = { name: string; mime?: string; data: Uint8Array };
 
 export type PluginTransportReply = {
   text: string;
@@ -157,13 +191,176 @@ export type PluginTransportReply = {
 
 export type PluginTransportDelivery = { done: boolean; checkpoint: PluginJsonValue };
 
+/**
+ * What became of a message handed to `sink.message` (API 39).
+ * - `accepted`: written on disk, the agent will get it. Acknowledge it to the platform.
+ * - `duplicate`: this `externalId` was already accepted.
+ * - `claimed`: it was the one-use code; its sender is now the connection's owner.
+ * - `refused`: nobody allowed this sender here. The text went nowhere and the
+ *   request waits in Timon. `notify` is true at most once a day per person:
+ *   answer them then, and only then, that their request was passed on.
+ */
+export type PluginInboundResult =
+  | { readonly status: 'accepted' | 'duplicate'; readonly receiptId: string }
+  | { readonly status: 'claimed' }
+  | { readonly status: 'refused'; readonly notify: boolean };
+
+/**
+ * `code` of an error thrown by a sink (API 39). `rate_limited`, `unavailable`:
+ * nothing was written, so do not acknowledge and offer the message again later.
+ * `invalid`: it will never be accepted. `closed`: this listener was stopped.
+ */
+export type PluginSinkErrorCode = 'invalid' | 'rate_limited' | 'unavailable' | 'closed';
+
+export type PluginListenerState = 'connecting' | 'online' | 'error';
+
+/** One choice id, several for a `multiple` prompt, or the person's own words when `freeText` is true. */
+export type PluginPromptChoice = string | readonly string[] | { readonly text: string };
+
+/**
+ * `accepted`: the answer counted. `forbidden`: this person may not answer it,
+ * the prompt stays open. `gone`: already answered, expired or unknown.
+ * `invalid`: not a choice of this prompt.
+ */
+export type PluginPromptOutcome = 'accepted' | 'forbidden' | 'gone' | 'invalid';
+
+/** What a listener reports to the host (API 39). Every method throws `closed` once the host stopped the listener. */
+export type PluginTransportSink = {
+  /** Resolves once the message is durable: same deduplication, limits and checks as the HTTP route. */
+  message(message: PluginInboundMessage): Promise<PluginInboundResult>;
+  /**
+   * `connecting` while the transport reconnects on its own. `error` ends this
+   * listener: the host closes it and calls `listen` again after a growing delay.
+   * `reason` is shown in Timon, masked: never a credential.
+   */
+  status(state: PluginListenerState, reason?: string): void;
+  /** Answers a prompt received by `onQuestion`. */
+  answer(promptId: string, choice: PluginPromptChoice, senderId: string): Promise<PluginPromptOutcome>;
+  /**
+   * Stops the turn under way in a conversation, for the person whose message
+   * opened it or the connection's owner. False when there is nothing they may stop.
+   */
+  stop(conversationKey: string, senderId: string): Promise<boolean>;
+  /**
+   * Makes this person the connection's owner without the code, when the
+   * platform itself proves they opened the link shown in Timon. False unless
+   * someone started a claim in Timon that is still open; it is spent by the call.
+   */
+  claimOwner(sender: PluginMessageSender): Promise<boolean>;
+};
+
+/** Where a hook of a reply's life applies (API 39). */
+export type PluginReplyTarget = {
+  readonly replyContext: PluginJsonValue;
+  readonly conversationKey: string | null;
+};
+
+/** `waiting`: the agent waits for an answer only Timon can take. */
+export type PluginReplyProgress = PluginReplyTarget & {
+  readonly state: 'working' | 'waiting';
+  /** What the agent wrote so far in this turn, masked, 4 000 characters at most; null before its first words. */
+  readonly text: string | null;
+};
+
+export type PluginReplyStatus = 'done' | 'failed' | 'stopped';
+
+/**
+ * Something the agent asks (API 39). A `permission` reaches the transport only
+ * when the connection's owner wrote the message being answered, and only the
+ * owner may answer it. A `question` takes the answer of the person who wrote
+ * the message, or of the owner. Anything else stays in Timon.
+ */
+export type PluginTransportPrompt = PluginReplyTarget & {
+  /** Opaque, 16 characters, good for one answer. */
+  readonly id: string;
+  readonly kind: 'question' | 'permission';
+  /** Masked. */
+  readonly text: string;
+  /** Ids of at most 8 characters, so that `id` and a choice fit in a button. Empty: only free text. */
+  readonly choices: readonly { readonly id: string; readonly label: string; readonly description?: string }[];
+  readonly multiple: boolean;
+  readonly freeText: boolean;
+  readonly expiresAt: number | null;
+};
+
+export type PluginTransportPlaces = {
+  readonly places: readonly PluginMessagePlace[];
+  /** Give it back to read the next page. */
+  readonly cursor?: string;
+};
+
+/** A message an agent sends on its own (API 39). `text` is Markdown, already masked. */
+export type PluginTransportPost = { placeId: string; text: string; idempotencyKey: string };
+
 export type PluginTransportDefinition = PluginIntegrationDefinition & {
   configSchema: PluginIntegrationSchema;
   timeoutMs?: number;
-  /** Throw on failed authentication; null acknowledges an authenticated ignored event. */
-  receive(context: PluginTransportContext, request: PluginTransportRequest): PluginInboundMessage | null | Promise<PluginInboundMessage | null>;
+  /**
+   * Throw on failed authentication; null acknowledges an authenticated ignored
+   * event. Optional from API 39 when `listen` exists: the connection then has no
+   * inbound HTTP route.
+   */
+  receive?(context: PluginTransportContext, request: PluginTransportRequest): PluginInboundMessage | null | Promise<PluginInboundMessage | null>;
   /** One bounded send step. The host persists its checkpoint before continuing. */
   send(context: PluginTransportContext, reply: PluginTransportReply): PluginTransportDelivery | Promise<PluginTransportDelivery>;
+  /**
+   * API 39. Opens the outgoing connection that receives this connection's
+   * messages, and returns what closes it. `timeoutMs` bounds the opening only;
+   * `context.signal` aborts when the host stops the listener. The host never
+   * runs two of them for one connection, provided the disposer waits for the
+   * end of what it closes.
+   */
+  listen?(context: PluginTransportContext, sink: PluginTransportSink): PluginIntegrationDisposer | Promise<PluginIntegrationDisposer>;
+  /**
+   * API 39. Who decides which people reach the agent. `host`: Timon, with the
+   * connection's owner, its places and its requests; everyone else is refused.
+   * `transport`: this code already did. Default: `host` with `listen`,
+   * `transport` without.
+   */
+  access?: 'host' | 'transport';
+  /** API 39. The message is durable and waits for the agent. The four hooks are best effort: a failure is logged, never retried. */
+  onAccepted?(context: PluginTransportContext, target: PluginReplyTarget): void | Promise<void>;
+  /** API 39. Every few seconds while the agent works. */
+  onProgress?(context: PluginTransportContext, progress: PluginReplyProgress): void | Promise<void>;
+  /** API 39. The reply was sent, or given up (`failed`). */
+  onFinished?(context: PluginTransportContext, result: PluginReplyTarget & { readonly status: PluginReplyStatus }): void | Promise<void>;
+  /** API 39. Needs `questions:answer`. */
+  onQuestion?(context: PluginTransportContext, prompt: PluginTransportPrompt): void | Promise<void>;
+  /** API 39. The places the bot can write to, for the owner to choose from in Timon. */
+  places?(context: PluginTransportContext, options: { cursor?: string }): PluginTransportPlaces | Promise<PluginTransportPlaces>;
+  /** API 39. Writes in a place the owner opened to agents. */
+  post?(context: PluginTransportContext, post: PluginTransportPost): { messageId?: string } | Promise<{ messageId?: string }>;
+};
+
+/** Whether a connection receives (API 39). `off`: disabled, or its transport is not loaded or does not listen. */
+export type PluginConnectionStatus = {
+  readonly state: 'off' | PluginListenerState;
+  /** Masked. */
+  readonly reason: string | null;
+  readonly since: number;
+  /** When the host tries again; null unless `state` is `error`. */
+  readonly retryAt: number | null;
+};
+
+/** A place the owner opened in Timon (API 39). */
+export type PluginConnectionPlace = PluginMessagePlace & {
+  /** `listed`: only the people allowed there. `everyone`: anyone who can write there. */
+  readonly members: 'listed' | 'everyone';
+  /** Agents may write there on their own (`connection_post`). */
+  readonly post: boolean;
+};
+
+/** Someone allowed to talk to the agent in one place, or asking to be. */
+export type PluginConnectionPerson = { readonly id: string; readonly name: string | null; readonly place: PluginMessagePlace; readonly at: number };
+
+export type PluginConnectionAccess = {
+  /** The platform identity of the account that owns the connection; null until claimed. */
+  readonly owner: { readonly id: string; readonly name: string | null } | null;
+  readonly places: readonly PluginConnectionPlace[];
+  readonly people: readonly PluginConnectionPerson[];
+  readonly requests: readonly PluginConnectionPerson[];
+  /** Turned down: they ask no more until allowed or forgotten. */
+  readonly refused: readonly PluginConnectionPerson[];
 };
 
 /** Additive public facades, available from apiVersion 3. */
@@ -224,6 +421,16 @@ export type PluginConnections = {
    * reads as "not found". Replaying stays in Timon's settings.
    */
   receipts(connectionId: string, options?: PluginConnectionReceiptsOptions): Promise<PluginConnectionReceipts>;
+  /** API 39, `connections:read`. Whether the connection receives. */
+  status(connectionId: string): Promise<PluginConnectionStatus>;
+  /**
+   * API 39, `connections:read`. Who may talk to the agent through it. Read
+   * only: the owner is claimed, and people and places are allowed, by a person
+   * in Timon (`useMessagingConnections` in the browser).
+   */
+  access(connectionId: string): Promise<PluginConnectionAccess>;
+  /** API 39, `connections:write`. Stops the connection and forgets its people, places, conversations and receipts. */
+  remove(connectionId: string): Promise<void>;
 };
 
 export type PluginIntegrationReceiptStatus = 'failed' | 'retrying';

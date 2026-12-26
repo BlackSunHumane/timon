@@ -1222,7 +1222,7 @@ export function createPluginContext(
     // Jobs act as this plugin. Requests and callbacks retain their own user.
     if (currentPluginOwnerUserId(id) !== `plugin:${id}`) assertPermission(permission);
     if (!host.integrations) throw new Error('Integration host unavailable');
-    return integrationSession ??= host.integrations.open(id, [...granted], { listens: spec.manifest.listens ?? [] });
+    return integrationSession ??= host.integrations.open(id, [...granted], { listens: spec.manifest.listens ?? [], apiVersion: spec.manifest.apiVersion });
   };
   // A request can target only its own account. A background job can name one.
   const scopedIntegrationOwner = (ownerUserId: string, permission: PluginPermission): string => {
@@ -1235,7 +1235,7 @@ export function createPluginContext(
     assert(permission);
     if (integrationClosed) throw new Error('Plugin integration session was unloaded');
     if (!host.integrations) throw new Error('Integration host unavailable');
-    return integrationSession ??= host.integrations.open(id, [...granted], { listens: spec.manifest.listens ?? [] });
+    return integrationSession ??= host.integrations.open(id, [...granted], { listens: spec.manifest.listens ?? [], apiVersion: spec.manifest.apiVersion });
   };
   const ownConnections = () => {
     const session = userConnections('connections:users:write');
@@ -1359,6 +1359,9 @@ export function createPluginContext(
       async list() { return integration('connections:read').listConnections(integrationOwner()); },
       async receipts(connectionId, options) { return integration('connections:read').connectionReceipts(integrationOwner(), connectionId, options); },
       async update(connectionId, patch) { return integration('connections:write').updateConnection(integrationOwner(), connectionId, patch); },
+      async status(connectionId) { return integration('connections:read').connectionStatus(integrationOwner(), connectionId); },
+      async access(connectionId) { return integration('connections:read').connectionAccess(integrationOwner(), connectionId); },
+      async remove(connectionId) { integration('connections:write').removeConnection(integrationOwner(), connectionId); },
       async inboundPath(connectionId) {
         const connection = integration('connections:read').getConnection(integrationOwner(), connectionId);
         if (!connection) throw new Error('Connection not found');

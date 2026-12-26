@@ -1,5 +1,5 @@
 {
-  "apiVersion": 38,
+  "apiVersion": 39,
   "members": {
     "accountLinks": {
       "type": "object",
@@ -175,6 +175,15 @@
       "type": "function",
       "arity": 2,
       "since": 7
+    },
+    "approvals": {
+      "type": "object",
+      "since": 37
+    },
+    "approvals.list": {
+      "type": "function",
+      "arity": 0,
+      "since": 37
     },
     "assert": {
       "type": "function",
@@ -390,6 +399,11 @@
       "type": "object",
       "since": 3
     },
+    "connections.access": {
+      "type": "function",
+      "arity": 1,
+      "since": 39
+    },
     "connections.create": {
       "type": "function",
       "arity": 1,
@@ -430,10 +444,20 @@
       "arity": 1,
       "since": 7
     },
+    "connections.remove": {
+      "type": "function",
+      "arity": 1,
+      "since": 39
+    },
     "connections.removeOwn": {
       "type": "function",
       "arity": 1,
       "since": 33
+    },
+    "connections.status": {
+      "type": "function",
+      "arity": 1,
+      "since": 39
     },
     "connections.update": {
       "type": "function",
@@ -629,6 +653,50 @@
       "type": "function",
       "arity": 0,
       "since": 1
+    },
+    "kanban.pipelines": {
+      "type": "object",
+      "since": 37
+    },
+    "kanban.pipelines.create": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.delete": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.duplicate": {
+      "type": "function",
+      "arity": 2,
+      "since": 37
+    },
+    "kanban.pipelines.get": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.list": {
+      "type": "function",
+      "arity": 0,
+      "since": 37
+    },
+    "kanban.pipelines.registerProof": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.registerStepKind": {
+      "type": "function",
+      "arity": 1,
+      "since": 37
+    },
+    "kanban.pipelines.update": {
+      "type": "function",
+      "arity": 2,
+      "since": 37
     },
     "kanban.refs": {
       "type": "object",
@@ -2296,59 +2364,6 @@
       "type": "function",
       "arity": 1,
       "since": 10
-    },
-    "approvals": {
-      "type": "object",
-      "since": 37
-    },
-    "approvals.list": {
-      "type": "function",
-      "arity": 0,
-      "since": 37
-    },
-    "kanban.pipelines": {
-      "type": "object",
-      "since": 37
-    },
-    "kanban.pipelines.create": {
-      "type": "function",
-      "arity": 1,
-      "since": 37
-    },
-    "kanban.pipelines.delete": {
-      "type": "function",
-      "arity": 1,
-      "since": 37
-    },
-    "kanban.pipelines.duplicate": {
-      "type": "function",
-      "arity": 2,
-      "since": 37
-    },
-    "kanban.pipelines.get": {
-      "type": "function",
-      "arity": 1,
-      "since": 37
-    },
-    "kanban.pipelines.list": {
-      "type": "function",
-      "arity": 0,
-      "since": 37
-    },
-    "kanban.pipelines.registerProof": {
-      "type": "function",
-      "arity": 1,
-      "since": 37
-    },
-    "kanban.pipelines.registerStepKind": {
-      "type": "function",
-      "arity": 1,
-      "since": 37
-    },
-    "kanban.pipelines.update": {
-      "type": "function",
-      "arity": 2,
-      "since": 37
     }
   },
   "providerTypes": {
