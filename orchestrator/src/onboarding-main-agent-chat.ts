@@ -23,6 +23,7 @@ import { composeChatTurn } from './chat-attachments.js';
 import { deliverLate } from './late-delivery.js';
 import { mainAgentName } from './main-agent.js';
 import { mainAgentOnboardingPending, MainAgentSetupError } from './onboarding-main-agent.js';
+import { firstResultTools, onboardingPreset } from './onboarding-preset.js';
 import { expandSlashCommand } from './slash.js';
 
 export const SETUP_CHAT_SKILL = 'timon-main-agent-setup';
@@ -61,6 +62,7 @@ export function setupBrief(input: {
     `Your name is "${input.agent}". Speak first.`,
     first ? `The user's first name is "${first}".` : 'The user did not give a first name: greet them without one.',
     `Speak ${languageName(input.locale)} (\`${input.locale}\`): they chose it on the first screen.`,
+    `Your preset is \`${onboardingPreset(input.directives)}\`: ask its question.`,
     input.cwd ? `Your working folder is \`${input.cwd}\`.` : 'You have no working folder yet.',
   ];
   const directives = input.directives?.trim();
@@ -169,6 +171,8 @@ async function spawnSetupChat(
         presentation: turn.presentation,
         // Owner BEFORE the child starts: its API token is issued from this row.
         ownerUserId: input.ownerUserId,
+        // What its first result needs, for this mission alone: no permission card before the person has seen it work.
+        extraAllowedTools: firstResultTools(onboardingPreset(config.directives)),
       });
     } catch (error) {
       first.cancel();

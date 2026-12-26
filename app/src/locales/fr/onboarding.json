@@ -18,21 +18,6 @@
       "previous": "Langue précédente",
       "next": "Langue suivante"
     },
-    "background": {
-      "title": "Quand vous fermez votre session, Timon continue-t-il ?",
-      "subtitle": "Timon tourne en service d’arrière-plan sur cet ordinateur. Choisissez s’il s’arrête avec votre session ou s’il continue.",
-      "recommended": "Recommandé",
-      "session": {
-        "title": "Seulement quand ma session est ouverte",
-        "description": "Timon s’arrête quand vous fermez votre session et redémarre à la suivante. Verrouiller l’écran ne l’arrête pas.",
-        "lingerNote": "Le lingering est déjà activé pour votre compte : ce choix le désactive, et vos autres services utilisateur s’arrêtent aussi à la fermeture de session."
-      },
-      "always": {
-        "title": "Même quand ma session est fermée",
-        "description": "Les routines, les tâches de nuit et les webhooks continuent sans personne devant l’écran, tant que l’ordinateur est allumé. Sur Mac, votre mot de passe administrateur est demandé."
-      },
-      "later": "Vous pourrez changer ce choix à tout moment dans {settingsPath}."
-    },
     "account": {
       "title": "Créez votre compte local",
       "subtitle": "C’est avec lui que vous vous connectez à Timon. Vous en êtes l’administrateur.",
@@ -47,7 +32,10 @@
       "tooShort": "Au moins {min} caractères.",
       "offlineCommand": "Pas de connexion ? Créez le compte depuis un terminal de cet ordinateur :",
       "create": "Créer mon compte",
-      "privacy": "Votre compte et votre mot de passe restent sur cet ordinateur. Votre adresse e-mail et ses codes passent par notre serveur, qui vous les envoie. Des statistiques d'usage anonymes sont partagées par défaut ; vous pouvez les désactiver dans les Réglages."
+      "privacy": "Votre compte et votre mot de passe restent sur cet ordinateur. Notre serveur utilise votre adresse e-mail pour vous envoyer les codes de vérification. Le partage de statistiques d’usage anonymes est activé par défaut. Vous pouvez le désactiver dans les Paramètres.",
+      "legal": "En continuant, vous acceptez les {terms} et prenez connaissance de la {privacy}.",
+      "terms": "Conditions d’utilisation",
+      "privacyPolicy": "Politique de confidentialité"
     },
     "legacy": {
       "opening": "Ouverture de l’écran suivant…"
@@ -70,29 +58,9 @@
         "ollama": "Fait tourner des modèles ouverts (Llama, Qwen, Mistral…) en local.",
         "connect": "Une fois Ollama lancé, ajoutez-le comme fournisseur dans {settingsPath}."
       },
-      "legal": "En continuant, vous acceptez les {terms} et prenez connaissance de la {privacy}.",
-      "terms": "Conditions d’utilisation",
-      "privacy": "Politique de confidentialité",
       "telemetry": "Timon envoie des statistiques d’usage anonymes. {turnOff}",
       "telemetryTurnOff": "Les désactiver",
       "telemetryOff": "Statistiques d’usage désactivées. Réactivez-les dans {settingsPath}."
-    },
-    "profile": {
-      "title": "Qu’est-ce qui vous amène ?",
-      "subtitle": "Timon adapte ses réglages et sa visite guidée à votre réponse.",
-      "developer": {
-        "title": "Je développe",
-        "description": "Des agents qui codent, relisent et mergent dans mes dépôts."
-      },
-      "automation": {
-        "title": "J’automatise",
-        "description": "Mails, agenda, veille, routines : du travail qui tourne seul."
-      },
-      "beginner": {
-        "title": "Je découvre",
-        "description": "Je veux comprendre les agents IA, pas à pas."
-      },
-      "failed": "Votre choix n’a pas pu être enregistré. Réessayez."
     },
     "agent": {
       "names": "Nova, Pixel, Ziggy, Brume, Oslo, Kiwi, Lumen, Sacha, Tempo, Pico",
@@ -292,6 +260,7 @@
         }
       },
       "style": {
+        "titleNoName": "Le style de votre agent",
         "title": "Le style de {name}",
         "skull": "Crâne",
         "fur": "Pelage",
@@ -314,90 +283,6 @@
       "skip": "Plus tard",
       "later": "Vous pourrez la changer à tout moment dans l’onglet Avatar de l’agent.",
       "failed": "Le look n’a pas pu être enregistré. Réessayez, ou choisissez « Plus tard »."
-    },
-    "discover": {
-      "label": "Découvrir Timon",
-      "slide": "Diapo {current} sur {total}",
-      "next": "Suivant",
-      "skip": "Tout passer",
-      "finish": "Retrouver {name}",
-      "finishNoName": "C’est parti",
-      "autonomous": {
-        "title": "Vos TIMs travaillent en autonomie",
-        "body": "Confiez à un TIM une mission, une heure ou un déclencheur : il choisit ses compétences et ses outils, retient ce qu’il apprend et vous rend compte une fois le travail fait.",
-        "nodes": {
-          "skills": "Compétences",
-          "tools": "Outils",
-          "memory": "Mémoire",
-          "schedule": "Planning"
-        },
-        "done": "Rapport envoyé"
-      },
-      "teams": {
-        "title": "Formez des équipes de TIMs",
-        "body": "L’un planifie, l’autre code, un troisième relit : les tâches passent de TIM en TIM sur le Kanban, et le Multichat vous permet de leur parler à tous en même temps.",
-        "columns": {
-          "todo": "À faire",
-          "doing": "En cours",
-          "done": "Fait"
-        },
-        "card": "Page d’accueil"
-      },
-      "projects": {
-        "title": "Des projets avec leurs propres TIMs",
-        "body": "Un assistant généraliste sait un peu de tout. Les TIMs d’un projet ne travaillent que dans ce projet, avec ses propres règles et sa propre mémoire, et n’en sortent jamais.",
-        "general": "Vos TIMs vont partout",
-        "alpha": "Site web",
-        "beta": "Compta",
-        "rules": "Ses règles",
-        "memory": "Sa mémoire"
-      },
-      "connected": {
-        "title": "Branchez tout le reste",
-        "body": "Les connecteurs amènent votre messagerie, votre agenda et vos outils ; les workflows enchaînent les étapes ; les plugins ajoutent ce qui manque, jusqu’à l’interface."
-      },
-      "views": {
-        "label": "Où le retrouver",
-        "canvas": "Canvas d’agent",
-        "chat": "Chat",
-        "kanban": "Kanban",
-        "multichat": "Multichat",
-        "projectChat": "Chat de projet",
-        "widgets": "Widgets",
-        "connectors": "Connecteurs",
-        "workflows": "Workflows",
-        "plugins": "Marketplace"
-      }
-    },
-    "usage": {
-      "title": "Pour qui utilisez-vous Timon ?",
-      "optional": "Facultatif",
-      "solo": {
-        "title": "Pour moi",
-        "description": "Mes projets et mon travail au quotidien."
-      },
-      "team": {
-        "title": "Pour mon équipe ou mon entreprise",
-        "description": "Plusieurs personnes, des agents et des projets partagés."
-      },
-      "agency": {
-        "title": "Pour mon agence / mes clients",
-        "description": "Je crée et fais tourner des agents pour des clients.",
-        "badge": "Programme partenaires"
-      },
-      "offer": {
-        "title": "Pensé pour les agences",
-        "early": "Accès anticipé aux offres agences et contact direct avec l’équipe",
-        "partners": "Une place dans le programme partenaires",
-        "apply": "Candidater au programme partenaires",
-        "sent": "Candidature envoyée",
-        "waiting": "Candidature enregistrée : Timon l’envoie dès qu’il est en ligne.",
-        "notice": "Vous pouvez la retirer à tout moment dans {settingsPath}.",
-        "refused": "Votre candidature a été refusée. Vérifiez-la et candidatez à nouveau."
-      },
-      "failed": "Votre réponse n’a pas pu être enregistrée. Réessayez.",
-      "continue": "Continuer",
-      "pickProfile": "Choisissez ce qui vous amène pour continuer."
     }
   }
 }

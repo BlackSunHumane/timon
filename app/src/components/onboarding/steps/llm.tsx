@@ -7,9 +7,7 @@
  * subscription the person already pays for, or the local models. "Back"
  * first brings the two choices back on this same screen.
  *
- * The terms sit under the two choices, with one line saying that anonymous
- * usage statistics are sent and a one-click way to turn them off. No box to
- * tick: sharing is on by default, an opt-out.
+ * The usage notice under the choices offers a one-click opt-out.
  */
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { ArrowRight, Check, ChevronRight, ExternalLink } from 'lucide-react';
@@ -24,7 +22,7 @@ import type { OnboardingScreenDetail } from '@/lib/usage-events';
 import { formatList } from '@/lib/intl';
 import { settingsPath } from '@/lib/settings-path';
 import {
-  LEGAL_LINKS, llmBack, llmOutcome, OLLAMA_DOWNLOAD_URL, OLLAMA_NAME, planStatus, splitAtSlots, subscriptionProviders,
+  llmBack, llmOutcome, OLLAMA_DOWNLOAD_URL, OLLAMA_NAME, planStatus, subscriptionProviders,
   type LlmView, type ProviderAnswer,
 } from '../llm-choice';
 import { useOnboarding, useOnboardingBack } from '../onboarding-context';
@@ -95,7 +93,6 @@ export function LlmStep(): ReactElement {
 }
 
 function ChooseBlock({ onPick, known }: { onPick: (view: LlmView) => void; known: ProviderAnswer }): ReactElement {
-  const legal = splitAtSlots((vars) => t('onboarding.llm.legal', vars), ['terms', 'privacy']);
   const providers = known ? subscriptionProviders(known) : { names: [], brands: [] };
   return (
     <>
@@ -118,21 +115,6 @@ function ChooseBlock({ onPick, known }: { onPick: (view: LlmView) => void; known
           name="local"
         />
       </div>
-      <p className="mt-4 max-w-[420px] text-xs leading-relaxed text-muted-foreground" data-legal>
-        {legal.map((part, i) => (part.kind === 'text'
-          ? <span key={i}>{part.text}</span>
-          : (
-            <a
-              key={i}
-              href={part.name === 'terms' ? LEGAL_LINKS.terms : LEGAL_LINKS.privacy}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="text-foreground underline underline-offset-2 hover:text-primary"
-            >
-              {t(part.name === 'terms' ? 'onboarding.llm.terms' : 'onboarding.llm.privacy')}
-            </a>
-          )))}
-      </p>
       <TelemetryNotice />
     </>
   );

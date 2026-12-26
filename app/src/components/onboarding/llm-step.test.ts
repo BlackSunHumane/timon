@@ -95,7 +95,7 @@ test('the legal sentence is cut around its two links, in every language', () => 
   try {
     for (const tag of ['en', 'fr']) {
       setLocale(tag);
-      const parts = splitAtSlots((vars) => t('onboarding.llm.legal', vars), ['terms', 'privacy']);
+      const parts = splitAtSlots((vars) => t('onboarding.account.legal', vars), ['terms', 'privacy']);
       assert.deepEqual(parts.filter((p) => p.kind === 'slot').map((p) => (p.kind === 'slot' ? p.name : '')), ['terms', 'privacy'], tag);
       assert.ok(parts.every((p) => p.kind === 'slot' || !p.text.includes('\u0000')), tag);
     }
@@ -167,11 +167,11 @@ async function mountStep(server: Server, run: (ui: {
       root.render(h(OnboardingShell, {
         steps: [
           { id: 'splash', Component: plain('splash') },
-          { id: 'account', Component: plain('account') },
           { id: 'llm', Component: LlmStep },
-          { id: 'profile', Component: plain('profile') },
           { id: 'agent', Component: plain('agent') },
         ],
+        // Exercise the AI choices independently of service installation at the agent step.
+        gate: ({ children }) => h(React.Fragment, null, children),
         companions: [],
       }));
     });
@@ -199,7 +199,7 @@ async function mountStep(server: Server, run: (ui: {
 const backButton = (): Element | null =>
   Array.from(document.querySelectorAll('button')).find((b) => b.textContent === t('onboarding.back')) ?? null;
 
-test('the two choices, the legal links and no statistics box under a fixed header', async () => {
+test('the two choices and no statistics box under a fixed header', async () => {
   const list = [cli('claude', { label: 'Claude Code', brand: 'claude' }), cli('codex', { label: 'Codex', brand: 'openai' })];
   await mountStep({ list, requests: 0, job: null }, async (ui) => {
     await ui.until(() => ui.$('[data-choice="plan"]')?.textContent?.includes('Claude Code or Codex') === true, 'the names read from the daemon');
@@ -209,8 +209,7 @@ test('the two choices, the legal links and no statistics box under a fixed heade
     assert.ok(ui.text().includes(t('onboarding.llm.subtitle')));
     assert.equal(ui.$('[data-view]')?.getAttribute('data-view'), 'choose');
     assert.ok(ui.$('[data-choice="plan"]') && ui.$('[data-choice="local"]'));
-    const links = Array.from(ui.$('[data-legal]')?.querySelectorAll('a') ?? []).map((a) => [a.textContent, a.getAttribute('href')]);
-    assert.deepEqual(links, [[t('onboarding.llm.terms'), LEGAL_LINKS.terms], [t('onboarding.llm.privacy'), LEGAL_LINKS.privacy]]);
+    assert.equal(ui.$('[data-legal]'), null);
     assert.equal(ui.$('input[type="checkbox"]'), null, 'no statistics box: sharing is turned off in the settings');
     assert.equal(ui.$('[role="checkbox"]'), null);
   });
@@ -261,7 +260,7 @@ test('the subscription: rows, "Continue anyway" until an AI is ready, then "Read
     assert.equal((ui.$('[data-continue]') as HTMLButtonElement | null)?.disabled, false);
 
     await ui.click(ui.$('[data-continue]'));
-    await ui.until(() => ui.$('[data-step="profile"]') !== null, 'the next step');
+    await ui.until(() => ui.$('[data-step="agent"]') !== null, 'the next step');
   });
 });
 
@@ -275,7 +274,7 @@ test('"Back" returns to the two choices on the same screen before leaving the st
     assert.equal(ui.$('[data-view]')?.getAttribute('data-view'), 'choose', 'back to the two choices');
     assert.ok(ui.$('[data-llm-step]'), 'still on this step');
     await ui.click(backButton());
-    await ui.until(() => ui.$('[data-step="account"]') !== null, 'the previous step');
+    await ui.until(() => ui.$('[data-step="splash"]') !== null, 'the previous step');
   });
 });
 
@@ -284,7 +283,7 @@ test('the local block moves on without any subscription', async () => {
   await mountStep(server, async (ui) => {
     await ui.click(ui.$('[data-choice="local"]'));
     await ui.click(ui.$('[data-continue]'));
-    await ui.until(() => ui.$('[data-step="profile"]') !== null, 'the next step');
+    await ui.until(() => ui.$('[data-step="agent"]') !== null, 'the next step');
     assert.ok(server.requests <= 1, 'read once at most, for the names on the choice: the local block does not wait for it');
   });
 });

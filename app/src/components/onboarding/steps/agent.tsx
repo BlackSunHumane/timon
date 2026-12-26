@@ -4,14 +4,13 @@
  * "Bring your agent to life" (mockup screen `agent`, docs/ONBOARDING-AGENT.md).
  * One shell for every profile: the identity card on the left, the profile's
  * view on the right, the button always in the same place under it. The view
- * follows the profile chosen just before (`agentViewFor`); a switcher in the
+ * honours a profile saved by an earlier release (`agentViewFor`); a switcher in the
  * corner opens the two others, a star on the recommended one.
  *
  * The creation writes the main agent for real: its name (the seed is renamed
  * and recorded as the main agent), then its look, role, model, permission
- * mode, skills, MCP servers and directives in one config PATCH. "Discover Timon"
- * follows (`steps/discover.tsx`), then the TIMs page, where the agent, named,
- * opens its welcome conversation.
+ * mode, skills, MCP servers and directives in one config PATCH. The TIMs page
+ * then opens the welcome conversation.
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ArrowRight, Loader2, Star } from 'lucide-react';
@@ -39,7 +38,7 @@ import { TemplatesView } from '../agent/templates-view';
 import { useOnboarding, useOnboardingBack } from '../onboarding-context';
 import { agentViewFor, useOnboardingProfile, type AgentCreationView } from '../onboarding-profile';
 
-/** Long enough to see the mascot land its jump before "Discover Timon" opens. */
+/** Long enough to see the mascot land its jump before the TIMs page opens. */
 const LEAVE_MS = 520;
 /** Pause before a new folder's skills are read: a quick second pick sends one request, not two. */
 const SKILLS_DEBOUNCE_MS = 250;
@@ -262,7 +261,7 @@ export function AgentStep(): ReactElement {
         </div>
         <LookStylerPanel
           open={styling}
-          name={shownName || t('onboarding.agent.createNoName')}
+          name={shownName}
           role={view === 'sheet' ? draft.role : null}
           look={look}
           onChange={(picked) => { update((d) => ({ ...d, customLook: picked })); }}
@@ -329,7 +328,7 @@ function ViewSwitcher({ view, recommended, styling, onPick }: {
       data-view-switcher
       className={cn(
         // In the corner from tablets up; above the card on a phone, where the corner is "Back"'s row.
-        'z-[25] mb-3 flex items-center gap-1 self-center rounded-xl bg-card p-1 md:fixed md:right-[calc(1rem+var(--timon-window-controls-w,0px))] md:top-3.5 md:mb-0 timon-window-band-centred-md',
+        'z-[25] mb-3 flex items-center gap-1 self-center rounded-xl bg-card p-1 md:fixed md:mr-20 md:max-w-[calc(50vw-9rem-var(--timon-window-controls-w,0px))] md:overflow-x-auto md:right-[calc(1rem+var(--timon-window-controls-w,0px))] md:top-3.5 md:mb-0 timon-window-band-centred-md',
       )}
     >
       <span className="pl-2 pr-1.5 text-[11.5px] text-muted-foreground">{t('onboarding.agent.views.label')}</span>

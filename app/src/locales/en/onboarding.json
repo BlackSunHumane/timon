@@ -18,21 +18,6 @@
       "previous": "Previous language",
       "next": "Next language"
     },
-    "background": {
-      "title": "When you log out, should Timon keep working?",
-      "subtitle": "Timon runs as a background service on this computer. Choose whether it stops with your session or keeps going.",
-      "recommended": "Recommended",
-      "session": {
-        "title": "Only while I'm logged in",
-        "description": "Timon stops when you log out and starts again when you log back in. Locking the screen keeps it running.",
-        "lingerNote": "Lingering is already on for your account: this choice turns it off, so your other user services also stop when you log out."
-      },
-      "always": {
-        "title": "Even when I'm logged out",
-        "description": "Routines, night tasks and webhooks keep running with nobody at the screen, as long as the computer is on. On a Mac, this asks for your administrator password."
-      },
-      "later": "You can change this at any time in {settingsPath}."
-    },
     "account": {
       "title": "Create your local account",
       "subtitle": "You sign in to Timon with it. You are its administrator.",
@@ -47,7 +32,10 @@
       "tooShort": "At least {min} characters.",
       "offlineCommand": "No internet? Create the account from a terminal on this computer:",
       "create": "Create my account",
-      "privacy": "Your account and password stay on this computer. Your email address and its codes go through our server, which emails them to you. Anonymous usage statistics are shared by default; you can turn them off in Settings."
+      "privacy": "Your account and password stay on this computer. Your email address and its codes go through our server, which emails them to you. Anonymous usage statistics are shared by default; you can turn them off in Settings.",
+      "legal": "By continuing, you accept the {terms} and acknowledge the {privacy}.",
+      "terms": "Terms of use",
+      "privacyPolicy": "Privacy policy"
     },
     "legacy": {
       "opening": "Opening the next screen…"
@@ -70,29 +58,9 @@
         "ollama": "Runs open models (Llama, Qwen, Mistral…) locally.",
         "connect": "Once Ollama runs, add it as a provider in {settingsPath}."
       },
-      "legal": "By continuing, you accept the {terms} and acknowledge the {privacy}.",
-      "terms": "Terms of use",
-      "privacy": "Privacy policy",
       "telemetry": "Timon sends anonymous usage statistics. {turnOff}",
       "telemetryTurnOff": "Turn them off",
       "telemetryOff": "Usage statistics are off. Turn them back on in {settingsPath}."
-    },
-    "profile": {
-      "title": "What brings you here?",
-      "subtitle": "Timon tunes its defaults and its tour to your answer.",
-      "developer": {
-        "title": "I write code",
-        "description": "Agents that code, review and merge in my repositories."
-      },
-      "automation": {
-        "title": "I automate",
-        "description": "Email, calendar, watch, routines: work that runs on its own."
-      },
-      "beginner": {
-        "title": "I'm discovering",
-        "description": "I want to understand AI agents, step by step."
-      },
-      "failed": "Your choice could not be saved. Try again."
     },
     "agent": {
       "names": "Nova, Pixel, Ziggy, Misty, Oslo, Kiwi, Lumen, Sasha, Tempo, Pico",
@@ -292,6 +260,7 @@
         }
       },
       "style": {
+        "titleNoName": "Your agent’s look",
         "title": "{name}'s look",
         "skull": "Skull",
         "fur": "Fur",
@@ -314,90 +283,6 @@
       "skip": "Not now",
       "later": "You can change it any time in the agent's Avatar tab.",
       "failed": "The look could not be saved. Try again, or choose “Not now”."
-    },
-    "discover": {
-      "label": "Discover Timon",
-      "slide": "Slide {current} of {total}",
-      "next": "Next",
-      "skip": "Skip all",
-      "finish": "Meet {name}",
-      "finishNoName": "Let's go",
-      "autonomous": {
-        "title": "Your TIMs work on their own",
-        "body": "Give a TIM a mission, a time or a trigger: it picks its skills and tools, remembers what it learns, and reports back once the work is done.",
-        "nodes": {
-          "skills": "Skills",
-          "tools": "Tools",
-          "memory": "Memory",
-          "schedule": "Schedule"
-        },
-        "done": "Report sent"
-      },
-      "teams": {
-        "title": "Build teams of TIMs",
-        "body": "One plans, one codes, one reviews: tasks pass from TIM to TIM on the Kanban, and the Multichat lets you talk to all of them at once.",
-        "columns": {
-          "todo": "To do",
-          "doing": "In progress",
-          "done": "Done"
-        },
-        "card": "Landing page"
-      },
-      "projects": {
-        "title": "Projects with their own TIMs",
-        "body": "A general assistant knows a little about everything. A project’s TIMs work in that project only, with its own rules and its own memory, and never leave it.",
-        "general": "Your TIMs go everywhere",
-        "alpha": "Website",
-        "beta": "Accounting",
-        "rules": "Its rules",
-        "memory": "Its memory"
-      },
-      "connected": {
-        "title": "Plug in everything else",
-        "body": "Connectors bring in your mail, calendar and tools; workflows chain the steps; plugins add what is missing, down to the interface."
-      },
-      "views": {
-        "label": "Where to find it",
-        "canvas": "Agent canvas",
-        "chat": "Chat",
-        "kanban": "Kanban",
-        "multichat": "Multichat",
-        "projectChat": "Project chat",
-        "widgets": "Widgets",
-        "connectors": "Connectors",
-        "workflows": "Workflows",
-        "plugins": "Marketplace"
-      }
-    },
-    "usage": {
-      "title": "Who do you use Timon for?",
-      "optional": "Optional",
-      "solo": {
-        "title": "For me",
-        "description": "My own projects and daily work."
-      },
-      "team": {
-        "title": "For my team or company",
-        "description": "Several people, shared agents and projects."
-      },
-      "agency": {
-        "title": "For my agency or my clients",
-        "description": "I build and run agents for clients.",
-        "badge": "Partner program"
-      },
-      "offer": {
-        "title": "Built for agencies",
-        "early": "Early access to the agency offers and a direct line to the team",
-        "partners": "A place in the partner program",
-        "apply": "Apply to the partner program",
-        "sent": "Application sent",
-        "waiting": "Application recorded: Timon sends it as soon as it is online.",
-        "notice": "You can withdraw it anytime in {settingsPath}.",
-        "refused": "Your application was refused. Check it and apply again."
-      },
-      "failed": "Your answer could not be saved. Try again.",
-      "continue": "Continue",
-      "pickProfile": "Choose what brings you here to continue."
     }
   }
 }
