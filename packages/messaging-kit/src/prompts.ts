@@ -31,6 +31,8 @@ export type PromptPort = {
   text: ChatText;
   answer(promptId: string, choice: PluginPromptChoice, senderId: string): Promise<PluginPromptOutcome>;
   isOwner(senderId: string): Promise<boolean>;
+  /** Somebody Timon does not know gets no word from here: one answer a day is all they get, and Timon counts it. */
+  mayTalk(event: InboundEvent): Promise<boolean>;
 };
 
 const CONFIRM = '!done';
@@ -99,18 +101,17 @@ export class Prompts {
     const [id = '', choice = ''] = (event.action?.value ?? '').split(/:(.*)/s);
     if (!port || !id || this.#over.has(id)) return;
     const { voice, text } = port;
-    const here = { reply: event.reply, place: event.place.id };
     const open = this.#open.get(id);
     if (open?.prompt.multiple && choice !== CONFIRM) {
       if (!open.prompt.choices.some((item) => item.id === choice)) return;
-      if (event.sender.id !== open.turn.author && !await port.isOwner(event.sender.id)) { await voice.say(here, text('notYours')); return; }
+      if (event.sender.id !== open.turn.author && !await port.isOwner(event.sender.id)) { await this.#notYours(event); return; }
       if (!open.picked.delete(choice)) open.picked.add(choice);
       await voice.edit(open.turn, open.message, open.piece, this.#buttons(open, text));
       return;
     }
     if (open?.prompt.multiple && open.picked.size === 0) return;
     const picked = open?.prompt.multiple ? [...open.picked] : [choice];
-    await this.#settleWith(await port.answer(id, open?.prompt.multiple ? picked : choice, event.sender.id), id, picked, here);
+    await this.#settleWith(await port.answer(id, open?.prompt.multiple ? picked : choice, event.sender.id), id, picked, event);
   }
 
   /** The numbers of a question shown without buttons. False: the message is something else. */
@@ -120,9 +121,11 @@ export class Prompts {
     if (!port || !open || !/^\s*\d{1,2}(?:\s*[,;\s]\s*\d{1,2})*\s*$/.test(event.text)) return false;
     const picked = [...new Set(event.text.match(/\d+/g))].map((number) => open.prompt.choices[Number(number) - 1]?.id);
     if (!picked.every((item) => item !== undefined) || (picked.length > 1 && !open.prompt.multiple)) return false;
+    // A stranger's number is a message like any other: Timon refuses it, and notes who asks.
+    if (!await port.mayTalk(event)) return false;
     const outcome = await port.answer(open.prompt.id, open.prompt.multiple ? picked : picked[0]!, event.sender.id);
     if (outcome === 'invalid') return false;
-    await this.#settleWith(outcome, open.prompt.id, picked, { reply: event.reply, place: event.place.id });
+    await this.#settleWith(outcome, open.prompt.id, picked, event);
     return true;
   }
 
@@ -146,14 +149,21 @@ export class Prompts {
     for (const open of [...this.#open.values()]) if (open.turn.key === turnKey) await this.#close(open, 'settled');
   }
 
-  async #settleWith(outcome: PluginPromptOutcome, id: string, picked: readonly string[], here: { reply: Reply; place: string }): Promise<void> {
+  async #settleWith(outcome: PluginPromptOutcome, id: string, picked: readonly string[], event: InboundEvent): Promise<void> {
     const { voice, text } = this.#port!;
     if (outcome === 'invalid') return;
-    if (outcome === 'forbidden') { await voice.say(here, text('notYours')); return; }
+    if (outcome === 'forbidden') { await this.#notYours(event); return; }
     const open = this.#open.get(id);
     if (open) { await this.#close(open, outcome === 'gone' ? 'settled' : picked); return; }
     // Asked before a restart, or closed while the answer was on its way.
-    if (!this.#over.has(id)) { this.#forget(id); await voice.say(here, text('closed')); }
+    if (!await this.#port!.mayTalk(event) || this.#over.has(id)) return;
+    this.#forget(id);
+    await voice.say({ reply: event.reply, place: event.place.id }, text('closed'));
+  }
+
+  async #notYours(event: InboundEvent): Promise<void> {
+    const { voice, text, mayTalk } = this.#port!;
+    if (await mayTalk(event)) await voice.say({ reply: event.reply, place: event.place.id }, text('notYours'));
   }
 
   /** `how`: the choices that were taken, or that it was settled elsewhere, or nothing to add. */

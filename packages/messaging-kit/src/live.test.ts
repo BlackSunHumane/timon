@@ -57,7 +57,7 @@ test('a question with several choices is ticked one by one, by who may answer, t
   assert.ok(!JSON.stringify([...kv.rows]).includes('Which one'), 'the question itself is not written down');
   await chat.press('Confirm');
   assert.equal(answers.length, 0, 'nothing ticked yet');
-  await chat.press('Red', { sender: { id: 'eve' } });
+  await chat.press('Red', { sender: { id: 'bob' }, place: { id: 'room', kind: 'group' } });
   assert.equal(chat.last!.text, 'This choice is not yours to make.');
   await chat.press('Red'); await chat.press('Blue'); await chat.press('✓ Red');
   assert.deepEqual(chat.messages[0]!.buttons.map(({ label }) => label), ['Red', '✓ Blue', 'Confirm']);
@@ -90,6 +90,37 @@ test('a number answers, and an answer in words closes the question', async () =>
   assert.equal(words.chat.messages[0]!.buttons.length, 2);
   await words.chat.say('something else');
   assert.deepEqual(words.chat.messages[0]!.buttons, []);
+});
+
+test('a stranger who presses gets no word; their number is a message, for Timon to refuse', async () => {
+  const eve = { sender: { id: 'eve' } };
+  const ticked = await setUp();
+  await ticked.live.ask(question([{ label: 'Red' }, { label: 'Blue' }], { multiple: true }));
+  for (let times = 0; times < 3; times++) await ticked.chat.press('Red', eve);
+  assert.deepEqual([ticked.chat.messages.length, ticked.chat.last!.edits, ticked.answers.length], [1, 0, 0]);
+
+  const pressed = await setUp();
+  await pressed.live.ask(question([{ label: 'Red' }, { label: 'Blue' }]));
+  pressed.timon.outcome = 'forbidden';
+  for (let times = 0; times < 3; times++) await pressed.chat.press('Red', eve);
+  assert.deepEqual([pressed.chat.messages.length, pressed.chat.last!.buttons.length], [1, 2]);
+  await pressed.chat.press('Red', { sender: { id: 'bob' }, place: { id: 'room', kind: 'group' } });
+  assert.equal(pressed.chat.last!.text, 'This choice is not yours to make.');
+
+  const typed = await setUp({ maxButtons: 0 });
+  await typed.live.ask(question([{ label: 'Red' }, { label: 'Blue' }]));
+  await typed.chat.say({ ...eve, text: '1' });
+  assert.deepEqual([typed.heard, typed.answers, typed.chat.messages.length], [['1'], [], 1]);
+});
+
+test('a button of a question long gone says nothing to a stranger, and once to who may talk', async () => {
+  const { chat, live, timon } = await setUp();
+  timon.outcome = 'gone';
+  const old = { kind: 'action' as const, action: { id: 'o1', value: 'before:o1' } };
+  await chat.say({ ...old, sender: { id: 'eve' } });
+  assert.deepEqual(chat.texts(), []);
+  await chat.say(old); await chat.say(old);
+  assert.deepEqual(chat.texts(), ['This question is closed.']);
 });
 
 test('an answer that comes too late says so on the question itself, and its buttons leave', async () => {

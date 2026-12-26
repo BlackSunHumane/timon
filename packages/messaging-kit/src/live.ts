@@ -1,7 +1,8 @@
 /**
  * One open connection: what arrives goes to Timon, what Timon does shows in the
  * chat. Who may talk to the agent is Timon's decision alone; this code never
- * makes it, it only avoids downloading the files of somebody Timon will refuse.
+ * makes it, it only avoids downloading the files of somebody Timon will refuse,
+ * and saying more to them than Timon asks.
  */
 import type {
   PluginConnectionAccess, PluginInboundAttachment, PluginJsonObject, PluginJsonValue, PluginLog, PluginReplyProgress, PluginReplyStatus,
@@ -59,6 +60,7 @@ export class Live {
       isOwner: async (id) => (await this.#options.access()).owner?.id === id,
     }).catch(() => { log.warn('an earlier question kept its buttons'); });
     this.#open();
+      mayTalk: async (event) => mayTalk(await this.#options.access(), event),
   }
 
   /** Throws while the connection opens: Timon tries again. */

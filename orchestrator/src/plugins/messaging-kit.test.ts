@@ -167,13 +167,17 @@ async function askPermission(daemon: MessagingDaemon, chat: FakeChat) {
 }
 
 test('a permission is the owner\'s alone, and its buttons leave with the answer', async () => {
-  const { daemon, chat } = await connected();
+  const { daemon, chat, id } = await connected();
   const { decision } = await askPermission(daemon, chat);
   await daemon.until(() => !!chat.last?.buttons.length, 'the buttons');
   const asked = chat.last!;
   assert.deepEqual(asked.buttons.map(({ label }) => label), ['Allow once', 'Deny']);
   for (const { id, value } of asked.buttons) assert.ok(/^[\x21-\x7e]{1,20}$/.test(id) && /^[\x21-\x7e]{1,40}$/.test(value), 'fits every platform');
   await chat.press('Allow once', { sender: { id: 'eve' } });
+  assert.equal(chat.last, asked, 'a stranger gets no word');
+  const { status } = await daemon.connection('PUT', id, 'places', { ...chat.places[0], members: 'everyone', post: false });
+  assert.equal(status, 200);
+  await chat.press('Allow once', { sender: { id: 'bob' }, place: chat.places[0]! });
   assert.equal(chat.last!.text, 'This choice is not yours to make.');
   assert.equal(asked.buttons.length, 2);
   await chat.press('Allow once');
