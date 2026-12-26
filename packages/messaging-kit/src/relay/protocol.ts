@@ -22,7 +22,20 @@ export type RelayRoute = {
   readonly createdAt: number;
 };
 
-export type RelayLink = { url: string; groupUrl?: string; directUrl?: string; code?: string; expiresAt: number };
+export type RelayLink = {
+  url: string;
+  /** Links a group instead (Telegram). */
+  groupUrl?: string;
+  /** Opens the direct chat with the bot, where `code` is sent (Discord). */
+  directUrl?: string;
+  code?: string;
+  /**
+   * Six digits to show beside the link: the page or the bot repeats them. Whoever
+   * sees others was sent a link by somebody else, to link to a stranger's Timon.
+   */
+  check: string;
+  expiresAt: number;
+};
 
 export type RelayFrame =
   | { t: 'challenge'; nonce: string; relay: string }

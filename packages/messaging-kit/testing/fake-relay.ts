@@ -49,6 +49,8 @@ export class FakeRelay {
   /** Another origin to announce, for the client that must notice. */
   announced: string | undefined;
   ackMs = 300;
+  /** The digits of the next links. */
+  check = '042917';
   /** Reads and answers nothing: a network that died without a word. */
   mute = false;
   /** Operations the platform does not have. */
@@ -106,6 +108,15 @@ export class FakeRelay {
     this.#routes.set(route.id, { ...route, host });
     this.#send(host, { t: 'route.added', route });
     return route;
+  }
+
+  /** A group became another one: same route, another id on the platform. */
+  moveRoute(id: string, external: string): void {
+    const route = this.#routes.get(id);
+    if (!route) throw new Error('No such route');
+    const { host, ...moved } = { ...route, external };
+    this.#routes.set(id, { ...moved, host });
+    this.#send(host, { t: 'route.added', route: moved });
   }
 
   removeRoute(id: string, reason: 'app_removed' | 'revoked' = 'app_removed'): void {
@@ -221,7 +232,7 @@ export class FakeRelay {
       const code = randomBytes(16).toString('base64url');
       this.#links.set(code, { host, platform });
       return {
-        url: `${this.url}/${platform}?code=${code}`, expiresAt: Date.now() + 15 * 60_000,
+        url: `${this.url}/${platform}?code=${code}`, check: this.check, expiresAt: Date.now() + 15 * 60_000,
         ...(platform === 'telegram' ? { groupUrl: `${this.url}/telegram?group=${code}` } : {}),
         ...(platform === 'discord' ? { directUrl: `${this.url}/discord/direct`, code } : {}),
       };

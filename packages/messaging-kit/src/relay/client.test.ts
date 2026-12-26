@@ -66,15 +66,22 @@ test('links, receives, acknowledges, and hears about removals', async () => {
   const client = connect(fake.url, { onRouteAdded: (route) => { added.push(route.external); }, onRouteRemoved: (route, reason) => { removed.push(`${route.external} ${reason}`); } });
   const link = await client.startLink('discord');
   assert.ok(link.url.startsWith(fake.url) && link.directUrl && link.code && link.expiresAt > Date.now());
+  assert.equal(link.check, '042917');
   const route = fake.link('42', 'Ada');
   await until(() => added.length === 1);
   assert.deepEqual([added, client.routes[0]?.label], [['42'], 'Ada']);
   await fake.say(route.id, { text: 'hello' });
   assert.equal(client.events[0]?.text, 'hello');
+  fake.moveRoute(route.id, '-10042');
+  await until(() => client.routes[0]?.external === '-10042');
+  assert.deepEqual([added, client.routes.length], [['42'], 1], 'the route is replaced, nothing new was linked');
   fake.removeRoute(route.id, 'revoked');
   await until(() => removed.length === 1);
-  assert.deepEqual([removed, client.routes], [['42 revoked'], []]);
+  assert.deepEqual([removed, client.routes], [['-10042 revoked'], []]);
 
+  fake.check = '';
+  await assert.rejects(client.startLink('telegram'), refusedWith('platform_error'), 'a link without its digits is never shown');
+  fake.check = '000001';
   await client.startLink('telegram');
   await client.unlink(fake.link('43').id);
   assert.deepEqual([client.routes, fake.routes], [[], []]);
@@ -111,6 +118,17 @@ test('comes back after a cut, finds what was linked meanwhile, and a request wai
   assert.deepEqual(await client.call(route.id, 'places', {}), { places: fake.places });
   assert.deepEqual(added, ['before', 'meanwhile']);
   assert.equal(new Set(fake.hellos.map((hello) => hello.host)).size, 1);
+});
+
+test('a relay that fails or restarts is joined again at once', async () => {
+  const fake = await relay();
+  const client = connect(fake.url, { timing: { maxDelayMs: 60_000 } });
+  for (const code of [1011, 1001]) {
+    await until(() => client.online);
+    fake.cut(code);
+    await until(() => !client.online);
+  }
+  await until(() => client.online, 'the third connection', 2_000);
 });
 
 test('replaced by another client of the same key, it does not fight for the place', async () => {

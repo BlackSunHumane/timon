@@ -99,9 +99,10 @@ export class RelayClient {
   async startLink(platform: RelayPlatform): Promise<RelayLink> {
     const value = await this.#request({ t: 'link.start', platform });
     const link = isFields(value) ? value : {};
-    if (!isWebAddress(link.url) || typeof link.expiresAt !== 'number') throw new DriverError('platform_error', 'The relay gave no link');
+    // Without its digits a link cannot be told from one a stranger sent: it is not shown.
+    if (!isWebAddress(link.url) || typeof link.expiresAt !== 'number' || typeof link.check !== 'string' || !/^\d{6}$/.test(link.check)) throw new DriverError('platform_error', 'The relay gave no link');
     return {
-      url: link.url, expiresAt: link.expiresAt,
+      url: link.url, check: link.check, expiresAt: link.expiresAt,
       ...(isWebAddress(link.groupUrl) ? { groupUrl: link.groupUrl } : {}),
       ...(isWebAddress(link.directUrl) ? { directUrl: link.directUrl } : {}),
       ...(typeof link.code === 'string' && link.code.length <= 64 ? { code: link.code } : {}),
@@ -300,8 +301,10 @@ export class RelayClient {
       if (frame.ok) waiting.resolve(frame.value);
       else waiting.reject(new DriverError(frame.code, frame.message, frame.retryAfterMs));
     } else if (frame.t === 'route.added') {
+      // The same id again: a group that moved. Nobody linked anything.
+      const moved = this.#routes.has(frame.route.id);
       this.#routes.set(frame.route.id, frame.route);
-      this.#options.onRouteAdded?.(frame.route);
+      if (!moved) this.#options.onRouteAdded?.(frame.route);
     } else if (frame.t === 'route.removed') {
       const route = this.#routes.get(frame.route);
       this.#routes.delete(frame.route);
