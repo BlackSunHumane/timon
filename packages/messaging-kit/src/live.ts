@@ -173,8 +173,14 @@ export class Live {
 
   // --- From Timon -------------------------------------------------------------
 
-  /** One piece per step: Timon records it before it asks for the next. */
-  async send(reply: PluginTransportReply): Promise<PluginTransportDelivery> {
+  /** One piece or one file per step: Timon records it before it asks for the next. */
+  async send(reply: PluginTransportReply, signal: AbortSignal): Promise<PluginTransportDelivery> {
+    if (reply.attachments?.length) {
+      // A driver may be online a moment before it finished opening, and Timon offers a file once.
+      await this.#opened;
+      for (const { name, mime, data } of reply.attachments) await this.#speaking.file(turnOf(reply.replyContext), { name, mime, data }, signal);
+      return { done: true, checkpoint: null };
+    }
     const pieces = this.#speaking.pieces(reply.text);
     const next = isCheckpoint(reply.checkpoint) ? reply.checkpoint.next : 0;
     const piece = pieces[next];
