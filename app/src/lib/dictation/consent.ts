@@ -1,4 +1,5 @@
-import { machineLocalStorage } from '@/lib/machines/machine-storage';
+import { STORAGE_KEY, listeners, consentKey, readRecords, writeRecords, type ConsentRecord } from '../audio/consent';
+export { consentKey } from '../audio/consent';
 
 import type { EngineAdmission } from './engine-recognition';
 import { destinationFingerprint, engineDestination, subscribeDictationDeclarations, type VoiceDestination } from './destination';
@@ -35,59 +36,6 @@ export type EngineConsent =
   | 'ask'
   /** Its plugin declares no destination for it: never usable, nothing to ask. */
   | 'undeclared';
-
-const STORAGE_KEY = 'timon.dictation.consent';
-const VERSION = 1;
-/** Way above any real install; a store past it is junk, not consents. */
-const MAX_RECORDS = 200;
-
-type ConsentRecord = { decision: ConsentDecision; egress: string };
-type Stored = { v: typeof VERSION; engines: Record<string, ConsentRecord> };
-
-const listeners = new Set<() => void>();
-/** Changes made by this window when storage is out of reach (private mode): kept for the session. */
-let memory: Record<string, ConsentRecord> | null = null;
-
-export function consentKey(pluginId: string, engineId: string): string {
-  return `${pluginId} ${engineId}`;
-}
-
-function readRecords(): Record<string, ConsentRecord> {
-  if (memory) return memory;
-  let raw: string | null = null;
-  try { raw = machineLocalStorage()?.getItem(STORAGE_KEY) ?? null; } catch { raw = null; }
-  if (!raw) return {};
-  try {
-    const parsed = JSON.parse(raw) as Partial<Stored> | null;
-    if (!parsed || parsed.v !== VERSION || typeof parsed.engines !== 'object' || parsed.engines === null) return {};
-    const out: Record<string, ConsentRecord> = {};
-    for (const [key, value] of Object.entries(parsed.engines).slice(0, MAX_RECORDS)) {
-      const v = value as Partial<ConsentRecord> | null;
-      if (!v || (v.decision !== 'granted' && v.decision !== 'refused') || typeof v.egress !== 'string') continue;
-      out[key] = { decision: v.decision, egress: v.egress };
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
-
-function writeRecords(records: Record<string, ConsentRecord>): void {
-  const stored: Stored = { v: VERSION, engines: records };
-  try {
-    const storage = machineLocalStorage();
-    if (!storage) throw new Error('no storage');
-    storage.setItem(STORAGE_KEY, JSON.stringify(stored));
-    memory = null;
-  } catch {
-    memory = records;
-  }
-  publish();
-}
-
-function publish(): void {
-  for (const listener of [...listeners]) listener();
-}
 
 /** What the user said of this engine, for where its plugin says the voice goes today. */
 export function engineConsent(pluginId: string, engineId: string): EngineConsent {
