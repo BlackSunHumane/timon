@@ -266,6 +266,10 @@
         "label": "Telegram",
         "description": "Parlez à un agent depuis Telegram."
       },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Parlez à un agent depuis WhatsApp, par le relais de Timon."
+      },
       "resources-guard": {
         "label": "Garde-fous ressources",
         "description": "Empêche les missions de saturer la machine."

@@ -198,6 +198,10 @@
         "label": "Telegram",
         "description": "接收来自 Telegram 的消息，让你在聊天中与智能体对话。"
       },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "通过 Timon 中继，在 WhatsApp 中与智能体对话。"
+      },
       "resources-guard": {
         "label": "资源守卫",
         "description": "防止任务会话的 cgroup 不断堆积。需要 systemd；否则在同一设备上运行的两个守护进程会相互终止。"
