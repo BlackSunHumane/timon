@@ -9,6 +9,7 @@ import type { EngineKind } from './declaration';
 import { readSpeechVoices, readVoiceError, readVoiceEvent, type SpeechEngine, type SpeechSession,
   type VoiceEngine, type VoiceEngineSession } from './contract';
 
+/** For an engine to start or list its voices, never for what it says. */
 const START_MS = 20_000;
 
 function registrations<K extends EngineKind>(kind: K) {
@@ -53,6 +54,23 @@ async function bounded<T>(result: Promise<T>, signal: AbortSignal, ms: number): 
   } finally {
     signal.removeEventListener('abort', abort);
     clearTimeout(timer);
+  }
+}
+
+/** Speech lasts as long as its text: no deadline, only the end of the call cuts the wait. */
+async function spoken<T>(speak: () => Promise<T>, signal: AbortSignal, cut: T): Promise<T> {
+  if (signal.aborted) return cut;
+  let abort = () => {};
+  const over = new Promise<T>(resolve => { abort = () => resolve(cut); });
+  signal.addEventListener('abort', abort, { once: true });
+  try {
+    return await Promise.race([speak(), over]);
+  } catch (error) {
+    // An engine may reject what it was saying when the call ends.
+    if (signal.aborted) return cut;
+    throw error;
+  } finally {
+    signal.removeEventListener('abort', abort);
   }
 }
 
@@ -102,16 +120,23 @@ function guardedVoice(engine: VoiceEngine, history: boolean, valid: () => boolea
     availability: async () => await readAvailability(engine) ?? { state: 'unavailable' },
     async start(options) {
       if (!valid()) throw new Error('Voice permission changed');
+      let ended = false;
       const { live, signal, stop, interrupt } = await startSession(options.signal, ms, active => engine.start({
         ...options, signal: active, context: history ? options.context : null,
-        onEvent(event) { if (!active.aborted) deliver(() => readVoiceEvent(event), options.onEvent); },
+        onEvent(event) {
+          if (active.aborted || ended) return;
+          deliver(() => readVoiceEvent(event), value => {
+            // Set first: an engine may send more while the call handles `ended`.
+            if (value.type === 'ended') ended = true;
+            options.onEvent(value);
+          });
+        },
       }), 'say');
       return {
         stop, interrupt,
         setHidden(hidden) { if (!signal.aborted) safely(() => live.setHidden?.(hidden)); },
         async say(utterance) {
-          if (signal.aborted) return 'dropped';
-          const result = await bounded(live.say(utterance), signal, ms);
+          const result = await spoken(() => live.say(utterance), signal, 'dropped');
           if (result !== 'said' && result !== 'interrupted' && result !== 'dropped') throw new Error('Invalid speech result');
           return result;
         },
@@ -138,8 +163,7 @@ function guardedSpeech(engine: SpeechEngine, valid: () => boolean, ms: number): 
       return {
         stop, interrupt,
         async speak(text) {
-          if (signal.aborted) return 'interrupted';
-          const result = await bounded(live.speak(text), signal, ms);
+          const result = await spoken(() => live.speak(text), signal, 'interrupted');
           if (result !== 'done' && result !== 'interrupted') throw new Error('Invalid speech result');
           return result;
         },

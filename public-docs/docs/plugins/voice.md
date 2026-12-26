@@ -26,11 +26,11 @@ The page allows HTTPS and secure WebSocket connections to the hosts of active pa
 
 ## Engine lifetime
 
-`availability()` reports `ready`, `needs-setup` or `unavailable`. Timon waits up to five seconds. `start()` has a 20-second deadline. Respect the abort signal and release resources synchronously on `stop()`. Send audio to the supplied output. Use only the microphone Timon supplies after consent.
+`availability()` reports `ready`, `needs-setup` or `unavailable`. Timon waits up to five seconds. `start()` and `voices()` each have a 20-second deadline. Speech has none: `say()` and `speak()` last as long as the reading. Respect the abort signal and release resources synchronously on `stop()`. Send audio to the supplied output. Use only the microphone Timon supplies after consent.
 
-A complete engine reports [events](api-reference/type-aliases/VoiceEngineEvent.md). Reuse a turn ID for revisions through the final text. Emit one request ID per request. A null request text asks the call host to use the turns it heard. `say()` returns `said`, `interrupted` or `dropped`. A speech engine lists voices with `voices()` and returns `done` or `interrupted` from `speak()`.
+A complete engine reports [events](api-reference/type-aliases/VoiceEngineEvent.md). Reuse a turn ID for revisions through the final text. Emit one request ID per request. A null request text asks the call host to use the turns it heard. `say()` returns `said`, `interrupted` or `dropped`. A speech engine lists voices with `voices()` and returns `done` or `interrupted` from `speak()`. When the call ends during speech, Timon stops waiting and counts it as `dropped` for `say()` and `interrupted` for `speak()`. `ended` is the last event of a session: Timon ignores anything sent after it.
 
-A complete engine with a host half can use [ctx.voice](api-reference/type-aliases/VoiceHostApi.md). Check `ownsCall(req, callId)` on each route. Only a signed-in person who owns that engine's live call passes. Return true from `onAnswer`'s handler only when the engine handled the utterance. Release call resources on `onCallEnded`.
+A complete engine with a host half can use [ctx.voice](api-reference/type-aliases/VoiceHostApi.md). Check `ownsCall(req, callId)` on each route. Only a signed-in person who owns that engine's live call passes. Return true from `onAnswer`'s handler only when the engine handled the utterance. Timon waits for the result until the call ends, however long the reading. Return false, or throw, as soon as the engine cannot say it: the page then says it instead. Release call resources on `onCallEnded`.
 
 ## Call bubble
 

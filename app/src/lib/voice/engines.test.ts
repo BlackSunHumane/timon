@@ -166,6 +166,90 @@ test('speech has independent consent, checked voices and a checked session', asy
   live.stop();
 });
 
+/** Live sessions of both kinds, started under a 10 ms deadline. The engine speaks until `settle`. */
+async function speakingSessions(user: string, signal: AbortSignal) {
+  let settle!: { resolve: (value: string) => void; reject: (error: Error) => void };
+  const talking = <T>() => new Promise<T>((resolve, reject) => { settle = { resolve: resolve as (value: string) => void, reject }; });
+  let stops = 0;
+  const stop = () => { stops++; settle.reject(new Error('stopped')); };
+  recordCallDeclarations([{ ...plugin, speech: plugin.voice }]);
+  grantClientPermissions('acme', ['voice:engine', 'speech:engine']);
+  register({ ...entry, voice: { ...voice, async start() { return { stop, interrupt() {}, say: () => talking() }; } } });
+  register({ pluginId: 'acme', slot: 'speech.engine', speech: {
+    id: 'talk', label: 'Speech', languages: voice.languages, availability: voice.availability,
+    async voices() { return []; },
+    async start() { return { stop, interrupt() {}, speak: () => talking() }; },
+  } satisfies SpeechEngine });
+  for (const kind of ['voice', 'speech'] as const) {
+    chooseEngine(user, kind, ref);
+    consentRequest(user, kind, ref)!.decide('granted');
+  }
+  const { callId, output } = options();
+  const call = await withChosenEngine(user, 'voice', e => e.start({ ...options(), signal }), 10);
+  const speech = await withChosenEngine(user, 'speech',
+    e => e.start({ callId, output, signal, voice: null, language: null, onError() {} }), 10);
+  assert.ok(call && speech);
+  return {
+    say: () => call.say({ kind: 'answer', id: 'id', text: 'A long answer' }), speak: () => speech.speak('A long answer'),
+    settle: (value: string) => settle.resolve(value), crash: () => settle.reject(new Error('crashed')), stops: () => stops,
+  };
+}
+
+test('speech outlasts the start deadline, and still fails on a crash or an unknown result', async () => {
+  const live = await speakingSessions('erin', new AbortController().signal);
+  for (const [speak, result] of [[live.say, 'said'], [live.speak, 'done']] as const) {
+    let settled = false;
+    const pending = speak().finally(() => { settled = true; });
+    await new Promise(resolve => setTimeout(resolve, 60));
+    assert.equal(settled, false);
+    live.settle(result);
+    assert.equal(await pending, result);
+    const crashed = speak();
+    live.crash();
+    await assert.rejects(crashed, /crashed/);
+    const unknown = speak();
+    live.settle('bad');
+    await assert.rejects(unknown, /Invalid speech result/);
+  }
+  assert.equal(live.stops(), 0);
+});
+
+test('the end of the call cuts pending speech, even when the engine rejects it or stays silent', async () => {
+  for (const [user, method, result] of [['fay', 'say', 'dropped'], ['gus', 'speak', 'interrupted']] as const) {
+    resetSlotsForTests();
+    const call = new AbortController();
+    const live = await speakingSessions(user, call.signal);
+    const silent = live[method]();
+    const rejected = live[method]();
+    call.abort();
+    assert.equal(await silent, result);
+    assert.equal(await rejected, result);
+    assert.equal(await live[method](), result);
+    assert.equal(live.stops(), 2);
+  }
+});
+
+test('nothing follows `ended`, not even an event sent while the call hears of it', async () => {
+  grantClientPermissions('acme', ['voice:engine']);
+  let received!: VoiceStartOptions;
+  register({ ...entry, voice: { ...voice, async start(input) { received = input; return session; } } });
+  chooseEngine('hal', 'voice', ref);
+  consentRequest('hal', 'voice', ref)!.decide('granted');
+  const events: string[] = [];
+  const onEvent: VoiceStartOptions['onEvent'] = event => {
+    events.push(event.type);
+    if (event.type === 'ended') received.onEvent({ type: 'reconnecting' });
+  };
+  const live = await withChosenEngine('hal', 'voice', e => e.start({ ...options(), onEvent }));
+  received.onEvent({ type: 'ended', reason: 'unknown' as 'idle' });
+  received.onEvent({ type: 'connected' });
+  received.onEvent({ type: 'ended', reason: 'service' });
+  received.onEvent({ type: 'heard', turnId: 'late', text: 'late', final: true });
+  received.onEvent({ type: 'ended', reason: 'idle' });
+  assert.deepEqual(events, ['connected', 'ended']);
+  live?.stop();
+});
+
 test('CSP and install disclosures follow active page declarations only', () => {
   const both = { ...plugin, speech: { engines: [{ ...decl, egress: ['speech.example.org'] }] } };
   assert.deepEqual(pageEgressHosts([both]), ['speech.example.org', 'talk.example.org']);
