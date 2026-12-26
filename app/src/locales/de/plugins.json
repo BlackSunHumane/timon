@@ -471,6 +471,10 @@
         "label": "Docker",
         "description": "Containerstatus pro Projekt und Start/Stopp. Braucht eine Container-Engine."
       },
+      "discord": {
+        "label": "Discord",
+        "description": "Sprich mit einem Agenten in Discord-Direktnachrichten, Kanälen und Threads, mit deinem eigenen Bot oder der Timon-App."
+      },
       "video-factory": {
         "label": "Videofabrik",
         "description": "Rendert Videos aus einem Standbild und einem Prompt."

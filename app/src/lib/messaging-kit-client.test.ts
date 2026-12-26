@@ -8,12 +8,12 @@ import assert from 'node:assert/strict';
 import type { FunctionComponent } from 'react';
 import type { MessagingScreens } from '../../../packages/messaging-kit/src/client/api.js';
 import { FakeSettings } from '../../../packages/messaging-kit/testing/fake-settings.js';
-import { packagePart } from './package-client-test-dom';
+import { packagePart, packageSurfaces } from './package-client-test-dom';
 import { waitUntil } from './test-wait';
 
 const SCREENS: MessagingScreens = { pluginId: 'chat', name: 'Telegram', own: { fields: [{ name: 'token', label: 'Bot token' }], help: { label: 'Create a bot', url: 'https://chat.example.test/bots' } } };
 
-async function open(t: TestContext, prepare: (daemon: FakeSettings) => void = () => undefined) {
+async function open(t: TestContext, prepare: (daemon: FakeSettings) => void = () => undefined, shipped?: string) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const win = dom.window as unknown as Record<string, unknown>;
@@ -27,7 +27,7 @@ async function open(t: TestContext, prepare: (daemon: FakeSettings) => void = ()
     'HTMLInputElement', 'SVGElement', 'Event', 'CustomEvent', 'FocusEvent', 'MouseEvent', 'KeyboardEvent', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) install(key, win[key]);
   install('IS_REACT_ACT_ENVIRONMENT', true);
   install('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-  const daemon = new FakeSettings('chat');
+  const daemon = new FakeSettings(shipped ?? 'chat');
   prepare(daemon);
   install('fetch', daemon.fetch);
 
@@ -41,15 +41,18 @@ async function open(t: TestContext, prepare: (daemon: FakeSettings) => void = ()
   const confirmed: string[] = [];
   confirm.answerConfirmsForTests((request) => { confirmed.push(request.title); return true; });
   const { MessagingSettings } = await packagePart<{ MessagingSettings: FunctionComponent<MessagingScreens> }>('packages/messaging-kit', ['client/settings.tsx']);
+  const plugin = shipped ? await packageSurfaces(shipped) : undefined;
+  assert.deepEqual(plugin?.surfaces.map(({ slot }) => slot) ?? ['settings.section'], ['settings.section']);
   const root = createRoot(document.getElementById('root')!);
   t.after(async () => {
     await React.act(async () => { root.unmount(); });
+    plugin?.dispose();
     confirm.answerConfirmsForTests(null);
     setLocale(previous);
     dom.window.close();
     for (const [key, descriptor] of saved) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete (globalThis as Record<string, unknown>)[key]; }
   });
-  await React.act(async () => { root.render(React.createElement(MessagingSettings, SCREENS)); });
+  await React.act(async () => { root.render(plugin ? React.createElement(plugin.surfaces[0]!.Component) : React.createElement(MessagingSettings, SCREENS)); });
 
   const text = (): string => document.body.textContent ?? '';
   const until = (condition: () => boolean, what: string) => waitUntil(React.act, condition, what);
@@ -148,4 +151,22 @@ test('a connection: one line per setting, people and places decided in Timon, di
   await until(() => text().includes('Connect Telegram'), 'the modes again');
   assert.deepEqual(confirmed, ['Disconnect Telegram?']);
   assert.equal(daemon.calls.at(-1)!.method, 'DELETE');
+});
+
+test('Discord as it ships: the bot token, then the code beside the invitation of the bot', async (t) => {
+  const { daemon, until, press, type, button, text } = await open(t, (fake) => { fake.agents = fake.agents.slice(0, 1); }, 'discord');
+  await until(() => document.querySelector('[data-connect="own"]') !== null, 'the modes');
+  assert.ok(text().includes('Connect Discord'));
+  const { act } = await import('react');
+  await act(async () => { document.querySelector<HTMLElement>('[data-connect="own"]')!.click(); });
+  await until(() => button('Create a bot on Discord') !== undefined, 'the window');
+  assert.equal(button('Create a bot on Discord')!.getAttribute('href'), 'https://discord.com/developers/applications');
+  await type('Bot token', 'dummy-credential');
+  await press('Connect');
+  await until(() => text().includes('Send this code to Tim'), 'the code');
+  assert.ok(button('Invite the bot')?.getAttribute('href'), 'a bot of Discord cannot be written to before it shares a server');
+  assert.equal(button('Open Discord'), undefined);
+  daemon.claimed('c1');
+  await until(() => text().includes('Ada is the owner'), 'the owner');
+  await press('Close');
 });

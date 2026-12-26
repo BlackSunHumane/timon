@@ -142,6 +142,10 @@
         "label": "Docker",
         "description": "按项目查看容器状态、启动或停止容器。需要容器引擎。"
       },
+      "discord": {
+        "label": "Discord",
+        "description": "使用你自己的机器人或 Timon 应用，在 Discord 私信、频道和子区中与智能体对话。"
+      },
       "video-factory": {
         "label": "视频工厂",
         "description": "根据静态图片和提示词生成视频。"
