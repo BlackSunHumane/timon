@@ -1,6 +1,6 @@
 import * as z from '../../../orchestrator/node_modules/zod/mini/index.js';
 import type { InboundEvent } from '../../../packages/messaging-kit/src/index.js';
-import { id, timestamp, type Bot } from './api.js';
+import { id, timestamp, type Bot, type SlackApi } from './api.js';
 
 const file = z.object({
   id, name: z.string(), mimetype: z.optional(z.string()), size: z.int().check(z.minimum(0)),
@@ -20,61 +20,121 @@ const click = z.object({
   actions: z.array(z.object({ type: z.literal('button'), action_id: z.string(), value: z.string(), action_ts: timestamp })),
 });
 
-function target(channel: string, root: string, ts: string, user: string) {
-  const direct = channel.startsWith('D');
+const REMEMBERED_THREADS = 4096;
+
+const isDirect = (channel: string): boolean => channel.startsWith('D');
+
+/** In a channel the answer opens a thread under the message; a direct chat goes on where it is. */
+function target(channel: string, ts: string, thread: string | undefined, user: string) {
+  const direct = isDirect(channel);
+  const root = thread ?? (direct ? undefined : ts);
   return {
-    conversation: direct ? channel : `${channel}:${root}`,
+    conversation: root ? `${channel}:${root}` : channel,
     place: { id: channel, kind: direct ? 'direct' as const : 'group' as const },
-    sender: { id: user, isBot: false }, reply: { channel, thread: root, ts },
+    sender: { id: user, isBot: false }, reply: { channel, ts, ...(root ? { thread: root } : {}) },
   };
+}
+
+/** What a person reads in Slack: links without their markup, and no mention of the bot. */
+function plain(text: string, bot: string): string {
+  return text
+    .replace(/<([^<>|]+)(?:\|([^<>]*))?>/g, (whole, to: string, label = '') => {
+      if (to.startsWith('@')) return to === `@${bot}` ? '' : whole;
+      if (to.startsWith('#')) return `#${label || to.slice(1)}`;
+      if (to.startsWith('!')) return label || `@${to.slice(1)}`;
+      return !label || to.endsWith(label) ? to : `${label} (${to})`;
+    })
+    .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&').trim();
 }
 
 /** Both event subscriptions can describe the very same message, under different event ids. */
 export class SlackEvents {
-  readonly #threads = new Set<string>();
-  constructor(private readonly bot: Bot) {}
+  readonly #threads = new Map<string, boolean | Promise<boolean>>();
+  /** A thread that began later and is not known has no message of the bot. */
+  readonly #since = Date.now();
+  #last: Promise<unknown> = Promise.resolve();
+  constructor(private readonly bot: Bot, private readonly api: Pick<SlackApi, 'person' | 'channel' | 'spokeIn'>) {}
 
-  follow(channel: string, root: string): void {
-    const key = `${channel}:${root}`;
-    this.#threads.delete(key);
-    this.#threads.add(key);
-    if (this.#threads.size > 4096) this.#threads.delete(this.#threads.values().next().value!);
+  /** From now on, a message there needs no mention. */
+  follow(channel: string, thread: string): void { this.#remember(`${channel}:${thread}`, true); }
+
+  /** `undefined` at once when it is not for the bot. The others resolve in the order they came. */
+  read(type: string, payload: unknown): Promise<InboundEvent | undefined> | undefined {
+    const found = type === 'interactive' ? this.#click(payload) : type === 'events_api' ? this.#message(payload) : undefined;
+    if (!found) return;
+    const before = this.#last;
+    const named = (async () => {
+      const known = await found.ours ? await this.#name(found.event) : undefined;
+      await before;
+      return known;
+    })();
+    this.#last = named;
+    return named;
   }
 
-  parse(type: string, payload: unknown): InboundEvent | undefined {
-    if (type === 'interactive') {
-      const parsed = click.safeParse(payload);
-      if (!parsed.success) return;
-      const { api_app_id, team, user, channel, message: source, actions } = parsed.data;
-      const button = actions[0];
-      if (!button || api_app_id !== this.bot.app || team.id !== this.bot.team || user.id === this.bot.user) return;
-      return {
-        ...target(channel.id, source.thread_ts ?? source.ts, source.ts, user.id),
-        externalId: `click:${channel.id}:${user.id}:${button.action_ts}`, kind: 'action', addressed: true, text: '',
-        action: { id: button.action_id, value: button.value }, at: Math.floor(Number(button.action_ts) * 1000),
-      };
-    }
-    if (type !== 'events_api') return;
+  #click(payload: unknown) {
+    const parsed = click.safeParse(payload);
+    if (!parsed.success) return;
+    const { api_app_id, team, user, channel, message: source, actions } = parsed.data;
+    const button = actions[0];
+    if (!button || api_app_id !== this.bot.app || team.id !== this.bot.team || user.id === this.bot.user) return;
+    const event: InboundEvent = {
+      ...target(channel.id, source.ts, source.thread_ts, user.id),
+      externalId: `click:${channel.id}:${user.id}:${button.action_ts}`, kind: 'action', addressed: true, text: '',
+      action: { id: button.action_id, value: button.value }, at: Math.floor(Number(button.action_ts) * 1000),
+    };
+    return { event, ours: true };
+  }
+
+  #message(payload: unknown) {
     const parsed = message.safeParse(payload);
     if (!parsed.success) return;
     const { api_app_id, team_id, event } = parsed.data;
     const { user, channel, ts, thread_ts, text = '' } = event;
     if (api_app_id !== this.bot.app || team_id !== this.bot.team || user === this.bot.user) return;
-    const root = thread_ts ?? ts;
-    const to = target(channel, root, ts, user);
-    const mention = `<@${this.bot.user}>`;
-    const addressed = to.place.kind === 'direct' || event.type === 'app_mention' || text.includes(mention)
-      || Boolean(thread_ts && (event.parent_user_id === this.bot.user || this.#threads.has(to.conversation)));
-    if (!addressed) return;
-    if (to.place.kind === 'group') this.follow(channel, root);
+    const ours = isDirect(channel) || event.type === 'app_mention' || text.includes(`<@${this.bot.user}>`) || text.includes(`<@${this.bot.user}|`)
+      || event.parent_user_id === this.bot.user || (thread_ts !== undefined && this.#isOurs(channel, thread_ts));
+    if (!ours) return;
     const files = event.files?.slice(0, 10).flatMap((raw) => {
       const checked = file.safeParse(raw);
       return checked.success ? [{ id: checked.data.id, name: checked.data.name, mime: checked.data.mimetype ?? 'application/octet-stream', size: checked.data.size }] : [];
     });
-    return {
-      ...to, externalId: `${channel}:${ts}`, kind: 'message', addressed,
-      text: text.replaceAll(mention, '').trim().replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&'),
+    const heard: InboundEvent = {
+      ...target(channel, ts, thread_ts, user), externalId: `${channel}:${ts}`, kind: 'message', addressed: true, text: plain(text, this.bot.user),
       ...(files?.length ? { files } : {}), at: Math.floor(Number(ts) * 1000),
+    };
+    return { event: heard, ours };
+  }
+
+  /** Timon was started again since: only Slack can tell whether the bot already spoke there. */
+  #isOurs(channel: string, thread: string): boolean | Promise<boolean> {
+    const key = `${channel}:${thread}`;
+    const known = this.#threads.get(key);
+    if (known !== undefined) return known;
+    if (Number(thread) * 1000 > this.#since) return false;
+    const asked = this.api.spokeIn(channel, thread, this.bot.user).catch(() => {
+      if (this.#threads.get(key) === asked) this.#threads.delete(key);
+      return false;
+    });
+    this.#remember(key, asked);
+    return asked;
+  }
+
+  #remember(key: string, value: boolean | Promise<boolean>): void {
+    this.#threads.delete(key);
+    this.#threads.set(key, value);
+    for (const oldest of this.#threads.keys()) { if (this.#threads.size <= REMEMBERED_THREADS) break; this.#threads.delete(oldest); }
+  }
+
+  /** Whoever lets a person in from Timon has to recognise them: an id says nothing. */
+  async #name(event: InboundEvent): Promise<InboundEvent> {
+    const [person, channel] = await Promise.all([
+      this.api.person(event.sender.id), event.place.kind === 'group' ? this.api.channel(event.place.id) : undefined,
+    ]);
+    return {
+      ...event,
+      sender: { ...event.sender, ...(person ? { name: person } : {}) },
+      place: { ...event.place, ...(channel ? { name: channel } : {}) },
     };
   }
 }

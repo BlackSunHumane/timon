@@ -1,4 +1,11 @@
 {
-  "extends": "../../packages/messaging-kit/tsconfig.json",
+  "extends": "../../orchestrator/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "../..",
+    "typeRoots": ["../../orchestrator/node_modules/@types"],
+    "types": ["node"],
+    "paths": { "express": ["../../orchestrator/node_modules/@types/express/index.d.ts"] }
+  },
   "include": ["src/index.ts"]
 }

@@ -26,7 +26,7 @@ async function fakeSlack(t: TestContext) {
   const peers: Peer[] = [];
   const acks: string[] = [];
   const calls: { method: string; args: Record<string, unknown> }[] = [];
-  const state = { app: 'A1', scopes, limited: false, download: 'https://files.slack.com/download', bytes: '', pause: false };
+  const state = { app: 'A1', scopes, limited: false, download: 'https://files.slack.com/download', bytes: '', pause: false, spoke: false };
   server.on('connection', (ws) => {
     peers.push(ws);
     ws.on('message', (raw) => acks.push(JSON.parse(raw.toString()).envelope_id));
@@ -62,6 +62,9 @@ async function fakeSlack(t: TestContext) {
       case 'files.info': return answer({ file: { url_private_download: state.download } });
       case 'files.getUploadURLExternal': return answer({ file_id: 'F1', upload_url: 'https://files.slack.com/upload' });
       case 'users.conversations': return answer({ channels: [{ id: 'C1', name: 'work' }], response_metadata: { next_cursor: 'page' } });
+      case 'users.info': return answer({ user: { name: 'login', real_name: args.user === 'U3' ? 'Eve' : 'Ada', profile: { display_name: '' } } });
+      case 'conversations.info': return answer({ channel: { name: 'work' } });
+      case 'conversations.replies': return answer({ messages: [{ user: 'U2', reply_users: state.spoke ? ['U2', 'U1'] : ['U2'] }] });
       default: return answer({});
     }
   };
@@ -122,6 +125,42 @@ test('Socket Mode through the daemon: claim, refusal, thread, deduplication and 
   assert.equal(daemon.prompts[0]!.missionId, daemon.prompts[1]!.missionId);
   assert.ok(fake.of('chat.postMessage').filter((p) => p.text === 'the answer').every((p) => p.channel === 'C1' && p.thread_ts === '6.0'));
   assert.doesNotMatch(JSON.stringify(daemon.receipts()), /xapp-|xoxb-|ticket|do not read/);
+
+  const [{ access } = assert.fail('no connection')] = (await daemon.connection('GET', '')).body.connections as { access: { owner: object; requests: { name: string }[] } }[];
+  assert.deepEqual(access.owner, { id: 'U2', name: 'Ada' });
+  assert.deepEqual(access.requests.map((one) => one.name), ['Eve'], 'a request names the person, not an id');
+
+  fake.emit('direct', { ts: '8.0', text: 'in private' });
+  await daemon.until(() => fake.of('chat.postMessage').some((p) => p.channel === 'D1' && p.text === 'the answer'), 'the direct chat');
+  assert.ok(fake.of('chat.postMessage').filter((p) => p.channel === 'D1').every((p) => p.thread_ts === undefined), 'a direct chat goes on without a thread');
+});
+
+test('what is for the bot: threads from before a restart, plain links, order kept while Slack is asked', async (t) => {
+  const fake = await fakeSlack(t);
+  const received: InboundEvent[] = [];
+  let online = false;
+  const driver = await fake.platform.own!.open({
+    fetch: fake.fetchSlack, config: {}, secrets, signal: AbortSignal.timeout(12_000), log: console,
+    online: () => { online = true; }, connecting: () => {}, failed: assert.fail, receive: async (event) => { received.push(event); },
+  });
+  t.after(() => driver.close());
+  await waitUntil(() => online, 'hello');
+  fake.emit('other', { ts: '2.0', thread_ts: '1.0', channel: 'C1', text: 'between people' });
+  await waitUntil(() => fake.acks.includes('other'), 'a thread of others');
+  fake.emit('again', { ts: '2.1', thread_ts: '1.0', channel: 'C1', text: 'between people' });
+  const now = `${Math.ceil(Date.now() / 1000) + 5}.000100`;
+  fake.emit('new', { ts: now, thread_ts: now, channel: 'C1', text: 'a thread that just began' });
+  await waitUntil(() => fake.acks.length === 3, 'ignored');
+  assert.deepEqual(received, []);
+  assert.equal(fake.of('conversations.replies').length, 1, 'asked once per thread, and never for a new one');
+  fake.state.spoke = true;
+  fake.emit('old', { ts: '4.0', thread_ts: '3.0', channel: 'C1', text: 'go on' });
+  fake.emit('link', { ts: '5.0', text: 'See <https://a.test/?a=1&amp;b=2|the page> and <https://b.test> &lt;now&gt; <@U1>' });
+  await waitUntil(() => received.length === 2, 'both');
+  assert.deepEqual(received.map((one) => one.text), ['go on', 'See the page (https://a.test/?a=1&b=2) and https://b.test <now>']);
+  assert.deepEqual(received[0]!.place, { id: 'C1', kind: 'group', name: 'work' });
+  assert.equal(received[0]!.sender.name, 'Ada');
+  assert.deepEqual(received[1]!.reply, { channel: 'D1', ts: '5.0' });
 });
 
 test('buttons, reactions, rate limits and the three steps of a file upload', async (t) => {

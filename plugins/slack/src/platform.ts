@@ -10,7 +10,7 @@ function content({ text, buttons }: Omit<OutgoingMessage, 'key'>) {
   return {
     text, unfurl_links: false, unfurl_media: false,
     blocks: [
-      { type: 'section', text: { type: 'mrkdwn', text, verbatim: true } },
+      { type: 'section', text: { type: 'mrkdwn', text, verbatim: true }, expand: true },
       ...(buttons?.length ? [{ type: 'actions', elements: buttons.map(({ id, label, value }) => ({
         type: 'button', action_id: id, value, text: { type: 'plain_text', text: Array.from(label).slice(0, 75).join('') },
       })) }] : []),
@@ -32,7 +32,9 @@ function driver(api: SlackApi, events: SlackEvents, close: () => void): Driver {
     async edit(reply, ts, message) {
       await api.call('chat.update', { channel: reply.channel, ts, ...content(message) }, z.object({}));
     },
-    async react({ channel, ts }, state) {
+    async react({ channel, ts, thread }, state) {
+      // Timon took the message: the rest of the thread is for the agent, even before it answers.
+      if (thread) events.follow(channel!, thread);
       const key = `${channel}:${ts}`;
       const body = { channel, timestamp: ts };
       // A quick answer may finish before the first reaction returns.
@@ -56,7 +58,7 @@ function driver(api: SlackApi, events: SlackEvents, close: () => void): Driver {
       };
     },
     getFile: (file, signal) => api.download(file.id, file.size, signal),
-    sendFile: (reply, file) => api.upload(file.name, file.data, reply.channel!, reply.thread!),
+    sendFile: (reply, file) => api.upload(file.name, file.data, reply.channel!, reply.thread),
     close,
   };
 }
@@ -74,7 +76,7 @@ export function slack(open: Dial = dial): MessagingPlatform {
       async open(session) {
         const api = new SlackApi(session);
         const bot = await api.bot();
-        const events = new SlackEvents(bot);
+        const events = new SlackEvents(bot, api);
         return driver(api, events, listenToSlack(api, bot.app, events, session, open));
       },
     },

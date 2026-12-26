@@ -57,7 +57,7 @@ export async function connect(api: SlackApi, app: string, signal: AbortSignal, o
         return;
       }
       if (!item.envelope_id) return;
-      const event = listen.events.parse(item.type, item.payload);
+      const event = listen.events.read(item.type, item.payload);
       let acknowledged = false;
       const ack = () => {
         if (acknowledged || socket.readyState !== WebSocket.OPEN) return;
@@ -68,12 +68,13 @@ export async function connect(api: SlackApi, app: string, signal: AbortSignal, o
       // A file can take longer than Slack's three seconds. Prefer a durable
       // receipt, but keep the deadline and retry locally after an early ACK.
       const deadline = setTimeout(ack, 1900);
-      void listen.session.receive(event).then(ack, async () => {
+      const deliver = async () => { const heard = await event; if (heard) await listen.session.receive(heard); };
+      void deliver().then(ack, async () => {
         if (!acknowledged) return;
         for (const delay of [1000, 3000, 9000]) {
           await sleep(delay, signal);
           if (signal.aborted) return;
-          try { await listen.session.receive(event); return; } catch { /* transient */ }
+          try { await deliver(); return; } catch { /* transient */ }
         }
         listen.session.log.warn('Slack delivery failed after acknowledgement');
       }).finally(() => clearTimeout(deadline));

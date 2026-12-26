@@ -518,25 +518,25 @@ function renderInline(nodes, dialect) {
   }).join("");
 }
 function renderBlock(whole, dialect, limit) {
-  let plain = whole.type === "code" ? whole.value : plainText(whole.children);
-  const complete = plain.length <= limit ? render(whole, dialect) : "";
-  if (plain.length <= limit && complete.length <= limit) return [complete];
+  let plain2 = whole.type === "code" ? whole.value : plainText(whole.children);
+  const complete = plain2.length <= limit ? render(whole, dialect) : "";
+  if (plain2.length <= limit && complete.length <= limit) return [complete];
   const tight = whole.type !== "code" && longestHref(whole.children) > limit / 2;
   let block = tight ? { ...whole, children: withoutLinks(whole.children) } : whole;
   const pieces = [];
-  while (plain !== "") {
+  while (plain2 !== "") {
     let low = 1;
-    let high = Math.min(limit, plain.length);
+    let high = Math.min(limit, plain2.length);
     while (low < high) {
       const middle = Math.ceil((low + high) / 2);
       if (render(headOf(block, middle), dialect).length <= limit) low = middle;
       else high = middle - 1;
     }
-    const cut = low === plain.length ? low : goodCut(plain, low);
+    const cut = low === plain2.length ? low : goodCut(plain2, low);
     pieces.push(render(headOf(block, cut), dialect));
-    const skipped = block.type === "code" && plain[cut] === "\n" ? 1 : 0;
+    const skipped = block.type === "code" && plain2[cut] === "\n" ? 1 : 0;
     block = tailOf(block, cut + skipped);
-    plain = plain.slice(cut + skipped);
+    plain2 = plain2.slice(cut + skipped);
   }
   return pieces;
 }
@@ -549,13 +549,13 @@ function tailOf(block, position) {
   const children = dropInline(block.children, position);
   return block.type === "item" ? { ...block, children, marker: "" } : { ...block, children };
 }
-function goodCut(plain, position) {
-  const window = plain.slice(0, position + 1);
+function goodCut(plain2, position) {
+  const window = plain2.slice(0, position + 1);
   const line = window.lastIndexOf("\n");
   if (line > position / 2) return line;
   const word = window.lastIndexOf(" ");
   if (word > position / 2) return word;
-  const code = plain.charCodeAt(position - 1);
+  const code = plain2.charCodeAt(position - 1);
   return position > 1 && code >= 55296 && code <= 56319 ? position - 1 : position;
 }
 function longestHref(nodes) {
@@ -3321,6 +3321,23 @@ var $ZodOptional = /* @__PURE__ */ $constructor("$ZodOptional", (inst, def) => {
     return def.innerType._zod.run(payload, ctx);
   };
 });
+var $ZodNullable = /* @__PURE__ */ $constructor("$ZodNullable", (inst, def) => {
+  $ZodType.init(inst, def);
+  defineLazyInternal(inst, "optin", (zod) => zod.def.innerType._zod.optin);
+  defineLazyInternal(inst, "optout", (zod) => zod.def.innerType._zod.optout);
+  defineLazyInternal(inst, "pattern", (zod) => {
+    const pattern = zod.def.innerType._zod.pattern;
+    return pattern ? new RegExp(`^(${cleanRegex(pattern.source)}|null)$`) : void 0;
+  });
+  defineLazyInternal(inst, "values", (zod) => {
+    return zod.def.innerType._zod.values ? /* @__PURE__ */ new Set([...zod.def.innerType._zod.values, null]) : void 0;
+  });
+  inst._zod.parse = (payload, ctx) => {
+    if (payload.value === null)
+      return payload;
+    return def.innerType._zod.run(payload, ctx);
+  };
+});
 
 // ../../orchestrator/node_modules/zod/v4/core/api.js
 function snapshotChecks(def) {
@@ -3538,6 +3555,17 @@ function optional(innerType) {
     innerType
   });
 }
+var ZodMiniNullable = /* @__PURE__ */ $constructor("ZodMiniNullable", (inst, def) => {
+  $ZodNullable.init(inst, def);
+  ZodMiniType.init(inst, def);
+});
+// @__NO_SIDE_EFFECTS__
+function nullable(innerType) {
+  return new ZodMiniNullable({
+    type: "nullable",
+    innerType
+  });
+}
 
 // src/manifest.ts
 var scopes = [
@@ -3569,12 +3597,17 @@ function read(schema, data) {
   if (!result.success) throw invalid();
   return result.data;
 }
+var READS = /* @__PURE__ */ new Set(["bots.info", "files.info", "users.conversations", "users.info", "conversations.info", "conversations.replies"]);
+var LOOKUP_MS = 2e3;
+var REMEMBERED_NAMES = 1e3;
+var named = optional(nullable(string2()));
 var SlackApi = class {
   constructor(session) {
     this.session = session;
   }
   session;
   #paused = /* @__PURE__ */ new Map();
+  #names = /* @__PURE__ */ new Map();
   async #fetch(url, init, method) {
     const wait = (this.#paused.get(method) ?? 0) - Date.now();
     if (wait > 0) throw DriverError.fromStatus("Slack", 429, wait);
@@ -3594,7 +3627,7 @@ var SlackApi = class {
     const app = method === "apps.connections.open";
     const token = this.session.secrets[app ? "appToken" : "botToken"];
     if (!token?.startsWith(app ? "xapp-" : "xoxb-") || /\s/.test(token)) throw refused(app ? wrongApp : wrongBot);
-    const get = ["bots.info", "files.info", "users.conversations"].includes(method);
+    const get = READS.has(method);
     const form = get || ["files.getUploadURLExternal", "apps.connections.open", "auth.test"].includes(method);
     const encoded = form ? new URLSearchParams(body2).toString() : JSON.stringify(body2);
     const result = await patiently(() => this.#fetch("https://slack.com/api/" + method + (get ? "?" + encoded : ""), {
@@ -3615,7 +3648,7 @@ var SlackApi = class {
       }
       if (app && error === "socket_mode_disabled") throw refused("Enable Slack Socket Mode");
       if (method === "reactions.remove" && error === "no_reaction" || method === "reactions.add" && error === "already_reacted") return read(schema, {});
-      throw new DriverError("platform_error", `Slack refused ${method}`);
+      throw new DriverError("platform_error", `Slack refused ${method}${/^[a-z_]{1,40}$/.test(error ?? "") ? `: ${error}` : ""}`);
     }
     if (method === "auth.test") {
       const granted = result.headers.get("x-oauth-scopes")?.split(",").map((s) => s.trim());
@@ -3629,6 +3662,41 @@ var SlackApi = class {
     const { bot } = await this.call("bots.info", { bot: auth.bot_id }, object({ bot: object({ app_id: id }) }));
     return { team: auth.team_id, user: auth.user_id, app: bot.app_id, name: auth.user };
   }
+  /** The name a person goes by. Slack only gives their id with a message. */
+  person(user) {
+    return this.#name(user, async (signal2) => {
+      const { user: found } = await this.call("users.info", { user }, object({
+        user: object({ name: named, real_name: named, profile: optional(object({ display_name: named })) })
+      }), signal2);
+      return found.profile?.display_name || found.real_name || found.name;
+    });
+  }
+  channel(channel) {
+    return this.#name(channel, async (signal2) => (await this.call("conversations.info", { channel }, object({ channel: object({ name: named }) }), signal2)).channel.name);
+  }
+  /** Undefined when Slack does not say, or not soon enough: the next event asks again. */
+  #name(key, ask) {
+    const known = this.#names.get(key);
+    if (known) return known;
+    const asked = ask(this.#shortly()).then((name) => name || void 0, () => {
+      this.#names.delete(key);
+      return void 0;
+    });
+    this.#names.set(key, asked);
+    for (const oldest of this.#names.keys()) {
+      if (this.#names.size <= REMEMBERED_NAMES) break;
+      this.#names.delete(oldest);
+    }
+    return asked;
+  }
+  /** Whether the bot wrote in that thread. Slack names those who replied in its first message. */
+  async spokeIn(channel, thread, bot) {
+    const { messages } = await this.call("conversations.replies", { channel, ts: thread, limit: "15" }, object({
+      messages: array(object({ user: optional(string2()), reply_users: optional(array(string2())) }))
+    }), this.#shortly());
+    return messages.some(({ user, reply_users }) => user === bot || reply_users?.includes(bot));
+  }
+  #shortly = () => AbortSignal.any([this.session.signal, AbortSignal.timeout(LOOKUP_MS)]);
   async socketUrl() {
     const { url } = await this.call("apps.connections.open", {}, object({ url: string2() }));
     const address = URL.parse(url);
@@ -3701,68 +3769,125 @@ var click = object({
   message: object({ ts: timestamp, thread_ts: optional(timestamp) }),
   actions: array(object({ type: literal("button"), action_id: string2(), value: string2(), action_ts: timestamp }))
 });
-function target(channel, root, ts, user) {
-  const direct = channel.startsWith("D");
+var REMEMBERED_THREADS = 4096;
+var isDirect = (channel) => channel.startsWith("D");
+function target(channel, ts, thread, user) {
+  const direct = isDirect(channel);
+  const root = thread ?? (direct ? void 0 : ts);
   return {
-    conversation: direct ? channel : `${channel}:${root}`,
+    conversation: root ? `${channel}:${root}` : channel,
     place: { id: channel, kind: direct ? "direct" : "group" },
     sender: { id: user, isBot: false },
-    reply: { channel, thread: root, ts }
+    reply: { channel, ts, ...root ? { thread: root } : {} }
   };
 }
+function plain(text, bot) {
+  return text.replace(/<([^<>|]+)(?:\|([^<>]*))?>/g, (whole, to, label = "") => {
+    if (to.startsWith("@")) return to === `@${bot}` ? "" : whole;
+    if (to.startsWith("#")) return `#${label || to.slice(1)}`;
+    if (to.startsWith("!")) return label || `@${to.slice(1)}`;
+    return !label || to.endsWith(label) ? to : `${label} (${to})`;
+  }).replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&").trim();
+}
 var SlackEvents = class {
-  constructor(bot) {
+  constructor(bot, api) {
     this.bot = bot;
+    this.api = api;
   }
   bot;
-  #threads = /* @__PURE__ */ new Set();
-  follow(channel, root) {
-    const key = `${channel}:${root}`;
-    this.#threads.delete(key);
-    this.#threads.add(key);
-    if (this.#threads.size > 4096) this.#threads.delete(this.#threads.values().next().value);
+  api;
+  #threads = /* @__PURE__ */ new Map();
+  /** A thread that began later and is not known has no message of the bot. */
+  #since = Date.now();
+  #last = Promise.resolve();
+  /** From now on, a message there needs no mention. */
+  follow(channel, thread) {
+    this.#remember(`${channel}:${thread}`, true);
   }
-  parse(type, payload) {
-    if (type === "interactive") {
-      const parsed2 = click.safeParse(payload);
-      if (!parsed2.success) return;
-      const { api_app_id: api_app_id2, team, user: user2, channel: channel2, message: source, actions } = parsed2.data;
-      const button = actions[0];
-      if (!button || api_app_id2 !== this.bot.app || team.id !== this.bot.team || user2.id === this.bot.user) return;
-      return {
-        ...target(channel2.id, source.thread_ts ?? source.ts, source.ts, user2.id),
-        externalId: `click:${channel2.id}:${user2.id}:${button.action_ts}`,
-        kind: "action",
-        addressed: true,
-        text: "",
-        action: { id: button.action_id, value: button.value },
-        at: Math.floor(Number(button.action_ts) * 1e3)
-      };
-    }
-    if (type !== "events_api") return;
+  /** `undefined` at once when it is not for the bot. The others resolve in the order they came. */
+  read(type, payload) {
+    const found = type === "interactive" ? this.#click(payload) : type === "events_api" ? this.#message(payload) : void 0;
+    if (!found) return;
+    const before = this.#last;
+    const named2 = (async () => {
+      const known = await found.ours ? await this.#name(found.event) : void 0;
+      await before;
+      return known;
+    })();
+    this.#last = named2;
+    return named2;
+  }
+  #click(payload) {
+    const parsed = click.safeParse(payload);
+    if (!parsed.success) return;
+    const { api_app_id, team, user, channel, message: source, actions } = parsed.data;
+    const button = actions[0];
+    if (!button || api_app_id !== this.bot.app || team.id !== this.bot.team || user.id === this.bot.user) return;
+    const event = {
+      ...target(channel.id, source.ts, source.thread_ts, user.id),
+      externalId: `click:${channel.id}:${user.id}:${button.action_ts}`,
+      kind: "action",
+      addressed: true,
+      text: "",
+      action: { id: button.action_id, value: button.value },
+      at: Math.floor(Number(button.action_ts) * 1e3)
+    };
+    return { event, ours: true };
+  }
+  #message(payload) {
     const parsed = message.safeParse(payload);
     if (!parsed.success) return;
     const { api_app_id, team_id, event } = parsed.data;
     const { user, channel, ts, thread_ts, text = "" } = event;
     if (api_app_id !== this.bot.app || team_id !== this.bot.team || user === this.bot.user) return;
-    const root = thread_ts ?? ts;
-    const to = target(channel, root, ts, user);
-    const mention = `<@${this.bot.user}>`;
-    const addressed = to.place.kind === "direct" || event.type === "app_mention" || text.includes(mention) || Boolean(thread_ts && (event.parent_user_id === this.bot.user || this.#threads.has(to.conversation)));
-    if (!addressed) return;
-    if (to.place.kind === "group") this.follow(channel, root);
+    const ours = isDirect(channel) || event.type === "app_mention" || text.includes(`<@${this.bot.user}>`) || text.includes(`<@${this.bot.user}|`) || event.parent_user_id === this.bot.user || thread_ts !== void 0 && this.#isOurs(channel, thread_ts);
+    if (!ours) return;
     const files = event.files?.slice(0, 10).flatMap((raw) => {
       const checked = file.safeParse(raw);
       return checked.success ? [{ id: checked.data.id, name: checked.data.name, mime: checked.data.mimetype ?? "application/octet-stream", size: checked.data.size }] : [];
     });
-    return {
-      ...to,
+    const heard = {
+      ...target(channel, ts, thread_ts, user),
       externalId: `${channel}:${ts}`,
       kind: "message",
-      addressed,
-      text: text.replaceAll(mention, "").trim().replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&"),
+      addressed: true,
+      text: plain(text, this.bot.user),
       ...files?.length ? { files } : {},
       at: Math.floor(Number(ts) * 1e3)
+    };
+    return { event: heard, ours };
+  }
+  /** Timon was started again since: only Slack can tell whether the bot already spoke there. */
+  #isOurs(channel, thread) {
+    const key = `${channel}:${thread}`;
+    const known = this.#threads.get(key);
+    if (known !== void 0) return known;
+    if (Number(thread) * 1e3 > this.#since) return false;
+    const asked = this.api.spokeIn(channel, thread, this.bot.user).catch(() => {
+      if (this.#threads.get(key) === asked) this.#threads.delete(key);
+      return false;
+    });
+    this.#remember(key, asked);
+    return asked;
+  }
+  #remember(key, value) {
+    this.#threads.delete(key);
+    this.#threads.set(key, value);
+    for (const oldest of this.#threads.keys()) {
+      if (this.#threads.size <= REMEMBERED_THREADS) break;
+      this.#threads.delete(oldest);
+    }
+  }
+  /** Whoever lets a person in from Timon has to recognise them: an id says nothing. */
+  async #name(event) {
+    const [person, channel] = await Promise.all([
+      this.api.person(event.sender.id),
+      event.place.kind === "group" ? this.api.channel(event.place.id) : void 0
+    ]);
+    return {
+      ...event,
+      sender: { ...event.sender, ...person ? { name: person } : {} },
+      place: { ...event.place, ...channel ? { name: channel } : {} }
     };
   }
 };
@@ -3830,7 +3955,7 @@ async function connect(api, app, signal2, open, listen2) {
         return;
       }
       if (!item.envelope_id) return;
-      const event = listen2.events.parse(item.type, item.payload);
+      const event = listen2.events.read(item.type, item.payload);
       let acknowledged = false;
       const ack = () => {
         if (acknowledged || socket.readyState !== WebSocket.OPEN) return;
@@ -3846,13 +3971,17 @@ async function connect(api, app, signal2, open, listen2) {
         return;
       }
       const deadline = setTimeout(ack, 1900);
-      void listen2.session.receive(event).then(ack, async () => {
+      const deliver = async () => {
+        const heard = await event;
+        if (heard) await listen2.session.receive(heard);
+      };
+      void deliver().then(ack, async () => {
         if (!acknowledged) return;
         for (const delay of [1e3, 3e3, 9e3]) {
           await sleep(delay, signal2);
           if (signal2.aborted) return;
           try {
-            await listen2.session.receive(event);
+            await deliver();
             return;
           } catch {
           }
@@ -3907,7 +4036,7 @@ function content({ text, buttons }) {
     unfurl_links: false,
     unfurl_media: false,
     blocks: [
-      { type: "section", text: { type: "mrkdwn", text, verbatim: true } },
+      { type: "section", text: { type: "mrkdwn", text, verbatim: true }, expand: true },
       ...buttons?.length ? [{ type: "actions", elements: buttons.map(({ id: id2, label, value }) => ({
         type: "button",
         action_id: id2,
@@ -3931,7 +4060,8 @@ function driver(api, events, close) {
     async edit(reply, ts, message2) {
       await api.call("chat.update", { channel: reply.channel, ts, ...content(message2) }, object({}));
     },
-    async react({ channel, ts }, state) {
+    async react({ channel, ts, thread }, state) {
+      if (thread) events.follow(channel, thread);
       const key = `${channel}:${ts}`;
       const body2 = { channel, timestamp: ts };
       const turn = (pending.get(key) ?? Promise.resolve()).catch(() => void 0).then(async () => {
@@ -3978,7 +4108,7 @@ function slack(open = dial) {
       async open(session) {
         const api = new SlackApi(session);
         const bot = await api.bot();
-        const events = new SlackEvents(bot);
+        const events = new SlackEvents(bot, api);
         return driver(api, events, listenToSlack(api, bot.app, events, session, open));
       }
     },

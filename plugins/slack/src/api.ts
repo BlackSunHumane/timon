@@ -14,11 +14,19 @@ export function read<T>(schema: z.ZodMiniType<T>, data: unknown): T {
   return result.data;
 }
 
+/** Methods that take their arguments from the address. */
+const READS = new Set(['bots.info', 'files.info', 'users.conversations', 'users.info', 'conversations.info', 'conversations.replies']);
+/** What only makes an event clearer must not hold it. */
+const LOOKUP_MS = 2_000;
+const REMEMBERED_NAMES = 1_000;
+const named = z.optional(z.nullable(z.string()));
+
 type Access = Pick<DriverSession, 'fetch' | 'signal' | 'secrets'>;
 export type Bot = { team: string; user: string; app: string; name: string };
 
 export class SlackApi {
   readonly #paused = new Map<string, number>();
+  readonly #names = new Map<string, Promise<string | undefined>>();
   constructor(private readonly session: Access) {}
 
   async #fetch(url: string, init: RequestInit, method: string): Promise<Response> {
@@ -42,7 +50,7 @@ export class SlackApi {
     const app = method === 'apps.connections.open';
     const token = this.session.secrets[app ? 'appToken' : 'botToken'];
     if (!token?.startsWith(app ? 'xapp-' : 'xoxb-') || /\s/.test(token)) throw refused(app ? wrongApp : wrongBot);
-    const get = ['bots.info', 'files.info', 'users.conversations'].includes(method);
+    const get = READS.has(method);
     const form = get || ['files.getUploadURLExternal', 'apps.connections.open', 'auth.test'].includes(method);
     const encoded = form ? new URLSearchParams(body as Record<string, string>).toString() : JSON.stringify(body);
     const result = await patiently(() => this.#fetch('https://slack.com/api/' + method + (get ? '?' + encoded : ''), {
@@ -62,7 +70,7 @@ export class SlackApi {
       }
       if (app && error === 'socket_mode_disabled') throw refused('Enable Slack Socket Mode');
       if (method === 'reactions.remove' && error === 'no_reaction' || method === 'reactions.add' && error === 'already_reacted') return read(schema, {});
-      throw new DriverError('platform_error', `Slack refused ${method}`);
+      throw new DriverError('platform_error', `Slack refused ${method}${/^[a-z_]{1,40}$/.test(error ?? '') ? `: ${error}` : ''}`);
     }
     if (method === 'auth.test') {
       const granted = result.headers.get('x-oauth-scopes')?.split(',').map((s) => s.trim());
@@ -78,6 +86,40 @@ export class SlackApi {
     const { bot } = await this.call('bots.info', { bot: auth.bot_id }, z.object({ bot: z.object({ app_id: id }) }));
     return { team: auth.team_id, user: auth.user_id, app: bot.app_id, name: auth.user };
   }
+
+  /** The name a person goes by. Slack only gives their id with a message. */
+  person(user: string): Promise<string | undefined> {
+    return this.#name(user, async (signal) => {
+      const { user: found } = await this.call('users.info', { user }, z.object({
+        user: z.object({ name: named, real_name: named, profile: z.optional(z.object({ display_name: named })) }),
+      }), signal);
+      return found.profile?.display_name || found.real_name || found.name;
+    });
+  }
+
+  channel(channel: string): Promise<string | undefined> {
+    return this.#name(channel, async (signal) => (await this.call('conversations.info', { channel }, z.object({ channel: z.object({ name: named }) }), signal)).channel.name);
+  }
+
+  /** Undefined when Slack does not say, or not soon enough: the next event asks again. */
+  #name(key: string, ask: (signal: AbortSignal) => Promise<string | null | undefined>): Promise<string | undefined> {
+    const known = this.#names.get(key);
+    if (known) return known;
+    const asked = ask(this.#shortly()).then((name) => name || undefined, () => { this.#names.delete(key); return undefined; });
+    this.#names.set(key, asked);
+    for (const oldest of this.#names.keys()) { if (this.#names.size <= REMEMBERED_NAMES) break; this.#names.delete(oldest); }
+    return asked;
+  }
+
+  /** Whether the bot wrote in that thread. Slack names those who replied in its first message. */
+  async spokeIn(channel: string, thread: string, bot: string): Promise<boolean> {
+    const { messages } = await this.call('conversations.replies', { channel, ts: thread, limit: '15' }, z.object({
+      messages: z.array(z.object({ user: z.optional(z.string()), reply_users: z.optional(z.array(z.string())) })),
+    }), this.#shortly());
+    return messages.some(({ user, reply_users }) => user === bot || reply_users?.includes(bot));
+  }
+
+  #shortly = (): AbortSignal => AbortSignal.any([this.session.signal, AbortSignal.timeout(LOOKUP_MS)]);
 
   async socketUrl(): Promise<string> {
     const { url } = await this.call('apps.connections.open', {}, z.object({ url: z.string() }));
@@ -108,7 +150,7 @@ export class SlackApi {
     return bytes;
   }
 
-  async upload(name: string, data: Uint8Array, channel: string, thread: string): Promise<void> {
+  async upload(name: string, data: Uint8Array, channel: string, thread?: string): Promise<void> {
     const slot = await this.call('files.getUploadURLExternal', { filename: name, length: String(data.length) }, z.object({ upload_url: z.string(), file_id: id }));
     if (URL.parse(slot.upload_url)?.origin !== 'https://files.slack.com') throw invalid();
     const result = await this.#fetch(slot.upload_url, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: Uint8Array.from(data) }, 'upload');
