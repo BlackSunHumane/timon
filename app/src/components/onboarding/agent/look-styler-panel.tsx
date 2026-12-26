@@ -11,7 +11,7 @@
  * Above the choices sits the 3D / 2D switch, the preference of Settings →
  * Appearance → Mascot style.
  */
-import { useEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useEffectEvent, useRef, type ReactElement } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { AgentLook } from '@/components/mascot/agent-look';
@@ -31,14 +31,16 @@ export type LookStylerPanelProps = {
 
 export function LookStylerPanel({ open, name, role = null, look, onChange, onClose }: LookStylerPanelProps): ReactElement {
   const done = useRef<HTMLButtonElement>(null);
+  const closeOnEscape = useEffectEvent(onClose);
+  const title = name ? t('onboarding.agent.style.title', { name }) : t('onboarding.agent.style.titleNoName');
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); closeOnEscape(); } };
     window.addEventListener('keydown', onKey);
     done.current?.focus({ preventScroll: true });
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open]);
 
   return (
     <div
@@ -46,7 +48,7 @@ export function LookStylerPanel({ open, name, role = null, look, onChange, onClo
       role="dialog"
       aria-modal="false"
       aria-hidden={!open}
-      aria-label={t('onboarding.agent.style.title', { name })}
+      aria-label={title}
       data-look-styler={open ? 'open' : 'closed'}
       className={cn(
         'min-w-0 flex-col overflow-hidden rounded-[22px] bg-card shadow-elev-2 ring-1 ring-border md:sticky md:top-2 md:h-[min(640px,calc(100vh-140px))]',
@@ -55,7 +57,7 @@ export function LookStylerPanel({ open, name, role = null, look, onChange, onClo
       )}
     >
       <div className="flex items-center gap-2.5 pl-5 pr-4 pt-4">
-        <h2 className="flex-1 text-[17px] font-bold">{t('onboarding.agent.style.title', { name })}</h2>
+        <h2 className="flex-1 text-[17px] font-bold">{title}</h2>
         <button type="button" onClick={onClose} aria-label={t('onboarding.agent.style.close')} className="grid size-8 place-items-center rounded-[10px] text-muted-foreground hover:bg-muted hover:text-foreground">
           <X className="size-4" aria-hidden />
         </button>

@@ -273,6 +273,7 @@
         }
       },
       "style": {
+        "titleNoName": "智能体外观",
         "title": "{name} 的外观",
         "skull": "头骨",
         "fur": "毛发",

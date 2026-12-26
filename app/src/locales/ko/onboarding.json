@@ -288,6 +288,7 @@
         }
       },
       "style": {
+        "titleNoName": "에이전트의 모습",
         "title": "{name}의 모습",
         "skull": "머리",
         "fur": "털",

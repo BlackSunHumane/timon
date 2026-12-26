@@ -288,6 +288,7 @@
         }
       },
       "style": {
+        "titleNoName": "Wygląd agenta",
         "title": "Wygląd agenta {name}",
         "skull": "Czaszka",
         "fur": "Futro",

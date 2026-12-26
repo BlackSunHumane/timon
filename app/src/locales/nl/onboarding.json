@@ -288,6 +288,7 @@
         }
       },
       "style": {
+        "titleNoName": "Het uiterlijk van je agent",
         "title": "Het uiterlijk van {name}",
         "skull": "Schedel",
         "fur": "Vacht",

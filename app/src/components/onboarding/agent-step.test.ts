@@ -415,6 +415,53 @@ test('sheet: a picked folder brings its project\'s skills, debounced, and only t
   }, answer);
 });
 
+test('typing a name with Customise open keeps focus and updates the panel title', async () => {
+  await renderStep('developer', async (r) => {
+    const { t } = await import('@/lib/i18n');
+    await click(r, '[data-customise]');
+    const panel = q(r.host, '[data-look-styler="open"]');
+    assert.ok(document.activeElement === q(panel, '[data-style-done]'));
+    const input = q<HTMLInputElement>(r.host, '[data-agent-name]');
+    const setValue = Object.getOwnPropertyDescriptor(r.dom.window.HTMLInputElement.prototype, 'value')!.set!;
+    input.focus();
+    for (const name of ['', 'a', 'ab', 'abc']) {
+      await r.react.act(async () => {
+        setValue.call(input, name);
+        input.dispatchEvent(new r.dom.window.Event('input', { bubbles: true }));
+      });
+      assert.ok(document.activeElement === input, 'the field keeps focus after each edit');
+      const title = name ? t('onboarding.agent.style.title', { name }) : t('onboarding.agent.style.titleNoName');
+      assert.equal(q(panel, 'h2').textContent, title);
+      assert.equal(panel.getAttribute('aria-label'), title);
+    }
+    await r.react.act(async () => { input.dispatchEvent(new r.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    assert.equal(panel.dataset.lookStyler, 'closed');
+  });
+});
+
+test('Escape calls only the latest close handler while Customise stays open', async () => {
+  await withDom(async (dom, React) => {
+    const { createRoot } = await import('react-dom/client');
+    const { LookStylerPanel } = await import('./agent/look-styler-panel');
+    const { DEFAULT_LOOK } = await import('@/components/mascot/agent-look');
+    const root = createRoot(document.getElementById('root')!);
+    const closed: string[] = [];
+    try {
+      for (const name of ['Nova', 'Luna']) {
+        await React.act(async () => {
+          root.render(React.createElement(LookStylerPanel, {
+            open: true, name, look: DEFAULT_LOOK, onChange: () => {}, onClose: () => closed.push(name),
+          }));
+        });
+      }
+      await React.act(async () => { window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape' })); });
+      assert.deepEqual(closed, ['Luna']);
+    } finally {
+      await React.act(async () => { root.unmount(); });
+    }
+  });
+});
+
 test('"Customise" opens the panel; a pick is kept and sent; Escape closes it', async () => {
   await renderStep('developer', async (r) => {
     assert.equal(q(r.host, '[data-look-styler]').getAttribute('data-look-styler'), 'closed');
