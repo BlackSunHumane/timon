@@ -164,67 +164,100 @@ test('the onboarding skill asks for the language first, as free text', async () 
   assert.match(content.slice(language), /`question`\s+WITHOUT\s+`options`/);
 });
 
-test('the main agent welcome starts from the onboarding: greeting first, nothing the onboarding asked', async () => {
+test('the main agent welcome starts from the onboarding: one question first, nothing the onboarding asked', async () => {
   rmSync(skillDir('timon-main-agent-setup'), { recursive: true, force: true });
   seedBundledSkills();
   const content = getSkill('timon-main-agent-setup')!.content;
-  assert.match(content, /<!-- timon-bundled-version: 13 -->/);
+  assert.match(content, /<!-- timon-bundled-version: 14 -->/);
   assert.ok(!content.includes('Which language do you speak?'), 'the language was chosen on the first screen');
   assert.ok(!content.includes('setup_request_avatar'), 'the look exists already');
   assert.ok(!content.includes('onboarding_profile_set'), 'the profile was chosen on the onboarding screens');
   assert.ok(!content.includes('setup_recruit_team'), 'no team recruited by default any more');
-  assert.match(content, /who they are \(their profile\)/);
-  assert.match(content, /Always speak\s+<language>/);
-  assert.match(content, /`question` tool, never a question typed/);
+  assert.match(content, /Never ask what the onboarding already asked:[^.]*who they are\./);
+  assert.match(content, /"Always speak <language> with the user"/);
   assert.match(content, /the TIMs page/);
-  // The greeting comes first (the maintainer's request: the TIM answers at once); the soul is written once they picked.
-  assert.ok(content.indexOf('"Hey <first name>, what do you want to do now?"') < content.indexOf('`setup_set_soul`'));
-  assert.match(content, /Nothing before it: no tool call/);
-  assert.match(content, /Never assume the default workspace/);
+  assert.match(content, /Nothing before it: no text, no other\s+tool call/);
+  assert.match(content, /never assume another/);
   assert.match(content, /Never present Timon/);
+  // The former opening asked "what now?" twice, in text then in the card.
+  assert.match(content, /never write it as text too, and leave `message` empty/);
+  assert.ok(!content.includes('what do you want to do now'), 'the generic opening is gone');
 });
 
-test('the welcome offers two paths, a third only from the card, and every path ends with setup_finish', async () => {
+test('the welcome speaks one register from start to end, the formal one in French as the interface does', async () => {
   rmSync(skillDir('timon-main-agent-setup'), { recursive: true, force: true });
   seedBundledSkills();
   const content = getSkill('timon-main-agent-setup')!.content;
-  const ask = content.slice(content.indexOf('1. **What now, before anything else.**'), content.indexOf('2. **Your character'));
-  for (const option of ['Create another TIM', 'Create a project with a team of TIMs']) {
-    assert.ok(ask.includes(`**${option}**`), option);
+  assert.match(content, /in ONE register from the first word to the\s+last/);
+  assert.match(content, /In French, always the formal\s+address \(vouvoiement\)/);
+  // The character outlives the welcome: it keeps the register too.
+  assert.match(content, /names\s+the language and the register/);
+});
+
+test('each preset asks its own question once, then delivers; the end of the welcome never delays the result', async () => {
+  rmSync(skillDir('timon-main-agent-setup'), { recursive: true, force: true });
+  seedBundledSkills();
+  const content = getSkill('timon-main-agent-setup')!.content;
+  const branch = (preset: string): string => {
+    const from = content.indexOf(`### \`${preset}\``);
+    assert.ok(from > 0, preset);
+    return content.slice(from, content.indexOf('\n##', from + 4));
+  };
+  const openings: Record<string, RegExp> = {
+    assist: /What do you have to do\s+this week\?/, code: /Which project shall we look\s+at\?/,
+    watch: /What topic should I\s+follow for you\?/, write: /What are we writing\?/, custom: /What can I do for you\?/,
+  };
+  for (const [preset, opening] of Object.entries(openings)) {
+    const text = branch(preset);
+    assert.equal(text.match(/^- Question,/gm)?.length, 1, `${preset}: one question`);
+    assert.match(text, opening);
+    assert.match(text, /First result:/, `${preset}: a first result`);
   }
+
+  // Order: the question, the result, then the character and the end.
+  const order = content.slice(content.indexOf('## The conversation, in this order'), content.indexOf('## The five presets'));
+  const at = ['`question`', '`chat_post_message`', '`setup_set_soul`', '`setup_finish`'].map((name) => order.indexOf(name));
+  assert.ok(at.every((index) => index > 0), 'every step is named');
+  assert.deepEqual([...at].sort((a, b) => a - b), at);
+  assert.match(order, /`setup_finish` with `tour: false`, once/);
+  assert.match(content, /Never call `setup_finish` again/);
+  assert.match(content, /Never call `setup_finish` before they answered your question/);
+  // A skipped welcome closes the tools: the agent carries on instead of trying again.
+  assert.match(content, /the welcome was finished or skipped, carry on\s+without them/);
+
+  const code = branch('code');
+  assert.match(code, /\*\*A folder of mine\*\*/);
+  assert.match(code, /\*\*The demo project\*\*/);
+  assert.match(code, /`project_create`/);
+  assert.match(code, /`project_demo_create`/);
+  assert.match(code, /run nothing, install nothing, change nothing/);
+  assert.ok(code.indexOf('First result:') < code.indexOf('`kanban_add`'), 'it explains before it changes anything');
+  assert.ok(code.indexOf('Their yes') < code.indexOf('`kanban_add`'), 'and changes nothing without a yes');
+
+  const watch = branch('watch');
+  assert.match(watch, /a link to its source/);
+  assert.ok(watch.indexOf('First result:') < watch.indexOf('`routine_create`'), 'the digest comes before the routine');
+  assert.match(watch, /saved switched off, and starts once they switch it\s+on in the Triggers page/);
+  assert.match(watch, /Never say that it already runs/);
+});
+
+test('another TIM, a team or a trigger is made on request, never offered as the opening', async () => {
+  rmSync(skillDir('timon-main-agent-setup'), { recursive: true, force: true });
+  seedBundledSkills();
+  const content = getSkill('timon-main-agent-setup')!.content;
   // The guided tour is off for the launch (the maintainer, 05/11/2026): its menu arrangements hid the product.
-  assert.ok(!content.includes('Guided tour of the pages'), 'no guided tour offered');
   assert.ok(!content.includes('`tour: true`'), 'no path starts the tour');
   assert.match(content, /never propose to hide pages from the menu/);
-  assert.match(ask, /a third one ONLY if the "When to start"/);
 
-  const branch = (title: string): string => {
-    const from = content.indexOf(`### ${title}`);
-    assert.ok(from > 0, title);
-    const next = content.indexOf('\n### ', from + 4);
-    return content.slice(from, next > 0 ? next : content.indexOf('## After setup_finish'));
-  };
-  const tim = branch('Create another TIM');
+  const asked = content.slice(content.indexOf('## Only when they ask for it'), content.indexOf('## After setup_finish'));
+  assert.match(asked, /never your opening question/);
+  assert.match(asked, /Never create anything before their yes/);
   // The TIM creates it after their yes (TODO #901); the button stays the way past the limit.
-  assert.ok(tim.indexOf('**Create it**') < tim.indexOf('`setup_create_tim`'), 'the yes comes before the creation');
-  assert.match(tim, /`role` = the closest one/);
-  assert.match(tim, /"New TIM" button/);
-  assert.ok(tim.indexOf('`setup_create_tim`') < tim.indexOf('`setup_finish`'), 'created before the step closes');
-  assert.match(tim, /`setup_finish` with `tour: false`/);
-  assert.match(content, /`setup_create_tim` is refused from then\s+on/);
-  const project = branch('Create a project with a team of TIMs');
-  assert.match(project, /Kanban tasks/);
-  assert.match(project, /The Agents page draws the team\s+as a canvas/);
-  assert.ok(project.indexOf('`project_create`') < project.indexOf('`agent_create`'), 'the project is registered before its agents');
-  assert.match(project, /`project_demo_create`/);
-  assert.match(project, /`setup_finish` with `tour: false`/);
-  const card = branch('Set up what your card asked (only when offered)');
-  assert.match(card, /`routine_create`/);
-  assert.match(card, /saved switched off/);
-  assert.match(card, /a routine in its\s+Routines tab, a webhook in its Webhooks tab/);
-  assert.match(card, /`setup_finish` with\s+`tour: false`/);
-  assert.match(content, /Never call `setup_finish` before they picked an option/);
-  assert.match(content, /Never create anything before their yes/);
+  assert.ok(asked.indexOf('**Create it**') < asked.indexOf('`setup_create_tim`'), 'the yes comes before the creation');
+  assert.match(asked, /after `setup_finish`: show them the "New TIM" button/);
+  assert.match(asked, /a coder and\s+a reviewer with `agent_create`/);
+  assert.match(asked, /a routine in the Routines\s+tab of the Triggers page, a webhook in its Webhooks tab/);
+  assert.match(asked, /offer to\s+set it up after the first result, never before/);
 });
 
 test('an install seeded with the previous welcome gets the new one at the next boot', async () => {
@@ -232,11 +265,11 @@ test('an install seeded with the previous welcome gets the new one at the next b
   rmSync(skillDir(id), { recursive: true, force: true });
   seedBundledSkills();
   const current = getSkill(id)!.content;
-  upsertSkill(id, current.replace('timon-bundled-version: 13', 'timon-bundled-version: 12').replace('1. **What now, before anything else.**', '1. **Your character, before a word.**'));
+  upsertSkill(id, current.replace('timon-bundled-version: 14', 'timon-bundled-version: 13').replace('1. **Your one question.**', '1. **What now, before anything else.**'));
   seedBundledSkills();
   const reseeded = getSkill(id)!.content;
-  assert.match(reseeded, /<!-- timon-bundled-version: 13 -->/);
-  assert.ok(reseeded.includes('1. **What now, before anything else.**'));
+  assert.match(reseeded, /<!-- timon-bundled-version: 14 -->/);
+  assert.ok(reseeded.includes('1. **Your one question.**'));
 });
 
 test('the tour skips its pitch and profile question when the setup asked them', async () => {
