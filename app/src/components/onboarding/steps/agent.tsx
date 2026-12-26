@@ -4,14 +4,13 @@
  * "Bring your agent to life" (mockup screen `agent`, docs/ONBOARDING-AGENT.md).
  * One shell for every profile: the identity card on the left, the profile's
  * view on the right, the button always in the same place under it. The view
- * follows the profile chosen just before (`agentViewFor`); a switcher in the
+ * honours a profile saved by an earlier release (`agentViewFor`); a switcher in the
  * corner opens the two others, a star on the recommended one.
  *
  * The creation writes the main agent for real: its name (the seed is renamed
  * and recorded as the main agent), then its look, role, model, permission
- * mode, skills, MCP servers and directives in one config PATCH. "Discover Timon"
- * follows (`steps/discover.tsx`), then the TIMs page, where the agent, named,
- * opens its welcome conversation.
+ * mode, skills, MCP servers and directives in one config PATCH. The TIMs page
+ * then opens the welcome conversation.
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ArrowRight, Loader2, Star } from 'lucide-react';

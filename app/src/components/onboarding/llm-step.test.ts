@@ -167,11 +167,11 @@ async function mountStep(server: Server, run: (ui: {
       root.render(h(OnboardingShell, {
         steps: [
           { id: 'splash', Component: plain('splash') },
-          { id: 'account', Component: plain('account') },
           { id: 'llm', Component: LlmStep },
-          { id: 'profile', Component: plain('profile') },
           { id: 'agent', Component: plain('agent') },
         ],
+        // Exercise the AI choices independently of service installation at the agent step.
+        gate: ({ children }) => h(React.Fragment, null, children),
         companions: [],
       }));
     });
@@ -261,7 +261,7 @@ test('the subscription: rows, "Continue anyway" until an AI is ready, then "Read
     assert.equal((ui.$('[data-continue]') as HTMLButtonElement | null)?.disabled, false);
 
     await ui.click(ui.$('[data-continue]'));
-    await ui.until(() => ui.$('[data-step="profile"]') !== null, 'the next step');
+    await ui.until(() => ui.$('[data-step="agent"]') !== null, 'the next step');
   });
 });
 
@@ -275,7 +275,7 @@ test('"Back" returns to the two choices on the same screen before leaving the st
     assert.equal(ui.$('[data-view]')?.getAttribute('data-view'), 'choose', 'back to the two choices');
     assert.ok(ui.$('[data-llm-step]'), 'still on this step');
     await ui.click(backButton());
-    await ui.until(() => ui.$('[data-step="account"]') !== null, 'the previous step');
+    await ui.until(() => ui.$('[data-step="splash"]') !== null, 'the previous step');
   });
 });
 
@@ -284,7 +284,7 @@ test('the local block moves on without any subscription', async () => {
   await mountStep(server, async (ui) => {
     await ui.click(ui.$('[data-choice="local"]'));
     await ui.click(ui.$('[data-continue]'));
-    await ui.until(() => ui.$('[data-step="profile"]') !== null, 'the next step');
+    await ui.until(() => ui.$('[data-step="agent"]') !== null, 'the next step');
     assert.ok(server.requests <= 1, 'read once at most, for the names on the choice: the local block does not wait for it');
   });
 });

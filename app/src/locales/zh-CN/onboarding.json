@@ -58,23 +58,6 @@
       "terms": "使用条款",
       "privacy": "隐私政策"
     },
-    "profile": {
-      "title": "你想用 Timon 做什么？",
-      "subtitle": "Timon 会根据你的选择调整默认设置和入门导览。",
-      "developer": {
-        "title": "我想编写代码",
-        "description": "让智能体在我的代码仓库中编写代码、审查和合并变更。"
-      },
-      "automation": {
-        "title": "我想自动化工作",
-        "description": "让邮件处理、日程管理、资讯追踪和例行任务自动运行。"
-      },
-      "beginner": {
-        "title": "我想先了解一下",
-        "description": "我想一步步了解 AI 智能体。"
-      },
-      "failed": "无法保存你的选择，请重试。"
-    },
     "agent": {
       "names": "Nova, Pixel, Ziggy, Misty, Oslo, Kiwi, Lumen, Sasha, Tempo, Pico",
       "random": "随机",
@@ -295,90 +278,6 @@
       "skip": "暂不设置",
       "later": "你随时可以在智能体的「头像」选项卡中更改外观。",
       "failed": "无法保存外观。请重试，或选择「暂不设置」。"
-    },
-    "discover": {
-      "label": "探索 Timon",
-      "slide": "第 {current} 页，共 {total} 页",
-      "next": "下一页",
-      "skip": "全部跳过",
-      "finish": "认识 {name}",
-      "finishNoName": "开始吧",
-      "autonomous": {
-        "title": "让你的 TIM 智能体自主工作",
-        "body": "为 TIM 智能体安排任务会话、指定时间或设置触发器。它会自行选择技能和工具，记住所学内容，并在工作完成后汇报。",
-        "nodes": {
-          "skills": "技能",
-          "tools": "工具",
-          "memory": "记忆",
-          "schedule": "计划"
-        },
-        "done": "报告已发送"
-      },
-      "teams": {
-        "title": "组建 TIM 智能体团队",
-        "body": "有的制定计划，有的编写代码，还有的负责审查。任务通过看板在智能体之间流转，你也可以在群聊中同时和它们对话。",
-        "columns": {
-          "todo": "待处理",
-          "doing": "进行中",
-          "done": "已完成"
-        },
-        "card": "落地页"
-      },
-      "projects": {
-        "title": "为每个项目配备专属 TIM 智能体",
-        "body": "通用助手什么都懂一点。项目专属的 TIM 智能体则只在所属项目中工作，遵守项目自己的规则，使用独立的记忆，不会跨项目工作。",
-        "general": "你的 TIM 智能体可跨项目工作",
-        "alpha": "网站",
-        "beta": "会计",
-        "rules": "项目规则",
-        "memory": "项目记忆"
-      },
-      "connected": {
-        "title": "连接你需要的其他工具",
-        "body": "通过连接器接入邮件、日历和工具，用工作流串联各个步骤，再用插件补充所需功能，甚至扩展界面。"
-      },
-      "views": {
-        "label": "在哪里找到这些功能",
-        "canvas": "智能体画布",
-        "chat": "聊天",
-        "kanban": "看板",
-        "multichat": "群聊",
-        "projectChat": "项目聊天",
-        "widgets": "小组件",
-        "connectors": "连接器",
-        "workflows": "工作流",
-        "plugins": "Marketplace"
-      }
-    },
-    "usage": {
-      "title": "你为谁使用 Timon？",
-      "optional": "可选",
-      "solo": {
-        "title": "为我自己",
-        "description": "我自己的项目和日常工作。"
-      },
-      "team": {
-        "title": "为我的团队或公司",
-        "description": "多人协作，共享智能体和项目。"
-      },
-      "agency": {
-        "title": "为我的代理机构或客户",
-        "description": "我为客户构建并运行智能体。",
-        "badge": "合作伙伴计划"
-      },
-      "offer": {
-        "title": "为代理机构打造",
-        "early": "抢先了解代理机构方案，并与团队直接沟通",
-        "partners": "合作伙伴计划中的一席之地",
-        "apply": "申请加入合作伙伴计划",
-        "sent": "申请已发送",
-        "waiting": "申请已记录：Timon 联网后会立即发送。",
-        "notice": "你可以随时在 {settingsPath} 中撤回。",
-        "refused": "你的申请未被接受。请检查后重新申请。"
-      },
-      "failed": "无法保存你的回答。请重试。",
-      "continue": "继续",
-      "pickProfile": "请选择你来这里的目的以继续。"
     }
   }
 }

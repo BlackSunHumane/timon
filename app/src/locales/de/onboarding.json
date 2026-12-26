@@ -18,21 +18,6 @@
       "previous": "Vorherige Sprache",
       "next": "Nächste Sprache"
     },
-    "background": {
-      "title": "Soll Timon weiterarbeiten, wenn du dich abmeldest?",
-      "subtitle": "Timon läuft als Hintergrunddienst auf diesem Computer. Wähle, ob er mit deiner Sitzung endet oder weiterläuft.",
-      "recommended": "Empfohlen",
-      "session": {
-        "title": "Nur solange ich angemeldet bin",
-        "description": "Timon stoppt, wenn du dich abmeldest, und startet wieder, wenn du dich erneut anmeldest. Beim Sperren des Bildschirms läuft er weiter.",
-        "lingerNote": "Lingering ist für dein Konto bereits aktiv: Diese Wahl schaltet es aus, sodass auch deine anderen Benutzerdienste beim Abmelden stoppen."
-      },
-      "always": {
-        "title": "Auch wenn ich abgemeldet bin",
-        "description": "Routinen, nächtliche Aufgaben und Webhooks laufen weiter, auch wenn niemand vor dem Bildschirm sitzt, solange der Computer eingeschaltet ist. Auf einem Mac wird dafür dein Administratorpasswort abgefragt."
-      },
-      "later": "Du kannst das jederzeit unter {settingsPath} ändern."
-    },
     "account": {
       "title": "Erstelle dein lokales Konto",
       "subtitle": "Damit meldest du dich bei Timon an. Du bist sein Administrator.",
@@ -72,23 +57,6 @@
       "legal": "Wenn du fortfährst, akzeptierst du die {terms} und nimmst die {privacy} zur Kenntnis.",
       "terms": "Nutzungsbedingungen",
       "privacy": "Datenschutzerklärung"
-    },
-    "profile": {
-      "title": "Was führt dich hierher?",
-      "subtitle": "Timon passt seine Voreinstellungen und seine Tour an deine Antwort an.",
-      "developer": {
-        "title": "Ich programmiere",
-        "description": "Agenten, die in meinen Repositories coden, reviewen und mergen."
-      },
-      "automation": {
-        "title": "Ich automatisiere",
-        "description": "E-Mail, Kalender, Monitoring, Routinen: Arbeit, die von selbst läuft."
-      },
-      "beginner": {
-        "title": "Ich bin neu dabei",
-        "description": "Ich möchte KI-Agenten Schritt für Schritt verstehen."
-      },
-      "failed": "Deine Wahl konnte nicht gespeichert werden. Versuche es noch einmal."
     },
     "agent": {
       "names": "Nova, Pixel, Ziggy, Misty, Oslo, Kiwi, Lumen, Sasha, Tempo, Pico",
@@ -310,90 +278,6 @@
       "skip": "Nicht jetzt",
       "later": "Du kannst es jederzeit im Tab „Avatar“ des Agenten ändern.",
       "failed": "Das Aussehen konnte nicht gespeichert werden. Versuche es noch einmal oder wähle „Nicht jetzt“."
-    },
-    "discover": {
-      "label": "Timon entdecken",
-      "slide": "Folie {current} von {total}",
-      "next": "Weiter",
-      "skip": "Alle überspringen",
-      "finish": "Zu {name}",
-      "finishNoName": "Los geht’s",
-      "autonomous": {
-        "title": "Deine TIMs arbeiten selbstständig",
-        "body": "Gib einem TIM eine Mission, eine Uhrzeit oder einen Auslöser: Er wählt seine Fähigkeiten und Werkzeuge, merkt sich, was er lernt, und meldet sich, sobald die Arbeit erledigt ist.",
-        "nodes": {
-          "skills": "Fähigkeiten",
-          "tools": "Werkzeuge",
-          "memory": "Gedächtnis",
-          "schedule": "Zeitplan"
-        },
-        "done": "Bericht gesendet"
-      },
-      "teams": {
-        "title": "Stell Teams aus TIMs zusammen",
-        "body": "Einer plant, einer programmiert, einer prüft: Aufgaben wandern auf dem Kanban von TIM zu TIM, und im Multichat sprichst du mit allen gleichzeitig.",
-        "columns": {
-          "todo": "Zu tun",
-          "doing": "In Arbeit",
-          "done": "Erledigt"
-        },
-        "card": "Startseite"
-      },
-      "projects": {
-        "title": "Projekte mit eigenen TIMs",
-        "body": "Ein allgemeiner Assistent weiß von allem ein bisschen. Die TIMs eines Projekts arbeiten nur in diesem Projekt, mit seinen eigenen Regeln und seinem eigenen Gedächtnis, und verlassen es nie.",
-        "general": "Deine TIMs sind überall dabei",
-        "alpha": "Website",
-        "beta": "Buchhaltung",
-        "rules": "Seine Regeln",
-        "memory": "Sein Gedächtnis"
-      },
-      "connected": {
-        "title": "Schließ alles andere an",
-        "body": "Connectors bringen deine Mails, deinen Kalender und deine Tools mit; Workflows verketten die Schritte; Plugins ergänzen, was fehlt, bis hin zur Oberfläche."
-      },
-      "views": {
-        "label": "Wo du es findest",
-        "canvas": "Agenten-Canvas",
-        "chat": "Chat",
-        "kanban": "Kanban",
-        "multichat": "Multichat",
-        "projectChat": "Projekt-Chat",
-        "widgets": "Widgets",
-        "connectors": "Connectors",
-        "workflows": "Workflows",
-        "plugins": "Marketplace"
-      }
-    },
-    "usage": {
-      "title": "Für wen nutzt du Timon?",
-      "optional": "Optional",
-      "solo": {
-        "title": "Für mich",
-        "description": "Meine eigenen Projekte und meine tägliche Arbeit."
-      },
-      "team": {
-        "title": "Für mein Team oder Unternehmen",
-        "description": "Mehrere Personen, gemeinsame Agenten und Projekte."
-      },
-      "agency": {
-        "title": "Für meine Agentur oder meine Kunden",
-        "description": "Ich baue und betreibe Agenten für Kunden.",
-        "badge": "Partnerprogramm"
-      },
-      "offer": {
-        "title": "Gemacht für Agenturen",
-        "early": "Früher Zugang zu den Agenturangeboten und ein direkter Draht zum Team",
-        "partners": "Ein Platz im Partnerprogramm",
-        "apply": "Für das Partnerprogramm bewerben",
-        "sent": "Bewerbung gesendet",
-        "waiting": "Bewerbung gespeichert: Timon sendet sie, sobald es online ist.",
-        "notice": "Du kannst sie jederzeit unter {settingsPath} zurückziehen.",
-        "refused": "Deine Bewerbung wurde abgelehnt. Prüfe sie und bewirb dich erneut."
-      },
-      "failed": "Deine Antwort konnte nicht gespeichert werden. Versuche es noch einmal.",
-      "continue": "Weiter",
-      "pickProfile": "Wähle, was dich herführt, um fortzufahren."
     }
   }
 }

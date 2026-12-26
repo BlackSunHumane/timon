@@ -18,21 +18,6 @@
       "previous": "Idioma anterior",
       "next": "Próximo idioma"
     },
-    "background": {
-      "title": "Quando você sair da sessão, o Timon deve continuar trabalhando?",
-      "subtitle": "O Timon roda como um serviço em segundo plano neste computador. Escolha se ele para junto com a sua sessão ou se continua rodando.",
-      "recommended": "Recomendado",
-      "session": {
-        "title": "Só enquanto eu estiver conectado",
-        "description": "O Timon para quando você sai da sessão e volta a iniciar quando você entra de novo. Bloquear a tela não o interrompe.",
-        "lingerNote": "O lingering já está ativado na sua conta: esta opção o desativa, então seus outros serviços de usuário também param quando você sai da sessão."
-      },
-      "always": {
-        "title": "Mesmo quando eu sair da sessão",
-        "description": "Rotinas, tarefas noturnas e webhooks continuam rodando sem ninguém na frente da tela, enquanto o computador estiver ligado. No Mac, será pedida a sua senha de administrador."
-      },
-      "later": "Você pode mudar isso a qualquer momento em {settingsPath}."
-    },
     "account": {
       "title": "Crie sua conta local",
       "subtitle": "É com ela que você entra no Timon. Você é o administrador.",
@@ -72,23 +57,6 @@
       "legal": "Ao continuar, você aceita os {terms} e declara estar ciente da {privacy}.",
       "terms": "Termos de uso",
       "privacy": "Política de privacidade"
-    },
-    "profile": {
-      "title": "O que traz você aqui?",
-      "subtitle": "O Timon ajusta as configurações padrão e o tour guiado à sua resposta.",
-      "developer": {
-        "title": "Eu programo",
-        "description": "Agentes que programam, revisam e fazem merge nos meus repositórios."
-      },
-      "automation": {
-        "title": "Eu automatizo",
-        "description": "E-mail, agenda, monitoramento, rotinas: trabalho que anda sozinho."
-      },
-      "beginner": {
-        "title": "Estou conhecendo",
-        "description": "Quero entender os agentes de IA, passo a passo."
-      },
-      "failed": "Não foi possível salvar sua escolha. Tente novamente."
     },
     "agent": {
       "names": "Nova, Pixel, Ziggy, Misty, Oslo, Kiwi, Lumen, Sasha, Tempo, Pico",
@@ -310,90 +278,6 @@
       "skip": "Agora não",
       "later": "Você pode mudá-lo a qualquer momento na aba Avatar do agente.",
       "failed": "Não foi possível salvar o visual. Tente novamente ou escolha “Agora não”."
-    },
-    "discover": {
-      "label": "Conheça o Timon",
-      "slide": "Slide {current} de {total}",
-      "next": "Próximo",
-      "skip": "Pular tudo",
-      "finish": "Ir para {name}",
-      "finishNoName": "Vamos lá",
-      "autonomous": {
-        "title": "Seus TIMs trabalham sozinhos",
-        "body": "Dê a um TIM uma missão, um horário ou um gatilho: ele escolhe as habilidades e ferramentas, lembra do que aprende e presta contas quando termina.",
-        "nodes": {
-          "skills": "Habilidades",
-          "tools": "Ferramentas",
-          "memory": "Memória",
-          "schedule": "Agenda"
-        },
-        "done": "Relatório enviado"
-      },
-      "teams": {
-        "title": "Monte equipes de TIMs",
-        "body": "Um planeja, outro programa, outro revisa: as tarefas passam de TIM em TIM no Kanban, e o Multichat permite falar com todos de uma vez.",
-        "columns": {
-          "todo": "A fazer",
-          "doing": "Em andamento",
-          "done": "Feito"
-        },
-        "card": "Página inicial"
-      },
-      "projects": {
-        "title": "Projetos com TIMs próprios",
-        "body": "Um assistente generalista sabe um pouco de tudo. Os TIMs de um projeto trabalham só nesse projeto, com regras e memória próprias, e nunca saem dele.",
-        "general": "Seus TIMs vão a todo lugar",
-        "alpha": "Site",
-        "beta": "Contabilidade",
-        "rules": "Regras próprias",
-        "memory": "Memória própria"
-      },
-      "connected": {
-        "title": "Conecte todo o resto",
-        "body": "Os conectores trazem seu e-mail, sua agenda e suas ferramentas; os workflows encadeiam as etapas; os plugins adicionam o que falta, até na interface."
-      },
-      "views": {
-        "label": "Onde encontrar",
-        "canvas": "Canvas do agente",
-        "chat": "Chat",
-        "kanban": "Kanban",
-        "multichat": "Multichat",
-        "projectChat": "Chat do projeto",
-        "widgets": "Widgets",
-        "connectors": "Conectores",
-        "workflows": "Workflows",
-        "plugins": "Marketplace"
-      }
-    },
-    "usage": {
-      "title": "Para quem você usa o Timon?",
-      "optional": "Opcional",
-      "solo": {
-        "title": "Para mim",
-        "description": "Meus próprios projetos e meu trabalho do dia a dia."
-      },
-      "team": {
-        "title": "Para minha equipe ou empresa",
-        "description": "Várias pessoas, agentes e projetos compartilhados."
-      },
-      "agency": {
-        "title": "Para minha agência ou meus clientes",
-        "description": "Crio e opero agentes para clientes.",
-        "badge": "Programa de parceiros"
-      },
-      "offer": {
-        "title": "Feito para agências",
-        "early": "Acesso antecipado às ofertas para agências e um canal direto com a equipe",
-        "partners": "Uma vaga no programa de parceiros",
-        "apply": "Candidatar-se ao programa de parceiros",
-        "sent": "Candidatura enviada",
-        "waiting": "Candidatura registrada: o Timon a envia assim que estiver online.",
-        "notice": "Você pode retirá-la a qualquer momento em {settingsPath}.",
-        "refused": "Sua candidatura foi recusada. Revise-a e candidate-se novamente."
-      },
-      "failed": "Não foi possível salvar sua resposta. Tente novamente.",
-      "continue": "Continuar",
-      "pickProfile": "Escolha o que traz você aqui para continuar."
     }
   }
 }

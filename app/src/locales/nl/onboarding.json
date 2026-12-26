@@ -18,21 +18,6 @@
       "previous": "Vorige taal",
       "next": "Volgende taal"
     },
-    "background": {
-      "title": "Moet Timon blijven werken als je je afmeldt?",
-      "subtitle": "Timon draait als achtergronddienst op deze computer. Kies of hij stopt met je sessie of doorgaat.",
-      "recommended": "Aanbevolen",
-      "session": {
-        "title": "Alleen zolang ik aangemeld ben",
-        "description": "Timon stopt als je je afmeldt en start weer als je je opnieuw aanmeldt. Het scherm vergrendelen houdt hem draaiende.",
-        "lingerNote": "Lingering staat al aan voor je account: deze keuze zet het uit, dus ook je andere gebruikersdiensten stoppen als je je afmeldt."
-      },
-      "always": {
-        "title": "Ook als ik afgemeld ben",
-        "description": "Routines, nachttaken en webhooks blijven draaien zonder dat er iemand achter het scherm zit, zolang de computer aanstaat. Op een Mac wordt hiervoor je beheerderswachtwoord gevraagd."
-      },
-      "later": "Je kunt dit altijd wijzigen in {settingsPath}."
-    },
     "account": {
       "title": "Maak je lokale account aan",
       "subtitle": "Hiermee meld je je aan bij Timon. Jij bent de beheerder.",
@@ -72,23 +57,6 @@
       "legal": "Door verder te gaan, accepteer je de {terms} en neem je kennis van het {privacy}.",
       "terms": "Gebruiksvoorwaarden",
       "privacy": "Privacybeleid"
-    },
-    "profile": {
-      "title": "Wat brengt je hier?",
-      "subtitle": "Timon stemt zijn standaardinstellingen en rondleiding af op je antwoord.",
-      "developer": {
-        "title": "Ik schrijf code",
-        "description": "Agents die coderen, reviewen en mergen in mijn repositories."
-      },
-      "automation": {
-        "title": "Ik automatiseer",
-        "description": "E-mail, agenda, monitoring, routines: werk dat vanzelf loopt."
-      },
-      "beginner": {
-        "title": "Ik ben aan het ontdekken",
-        "description": "Ik wil AI-agents stap voor stap begrijpen."
-      },
-      "failed": "Je keuze kon niet worden opgeslagen. Probeer het opnieuw."
     },
     "agent": {
       "names": "Nova, Pixel, Ziggy, Misty, Oslo, Kiwi, Lumen, Sasha, Tempo, Pico",
@@ -310,90 +278,6 @@
       "skip": "Niet nu",
       "later": "Je kunt het altijd wijzigen op het tabblad Avatar van de agent.",
       "failed": "Het uiterlijk kon niet worden opgeslagen. Probeer het opnieuw of kies ‘Niet nu’."
-    },
-    "discover": {
-      "label": "Ontdek Timon",
-      "slide": "Dia {current} van {total}",
-      "next": "Volgende",
-      "skip": "Alles overslaan",
-      "finish": "Naar {name}",
-      "finishNoName": "Aan de slag",
-      "autonomous": {
-        "title": "Je TIMs werken zelfstandig",
-        "body": "Geef een TIM een missie, een tijdstip of een trigger: hij kiest zijn vaardigheden en tools, onthoudt wat hij leert en brengt verslag uit zodra het werk klaar is.",
-        "nodes": {
-          "skills": "Vaardigheden",
-          "tools": "Tools",
-          "memory": "Geheugen",
-          "schedule": "Planning"
-        },
-        "done": "Rapport verstuurd"
-      },
-      "teams": {
-        "title": "Stel teams van TIMs samen",
-        "body": "De een plant, de ander codeert, een derde reviewt: taken gaan op het Kanban van TIM naar TIM, en in de Multichat praat je met allemaal tegelijk.",
-        "columns": {
-          "todo": "Te doen",
-          "doing": "Bezig",
-          "done": "Klaar"
-        },
-        "card": "Landingspagina"
-      },
-      "projects": {
-        "title": "Projecten met eigen TIMs",
-        "body": "Een algemene assistent weet van alles een beetje. De TIMs van een project werken alleen in dat project, met eigen regels en een eigen geheugen, en verlaten het nooit.",
-        "general": "Je TIMs gaan overal mee",
-        "alpha": "Website",
-        "beta": "Boekhouding",
-        "rules": "Eigen regels",
-        "memory": "Eigen geheugen"
-      },
-      "connected": {
-        "title": "Sluit al het andere aan",
-        "body": "Connectors halen je mail, agenda en tools binnen; workflows rijgen de stappen aaneen; plugins voegen toe wat ontbreekt, tot in de interface."
-      },
-      "views": {
-        "label": "Waar je het vindt",
-        "canvas": "Agent-canvas",
-        "chat": "Chat",
-        "kanban": "Kanban",
-        "multichat": "Multichat",
-        "projectChat": "Projectchat",
-        "widgets": "Widgets",
-        "connectors": "Connectors",
-        "workflows": "Workflows",
-        "plugins": "Marketplace"
-      }
-    },
-    "usage": {
-      "title": "Voor wie gebruik je Timon?",
-      "optional": "Optioneel",
-      "solo": {
-        "title": "Voor mezelf",
-        "description": "Mijn eigen projecten en dagelijkse werk."
-      },
-      "team": {
-        "title": "Voor mijn team of bedrijf",
-        "description": "Meerdere mensen, gedeelde agents en projecten."
-      },
-      "agency": {
-        "title": "Voor mijn bureau of mijn klanten",
-        "description": "Ik bouw en beheer agents voor klanten.",
-        "badge": "Partnerprogramma"
-      },
-      "offer": {
-        "title": "Gemaakt voor bureaus",
-        "early": "Vroege toegang tot het aanbod voor bureaus en een directe lijn met het team",
-        "partners": "Een plek in het partnerprogramma",
-        "apply": "Aanmelden voor het partnerprogramma",
-        "sent": "Aanmelding verstuurd",
-        "waiting": "Aanmelding geregistreerd: Timon verstuurt ze zodra het online is.",
-        "notice": "Je kunt ze altijd intrekken in {settingsPath}.",
-        "refused": "Je aanmelding is geweigerd. Controleer ze en meld je opnieuw aan."
-      },
-      "failed": "Je antwoord kon niet worden opgeslagen. Probeer het opnieuw.",
-      "continue": "Doorgaan",
-      "pickProfile": "Kies wat je hierheen brengt om door te gaan."
     }
   }
 }

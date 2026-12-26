@@ -54,7 +54,7 @@ function Field({ id, label, required = false, hint, children }: { id: string; la
 }
 
 export function AccountStep(): ReactElement {
-  const { next, skip, goTo } = useOnboarding();
+  const { next, skip, direction, goTo } = useOnboarding();
   const ids = useId();
   const now = useNow();
   const [draft, setDraft] = useState<AccountDraft>(EMPTY);
@@ -71,12 +71,12 @@ export function AccountStep(): ReactElement {
     let alive = true;
     void fetchMe().then((me) => {
       if (!alive) return;
-      if (me.user) skip();
+      if (me.user) skip(direction);
       else if (!me.needsSetup) goTo('signin');
       else setNeedsToken(me.setupRequiresToken === true);
     });
     return () => { alive = false; };
-  }, [skip, goTo]);
+  }, [skip, direction, goTo]);
 
   // "Back" on the code returns to the form, filled as it was left.
   useOnboardingBack(() => {

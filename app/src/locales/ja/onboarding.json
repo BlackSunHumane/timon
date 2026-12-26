@@ -18,21 +18,6 @@
       "previous": "前の言語",
       "next": "次の言語"
     },
-    "background": {
-      "title": "ログアウトしたあとも、Timonに作業を続けさせますか？",
-      "subtitle": "Timonはこのコンピューターでバックグラウンドサービスとして動きます。セッションと一緒に停止するか、動き続けるかを選んでください。",
-      "recommended": "おすすめ",
-      "session": {
-        "title": "ログイン中だけ",
-        "description": "ログアウトするとTimonは停止し、再ログインすると再び起動します。画面をロックしても動き続けます。",
-        "lingerNote": "あなたのアカウントではすでにlingeringが有効です。この選択でオフになるため、ログアウト時にほかのユーザーサービスも停止します。"
-      },
-      "always": {
-        "title": "ログアウト中も",
-        "description": "コンピューターの電源が入っている限り、画面の前に誰もいなくても、ルーティン、夜間タスク、Webhookが動き続けます。Macでは管理者パスワードの入力を求められます。"
-      },
-      "later": "{settingsPath} でいつでも変更できます。"
-    },
     "account": {
       "title": "ローカルアカウントを作成",
       "subtitle": "このアカウントでTimonにサインインします。あなたが管理者です。",
@@ -72,23 +57,6 @@
       "legal": "続行すると、{terms}に同意し、{privacy}を確認したものとみなされます。",
       "terms": "利用規約",
       "privacy": "プライバシーポリシー"
-    },
-    "profile": {
-      "title": "Timonで何をしたいですか？",
-      "subtitle": "回答に合わせて、Timonが初期設定とガイドツアーを調整します。",
-      "developer": {
-        "title": "コードを書く",
-        "description": "私のリポジトリでコーディング、レビュー、マージをするエージェント。"
-      },
-      "automation": {
-        "title": "自動化する",
-        "description": "メール、カレンダー、情報収集、ルーティン：ひとりでに進む仕事。"
-      },
-      "beginner": {
-        "title": "はじめて使う",
-        "description": "AIエージェントを一歩ずつ理解したい。"
-      },
-      "failed": "選択を保存できませんでした。もう一度お試しください。"
     },
     "agent": {
       "names": "Nova, Pixel, Ziggy, Misty, Oslo, Kiwi, Lumen, Sasha, Tempo, Pico",
@@ -310,90 +278,6 @@
       "skip": "今はしない",
       "later": "エージェントの「アバター」タブでいつでも変更できます。",
       "failed": "見た目を保存できませんでした。もう一度試すか、「今はしない」を選んでください。"
-    },
-    "discover": {
-      "label": "Timonを知る",
-      "slide": "スライド {current} / {total}",
-      "next": "次へ",
-      "skip": "すべてスキップ",
-      "finish": "{name}に会いに行く",
-      "finishNoName": "はじめる",
-      "autonomous": {
-        "title": "TIMは自分で動きます",
-        "body": "TIMにミッション、時刻、トリガーを与えると、スキルとツールを選び、学んだことを覚え、作業が終わると報告します。",
-        "nodes": {
-          "skills": "スキル",
-          "tools": "ツール",
-          "memory": "メモリー",
-          "schedule": "スケジュール"
-        },
-        "done": "レポート送信済み"
-      },
-      "teams": {
-        "title": "TIMのチームを作る",
-        "body": "計画するTIM、コードを書くTIM、レビューするTIM。タスクはKanban上でTIMからTIMへ渡り、Multichatなら全員と同時に話せます。",
-        "columns": {
-          "todo": "未着手",
-          "doing": "進行中",
-          "done": "完了"
-        },
-        "card": "ランディングページ"
-      },
-      "projects": {
-        "title": "専用のTIMを持つプロジェクト",
-        "body": "汎用アシスタントは何でも少しずつ知っています。プロジェクトのTIMはそのプロジェクトの中だけで、独自のルールと独自のメモリーを持って働き、外に出ることはありません。",
-        "general": "あなたのTIMはどこへでも",
-        "alpha": "Webサイト",
-        "beta": "経理",
-        "rules": "独自のルール",
-        "memory": "独自のメモリー"
-      },
-      "connected": {
-        "title": "ほかのすべてをつなぐ",
-        "body": "コネクターがメール、カレンダー、ツールを取り込み、ワークフローが手順をつなぎ、プラグインが足りないものをインターフェースまで補います。"
-      },
-      "views": {
-        "label": "どこにあるか",
-        "canvas": "エージェントキャンバス",
-        "chat": "チャット",
-        "kanban": "Kanban",
-        "multichat": "Multichat",
-        "projectChat": "プロジェクトチャット",
-        "widgets": "ウィジェット",
-        "connectors": "コネクター",
-        "workflows": "ワークフロー",
-        "plugins": "Marketplace"
-      }
-    },
-    "usage": {
-      "title": "Timonを誰のために使いますか？",
-      "optional": "任意",
-      "solo": {
-        "title": "自分のため",
-        "description": "自分のプロジェクトと日々の仕事。"
-      },
-      "team": {
-        "title": "チームや会社のため",
-        "description": "複数のメンバーで、エージェントとプロジェクトを共有。"
-      },
-      "agency": {
-        "title": "自分のエージェンシーやクライアントのため",
-        "description": "クライアントのためにエージェントを構築・運用しています。",
-        "badge": "パートナープログラム"
-      },
-      "offer": {
-        "title": "エージェンシー向け",
-        "early": "エージェンシー向けプランへの早期アクセスと、チームへの直接の窓口",
-        "partners": "パートナープログラムへの参加枠",
-        "apply": "パートナープログラムに応募",
-        "sent": "応募を送信しました",
-        "waiting": "応募を記録しました。オンラインになり次第、Timonが送信します。",
-        "notice": "{settingsPath} でいつでも取り下げられます。",
-        "refused": "応募は受け付けられませんでした。内容を確認して、もう一度応募してください。"
-      },
-      "failed": "回答を保存できませんでした。もう一度お試しください。",
-      "continue": "続ける",
-      "pickProfile": "続けるには、利用目的を選んでください。"
     }
   }
 }
