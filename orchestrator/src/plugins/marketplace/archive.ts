@@ -65,7 +65,10 @@ function isRedirect(status: number): boolean {
 }
 
 async function readBounded(res: Response, max: number): Promise<Buffer> {
-  const declared = Number(res.headers.get('content-length') ?? NaN);
+  // A proxy that compresses on the way declares the length of what it sends, a
+  // little more than an archive already compressed: only the bytes read count.
+  const encoded = (res.headers.get('content-encoding') ?? 'identity').trim().toLowerCase() !== 'identity';
+  const declared = encoded ? NaN : Number(res.headers.get('content-length') ?? NaN);
   if (Number.isFinite(declared) && declared > max) {
     await res.body?.cancel().catch(() => undefined);
     throw new ArchiveError('too_large', 'the archive is larger than announced');
@@ -108,6 +111,7 @@ export async function fetchCatalogArchive(entry: Pick<IndexVersion, 'url' | 'siz
         headers: {
           'user-agent': CATALOG_USER_AGENT,
           accept: 'application/octet-stream',
+          'accept-encoding': 'identity',
           ...options.licensed,
         },
         credentials: 'omit',
