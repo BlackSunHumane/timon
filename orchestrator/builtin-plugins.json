@@ -138,6 +138,11 @@
       "source": "../plugins/terminal-native"
     },
     {
+      "pkg": "@timon-ai/plugin-slack",
+      "source": "../plugins/slack",
+      "enabledByDefault": false
+    },
+    {
       "pkg": "@timon-ai/plugin-telegram",
       "source": "../plugins/telegram",
       "enabledByDefault": false

@@ -26,8 +26,9 @@ styles from there. Then `node scripts/build-package.mjs plugins/<name>`, and
 commit `lib/`.
 
 The manifest needs what `example/package.json` has: its permissions, the slot
-`settings.section`, the hosts of the platform under `http.hosts`, and the setting
-`relayUrl`, left empty for the Timon relay.
+`settings.section`, `system: ["kit"]` for `@timon/system`, the hosts of the
+platform under `http.hosts`, and the setting `relayUrl`, left empty for the Timon
+relay.
 
 ## The platform
 
@@ -111,7 +112,9 @@ export function apply(ctx: ClientContext): void {
 Optional: `official.notice`, what a person must know before they connect;
 `official.scan`, a component that draws the link for a phone; `official.silent`,
 what to think when the platform does not answer; `directOnly`, for a platform
-without channels nor groups.
+without channels nor groups; `help.template`, a text to copy, for a platform
+whose bots are made from one; `credentialError`, which puts a refusal of
+`identify` in the person's words.
 
 The plugin translates only its own words. The names are those of `own.secrets`.
 

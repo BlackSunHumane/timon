@@ -38,6 +38,7 @@ const sidebars: SidebarsConfig = {
         "usage/import-agents",
         "usage/agent-tools",
         "usage/connectors",
+        "usage/slack",
         "usage/secrets",
         "usage/missions",
         "usage/browser-recording",

@@ -523,6 +523,10 @@
         "label": "Hostterminal",
         "description": "Opent de terminal of bestandsbeheerder van de machine in een desktopvenster. Vereist een grafische sessie."
       },
+      "slack": {
+        "label": "Slack",
+        "description": "Praat met een agent via privéberichten en threads met je eigen Slack-app of de Timon-app."
+      },
       "telegram": {
         "label": "Telegram",
         "description": "Inkomend Telegram-kanaal: praat vanuit een chat met een agent."

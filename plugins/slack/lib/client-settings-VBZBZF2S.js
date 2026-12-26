@@ -1665,7 +1665,7 @@ var REASONS = [
   "failed"
 ];
 var sentence = (reason, name) => t(`error.${REASONS.find((known) => known === reason) ?? "failed"}`, { name });
-function messagingApi({ pluginId, name }) {
+function messagingApi({ pluginId, name, credentialError }) {
   const call = async (method, path, body) => {
     let response;
     try {
@@ -1678,7 +1678,11 @@ function messagingApi({ pluginId, name }) {
       throw new Error(sentence("failed", name));
     }
     const answer = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(sentence(answer?.reason, name));
+    if (!response.ok) {
+      const { reason, error } = answer ?? {};
+      const detail = reason === "bot_refused" && typeof error === "string" ? credentialError?.(error) : void 0;
+      throw new Error(detail ?? sentence(reason, name));
+    }
     return answer;
   };
   const one = (id) => `/connections/${encodeURIComponent(id)}`;
@@ -1840,7 +1844,7 @@ function useSecretFields({ own }) {
   return {
     values,
     complete: fields.every(({ name }) => values[name]?.trim()),
-    inputs: /* @__PURE__ */ createElement4(Fragment, null, fields.map(({ name, label, placeholder }) => /* @__PURE__ */ createElement4("div", { key: name, className: "space-y-1.5" }, /* @__PURE__ */ createElement4(Label2, { htmlFor: `${prefix}${name}`, className: "text-[13px]" }, label), /* @__PURE__ */ createElement4(
+    inputs: /* @__PURE__ */ createElement4(Fragment, null, own?.help ? /* @__PURE__ */ createElement4("a", { href: own.help.url, target: "_blank", rel: "noopener noreferrer", className: "inline-flex items-center gap-1 text-[13px] text-primary underline-offset-4 hover:underline" }, own.help.label, /* @__PURE__ */ createElement4(ExternalLink, { "aria-hidden": true, className: "size-3" })) : null, own?.help?.template ? /* @__PURE__ */ createElement4(CopyField, { ...own.help.template }) : null, fields.map(({ name, label, placeholder }) => /* @__PURE__ */ createElement4("div", { key: name, className: "space-y-1.5" }, /* @__PURE__ */ createElement4(Label2, { htmlFor: `${prefix}${name}`, className: "text-[13px]" }, label), /* @__PURE__ */ createElement4(
       Input2,
       {
         id: `${prefix}${name}`,
@@ -1854,7 +1858,7 @@ function useSecretFields({ own }) {
           setValues((before) => ({ ...before, [name]: value }));
         }
       }
-    ))), own?.help ? /* @__PURE__ */ createElement4("a", { href: own.help.url, target: "_blank", rel: "noopener noreferrer", className: "inline-flex items-center gap-1 text-[13px] text-primary underline-offset-4 hover:underline" }, own.help.label, /* @__PURE__ */ createElement4(ExternalLink, { "aria-hidden": true, className: "size-3" })) : null)
+    ))))
   };
 }
 function ConnectDialog({ screens, api, mode, agents, onClose, onConnected }) {
@@ -2000,8 +2004,8 @@ function PlaceDialog({ timon, connection, place, onClose }) {
 // ../../packages/messaging-kit/src/client/settings.tsx
 var TONES = { online: "ready", connecting: "action", error: "blocked", off: "off" };
 function MessagingSettings(screens) {
-  const { pluginId, name } = screens;
-  const api = useMemo(() => messagingApi({ pluginId, name }), [pluginId, name]);
+  const { pluginId, name, credentialError } = screens;
+  const api = useMemo(() => messagingApi({ pluginId, name, credentialError }), [pluginId, name, credentialError]);
   const { view, error, refresh } = useMessagingView(api);
   const timon = useMessagingConnections(pluginId);
   const agents = useAgentChoices();

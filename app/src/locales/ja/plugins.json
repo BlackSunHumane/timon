@@ -523,6 +523,10 @@
         "label": "ホストのターミナル",
         "description": "マシンのターミナルまたはファイルマネージャーをデスクトップのウィンドウで開きます。グラフィカルなセッションが必要です。"
       },
+      "slack": {
+        "label": "Slack",
+        "description": "自分の Slack アプリまたは Timon アプリで、ダイレクトメッセージやスレッドからエージェントに話しかけます。"
+      },
       "telegram": {
         "label": "Telegram",
         "description": "Telegram の受信チャネル: チャットからエージェントと話します。"
