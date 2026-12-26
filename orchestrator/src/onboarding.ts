@@ -62,7 +62,7 @@ import type { ExecResult } from './host/types.js';
 
 /** Named gestures. Anything else is refused before it reaches a process. */
 export type OnboardingAction =
-  /** `mode`: the onboarding's answer to "keep running when logged out?", recorded before the install. */
+  /** `mode`: the caller's answer to "keep running when logged out?", recorded before the install. The onboarding screens do not ask and send none. */
   | { action: 'install-service'; mode?: ServiceSessionMode }
   | { action: 'service-status' }
   | { action: 'install-binary'; name: string }
