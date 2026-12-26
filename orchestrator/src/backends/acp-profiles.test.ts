@@ -76,7 +76,7 @@ test('opencode: the product declares its command, its default model and its conf
   assert.equal(p.dialect, 'opencode', 'one provider per agent: the dialect is the profile\'s own id');
   assert.equal(p.requiredBinary, 'opencode');
   assert.equal(p.cmd, undefined, 'the provider brings `opencode`, and `acp` as its argument');
-  assert.equal(p.defaultModel, 'opencode/muse-spark-1.3-contributor-free');
+  assert.equal(p.defaultModel, 'opencode/deepseek-v4.1-flash-free');
   assert.ok(p.models.some((m) => m.slug === p.defaultModel), 'the free default is in the fallback list');
   assert.deepEqual(Object.keys(p.envFrom ?? {}).sort(), ['OPENCODE_CONFIG', 'OPENCODE_CONFIG_DIR']);
 });
@@ -149,8 +149,8 @@ import { createInterface } from 'node:readline';
 const send = (o) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\\n');
 createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l);
   if (m.method === 'initialize') send({ id: m.id, result: { protocolVersion: 1, authMethods: [] } });
-  if (m.method === 'session/new') send({ id: m.id, result: { sessionId: 's', configOptions: [{ id: 'model', category: 'model', currentValue: 'opencode/muse-spark-1.3-contributor-free', options: [
-    { value: 'opencode/muse-spark-1.3-contributor-free' }, { value: 'argv/' + process.argv.slice(2).join('+') }, { value: 'config/' + (process.env.OPENCODE_CONFIG_DIR ?? 'unset') }, { value: 'leak/' + (process.env.ACP_PROFILES_DAEMON_SECRET ?? 'none') },
+  if (m.method === 'session/new') send({ id: m.id, result: { sessionId: 's', configOptions: [{ id: 'model', category: 'model', currentValue: 'opencode/deepseek-v4.1-flash-free', options: [
+    { value: 'opencode/deepseek-v4.1-flash-free' }, { value: 'argv/' + process.argv.slice(2).join('+') }, { value: 'config/' + (process.env.OPENCODE_CONFIG_DIR ?? 'unset') }, { value: 'leak/' + (process.env.ACP_PROFILES_DAEMON_SECRET ?? 'none') },
   ] }] } });
 });`;
 
@@ -180,7 +180,7 @@ test('binaries present: the catalogue carries selfManagedPermissions for opencod
     assert.equal(hermes.permissionModel, 'protocol');
     assert.equal(pi.permissionModel, 'protocol');
     assert.equal(pi.defaultModel, null);
-    assert.equal(opencode.defaultModel, 'opencode/muse-spark-1.3-contributor-free');
+    assert.equal(opencode.defaultModel, 'opencode/deepseek-v4.1-flash-free');
     assert.equal(hermes.defaultModel, null);
     // No other backend claims it.
     for (const b of wire.backends.filter((x) => x.id !== 'opencode')) assert.equal('selfManagedPermissions' in b, false, String(b.id));
@@ -204,12 +204,12 @@ test('the live list: profile → catalogue → probe, with the profile\'s enviro
     const slugs = catalogBackend('opencode')!.models.map((m) => m.slug);
     // The profile's own entry first, then what the agent added, sorted.
     assert.deepEqual(slugs, [
-      'opencode/muse-spark-1.3-contributor-free',
+      'opencode/deepseek-v4.1-flash-free',
       'argv/acp',
       'config//user/opencode',
       'leak/none',
     ]);
-    assert.equal(catalogBackend('opencode')!.models[0]!.presetLabel, 'Muse Spark 1.3', 'the product\'s metadata is kept on what the agent lists');
+    assert.equal(catalogBackend('opencode')!.models[0]!.presetLabel, 'DeepSeek V4.1 Flash', 'the product\'s metadata is kept on what the agent lists');
     // Hermes was started as launched (no argument).
     assert.ok(catalogBackend('hermes')!.models.some((m) => m.slug === 'argv/'));
     // Pi's list is its own `--list-models` table: the profile names no model.

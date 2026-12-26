@@ -37,12 +37,14 @@
  *    keychain's bus out of a mission's reach).
  */
 import { manifestBackend } from './manifest.js';
+import { FREE_DEFAULT_MODEL } from './opencode-free.js';
 
 /** @type {import('@timon-ai/sdk/provider').BackendProfile} */
 export const OPENCODE_PROFILE = {
   // opencode (`opencode acp`) over the Agent Client Protocol. It holds its own
   // login and its own provider keys (`opencode auth login`); Timon stores
-  // none. Its free tier (Muse Spark 1.3) needs no account at all.
+  // none. Its free tier (DeepSeek V4.1 Flash) needs no account at all, and runs under
+  // Timon's own rules (`opencode-free.js`).
   //
   // `requiredBinary`, like grok and copilot: without the CLI the profile does
   // not exist. The command line (`acp`) is a row of the `provider-acp` plugin.
@@ -60,17 +62,18 @@ export const OPENCODE_PROFILE = {
   subscription: {
     note: 'Calls go through the providers opencode itself is signed in to '
       + '(`opencode auth login` on the host), or its free tier, which needs no '
-      + 'account. opencode decides its own tool permissions.',
+      + 'account. On a free model Timon keeps it in its working folder and asks before a command; '
+      + 'on any other, opencode decides its own tool permissions.',
   },
-  defaultModel: 'opencode/muse-spark-1.3-contributor-free',
+  defaultModel: FREE_DEFAULT_MODEL,
   // FALLBACK only: the live list comes from the agent (`Dialect.discoverModels`),
   // because it depends on the providers the user signed in to. Only what is
   // free and needs no account is written here.
   models: [
     {
-      slug: 'opencode/muse-spark-1.3-contributor-free',
-      label: 'Muse Spark 1.3 (free, default)',
-      presetLabel: 'Muse Spark 1.3',
+      slug: FREE_DEFAULT_MODEL,
+      label: 'DeepSeek V4.1 Flash (free, default)',
+      presetLabel: 'DeepSeek V4.1 Flash',
       presetRank: 130,
     },
   ],
