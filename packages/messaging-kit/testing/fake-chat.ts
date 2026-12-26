@@ -16,7 +16,7 @@ export type FakeOptions = {
   dialect?: Dialect;
   maxButtons?: number;
   /** What this platform cannot do. */
-  without?: ('edit' | 'react' | 'typing' | 'places' | 'post' | 'getFile')[];
+  without?: ('edit' | 'react' | 'typing' | 'places' | 'post' | 'getFile' | 'sendFile')[];
   official?: OfficialMode;
 };
 export type FakeSaid = Partial<Omit<InboundEvent, 'sender' | 'files'>> & { sender?: Partial<InboundEvent['sender']>; files?: { name: string; mime?: string; data: Uint8Array; size?: number }[] };
@@ -27,6 +27,8 @@ export class FakeChat {
   readonly messages: FakeMessage[] = [];
   readonly reactions: { chat: string; state: ReactionState }[] = [];
   readonly downloads: string[] = [];
+  /** Files the bot sent. `after`: how many messages were there before. */
+  readonly uploads: { chat: string; name: string; mime: string; data: Uint8Array; after: number }[] = [];
   /** A file arrives once this resolves. */
   filesReady: Promise<void> = Promise.resolve();
   typed = 0;
@@ -140,6 +142,10 @@ export class FakeChat {
         this.downloads.push(id);
         await this.filesReady;
         return this.#files.get(id) ?? new Uint8Array();
+      },
+      sendFile: async (reply, { name, mime, data }) => {
+        this.#take('sendFile');
+        this.uploads.push({ chat: reply.chat ?? '', name, mime, data, after: this.messages.length });
       },
       close: () => { this.#sessions.delete(session); },
     };

@@ -3204,7 +3204,7 @@ export function apply(ctx) {
 
 Source: `examples/plugin-messaging-listener`. Manifest ID: `messaging-listener`. Minimum API: **39**.
 
-API 39. The transport opens the connection itself: listen polls the service and hands each message to Timon with its sender, place, conversation and files, and the answer comes back through send. It also shows reactions, /stop, the agent's questions as buttons and the places an agent may write to. The package comes with a small chat server to try it with no account.
+API 39. The transport opens the connection itself: listen polls the service and hands each message to Timon with its sender, place, conversation and files, and the answer comes back through send, then each file the agent showed. It also shows reactions, /stop, the agent's questions as buttons and the places an agent may write to. The package comes with a small chat server to try it with no account.
 
 Permissions: `transports:register`, `connections:read`, `connections:write`, `missions:spawn`, `missions:read`, `questions:answer`, `secrets:read`, `http:outbound`. Read the [related guide](integrations.md).
 
@@ -3266,8 +3266,16 @@ From `examples/plugin-messaging-listener/lib/index.js`, line 44 (excerpt):
       return () => done;
     },
 
+    // Each file the agent showed comes in a `send` of its own, after the text.
+    sendsAttachments: true,
     async send(context, reply) {
       const target = object(reply.replyContext);
+      const file = reply.attachments?.[0];
+      if (file) {
+        // Timon offers a file once: an error here leaves it in Timon, and the person is told.
+        await service(context, '/messages', { place: text(target.place), text: '', key: reply.idempotencyKey, file: { name: file.name, mime: file.mime, base64: Buffer.from(file.data).toString('base64') } });
+        return { done: true, checkpoint: null };
+      }
       await service(context, '/messages', { place: text(target.place), text: reply.text, key: reply.idempotencyKey });
       return { done: true, checkpoint: null };
     },

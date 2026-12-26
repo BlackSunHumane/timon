@@ -24,6 +24,7 @@ import { createHttpPlugin } from '../kernel/http-service.js';
 import { startIntegrationRuntime } from './integration-runtime.js';
 import { registerIntegrationConnectionRoutes } from './integration-connections-http.js';
 import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
+import { showMissionMedia } from '../plugins-bundled/missions/routes.js';
 import { hashSessionToken, issueSessionToken, SESSION_COOKIE } from '../users/session.js';
 import { issueMissionApiToken } from '../users/api-tokens.js';
 import { dbApi } from '../db.js';
@@ -32,7 +33,7 @@ import { TimonConfigSchema } from '../config/schema.js';
 import { resetConfig, setConfig } from '../config/load.js';
 import type { PluginMessagingConnection } from './integration-types.js';
 
-type Sent = { place: string; text: string; buttons?: { label: string; value: string }[] };
+type Sent = { place: string; text: string; file?: { name: string; mime: string; base64: string }; buttons?: { label: string; value: string }[] };
 type Chat = { server: Server; messages: Sent[]; reactions: { message: string; state: string }[]; mostReaders: number; say(event: Record<string, unknown>): void };
 
 const id = 'messaging-listener';
@@ -79,9 +80,11 @@ test('claim, talk, follow the conversation, ask, post and restart, with nothing 
   // The missions are real, the model behind them is not.
   const prompts: string[] = [];
   let answer: string | null = 'first answer';
-  const turn = (missionId: string, receiptId: string, text: string): void => {
+  let shows: string | null = null;
+  const turn = async (missionId: string, receiptId: string, text: string): Promise<void> => {
     prompts.push(text);
     dbApi.insertEvent(missionId, 'user', { origin: { kind: 'channel', receipt_id: receiptId } });
+    if (shows) await showMissionMedia(dbApi.getMission(missionId)!, { src: shows }, { byAgent: true });
     if (answer !== null) dbApi.insertEvent(missionId, 'result', { result: answer });
   };
   let base = '';
@@ -96,10 +99,10 @@ test('claim, talk, follow the conversation, ask, post and restart, with nothing 
     host.spawn = async (connection, receipt, _signal, { message }) => {
       const missionId = randomUUID();
       dbApi.createMission(missionId, connection.agent, message.text, { channel: `plugin:${id}`, meta: { channel_receipt_id: receipt.id, integration_connection_id: connection.id } }, connection.identity.ownerUserId);
-      turn(missionId, receipt.id, message.text);
+      await turn(missionId, receipt.id, message.text);
       return missionId;
     };
-    host.send = async (_connection, receipt, missionId, _signal, { message }) => { turn(missionId, receipt.id, message.text); return 'sent'; };
+    host.send = async (_connection, receipt, missionId, _signal, { message }) => { await turn(missionId, receipt.id, message.text); return 'sent'; };
     registerIntegrationConnectionRoutes(app, runtime.service);
     const loader = new PluginLoader(root, { dir: pluginsDir, host: daemonHost(root), publicKeys, plugins: () => ({ [id]: { enabled: true, allowLocalHttp: true } }) });
     const [record] = await loader.update(); assert.equal(record?.state, 'active', JSON.stringify(record));
@@ -131,8 +134,14 @@ test('claim, talk, follow the conversation, ask, post and restart, with nothing 
   await waitUntil(() => chat.reactions.length >= 4, 'the end of both replies', 10_000);
   assert.deepEqual(chat.reactions.map(({ state }) => state), ['seen', 'done', 'seen', 'done']);
 
+  const picture = Buffer.from([255, 216, 255, 1]).toString('base64');
+  answer = 'here it is'; shows = `data:image/jpeg;base64,${picture}`; chat.say({ text: 'show me' });
+  await waitUntil(() => { runtime.service.store.db.prepare('UPDATE receipts SET next_at=0').run(); return chat.reactions.length >= 6; }, 'the end of the reply with a file', 10_000);
+  assert.deepEqual(chat.messages.slice(-2).map(({ text, file }) => [text, file?.mime, file?.base64]), [['here it is', undefined, undefined], ['', 'image/jpeg', picture]]);
+  shows = null;
+
   answer = null; chat.say({ text: 'choose' });
-  await waitUntil(() => prompts.length === 3, 'the turn that asks', 10_000);
+  await waitUntil(() => prompts.length === 4, 'the turn that asks', 10_000);
   await waitUntil(() => runtime.service.store.turnOfMission(missions[0]!.mission_id) !== undefined, 'the turn', 10_000);
   const { requestPermission } = await import('../permissions.js');
   const decision = requestPermission({ mission_id: missions[0]!.mission_id, agent: 'witness', tool_name: 'Bash', input: { command: 'ls' }, tool_use_id: randomUUID() });
@@ -152,7 +161,7 @@ test('claim, talk, follow the conversation, ask, post and restart, with nothing 
   // The service sends its whole history again to a reader that starts over.
   await stop(); answer = 'after the restart'; await start();
   chat.say({ text: 'still there?', conversation: 'other' }); await heard('after the restart');
-  assert.deepEqual(prompts.slice(3), ['still there?']); assert.equal(chat.mostReaders, 1);
+  assert.deepEqual(prompts.slice(4), ['still there?']); assert.equal(chat.mostReaders, 1);
   assert.ok(!JSON.stringify(runtime.service.store.db.prepare('SELECT * FROM receipts').all()).includes(token));
   await api(`/api/plugins/${id}/connections/${connection.id}`, undefined, 'DELETE');
   assert.equal(runtime.service.store.getConnection(connection.id), undefined);

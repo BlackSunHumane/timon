@@ -71,7 +71,12 @@ export type Driver = {
   /** Writes in a place without answering anybody. */
   post?(placeId: string, message: OutgoingMessage): Promise<string>;
   getFile?(file: RemoteFile, signal: AbortSignal): Promise<Uint8Array>;
-  sendFile?(reply: Reply, file: OutgoingFile): Promise<void>;
+  /**
+   * Sends one file the agent showed. Resolves once the platform has it. Tried
+   * again only after `rate_limited`: any other error leaves the file in Timon,
+   * and the person is told. `signal` aborts when Timon stops waiting.
+   */
+  sendFile?(reply: Reply, file: OutgoingFile, signal?: AbortSignal): Promise<void>;
   /** Resolves once nothing listens any more: a second reader would take the messages of the first. */
   close(): void | Promise<void>;
 };

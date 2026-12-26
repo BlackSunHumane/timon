@@ -7,6 +7,9 @@ import '../test-home.js';
 import '../../tests/helpers/paid-license.js';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DAEMON_TOKEN, startMessagingDaemon, type MessagingDaemon } from '../../tests/helpers/messaging-daemon.js';
 import { waitUntil } from '../../tests/helpers/wait-until.js';
 import { installMessaging, type MessagingPlatform } from '../../../packages/messaging-kit/src/index.js';
@@ -155,6 +158,41 @@ test('a long answer keeps its code whole, a copy of an event counts once, a ment
   assert.ok(chat.typed >= 1);
 });
 
+const NOTICE = 'At least one file stayed in Timon because delivery could not be confirmed.';
+const picture = (marker: number) => `data:image/jpeg;base64,${Buffer.from([255, 216, 255, marker]).toString('base64')}`;
+
+test('what the agent shows follows its words to who asked; a path it only writes, or may not read, never does', async () => {
+  const { daemon, chat, id } = await connected();
+  const secret = join(mkdtempSync(join(tmpdir(), 'elsewhere-')), 'private.jpg');
+  writeFileSync(secret, Buffer.from([255, 216, 255, 9]));
+  await daemon.connection('PUT', id, 'places', { ...chat.places[0], members: 'everyone', post: false });
+  daemon.agent.shows = [picture(1), secret, picture(2)];
+  daemon.agent.answer = `Here, and see ${secret}`;
+  await chat.say({ text: 'show me', sender: { id: 'bob', name: 'Bob' }, place: chat.places[0]! });
+  await daemon.until(() => chat.uploads.length === 2, 'the files');
+  assert.deepEqual(chat.uploads.map(({ chat: to, mime, data }) => [to, mime, data[3]]), [['general', 'image/jpeg', 1], ['general', 'image/jpeg', 2]]);
+  assert.ok(chat.uploads.every(({ name, after }) => /^[a-f0-9-]+\.jpg$/.test(name) && after === chat.messages.length), 'after the words, under a name of the host');
+
+  daemon.agent.shows = [];
+  await chat.say('and here?');
+  await daemon.until(() => chat.texts('ada').some((text) => text.startsWith('Here')), 'the other answer');
+  daemon.agent.shows = [picture(3), picture(4)];
+  daemon.agent.answer = 'again';
+  chat.refuse('sendFile', 'too_large');
+  await chat.say('again');
+  await daemon.until(() => chat.texts('ada').includes(NOTICE), 'the notice');
+  assert.deepEqual(chat.texts('ada').slice(-2), ['again', NOTICE]);
+  assert.deepEqual(chat.uploads.map(({ chat: to, data }) => [to, data[3]]).slice(2), [['ada', 4]]);
+});
+
+test('a platform without files keeps the words and says one stayed in Timon', async () => {
+  const { daemon, chat } = await connected({ without: ['sendFile'] });
+  daemon.agent.shows = [picture(1)];
+  await chat.say('show me');
+  await daemon.until(() => chat.texts().includes(NOTICE), 'the notice');
+  assert.deepEqual(chat.texts().slice(-2), ['the answer', NOTICE]);
+});
+
 /** The mission of the last turn, once the daemon follows it. */
 async function askPermission(daemon: MessagingDaemon, chat: FakeChat) {
   daemon.agent.answer = null;
@@ -262,11 +300,20 @@ test('the official mode: link, talk, answer a permission, unlink, leave', async 
   await relay.say(group.id, { text: 'me too', sender: { id: '77', name: 'Eve' }, place: { id: '-9', name: 'Family', kind: 'group' } });
   assert.equal(daemon.prompts.length, 1);
 
+  daemon.agent.shows = [picture(7)];
+  daemon.agent.answer = 'voici';
+  await relay.say(route.id, { text: 'une image' });
+  await daemon.until(() => relay.of('file.send').length === 1, 'the file');
+  const [file] = relay.of('file.send');
+  assert.deepEqual([file!.route, file!.args.mime, ...(file!.args.data as Buffer)], [route.id, 'image/jpeg', 255, 216, 255, 7]);
+  assert.ok(relay.calls.findIndex(({ args }) => args.text === 'voici') < relay.calls.indexOf(file!), 'the words first');
+  daemon.agent.shows = [];
+
   const { missionId } = daemon.prompts[0]!;
   daemon.agent.answer = null;
   await relay.say(route.id, { text: 'encore' });
-  await daemon.until(() => daemon.prompts.length === 2, 'the turn');
-  await daemon.until(() => daemon.receipts().filter((row) => row.mission_id === missionId).length === 2, 'the receipt');
+  await daemon.until(() => daemon.prompts.length === 3, 'the turn');
+  await daemon.until(() => daemon.receipts().filter((row) => row.mission_id === missionId).length === 3, 'the receipt');
   const decision = requestPermission({ mission_id: missionId, agent: 'witness', tool_name: 'Bash', input: { command: 'ls' }, tool_use_id: crypto.randomUUID() });
   const asked = () => relay.of('send').findLast(({ args }) => Array.isArray(args.buttons));
   await daemon.until(() => asked() !== undefined, 'the buttons');

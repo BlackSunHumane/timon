@@ -22,6 +22,16 @@ connection's owner, its places and its requests; everyone else is refused.
 
 > **configSchema**: [`PluginIntegrationSchema`](PluginIntegrationSchema.md)
 
+### sendsAttachments?
+
+> `optional` **sendsAttachments?**: `boolean`
+
+API 39. Accept file steps in send. Return done only after delivery.
+A refusal, interrupted attempt or incomplete step gets a text notice
+instead of a retry. With `listen`, a file waits until the listener is
+online. A file step has two minutes, or `timeoutMs` when it is longer.
+Without this flag the notice accompanies the text.
+
 ### timeoutMs?
 
 > `optional` **timeoutMs?**: `number`

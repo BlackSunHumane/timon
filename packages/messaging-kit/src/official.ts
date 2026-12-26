@@ -92,9 +92,9 @@ export function officialDriver(client: RelayClient, official: OfficialMode): Dri
       const [route = '', id = ''] = file.id.split(/ (.*)/s);
       return client.getFile(route, id, { maxBytes: MAX_FILE_BYTES, signal });
     },
-    async sendFile(to, file) {
+    async sendFile(to, file, signal) {
       const { route, reply } = target(to);
-      await client.sendFile(route, reply, file);
+      await client.sendFile(route, reply, file, signal);
     },
     close: () => client.close(),
   };

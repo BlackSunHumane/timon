@@ -35,6 +35,7 @@ Never confirm digits for a link somebody sent you: your messages would reach the
 | Start over | Send `/new` |
 | Stop the agent | Send `/stop` |
 | Send files | Attach them: 10 files and 18 MB per message at most |
+| Get a file back | Ask the agent to show you an image or a video: it follows the answer. One that WhatsApp refuses stays in Timon, and a short message says so |
 | Answer a question or a permission | Press a button, or reply in your own words to a question |
 | Leave | Send `/unlink`, or use **Settings → WhatsApp** |
 

@@ -56,6 +56,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   let buttons = [];
   const chat = createChatServer({ token, onMessage: (message) => {
     buttons = message.buttons ?? [];
+    if (message.file) { console.log(`\n[file] ${message.file.name}, ${Buffer.from(message.file.base64, 'base64').length} bytes\n`); return; }
     console.log(`\n${message.text}${buttons.map((button, index) => `\n  /${index + 1} ${button.label}`).join('')}\n`);
   } });
   chat.server.listen(Number(port), '127.0.0.1', () => { console.log(`Chat on http://127.0.0.1:${port}. Type a message, or /1, /2… for a button.`); });

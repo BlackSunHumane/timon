@@ -20,6 +20,7 @@ import { dbApi } from '../../src/db.js';
 import { createHttpPlugin } from '../../src/kernel/http-service.js';
 import { createDaemonAuthMiddleware } from '../../src/plugins-bundled/http/auth.js';
 import { createPluginContext, daemonHost, type PluginContext } from '../../src/plugins/context.js';
+import { showMissionMedia } from '../../src/plugins-bundled/missions/routes.js';
 import { registerIntegrationConnectionRoutes } from '../../src/plugins/integration-connections-http.js';
 import type { InboundTurn } from '../../src/plugins/integration-service.js';
 import { startIntegrationRuntime } from '../../src/plugins/integration-runtime.js';
@@ -62,8 +63,8 @@ export async function startMessagingDaemon({ id, apply, hosts = ['127.0.0.1'], r
 
   /** What reached the agent, in order. */
   const prompts: { missionId: string; text: string; files: string[] }[] = [];
-  /** What the agent answers. `null`: it keeps working. */
-  const agent: { answer: string | null } = { answer: 'the answer' };
+  /** What the agent answers. `null`: it keeps working. `shows`: what it gives `chat_show_media` before, a path or a `data:` image. */
+  const agent: { answer: string | null; shows: string[] } = { answer: 'the answer', shows: [] };
   let runtime!: ReturnType<typeof startIntegrationRuntime>;
   let base = '';
   let stopAll!: () => Promise<void>;
@@ -76,18 +77,19 @@ export async function startMessagingDaemon({ id, apply, hosts = ['127.0.0.1'], r
     await root.plugin(createHttpPlugin(app));
     runtime = startIntegrationRuntime();
     const { host } = runtime.service;
-    const turn = (missionId: string, receiptId: string, { message, attachments }: InboundTurn): void => {
+    const turn = async (missionId: string, receiptId: string, { message, attachments }: InboundTurn): Promise<void> => {
       prompts.push({ missionId, text: message.text, files: attachments.map(({ name }) => name) });
       dbApi.insertEvent(missionId, 'user', { origin: { kind: 'channel', receipt_id: receiptId } });
+      for (const src of agent.shows) await showMissionMedia(dbApi.getMission(missionId)!, { src }, { byAgent: true });
       if (agent.answer !== null) dbApi.insertEvent(missionId, 'result', { result: agent.answer });
     };
     host.spawn = async (connection, receipt, _signal, inbound) => {
       const missionId = randomUUID();
       dbApi.createMission(missionId, connection.agent, inbound.message.text, { channel: `plugin:${id}`, meta: { channel_receipt_id: receipt.id, integration_connection_id: connection.id } }, connection.identity.ownerUserId);
-      turn(missionId, receipt.id, inbound);
+      await turn(missionId, receipt.id, inbound);
       return missionId;
     };
-    host.send = async (_connection, receipt, missionId, _signal, inbound) => { turn(missionId, receipt.id, inbound); return 'sent'; };
+    host.send = async (_connection, receipt, missionId, _signal, inbound) => { await turn(missionId, receipt.id, inbound); return 'sent'; };
     registerIntegrationConnectionRoutes(app, runtime.service);
     const plugin = await root.plugin({ name: id, apply: (inner: Context) => {
       apply(createPluginContext(inner, { manifest, version: '1.0.0' }, daemonHost(root)));

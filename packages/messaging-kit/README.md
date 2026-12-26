@@ -81,6 +81,10 @@ holds back a link that leads elsewhere, `forget` clears what they kept.
 - **Send what you are given.** `text` is already in the platform's markup, split
   under `limit`, without mass mentions. Also switch mentions off in the request
   when the platform has a field for it.
+- **`sendFile` gets what the agent showed** with `chat_show_media`, one file at a
+  time, after its words. Resolve once the platform has it. Timon never offers a
+  file twice: only `rate_limited` is waited for and tried again, any other error
+  leaves the file in Timon and the person is told. Stop on `signal`.
 - **Leave out what the platform cannot do.** Without `edit`, a question that is
   settled is announced in a new message; without buttons (`maxButtons: 0`), people
   answer with a number.
