@@ -5,11 +5,11 @@
   "private": true,
   "type": "module",
   "main": "lib/index.js",
-  "exports": { ".": "./lib/index.js" },
-  "files": ["lib", "README.md"],
+  "exports": { ".": "./lib/index.js", "./client": "./lib/client.js" },
+  "files": ["lib", "icon.svg", "screenshots", "README.md"],
   "scripts": {
     "build": "node ../../scripts/build-package.mjs .",
-    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../app/node_modules/typescript/bin/tsc -p tsconfig.client.json"
   },
   "timon": {
     "id": "whatsapp",
@@ -17,13 +17,25 @@
     "categories": ["communication"],
     "kind": ["behavior"],
     "label": "WhatsApp",
-    "description": "Chat with an agent on WhatsApp through Timon's relay in supported countries.",
+    "title": "Talk to your agents from WhatsApp",
+    "summary": "Send an agent a message or a file from your phone, and answer its questions with a button.",
+    "description": "Talk to an agent from WhatsApp, through Timon's relay.",
     "author": "Timon",
+    "keywords": ["whatsapp", "messaging", "phone", "chat"],
+    "homepage": "https://docs.timon-ai.com/usage/whatsapp",
+    "icon": "icon.svg",
+    "screenshots": ["screenshots/link.png", "screenshots/settings.png"],
+    "client": {
+      "slots": ["settings.section"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
     "permissions": [
       "transports:register", "connections:read", "connections:write", "missions:spawn", "missions:read",
       "questions:answer", "storage", "settings", "http:outbound"
     ],
     "settings": [{ "key": "relayUrl", "type": "string", "label": "Relay address", "default": "" }],
+    "system": ["kit"],
     "http": { "hosts": [{ "host": "relay.timon-ai.com", "why": "Link direct chats and exchange messages through the Timon relay." }] },
     "license": { "required": false }
   }
