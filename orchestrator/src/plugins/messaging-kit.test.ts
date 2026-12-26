@@ -95,6 +95,25 @@ test('new credentials of the same bot replace the old ones; those of another bot
   assert.equal(chat.mostReaders, 1);
 });
 
+test('two connections of one bot that open together: one reads, the other says why it does not', async () => {
+  const { daemon, chat, id } = await connected();
+  await daemon.plugin('PATCH', `/connections/${id}`, { enabled: false });
+  await waitUntil(() => chat.readers === 0, 'the end of the first listener');
+  const second = created(await daemon.plugin('POST', '/connections', { mode: 'own', agent: 'witness', secrets: { token: FAKE_TOKEN } })).id;
+  await waitUntil(() => daemon.status(second).state === 'online', 'the second listener');
+  await daemon.plugin('PATCH', `/connections/${id}`, { enabled: true });
+  await daemon.restart();
+  const states = () => [id, second].map((one) => daemon.status(one));
+  await waitUntil(() => states().some(({ state }) => state === 'online') && states().some(({ state }) => state === 'error'), 'one of each');
+  assert.equal(chat.mostReaders, 1);
+  assert.match(states().find(({ state }) => state === 'error')!.reason!, /Another connection already uses this bot/);
+  // The bot is free again once its reader has closed.
+  const reader = [id, second].find((one) => daemon.status(one).state === 'online')!;
+  await daemon.plugin('DELETE', `/connections/${reader}`);
+  await waitUntil(() => daemon.status(reader === id ? second : id).state === 'online', 'the other one', 15_000);
+  assert.equal(chat.mostReaders, 1);
+});
+
 test('a stranger reaches no agent, and their files are not even downloaded', async () => {
   const { daemon, chat, id } = await connected();
   const eve = { sender: { id: 'eve', name: 'Eve' }, place: { id: 'eve', name: 'Eve', kind: 'direct' as const } };

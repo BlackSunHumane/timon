@@ -34,6 +34,8 @@ export type Messaging = {
   readonly options: MessagingOptions;
   readonly vault: Vault;
   readonly open: Map<string, OpenConnection>;
+  /** Bots a listener reads, until it has closed: one that is closing still takes messages. */
+  readonly reading: Set<string>;
   /** Qualified id, for `ctx.connections.create`. */
   readonly transport: string;
   /** How this machine introduces itself to the relay. */
@@ -47,7 +49,7 @@ export function installMessaging(ctx: PluginContext, platform: MessagingPlatform
   const open = new Map<string, OpenConnection>();
   /** By connection: a question outlives the listener that carried it. */
   const prompts = new Map<string, Prompts>();
-  const shared = { ctx, platform, options, vault, open, transport: `${ctx.id}:${TRANSPORT.name}@${TRANSPORT.version}`, client: `timon/${ctx.version}` };
+  const shared = { ctx, platform, options, vault, open, reading: new Set<string>(), transport: `${ctx.id}:${TRANSPORT.name}@${TRANSPORT.version}`, client: `timon/${ctx.version}` };
   const messaging: Messaging = { ...shared, farewell: platform.official ? farewells(shared) : async () => undefined };
 
   const promptsOf = (id: string): Prompts => {
@@ -78,14 +80,17 @@ export function installMessaging(ctx: PluginContext, platform: MessagingPlatform
 }
 
 async function listen(messaging: Messaging, context: PluginTransportContext, sink: PluginTransportSink, prompts: Prompts): Promise<() => Promise<void>> {
-  const { ctx, platform, open, options } = messaging;
+  const { ctx, platform, open, reading, options } = messaging;
   const { connection } = context;
   // Timon runs this as the connection's owner. What a socket brings later runs as nobody, unless it is brought back here.
   const asOwner = AsyncLocalStorage.snapshot();
   const config = parseConfig(platform, connection.config);
   const bot = config.bot?.id;
-  if (bot !== undefined && [...open].some(([id, other]) => id !== connection.id && other.bot === bot)) throw new Error('Another connection already uses this bot');
   const secrets = await messaging.vault.read(config.vault, config.mode === 'official' ? [RELAY_KEY] : platform.own?.secrets ?? []);
+  // Timon opens its listeners together: nothing may wait between this look and the reservation.
+  if (bot !== undefined && reading.has(bot)) throw new Error('Another connection already uses this bot');
+  if (bot !== undefined) reading.add(bot);
+  const release = (): void => { if (bot !== undefined) reading.delete(bot); };
   const scrub = scrubber(Object.values(secrets));
   const closing = new AbortController();
   const tell = (state: 'connecting' | 'online' | 'error', reason?: string): void => {
@@ -114,12 +119,13 @@ async function listen(messaging: Messaging, context: PluginTransportContext, sin
   } catch (error) {
     closing.abort();
     if (open.get(connection.id) === entry) open.delete(connection.id);
+    release();
     throw new Error(scrub(messageOf(error)));
   }
   return async () => {
     closing.abort();
     if (open.get(connection.id) === entry) open.delete(connection.id);
-    await driver.close();
+    try { await driver.close(); } finally { release(); }
   };
 }
 
