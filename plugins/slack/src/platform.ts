@@ -76,7 +76,7 @@ export function slack(open: Dial = dial): MessagingPlatform {
       async open(session) {
         const api = new SlackApi(session);
         const bot = await api.bot();
-        const events = new SlackEvents(bot, api);
+        const events = new SlackEvents(bot, api, session.log);
         return driver(api, events, listenToSlack(api, bot.app, events, session, open));
       },
     },

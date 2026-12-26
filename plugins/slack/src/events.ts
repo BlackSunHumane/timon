@@ -1,5 +1,6 @@
 import * as z from '../../../orchestrator/node_modules/zod/mini/index.js';
 import type { InboundEvent } from '../../../packages/messaging-kit/src/index.js';
+import type { PluginLog } from '../../../packages/sdk/src/index.js';
 import { id, timestamp, type Bot, type SlackApi } from './api.js';
 
 const file = z.object({
@@ -53,7 +54,7 @@ export class SlackEvents {
   /** A thread that began later and is not known has no message of the bot. */
   readonly #since = Date.now();
   #last: Promise<unknown> = Promise.resolve();
-  constructor(private readonly bot: Bot, private readonly api: Pick<SlackApi, 'person' | 'channel' | 'spokeIn'>) {}
+  constructor(private readonly bot: Bot, private readonly api: Pick<SlackApi, 'person' | 'channel' | 'spokeIn'>, private readonly log?: PluginLog) {}
 
   /** From now on, a message there needs no mention. */
   follow(channel: string, thread: string): void { this.#remember(`${channel}:${thread}`, true); }
@@ -114,6 +115,8 @@ export class SlackEvents {
     if (Number(thread) * 1000 > this.#since) return false;
     const asked = this.api.spokeIn(channel, thread, this.bot.user).catch(() => {
       if (this.#threads.get(key) === asked) this.#threads.delete(key);
+      // The envelope is acknowledged all the same: this message is lost, and only a mention brings the bot back.
+      this.log?.warn('a reply in an older thread was skipped: Slack did not say whether the bot had written there');
       return false;
     });
     this.#remember(key, asked);
