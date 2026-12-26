@@ -53,6 +53,11 @@ A platform whose user ids are unique inside one workspace says
 the `id` that `ownerOf` returns must be written the same way, or the owner is
 taken for a stranger.
 
+A platform with rules of its own adds them to `official`: `accept` drops an event,
+`beforeCall` refuses a call right before it leaves and says why, `validateLink`
+holds back a link that leads elsewhere, `forget` clears what they kept.
+`plugins/whatsapp/src/index.ts` uses the four for its 24-hour window.
+
 ## Writing a driver
 
 `src/driver.ts` describes every field. What it does not show:
@@ -99,7 +104,12 @@ export function apply(ctx: ClientContext): void {
 }
 ```
 
-The plugin translates only those labels. The names are those of `own.secrets`.
+Optional: `official.notice`, what a person must know before they connect;
+`official.scan`, a component that draws the link for a phone; `official.silent`,
+what to think when the platform does not answer; `directOnly`, for a platform
+without channels nor groups.
+
+The plugin translates only its own words. The names are those of `own.secrets`.
 
 ## Tests
 
