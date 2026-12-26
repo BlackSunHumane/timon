@@ -15,4 +15,7 @@ export type {
   PluginInboundAttachment, PluginInboundResult, PluginListenerState, PluginMessagePlace, PluginMessageSender,
   PluginPromptChoice, PluginPromptOutcome, PluginReplyProgress, PluginReplyStatus, PluginReplyTarget,
   PluginSinkErrorCode, PluginTransportPlaces, PluginTransportPost, PluginTransportPrompt, PluginTransportSink,
+  PluginContractCallContext, PluginContractDefinition, PluginContractErrorCode, PluginContractHandler,
+  PluginContractImplementer, PluginContracts,
+  PluginCardAction, PluginCardResult, PluginReplyCard, PluginTransportCards,
 } from './sdk-contract/integration.js';

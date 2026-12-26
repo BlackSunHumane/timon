@@ -6,7 +6,7 @@ import { IntegrationAccess } from './integration-access.js';
 import { IntegrationQueueError } from './integration-error.js';
 import type { ReplyFiles } from './integration-replies.js';
 import type { IntegrationConversation, StoredAttachment, StoredMessage } from './integration-inbound.js';
-import type { PluginJsonValue, PluginMessagingConnection, PluginReplyStatus } from './integration-types.js';
+import type { PluginJsonValue, PluginMessagePlace, PluginMessagingConnection, PluginReplyStatus } from './integration-types.js';
 
 export { IntegrationQueueError };
 export type IntegrationReceipt = {
@@ -39,6 +39,22 @@ export type TroubledReceipt = IntegrationReceipt & { stage: 'inbox' | 'reply' };
 export type IntegrationReceiptCounts = { queued: number; retrying: number; failed: number };
 export type IntegrationReceiptStatus = 'failed' | 'retrying';
 const retryDelay = (attempts: number) => Math.min(300_000, 1000 * 2 ** Math.min(attempts, 9));
+/** An HTML card sent through a connection: what a tap on it is checked against, and where it goes on. */
+export type SentCard = {
+  id: string;
+  connectionId: string;
+  missionId: string;
+  agent: string;
+  title: string;
+  conversationKey: string | null;
+  replyContext: PluginJsonValue;
+  /** The sender of the message the card answered; null when the transport named none. */
+  authorId: string | null;
+  place: PluginMessagePlace | null;
+};
+/** The oldest cards of a connection stop taking taps past this. */
+const MAX_CARDS_PER_CONNECTION = 500;
+
 // Longer than the maximum bounded read + transport call (30s + 5min).
 const LEASE_MS = 360_000;
 /** About 24 h of the delays above: long enough to outlast a provider outage. */
@@ -106,6 +122,11 @@ export class IntegrationStore {
           receipt_id TEXT NOT NULL REFERENCES receipts(id) ON DELETE CASCADE, n INTEGER NOT NULL,
           name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, data BLOB NOT NULL,
           PRIMARY KEY (receipt_id, n)
+        );
+        CREATE TABLE IF NOT EXISTS cards (
+          connection_id TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
+          id TEXT NOT NULL, card TEXT NOT NULL, at INTEGER NOT NULL,
+          PRIMARY KEY (connection_id, id)
         );
       `);
       this.db.pragma('foreign_keys = ON');
@@ -303,10 +324,35 @@ export class IntegrationStore {
       return saved;
     }).immediate();
   }
+  /** Written before the card leaves: its first tap may arrive before the platform's answer. */
+  putCard(card: SentCard, now = Date.now()): void {
+    this.db.transaction(() => {
+      this.db.prepare('INSERT OR REPLACE INTO cards VALUES (?,?,?,?)').run(card.connectionId, card.id, JSON.stringify(card), now);
+      this.db.prepare(`DELETE FROM cards WHERE connection_id=? AND id IN (
+        SELECT id FROM cards WHERE connection_id=? ORDER BY at DESC,rowid DESC LIMIT -1 OFFSET ?)`)
+        .run(card.connectionId, card.connectionId, MAX_CARDS_PER_CONNECTION);
+    }).immediate();
+  }
+  /** Only ever a card of this connection. */
+  card(connectionId: string, id: string): SentCard | undefined {
+    const row = this.db.prepare('SELECT card FROM cards WHERE connection_id=? AND id=?').get(connectionId, id) as { card: string } | undefined;
+    return row && JSON.parse(row.card) as SentCard;
+  }
+  forgetCard(connectionId: string, id: string): void {
+    this.db.prepare('DELETE FROM cards WHERE connection_id=? AND id=?').run(connectionId, id);
+  }
+  pruneCards(cutoff: number): number {
+    return this.db.prepare('DELETE FROM cards WHERE at<?').run(cutoff).changes;
+  }
+
   /** A crash after the platform accepted a file must leave a notice, never a second upload. */
   startFile(row: IntegrationReceipt, rest: ReplyFiles): boolean {
+    return this.saveProgress(row, { ...rest, missed: true });
+  }
+  /** What is left to send, written before a step that is taken once. */
+  saveProgress(row: IntegrationReceipt, rest: ReplyFiles): boolean {
     return this.db.prepare(`UPDATE receipts SET reply_files=? WHERE id=? AND stage='reply' AND lease=? AND lease_until>?`)
-      .run(JSON.stringify({ ...rest, missed: true }), row.id, row.lease, Date.now()).changes > 0;
+      .run(JSON.stringify(rest), row.id, row.lease, Date.now()).changes > 0;
   }
   saveDelivery(row: IntegrationReceipt, checkpoint: PluginJsonValue, done: boolean, files: ReplyFiles | null, now = Date.now()): boolean {
     return this.db.prepare(`UPDATE receipts SET checkpoint=?,reply_files=?,stage=?,attempts=0,last_error=NULL,next_at=?,lease=NULL,lease_until=0

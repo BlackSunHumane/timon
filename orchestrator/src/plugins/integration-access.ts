@@ -105,6 +105,15 @@ export class IntegrationAccess {
     return this.db.prepare('DELETE FROM access_owners WHERE connection_id=?').run(connectionId).changes > 0;
   }
 
+  /** Whether somebody may write there now, asking nothing and leaving no request behind. */
+  allows(connectionId: string, senderId: string, place: PluginMessagePlace): boolean {
+    if (this.isOwner(connectionId, senderId)) return true;
+    const person = this.db.prepare('SELECT status FROM access_people WHERE connection_id=? AND place_id=? AND sender_id=?')
+      .get(connectionId, place.id, senderId) as { status: PersonStatus } | undefined;
+    if (person?.status === 'allowed') return true;
+    return person?.status !== 'refused' && place.kind === 'group' && this.place(connectionId, place.id)?.members === 'everyone';
+  }
+
   /** Decides on a sender. A stranger leaves a request, never their words. */
   check(connectionId: string, sender: PluginMessageSender, place: PluginMessagePlace, now = Date.now()): AccessVerdict {
     if (this.isOwner(connectionId, sender.id)) return { allowed: true, owner: true };

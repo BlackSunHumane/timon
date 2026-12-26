@@ -935,6 +935,16 @@ var Voice = class {
       await driver.sendFile(to.reply, file, ending);
     }, { maxWaitMs: FILE_PATIENCE_MS, signal: ending }), this.signal);
   }
+  /** Sends one HTML card, in its turn among the messages of the place. */
+  async card(to, card, signal2) {
+    const { driver } = this;
+    if (!driver.sendCard) throw new DriverError("not_allowed", "This platform takes no card");
+    const ending = AbortSignal.any([this.signal, signal2]);
+    await this.#pace.run(to.place, () => patiently(async () => {
+      if (ending.aborted) throw new DriverError("unavailable", "The card took too long");
+      await driver.sendCard(to.reply, card, ending);
+    }, { maxWaitMs: this.maxWaitMs, signal: ending }), this.signal);
+  }
   /** A short notice of the kit. Returns the id of its last message. */
   async say(to, markdown, buttons = []) {
     const pieces = this.pieces(markdown);
@@ -1012,6 +1022,7 @@ var Live = class {
   // --- From the platform ------------------------------------------------------
   /** See `DriverSession.receive`. */
   receive(event) {
+    if (event.kind === "card") return event.sender.isBot ? Promise.resolve() : this.#tap(event);
     if (event.sender.isBot || event.kind === "message" && !event.addressed || this.#handled.has(event.externalId)) return Promise.resolve();
     const known = this.#handling.get(event.externalId);
     if (known) return known;
@@ -1033,6 +1044,25 @@ var Live = class {
     for (const oldest of this.#handled) {
       if (this.#handled.size <= REMEMBERED2) break;
       this.#handled.delete(oldest);
+    }
+  }
+  /** A tap on a card: Timon alone says whether it counts. */
+  async #tap({ externalId, card, sender, place }) {
+    await this.#opened;
+    if (!card) return;
+    try {
+      const result = await this.#options.sink.cardAction({
+        externalId,
+        cardId: card.id,
+        data: card.data,
+        place,
+        sender: { id: sender.id, ...sender.name ? { name: sender.name } : {} }
+      });
+      return result.status;
+    } catch (error) {
+      if (codeOf(error) !== "invalid") throw error;
+      this.#options.log.warn("a tap Timon cannot take was skipped");
+      return "gone";
     }
   }
   async #message(event) {
@@ -1136,6 +1166,11 @@ var Live = class {
     if (reply.attachments?.length) {
       await this.#opened;
       for (const { name, mime, data } of reply.attachments) await this.#speaking.file(turnOf(reply.replyContext), { name, mime, data }, signal2);
+      return { done: true, checkpoint: null };
+    }
+    if (reply.card) {
+      await this.#opened;
+      await this.#speaking.card(turnOf(reply.replyContext), { ...reply.card, key: messageKey(reply.idempotencyKey, 0) }, signal2);
       return { done: true, checkpoint: null };
     }
     const pieces = this.#speaking.pieces(reply.text);
@@ -2076,6 +2111,7 @@ function installMessaging(ctx, platform, options = {}) {
     configSchema: { parse: (value) => JSON.parse(JSON.stringify(parseConfig(platform, value))) },
     listen: (context, sink) => listen(messaging, context, sink, promptsOf(context.connection.id)),
     sendsAttachments: true,
+    ...platform.cards ? { cards: platform.cards } : {},
     send: (context, reply) => liveOf(context).send(reply, context.signal),
     onAccepted: (context, target2) => liveOf(context).accepted(target2.replyContext),
     onProgress: (context, progress) => liveOf(context).progress(progress),
@@ -2341,6 +2377,79 @@ async function importChannels({ ctx, transport, vault }) {
   }
 }
 
+// src/cards.ts
+import { deflateSync } from "node:zlib";
+var MAX_HTML = 32768;
+var MAX_COMPRESSED = 4096;
+var MAX_REQUEST = 64;
+var MARGIN = 128;
+var KEPT = 500;
+var TAP_MARK = "!";
+var BRIDGE = `<script>(function(){
+var W=window,D=document,tapped=false;
+function on(e){if(e.isTrusted===false)return;tapped=true;setTimeout(function(){tapped=false},0)}
+D.addEventListener('click',on,true);D.addEventListener('pointerup',on,true);
+function no(m){return Promise.reject(new Error(m))}
+function submit(v){
+var d;try{d='${TAP_MARK}'+JSON.stringify(v===undefined?{}:v)}catch(e){return no('Not JSON')}
+if(new TextEncoder().encode(d).length>${MAX_REQUEST})return no('Too long for Telegram: ${MAX_REQUEST - TAP_MARK.length} bytes of JSON at most');
+if(!W.TelegramWidget||!tapped)return no('Only a tap can send');
+return W.TelegramWidget.request(d).then(function(a){
+var r=JSON.parse(a.result||'{}');if(r.status)return r;throw new Error(r.error||'No answer')})}
+W.timon={ready:Promise.resolve(),submit:submit,
+openLink:function(u){W.TelegramWidget.openLink(u);return Promise.resolve()},
+message:function(){return no('Not available in Telegram')},
+fullscreen:function(){return Promise.resolve('inline')}}})()</script>`;
+var compressed = (html) => deflateSync(html, { level: 9 }).byteLength;
+var maxHtmlBytes = MAX_HTML - Buffer.byteLength(BRIDGE) - MARGIN;
+var maxCompressedBytes = MAX_COMPRESSED - compressed(BRIDGE) - MARGIN;
+var CARD_LIMITS = {
+  maxHtmlBytes,
+  maxCompressedBytes,
+  guide: [
+    "A card becomes a Telegram widget, in a private chat with the person's own bot only: in a group, or through the Timon app, they get its title.",
+    `Keep it under ${maxHtmlBytes} bytes of HTML and ${maxCompressedBytes} once compressed (zlib level 9).`,
+    "One self-contained page with inline CSS and JavaScript. No network at all, no form, input, select or textarea, no keyboard,",
+    "no external file or font, images only as data: PNG or JPEG, at most 600px tall and nothing scrolls.",
+    `To take an answer, call timon.submit(value) directly in a button's click handler: its JSON is ${MAX_REQUEST - TAP_MARK.length} bytes at most,`,
+    "it returns a promise (show success or the error) and travels by TelegramWidget.request, whose own direct calls are ignored.",
+    "Leave reply off: a tap comes back to you as a new message.",
+    "Colors follow the chat: var(--tg-theme-text-color), --tg-theme-bg-color, --tg-theme-hint-color, --tg-theme-link-color,",
+    "--tg-theme-button-color, --tg-theme-button-text-color, --tg-theme-secondary-bg-color, each with a fallback; do not paint the page background."
+  ].join(" ")
+};
+var talks = (html) => /\btimon\b/.test(html);
+var DOCTYPE = /^\s*<!doctype[^>]*>/i;
+function widgetOf(html) {
+  const doctype = DOCTYPE.exec(html)?.[0] ?? "";
+  const page = talks(html) ? { html: doctype + BRIDGE + html.slice(doctype.length), allow_queries: true } : { html };
+  return Buffer.byteLength(page.html) <= MAX_HTML && compressed(page.html) <= MAX_COMPRESSED ? page : null;
+}
+function sentCards(kv, key) {
+  const { z } = timon.kit;
+  const schema = z.array(z.tuple([z.string(), z.string()]));
+  const known = /* @__PURE__ */ new Map();
+  let loading;
+  const load = () => loading ??= kv.get(key).then((saved) => {
+    for (const [message, card] of schema.safeParse(saved).data ?? []) known.set(message, card);
+  });
+  return {
+    async of(chat12, message) {
+      await load();
+      return known.get(`${chat12}:${message}`);
+    },
+    async add(chat12, message, card) {
+      await load();
+      known.set(`${chat12}:${message}`, card);
+      for (const oldest of known.keys()) {
+        if (known.size <= KEPT) break;
+        known.delete(oldest);
+      }
+      await kv.set(key, [...known]);
+    }
+  };
+}
+
 // src/events.ts
 function membership(input) {
   const { z } = timon.kit;
@@ -2351,6 +2460,32 @@ function membership(input) {
   if (!change) return void 0;
   const { chat: chat12, new_chat_member: { status } } = change;
   return { place: { id: String(chat12.id), kind: "group", ...chat12.title ? { name: chat12.title } : {} }, present: status !== "left" && status !== "kicked" };
+}
+function widgetQuery(input) {
+  const { z } = timon.kit;
+  const found = z.object({ widget_query: z.object({
+    id: z.string().min(1).max(200),
+    from: z.object({ id: z.int().positive(), is_bot: z.boolean(), first_name: z.string().optional(), username: z.string().optional() }),
+    chat: z.object({ id: z.int(), type: z.string() }).optional(),
+    message_id: z.int().optional(),
+    data: z.string().max(64).optional()
+  }) }).safeParse(input).data?.widget_query;
+  if (!found) return void 0;
+  const { id: query, from, chat: chat12, message_id: message, data = "" } = found;
+  if (from.is_bot || chat12?.type !== "private" || chat12.id !== from.id || message === void 0 || !data.startsWith(TAP_MARK)) return { query };
+  const chatId = String(chat12.id);
+  const name = from.first_name || from.username;
+  return { query, tap: { message, data: data.slice(TAP_MARK.length), event: {
+    externalId: `widget:${query}`,
+    kind: "card",
+    conversation: chatId,
+    addressed: true,
+    text: "",
+    at: Date.now(),
+    place: { id: chatId, kind: "direct", name },
+    sender: { id: String(from.id), name, isBot: false },
+    reply: { chat: chatId, message: String(message) }
+  } } };
 }
 function updates(open = /* @__PURE__ */ new Set()) {
   const { z } = timon.kit;
@@ -2564,7 +2699,20 @@ function openTelegram(session, kv, { conflictMs }) {
   const { id, call, me, download } = api({ ...session, signal: signal2 });
   const offsetKey = `offset/${id}`;
   const places = placesKept(kv, `places/${id}`);
+  const cards = sentCards(kv, `cards/${id}`);
   const batch = z.array(z.looseObject({ update_id: z.int().nonnegative() })).max(100);
+  async function took(tap) {
+    const card = await cards.of(tap.event.reply.chat, tap.message);
+    const status = card ? await session.receive({ ...tap.event, card: { id: card, data: tap.data } }) : "gone";
+    if (status === "accepted" || status === "duplicate") return { status: "answered" };
+    return { error: status === "forbidden" ? "You may not answer this card" : "This card is no longer active" };
+  }
+  async function query({ query: queryId, tap }) {
+    const told = tap ? await took(tap).catch(() => ({ error: "Timon could not take this. Tap again." })) : { error: "Only timon.submit on a tap is taken" };
+    await call("answerWidgetQuery", { widget_query_id: queryId, data: JSON.stringify(told) }).catch(() => {
+      if (!signal2.aborted) session.log.warn("Telegram did not take the answer to a card");
+    });
+  }
   async function listen2() {
     await places.load();
     const bot = await me();
@@ -2580,6 +2728,11 @@ function openTelegram(session, kv, { conflictMs }) {
         await (moved.present ? places.add(moved.place) : places.remove(moved.place.id));
         return;
       }
+      const asked = widgetQuery(update);
+      if (asked) {
+        await query(asked);
+        return;
+      }
       const read = parse2(update, bot);
       if (!read) return;
       if (read.callback) void call("answerCallbackQuery", { callback_query_id: read.callback }).catch(() => void 0);
@@ -2589,7 +2742,7 @@ function openTelegram(session, kv, { conflictMs }) {
     for (let timeout = 0; !signal2.aborted; ) {
       let received;
       try {
-        received = batch.parse(await call("getUpdates", { timeout, offset, allowed_updates: ["message", "callback_query", "my_chat_member"] }));
+        received = batch.parse(await call("getUpdates", { timeout, offset, allowed_updates: ["message", "callback_query", "my_chat_member", "widget_query"] }));
       } catch (error) {
         if (!(error instanceof Conflict) || Date.now() - conflictAt < HOUR_MS) throw error;
         conflictAt = Date.now();
@@ -2655,6 +2808,15 @@ function openTelegram(session, kv, { conflictMs }) {
       }
       await upload("sendDocument", "document");
     },
+    sendCard: async (reply, card, stop = signal2) => {
+      if (!/^[1-9]\d*$/.test(reply.chat ?? "")) throw new DriverError("not_allowed", "Telegram shows cards in private chats only");
+      const widget = widgetOf(card.html);
+      if (!widget) throw new DriverError("too_large", "This card is too large for Telegram");
+      const sent = z.object({ message_id: z.int() }).parse(await call("sendWidget", { ...answerTo(reply), ...widget, caption: card.title.slice(0, 1024) || "Card" }, stop));
+      await cards.add(reply.chat, sent.message_id, card.id).catch(() => {
+        session.log.warn("a card sent could not be remembered: its taps will not be taken");
+      });
+    },
     close: async () => {
       controller.abort();
       await done;
@@ -2663,6 +2825,8 @@ function openTelegram(session, kv, { conflictMs }) {
 }
 function telegram(kv, timing = { conflictMs: 35e3 }) {
   return {
+    // The relay has no card to carry yet: through the Timon app, each one stays in Timon, its title told.
+    cards: CARD_LIMITS,
     own: {
       secrets: ["token"],
       identify: async (session) => identityOf(await api(session).me()),

@@ -9,8 +9,9 @@ import {
 import { IntegrationListeners, type ListenerControls, type ListenerTiming, type TransportLease, type WantedListener } from './integration-listening.js';
 import { callIntegration, integrationJson, parseIntegrationValue, PluginIntegrationError } from './integration-primitives.js';
 import { IntegrationPrompts, MAX_ANSWER, type AnswerValue, type PromptCard } from './integration-prompts.js';
-import { IntegrationQueueError, IntegrationStore, type IntegrationReceipt } from './integration-store.js';
-import { FILE_NOTICE, readReplyFile, replyFiles, turnResult, turnSoFar, type MissionReplySource, type ReplyFiles } from './integration-replies.js';
+import { IntegrationQueueError, IntegrationStore, type IntegrationReceipt, type SentCard } from './integration-store.js';
+import { FILE_NOTICE, readReplyFile, replyFiles, replyNotice, replyOver, turnResult, turnSoFar, type MissionReplySource, type ReplyFiles } from './integration-replies.js';
+import { cardFits, cardNotice, newCardId, normalizeCardAction, type NormalizedCardAction } from './integration-cards.js';
 import { receiptListOptions, receiptView } from './integration-receipt-view.js';
 import { redactDeep } from '../secrets/redact.js';
 import { viewerAllows } from '../users/surfaces.js';
@@ -19,7 +20,7 @@ import type {
   PluginInboundMessage, PluginInboundResult, PluginIntegrationDisposer, PluginJsonObject, PluginJsonValue, PluginMessagePlace,
   PluginMessageSender, PluginConnectionReceipts, PluginMessagingConnection, PluginPromptChoice, PluginPromptOutcome,
   PluginReplyTarget, PluginSinkErrorCode, PluginTransportContext, PluginTransportDefinition, PluginTransportPlaces,
-  PluginTransportPrompt, PluginTransportRequest, PluginTransportSink,
+  PluginTransportPrompt, PluginTransportRequest, PluginTransportSink, PluginCardResult,
 } from './integration-types.js';
 
 /** What the host hands an agent for one message. */
@@ -36,6 +37,8 @@ export type IntegrationHost = {
   send?(connection: PluginMessagingConnection, receipt: IntegrationReceipt, missionId: string, signal: AbortSignal, turn: InboundTurn): Promise<'sent' | 'busy' | 'gone'>;
   /** `receiptId`: only the events of the turn this receipt opened, when the mission holds several. */
   mission(id: string, ownerUserId: string, receiptId: string): Promise<MissionReplySource | undefined>;
+  /** An HTML card the agent showed in this mission, as it is stored. */
+  card?(missionId: string, documentId: string): { html: string; expectsReply: boolean; height: number | null } | undefined;
   /** Cuts the turn under way, not the conversation. */
   interrupt?(missionId: string): void;
   /** Both answer false when the card is no longer waiting, or takes no such answer. */
@@ -377,6 +380,41 @@ export class IntegrationService {
     catch { console.error('[integrations] a question took no answer; its message goes to the agent'); return false; }
   }
 
+  /**
+   * A tap on a card. It becomes a turn of its own and nothing else: it is never
+   * a claim code, a command, or the answer to a question or a permission.
+   */
+  private tap(connection: PluginMessagingConnection, input: unknown, access: 'host' | 'transport', secrets: ReadonlySet<string>): PluginCardResult {
+    const action = normalizeCardAction(input);
+    noSecretValues(action as unknown as PluginJsonValue, new Set(secrets));
+    if (access === 'host' && !action.place) throw new IntegrationQueueError(400, 'A card action needs its place');
+    const known = this.store.findReceipt(connection.id, action.externalId);
+    if (known) return { status: 'duplicate', receiptId: known.id };
+    const card = this.store.card(connection.id, action.cardId);
+    // Sent by this connection, in the place the tap comes from, for the agent that still answers it.
+    if (!card || card.agent !== connection.agent || (card.place && card.place.id !== action.place?.id)) return { status: 'gone' };
+    if (!this.mayTap(connection, card, action, access)) {
+      this.#refused.spend(connection.id);
+      return { status: 'forbidden' };
+    }
+    const place = action.place ?? card.place;
+    const { receipt, fresh } = this.store.acceptInbound(connection, {
+      externalId: action.externalId, text: action.data, replyContext: card.replyContext, sender: action.sender,
+      ...(card.conversationKey === null ? {} : { conversationKey: card.conversationKey }),
+      ...(place ? { place } : {}),
+      tap: { cardId: card.id, title: card.title, missionId: card.missionId },
+    });
+    if (!fresh) return { status: 'duplicate', receiptId: receipt.id };
+    this.hook(connection, receipt, 'onAccepted', (definition, context) => definition.onAccepted?.(context, targetOf(receipt)));
+    return { status: 'accepted', receiptId: receipt.id };
+  }
+  /** The owner, or the person whose message the card answered while they may still write there. */
+  private mayTap(connection: PluginMessagingConnection, card: SentCard, { sender, place }: NormalizedCardAction, access: 'host' | 'transport'): boolean {
+    if (this.store.access.isOwner(connection.id, sender.id)) return true;
+    if (card.authorId === null || card.authorId !== sender.id) return false;
+    return access === 'transport' || (place !== undefined && this.store.access.allows(connection.id, sender.id, place));
+  }
+
   private wantedListeners(): WantedListener[] {
     const wanted: WantedListener[] = [];
     for (const lease of integrationRegistries.transports.list()) {
@@ -412,6 +450,7 @@ export class IntegrationService {
       },
       answer: (promptId, choice, senderId) => guarded(() => this.answer(connection, promptId, choice, senderId)),
       stop: (conversationKey, senderId) => guarded(() => this.stopTurn(connection, conversationKey, senderId)),
+      cardAction: (action) => guarded(() => this.tap(connection, action, lease.definition.access!, secrets)),
       claimOwner: (sender) => guarded(() => this.store.access.claimByLink(connection.id, normalizeSender(sender))),
     } satisfies PluginTransportSink);
   }
@@ -447,18 +486,23 @@ export class IntegrationService {
       this.capability(connection, 'missions:spawn');
       const turn = this.turnFor(row, messageOf(row));
       let missionId: string | undefined;
-      if (row.conversation_key !== null) {
+      let followed: string | undefined;
+      if (turn.message.tap) {
+        // Back to the mission that showed the card, however long ago: its data is no command.
+        followed = turn.message.tap.missionId;
+      } else if (row.conversation_key !== null) {
         const decision = decideConversationTurn({
           text: turn.message.text, hasFiles: turn.attachments.length > 0, agent: connection.agent, at: row.created_at,
           conversation: this.store.conversation(connection.id, row.conversation_key), idleMinutes: connection.idleMinutes,
         });
         if (decision.kind === 'reset') { this.store.resetConversation(row, NEW_CONVERSATION_NOTICE); return true; }
         if (decision.kind === 'new') turn.message = { ...turn.message, text: decision.text };
-        else if (this.host.send) {
-          const outcome = await this.run(connection, (_definition, context) => this.host.send!(connection, row, decision.missionId, context.signal, turn), { timeoutMs: 60_000, secrets });
-          if (outcome === 'busy') { this.store.defer(row, false); return true; }
-          if (outcome === 'sent') missionId = decision.missionId;
-        }
+        else followed = decision.missionId;
+      }
+      if (followed !== undefined && this.host.send) {
+        const outcome = await this.run(connection, (_definition, context) => this.host.send!(connection, row, followed, context.signal, turn), { timeoutMs: 60_000, secrets });
+        if (outcome === 'busy') { this.store.defer(row, false); return true; }
+        if (outcome === 'sent') missionId = followed;
       }
       missionId ??= await this.run(connection, (_definition, context) => this.host.spawn(connection, row, context.signal, turn), { timeoutMs: 60_000, secrets });
       if (typeof missionId !== 'string' || !missionId) throw new Error('Mission creation returned no id');
@@ -490,23 +534,32 @@ export class IntegrationService {
         // Read again: someone may have asked to stop while the mission was read.
         const stopped = this.store.getReceipt(row.id)?.outcome === 'stopped';
         text = (stopped && result.empty ? STOPPED_NOTICE : masked(result.text)).slice(0, 64_000);
-        files = replyFiles(mission?.events ?? []);
-        // The files are the whole answer: no words stand for the ones the agent did not write.
+        files = replyFiles(mission?.events ?? [], { cards: !!transport?.cards });
+        // Files and cards are the whole answer: no words stand for the ones the agent did not write.
         const wordless = files !== null && result.empty && result.status === 'done' && !stopped;
-        if (files && !transport?.sendsAttachments && (wordless || text.length + FILE_NOTICE.length + 2 <= 64_000)) {
+        const unsendable = !!files && !transport?.sendsAttachments && (files.pending.length > 0 || files.missed);
+        if (files && unsendable && !files.cards && (wordless || text.length + FILE_NOTICE.length + 2 <= 64_000)) {
           text = wordless ? FILE_NOTICE : `${text}\n\n${FILE_NOTICE}`;
           files = null;
-        } else if (files && wordless) { text = ''; files.textDone = true; }
+        } else if (files) {
+          // With cards to send, the files' notice follows them.
+          if (unsendable && files.cards) { files.pending = []; files.missed = true; }
+          if (wordless) { text = ''; files.textDone = true; }
+        }
         if (!this.store.saveReplyText(row, text, files, result.status)) return true;
       }
       this.capability(connection, 'missions:read');
       const target = targetOf(row);
       const key = `integration:${row.id}`;
       const uploading = !!files?.textDone && files.pending.length > 0;
-      // A file gets one attempt: it is not spent on a listener that is still coming back.
-      if (uploading && transport?.listen && this.listeners.status(connection.id).state !== 'online') throw new Error('A file waits for the connection to be online');
-      const notice = files?.textDone && !uploading;
+      const showing = !!files?.textDone && !uploading && !!files.cards?.length;
+      // A file or a card gets one attempt: it is not spent on a listener that is still coming back.
+      if ((uploading || showing) && transport?.listen && this.listeners.status(connection.id).state !== 'online') {
+        throw new Error(`A ${uploading ? 'file' : 'card'} waits for the connection to be online`);
+      }
+      const notice = files?.textDone && !uploading && !showing;
       const delivery = await this.run(connection, async (definition, context, protect) => {
+        if (files && showing) return this.sendCard(connection, row, files, definition, context);
         if (files?.textDone && files.pending.length) {
           const file = files.pending.shift()!;
           const attachment = definition.sendsAttachments && await readReplyFile(row.mission_id!, file, files.remaining);
@@ -526,10 +579,10 @@ export class IntegrationService {
               files.missed = true;
             }
           } else files.missed = true;
-          return { done: !files.pending.length && !files.missed, checkpoint: null };
+          return { done: replyOver(files), checkpoint: null };
         }
         const value = jsonObject(await definition.send(context, {
-          text: notice ? FILE_NOTICE : text!, replyContext: target.replyContext, idempotencyKey: notice ? `${key}:notice` : key,
+          text: notice ? replyNotice(files!) : text!, replyContext: target.replyContext, idempotencyKey: notice ? `${key}:notice` : key,
           checkpoint: integrationJson(JSON.parse(row.checkpoint)),
         }));
         if (typeof value.done !== 'boolean' || !Object.hasOwn(value, 'checkpoint')) throw new Error('Invalid delivery checkpoint');
@@ -546,6 +599,54 @@ export class IntegrationService {
     } catch (error) { this.failed(connection, row, error, secrets); }
     return true;
   }
+  /**
+   * One card of an answer, tried once. A card over the platform's limits, or one
+   * it does not take, leaves its title in the note that ends the answer.
+   */
+  private async sendCard(
+    connection: PluginMessagingConnection, row: IntegrationReceipt, files: ReplyFiles,
+    definition: Readonly<PluginTransportDefinition>, context: PluginTransportContext,
+  ): Promise<{ done: boolean; checkpoint: null }> {
+    const { id: documentId, title: shown } = files.cards!.shift()!;
+    const title = masked(shown);
+    const notes = files.notes ??= [];
+    const page = this.host.card?.(row.mission_id!, documentId);
+    const html = page && masked(page.html);
+    if (!page || html === undefined || !definition.cards) notes.push(cardNotice(title, 'gone'));
+    else if (!cardFits(html, definition.cards)) notes.push(cardNotice(title, 'too_large'));
+    else {
+      const message = messageOf(row);
+      const target = targetOf(row);
+      const card: SentCard = {
+        id: newCardId(), connectionId: connection.id, missionId: row.mission_id!, agent: connection.agent, title,
+        conversationKey: row.conversation_key, replyContext: target.replyContext,
+        authorId: message.sender?.id ?? null, place: message.place ?? null,
+      };
+      context.signal.throwIfAborted();
+      this.capability(connection, 'missions:read');
+      // A crash after the platform took the card must leave a note, never a second card.
+      notes.push(cardNotice(title, 'unconfirmed'));
+      if (!this.store.saveProgress(row, files)) return { done: false, checkpoint: null };
+      this.store.putCard(card);
+      let taken = false;
+      try {
+        const sent = await definition.send(context, {
+          text: '', replyContext: target.replyContext, idempotencyKey: `integration:${row.id}:card:${documentId}`, checkpoint: null,
+          card: { id: card.id, title, html, expectsReply: page.expectsReply, height: page.height },
+        });
+        taken = sent.done === true;
+      } catch {
+        // The platform's error may quote the page or a credential.
+      }
+      notes.pop();
+      if (!taken) {
+        this.store.forgetCard(connection.id, card.id);
+        notes.push(cardNotice(title, 'refused'));
+      }
+    }
+    return { done: replyOver(files), checkpoint: null };
+  }
+
   private progress(connection: PluginMessagingConnection, row: IntegrationReceipt, mission: MissionReplySource): void {
     if (!integrationRegistries.transports.get(connection.transport)?.definition.onProgress) return;
     const written = turnSoFar(mission);
@@ -581,8 +682,10 @@ export class IntegrationService {
     const connection = this.store.getConnection(row.connection_id);
     if (!connection?.enabled || !integrationRegistries.transports.get(connection.transport)?.definition.onQuestion) return;
     if (!this.can(connection, 'questions:answer')) return;
-    const author = messageOf(row).sender?.id;
-    if (author === undefined || (card.kind === 'permission' && !this.store.access.isOwner(connection.id, author))) return;
+    const { sender, tap } = messageOf(row);
+    const author = sender?.id;
+    // A turn a tap opened asks for no permission here: the owner did not write what led to it.
+    if (author === undefined || (card.kind === 'permission' && (tap !== undefined || !this.store.access.isOwner(connection.id, author)))) return;
     const prompt = this.#prompts.start(card, { connectionId: connection.id, ...targetOf(row) });
     if (prompt) this.carry(connection, row, prompt);
   }

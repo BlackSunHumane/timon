@@ -3,7 +3,7 @@
  * and writes one driver, for the person's own bot; the driver of the official
  * mode, which goes through the relay, comes with the kit and has the same shape.
  */
-import type { PluginJsonObject, PluginLog, PluginMessagePlace } from '../../sdk/src/index.js';
+import type { PluginCardResult, PluginJsonObject, PluginLog, PluginMessagePlace, PluginReplyCard, PluginTransportCards } from '../../sdk/src/index.js';
 import type { Dialect } from './render.js';
 import type { RelayPlatform, RelayRoute } from './relay/protocol.js';
 
@@ -14,11 +14,11 @@ export type Reply = Record<string, string>;
 
 export type RemoteFile = { id: string; name: string; mime: string; size: number };
 
-/** One message or one button press, the same for every platform. */
+/** One message, one button press or one tap on a card, the same for every platform. */
 export type InboundEvent = {
   /** Stable id of the platform: a repeated event is handled once. */
   externalId: string;
-  kind: 'message' | 'action';
+  kind: 'message' | 'action' | 'card';
   /** Same value, same conversation: a thread, a topic, a direct chat. */
   conversation: string;
   place: PluginMessagePlace;
@@ -29,6 +29,8 @@ export type InboundEvent = {
   text: string;
   /** What `Button` a person pressed. */
   action?: { id: string; value: string };
+  /** `id`: that of the card sent with `sendCard`. `data`: what its page handed over. */
+  card?: { id: string; data: string };
   files?: RemoteFile[];
   at: number;
   reply: Reply;
@@ -46,6 +48,12 @@ export type OutgoingMessage = {
 };
 
 export type OutgoingFile = { name: string; mime: string; data: Uint8Array };
+
+/** An HTML card to show, as Timon hands it over. `key`: same key, same card. */
+export type OutgoingCard = PluginReplyCard & { key: string };
+
+/** What became of a tap, for the driver to answer the page with. */
+export type CardTapStatus = PluginCardResult['status'];
 
 export type ReactionState = 'seen' | 'done' | 'failed' | 'stopped';
 
@@ -77,6 +85,13 @@ export type Driver = {
    * and the person is told. `signal` aborts when Timon stops waiting.
    */
   sendFile?(reply: Reply, file: OutgoingFile, signal?: AbortSignal): Promise<void>;
+  /**
+   * Shows an HTML card the agent made, with its `title` beside it. Tried again
+   * only after `rate_limited`: any other error leaves the card in Timon, and the
+   * person gets its title. Needs the platform's `cards`. The page is the
+   * agent's: what the platform requires in place of `timon.submit` is added here.
+   */
+  sendCard?(reply: Reply, card: OutgoingCard, signal?: AbortSignal): Promise<void>;
   /** Resolves once nothing listens any more: a second reader would take the messages of the first. */
   close(): void | Promise<void>;
 };
@@ -101,9 +116,10 @@ export type DriverSession = {
   failed(error: unknown): void;
   /**
    * Hands an event over. Resolved: acknowledge it to the platform. Rejected:
-   * nothing was kept, offer it again later.
+   * nothing was kept, offer it again later. A tap on a card resolves with what
+   * Timon made of it.
    */
-  receive(event: InboundEvent): Promise<void>;
+  receive(event: InboundEvent): Promise<CardTapStatus | void>;
 };
 
 /** The bot, as a person recognises it. */
@@ -155,6 +171,12 @@ export type OfficialMode = {
 export type MessagingPlatform = {
   readonly own?: OwnMode;
   readonly official?: OfficialMode;
+  /**
+   * The platform shows HTML cards, within these limits, what `sendCard` adds to
+   * a page taken off. Drivers then have `sendCard`; one without it leaves each
+   * card in Timon, its title told. Absent: nothing of a card reaches the chat.
+   */
+  readonly cards?: PluginTransportCards;
 };
 
 /** The codes of the relay protocol, used by every driver. */

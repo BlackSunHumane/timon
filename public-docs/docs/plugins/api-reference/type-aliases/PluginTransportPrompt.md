@@ -5,7 +5,7 @@
 
 > **PluginTransportPrompt** = [`PluginReplyTarget`](PluginReplyTarget.md) & `object`
 
-Something the agent asks (API 39). A `permission` reaches the transport only
+Something the agent asks (API 40). A `permission` reaches the transport only
 when the connection's owner wrote the message being answered, and only the
 owner may answer it. A `question` takes the answer of the person who wrote
 the message, or of the owner. Anything else stays in Timon.

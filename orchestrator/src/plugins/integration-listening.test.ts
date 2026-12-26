@@ -1,4 +1,4 @@
-/** Transports that listen (API 39): the listener's life, the sink, followed conversations, access, prompts and posts. */
+/** Transports that listen (API 40): the listener's life, the sink, followed conversations, access, prompts and posts. */
 import { createTestAccount, grantTestPermissions } from '../../tests/helpers/accounts.js';
 import '../test-home.js';
 import '../../tests/helpers/paid-license.js';

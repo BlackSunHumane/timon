@@ -21,6 +21,7 @@ import { createHttpPlugin } from '../../src/kernel/http-service.js';
 import { createDaemonAuthMiddleware } from '../../src/plugins-bundled/http/auth.js';
 import { createPluginContext, daemonHost, type PluginContext } from '../../src/plugins/context.js';
 import { showMissionMedia } from '../../src/plugins-bundled/missions/routes.js';
+import { createUiDocument } from '../../src/ui-documents/model.js';
 import { registerIntegrationConnectionRoutes } from '../../src/plugins/integration-connections-http.js';
 import type { InboundTurn } from '../../src/plugins/integration-service.js';
 import { startIntegrationRuntime } from '../../src/plugins/integration-runtime.js';
@@ -61,10 +62,13 @@ export async function startMessagingDaemon({ id, apply, hosts = ['127.0.0.1'], r
   if (!read.ok) throw new Error(`The manifest of the test is refused: ${JSON.stringify(read)}`);
   const { manifest } = read;
 
-  /** What reached the agent, in order. */
-  const prompts: { missionId: string; text: string; files: string[] }[] = [];
-  /** What the agent answers. `null`: it keeps working. `shows`: what it gives `chat_show_media` before, a path or a `data:` image. */
-  const agent: { answer: string | null; shows: string[] } = { answer: 'the answer', shows: [] };
+  /** What reached the agent, in order. `turn` is what the host would write its prompt from. */
+  const prompts: { missionId: string; text: string; files: string[]; turn: InboundTurn }[] = [];
+  /**
+   * What the agent answers. `null`: it keeps working. `shows`: what it gives `chat_show_media` before, a path or a `data:` image.
+   * `cards`: what it gives `ui_render` before; `notes` keeps what the render told it.
+   */
+  const agent: { answer: string | null; shows: string[]; cards: { title: string; html: string }[]; notes: string[] } = { answer: 'the answer', shows: [], cards: [], notes: [] };
   let runtime!: ReturnType<typeof startIntegrationRuntime>;
   let base = '';
   let stopAll!: () => Promise<void>;
@@ -77,10 +81,16 @@ export async function startMessagingDaemon({ id, apply, hosts = ['127.0.0.1'], r
     await root.plugin(createHttpPlugin(app));
     runtime = startIntegrationRuntime();
     const { host } = runtime.service;
-    const turn = async (missionId: string, receiptId: string, { message, attachments }: InboundTurn): Promise<void> => {
-      prompts.push({ missionId, text: message.text, files: attachments.map(({ name }) => name) });
+    const turn = async (missionId: string, receiptId: string, inbound: InboundTurn): Promise<void> => {
+      const { message, attachments } = inbound;
+      prompts.push({ missionId, text: message.text, files: attachments.map(({ name }) => name), turn: { ...inbound } });
       dbApi.insertEvent(missionId, 'user', { origin: { kind: 'channel', receipt_id: receiptId } });
       for (const src of agent.shows) await showMissionMedia(dbApi.getMission(missionId)!, { src }, { byAgent: true });
+      for (const card of agent.cards) {
+        const shown = createUiDocument({ ...card, id: randomUUID(), mission: dbApi.getMission(missionId)!, origin: { kind: 'agent', id: 'witness' } });
+        if (!shown.ok) throw new Error(`The card is refused: ${shown.error}`);
+        if (shown.note) agent.notes.push(shown.note);
+      }
       if (agent.answer !== null) dbApi.insertEvent(missionId, 'result', { result: agent.answer });
     };
     host.spawn = async (connection, receipt, _signal, inbound) => {

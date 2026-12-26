@@ -3,7 +3,7 @@ title: Business events, workflow nodes and messaging
 sidebar_position: 14.55
 ---
 
-Your plugin can feed Timon's workflows with events from another system, add nodes to the workflow editor, and connect a messaging service so that an outside message starts a mission and the agent's answer goes back. Requires `apiVersion: 3`. The complete template is `examples/plugin-webhook-bridge` ([cookbook](examples.md#webhook-bridge)).
+Your plugin can feed Timon's workflows with events from another system, add nodes to the workflow editor, and connect a messaging service so that an outside message starts a mission and the agent's answer goes back. Requires `apiVersion: 3`. The complete template is `examples/plugin-webhook-bridge` ([cookbook](examples.md#webhook-bridge)). To ask another plugin for an answer rather than announce an event, see [Contracts between plugins](contracts.md).
 
 | Call | Permission |
 | --- | --- |
@@ -107,7 +107,7 @@ Callbacks run as the workflow's owner, who must be an active account allowed to 
 
 ## Messaging transports
 
-A transport connects a messaging service: an incoming message starts a mission of the connection's agent, and the agent's first answer is sent back. The service either calls Timon at a public address (`receive`, below), or Timon opens the connection itself and needs no address: see [Listening to a messaging service](#listening-to-a-messaging-service-api-39).
+A transport connects a messaging service: an incoming message starts a mission of the connection's agent, and the agent's first answer is sent back. The service either calls Timon at a public address (`receive`, below), or Timon opens the connection itself and needs no address: see [Listening to a messaging service](#listening-to-a-messaging-service-api-40).
 
 ```js
 ctx.transports.register({
@@ -138,7 +138,7 @@ const connection = await ctx.connections.create({
 const path = await ctx.connections.inboundPath(connection.id)   // give the service this address
 ```
 
-- **The account** is the one making the request (or your plugin, in a job); it cannot be chosen in the input. Id, plugin, account and transport never change afterwards; `update` takes `agent`, `config`, `secretRefs`, `enabled` and `idleMinutes` (`apiVersion: 39`).
+- **The account** is the one making the request (or your plugin, in a job); it cannot be chosen in the input. Id, plugin, account and transport never change afterwards; `update` takes `agent`, `config`, `secretRefs`, `enabled` and `idleMinutes` (`apiVersion: 40`).
 - **Secrets** are vault names in `secretRefs`, never values in `config`. `context.secret(name)` resolves only a name the connection declares, granted to your plugin, with `secrets:read`.
 - **The incoming address** is public: knowing it is not authentication. `receive` must check the signature, its freshness and the allowed senders. Throwing answers `401` without your error's text; `null` acknowledges an event you ignore. `inboundPath` is a path of the daemon: resolve it against the address your service can reach, not against your plugin's routes.
 - **Reception is durable**: a valid message is stored before the service gets its `202`, and the same `externalId` never starts two missions, even after a restart. Bodies are limited to 256 KiB and texts to 64 000 characters; a connection accepts 30 new messages a minute.
@@ -146,9 +146,9 @@ const path = await ctx.connections.inboundPath(connection.id)   // give the serv
 - **What it needs**: starting the mission needs `missions:spawn` and the operator's approval in `pluginPolicy.spawn`; reading the answer needs `missions:read` ([Permissions](permissions.md)).
 - Without a `conversationKey`, each message starts a mission of its own, and only its first answer is sent.
 
-### Listening to a messaging service (API 39)
+### Listening to a messaging service (API 40)
 
-With `apiVersion: 39`, a transport can open the connection itself, over a WebSocket or by long polling. The computer needs no public address. `receive` becomes optional: a transport with `listen` and no `receive` has no incoming address.
+With `apiVersion: 40`, a transport can open the connection itself, over a WebSocket or by long polling. The computer needs no public address. `receive` becomes optional: a transport with `listen` and no `receive` has no incoming address.
 
 ```js
 ctx.transports.register({
@@ -234,6 +234,75 @@ Without `sendsAttachments`, the notice accompanies the original text.
 A transport with `listen` sends a file only while its connection is `online`:
 call `sink.status('online')` once the service is reached. A listener that never
 says so keeps the files waiting for about a day, then gives them up.
+
+#### Sending HTML cards (API 41)
+
+An agent can show an interface of its own in a mission with `ui_render`: a
+table, a chart, a few buttons. A transport that can draw a web page inside its
+chat receives that card with the answer. It declares what a card may weigh:
+
+```js
+ctx.transports.register({
+  name: 'chat', version: 1, configSchema: roomSchema,
+  cards: { maxHtmlBytes: 32768, maxCompressedBytes: 4096 },   // the second is zlib level 9, optional
+  async listen(context, sink) { /* … */ },
+  async send(context, reply) {
+    if (reply.card) {
+      const { id, title, html, expectsReply, height } = reply.card
+      await drawCard(reply.replyContext, id, title, html, context.signal)
+      return { done: true, checkpoint: null }
+    }
+    return sendText(context, reply)
+  },
+})
+```
+
+Without `cards`, nothing changes: the card stays in Timon, where it is always
+shown. With it, each card of a turn that came from your service is one `send`
+after the text and the files, with an empty `text`, a null `checkpoint` and
+`reply.card`. Five cards per answer at most. When the agent shows a card and
+writes nothing, the card comes alone.
+
+- **What `html` is.** The page as the agent wrote it, with the vault's values
+  masked and without the script Timon adds in its own app. A page that answers
+  calls `timon.submit(object)`: if your service can carry an answer back,
+  define it in the page you draw. Count what you add in the limits you declare.
+- **One attempt.** Resolve with `done: true` once the service has the card. A
+  card over your limits, a `send` that throws or answers anything else, and an
+  uncertain outcome after a restart all leave one short note that names the
+  card by its title. A card is never sent twice. The agent is told at once when
+  its card is too large for the conversation it is answering.
+- **With `listen`**, a card waits for the connection to be `online`, like a file.
+- **Telling the agent.** `cards.guide`, 2000 characters at most, is given to the
+  agent with each turn that comes through your transport, as your plugin's words.
+  Say what your platform draws (no network, no form, a height), how a page hands
+  over an answer and how much it may carry, so that the card it writes works
+  there.
+
+**What comes back.** When somebody acts on a card, hand it to Timon with the id
+of the person your service authenticated:
+
+```js
+const { status } = await sink.cardAction({
+  externalId: event.id,            // the same event is taken once
+  cardId: card.id,
+  data: event.data,                // a string the page sent, 4096 bytes at most
+  sender: { id: event.user.id, name: event.user.name },
+  place: { id: event.room, kind: 'direct' },
+})
+// 'accepted' | 'duplicate' | 'forbidden' | 'gone'
+```
+
+- Timon accepts it only for a card this connection sent, from the place it was
+  sent to, while the same agent answers there. Otherwise it is `gone`.
+- Only the **owner**, or the person whose message the card answered while they
+  may still write there, can act on it. Anyone else is `forbidden`.
+- The agent gets the data in the mission that showed the card, marked as data
+  from an untrusted third party. It is never a command, a claim code or the
+  answer to a question, and **it approves nothing**: a tap grants no
+  permission, and a turn it opens asks for none in the chat.
+- Never decide anything from the page yourself: the data is whatever the page,
+  or whoever drives it, chose to send.
 
 #### Who may talk to the agent
 

@@ -11,7 +11,7 @@
   },
   "timon": {
     "id": "messaging-example",
-    "apiVersion": 39,
+    "apiVersion": 40,
     "categories": ["communication"],
     "kind": ["behavior"],
     "label": "Example chat",

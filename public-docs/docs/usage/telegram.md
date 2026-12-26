@@ -47,6 +47,25 @@ A reaction on your message says where it is: 👀 received, 👍 answered, 😢 
 By default, Telegram does not give a bot every message of a group: replies to the bot and commands that name it always arrive. If your mentions do not, make the bot an administrator of the group. Or send `/setprivacy` to BotFather, choose **Disable**, then remove the bot from the group and add it again. Timon still ignores the messages that are not for it.
 :::
 
+## Cards
+
+The agent can answer with a small interactive card: a choice between buttons, a checklist, a little table or chart. In a **private chat with your own bot**, it arrives after the words as a [Telegram widget](https://core.telegram.org/bots/widgets), in the colours of your chat, and you can tap it. Try it: ask your agent *“Show me a card with three buttons to pick tonight's dinner.”*
+
+- What you tap reaches the agent as a new message of the same conversation. It **never allows an action**: a permission keeps its own buttons.
+- Only the owner, or the person the card answered, is listened to.
+- A card has no network access and no text field, and a tap carries very little: it is for picking, not for typing.
+
+Sometimes the card stays in Timon, and you read its title instead:
+
+| Where or when | What you get |
+| --- | --- |
+| In a group or a topic of a group | A short note with the title: Telegram shows widgets in private chats only |
+| Through the Timon app | A short note with the title |
+| The card is too large for Telegram, or Telegram refuses it | A short note with the title |
+| Your Telegram app is too old for widgets | A message it cannot show, with the title as its caption: update Telegram |
+
+A card cannot be forwarded: Telegram protects its content.
+
 ## Choose who may talk to it
 
 Nobody but the owner can, until you decide otherwise. Someone else who writes to the bot is told that their request was passed on, at most once a day, and the agent never sees their text. In the settings you then choose:

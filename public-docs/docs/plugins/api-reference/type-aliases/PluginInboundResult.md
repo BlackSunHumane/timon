@@ -5,7 +5,7 @@
 
 > **PluginInboundResult** = \{ `receiptId`: `string`; `status`: `"accepted"` \| `"duplicate"`; \} \| \{ `status`: `"claimed"`; \} \| \{ `notify`: `boolean`; `status`: `"refused"`; \}
 
-What became of a message handed to `sink.message` (API 39).
+What became of a message handed to `sink.message` (API 40).
 - `accepted`: written on disk, the agent will get it. Acknowledge it to the platform.
 - `duplicate`: this `externalId` was already accepted.
 - `claimed`: it was the one-use code; its sender is now the connection's owner.

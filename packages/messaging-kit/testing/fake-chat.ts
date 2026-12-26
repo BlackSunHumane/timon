@@ -4,7 +4,8 @@
  * reactions. The tests of the kit run on it; it is also the shortest complete
  * example of a `MessagingPlatform`.
  */
-import { DriverError, type Button, type Driver, type DriverErrorCode, type DriverSession, type InboundEvent, type MessagingPlatform, type OfficialMode, type ReactionState } from '../src/driver.js';
+import { DriverError, type Button, type CardTapStatus, type Driver, type DriverErrorCode, type DriverSession, type InboundEvent, type MessagingPlatform, type OfficialMode, type OutgoingCard, type ReactionState } from '../src/driver.js';
+import type { PluginTransportCards } from '../../sdk/src/index.js';
 import type { Dialect } from '../src/render.js';
 import { discordDialect } from '../src/dialects.js';
 
@@ -16,8 +17,10 @@ export type FakeOptions = {
   dialect?: Dialect;
   maxButtons?: number;
   /** What this platform cannot do. */
-  without?: ('edit' | 'react' | 'typing' | 'places' | 'post' | 'getFile' | 'sendFile')[];
+  without?: ('edit' | 'react' | 'typing' | 'places' | 'post' | 'getFile' | 'sendFile' | 'sendCard')[];
   official?: OfficialMode;
+  /** This platform shows HTML cards, within these limits. */
+  cards?: PluginTransportCards;
 };
 export type FakeSaid = Partial<Omit<InboundEvent, 'sender' | 'files'>> & { sender?: Partial<InboundEvent['sender']>; files?: { name: string; mime?: string; data: Uint8Array; size?: number }[] };
 
@@ -29,6 +32,8 @@ export class FakeChat {
   readonly downloads: string[] = [];
   /** Files the bot sent. `after`: how many messages were there before. */
   readonly uploads: { chat: string; name: string; mime: string; data: Uint8Array; after: number }[] = [];
+  /** HTML cards the bot sent. */
+  readonly cards: (OutgoingCard & { chat: string })[] = [];
   /** A file arrives once this resolves. */
   filesReady: Promise<void> = Promise.resolve();
   typed = 0;
@@ -54,6 +59,7 @@ export class FakeChat {
         open: (session) => this.#open(session),
       },
       ...(options.official ? { official: options.official } : {}),
+      ...(options.cards ? { cards: options.cards } : {}),
     };
   }
 
@@ -88,6 +94,17 @@ export class FakeChat {
     const button = message?.buttons.find((one) => one.label === label);
     if (!message || !button) throw new Error(`No button "${label}"`);
     await this.say({ kind: 'action', action: { id: button.id, value: button.value }, place: { id: message.chat, kind: 'direct' }, ...said });
+  }
+
+  /** Acts on a card, in a direct chat unless said otherwise. Resolves with what the page would be told. */
+  async tap(cardId: string, data: string, said: FakeSaid = {}): Promise<CardTapStatus | void> {
+    const [session] = this.#sessions;
+    if (!session) throw new Error('Nobody listens');
+    const place = said.place ?? { id: 'ada', name: 'Ada', kind: 'direct' as const };
+    return session.receive({
+      externalId: said.externalId ?? `q${this.#next++}`, kind: 'card', conversation: place.id, addressed: true, text: '', at: Date.now(),
+      reply: { chat: place.id }, place, sender: { id: 'ada', name: 'Ada', isBot: false, ...said.sender }, card: { id: cardId, data },
+    });
   }
 
   /** The next `op` of the platform fails that way. */
@@ -147,6 +164,7 @@ export class FakeChat {
         this.#take('sendFile');
         this.uploads.push({ chat: reply.chat ?? '', name, mime, data, after: this.messages.length });
       },
+      sendCard: async (reply, card) => { this.#take('sendCard'); this.cards.push({ ...card, chat: reply.chat ?? '' }); },
       close: () => { this.#sessions.delete(session); },
     };
     for (const name of without) delete driver[name];
