@@ -1,4 +1,4 @@
-import { machineLocalStorage } from '@/lib/machines/machine-storage';
+import { machineKey, machineLocalStorage } from '@/lib/machines/machine-storage';
 import type { ConsentDecision } from '../dictation/consent';
 
 export const STORAGE_KEY = 'timon.dictation.consent';
@@ -11,16 +11,17 @@ type Stored = { v: typeof VERSION; engines: Record<string, ConsentRecord> };
 
 export const listeners = new Set<() => void>();
 /** Changes made by this window when storage is out of reach (private mode): kept for the session. */
-let memory: Record<string, ConsentRecord> | null = null;
+const memory = new Map<string, Record<string, ConsentRecord>>();
 
 export function consentKey(pluginId: string, engineId: string): string {
   return `${pluginId} ${engineId}`;
 }
 
-export function readRecords(): Record<string, ConsentRecord> {
-  if (memory) return memory;
+export function readRecords(key = STORAGE_KEY): Record<string, ConsentRecord> {
+  const local = memory.get(machineKey(key));
+  if (local) return local;
   let raw: string | null = null;
-  try { raw = machineLocalStorage()?.getItem(STORAGE_KEY) ?? null; } catch { raw = null; }
+  try { raw = machineLocalStorage()?.getItem(key) ?? null; } catch { raw = null; }
   if (!raw) return {};
   try {
     const parsed = JSON.parse(raw) as Partial<Stored> | null;
@@ -37,15 +38,15 @@ export function readRecords(): Record<string, ConsentRecord> {
   }
 }
 
-export function writeRecords(records: Record<string, ConsentRecord>): void {
+export function writeRecords(records: Record<string, ConsentRecord>, key = STORAGE_KEY): void {
   const stored: Stored = { v: VERSION, engines: records };
   try {
     const storage = machineLocalStorage();
     if (!storage) throw new Error('no storage');
-    storage.setItem(STORAGE_KEY, JSON.stringify(stored));
-    memory = null;
+    storage.setItem(key, JSON.stringify(stored));
+    memory.delete(machineKey(key));
   } catch {
-    memory = records;
+    memory.set(machineKey(key), records);
   }
   publish();
 }

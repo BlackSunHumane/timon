@@ -11,6 +11,7 @@ import type { ReactElement } from 'react';
 import { VoiceDestinationLines } from '@/components/dictation/voice-destination-lines';
 import { PluginVaultConsent } from '@/components/plugin-vault-consent';
 import { ProviderInstallConsent } from '@/components/provider-install-consent';
+import { callLines } from '@/lib/voice/lines';
 import { declarationLines, readDictationDecl } from '@/lib/dictation/destination';
 import {
   childAsksVault,
@@ -73,7 +74,7 @@ function Child({ child, allow, vaultTicks, busy, unsignedLoads, onAllow, onVault
   const lands = child.state === 'install';
   const tampered = child.signature?.state === 'tampered';
   const decl = lands ? readDictationDecl(child.dictation) : null;
-  const voice = decl ? declarationLines(decl) : [];
+  const voice = lands ? [...(decl ? declarationLines(decl) : []), ...callLines(child)] : [];
   const signature = child.signature ? signatureSummary(child.signature, unsignedLoads) : null;
   const named = childAsksVault(child) && !tampered ? child : null;
   const ticks = named ? childVaultTicks(named, vaultTicks) : null;

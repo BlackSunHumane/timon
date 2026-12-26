@@ -1,7 +1,6 @@
 import type { DictationAvailability, DictationLanguages } from '../dictation/contract';
 
-/** Same grammar as the manifest's `dictation.engines[].id` (`orchestrator/src/plugins/manifest.ts`). */
-export const ENGINE_ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
+export { ENGINE_ID_RE } from './declaration';
 /** What the SDK promises an event carries at most (`DictationEvent`). */
 export const MAX_DICTATION_TEXT = 20_000;
 export const MAX_LABEL = 80;
@@ -19,8 +18,8 @@ export function readLanguages(value: unknown): DictationLanguages | null {
   const v = record(value);
   if (!v || typeof v.mode !== 'string' || !LANGUAGE_MODES.includes(v.mode)) return null;
   if (!Array.isArray(v.codes) || v.codes.length > MAX_LANGUAGES) return null;
-  if (!v.codes.every((code): code is string => typeof code === 'string' && LANGUAGE_RE.test(code))) return null;
-  return { codes: v.codes, mode: v.mode as DictationLanguages['mode'] };
+  if (![...v.codes].every((code): code is string => typeof code === 'string' && LANGUAGE_RE.test(code))) return null;
+  return { codes: [...v.codes], mode: v.mode as DictationLanguages['mode'] };
 }
 
 /** An engine's answer to `availability()`, or null when it is not one. */

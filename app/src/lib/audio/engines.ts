@@ -1,12 +1,25 @@
+import { clientPluginHolds } from '../plugin-host/plugin-permissions';
+import { slotEntries } from '../plugin-host/slots';
 import { readDictationAvailability, type DictationAvailability, type DictationEngine } from '../dictation/contract';
+
+type Engine = Pick<DictationEngine, 'availability'>;
+
+/** A permission can disappear before the loader has disposed the slot. */
+export function registeredEngines<K extends 'voice' | 'speech' | 'dictation'>(kind: K) {
+  return slotEntries(kind + '.engine').flatMap(entry => {
+    const engine = entry[kind];
+    if (!engine || !clientPluginHolds(entry.pluginId, kind + ':engine')) return [];
+    return [{ pluginId: entry.pluginId, engine, Panel: entry.Component }];
+  });
+}
 
 /** An engine that does not answer within this is unknown, not stuck. */
 export const AVAILABILITY_DEADLINE_MS = 5_000;
 
 export type Listener = () => void;
 
-export const known = new WeakMap<DictationEngine, DictationAvailability>();
-const asking = new WeakMap<DictationEngine, Promise<DictationAvailability | null>>();
+export const known = new WeakMap<Engine, DictationAvailability>();
+const asking = new WeakMap<Engine, Promise<DictationAvailability | null>>();
 export const listeners = new Set<Listener>();
 
 function publish(): void {
@@ -14,7 +27,7 @@ function publish(): void {
 }
 
 /** The last availability the engine gave; null while unknown. */
-export function knownAvailability(engine: DictationEngine): DictationAvailability | null {
+export function knownAvailability(engine: Engine): DictationAvailability | null {
   return known.get(engine) ?? null;
 }
 
@@ -22,14 +35,14 @@ export function knownAvailability(engine: DictationEngine): DictationAvailabilit
  * Asks the engine again; concurrent calls share one question. Resolves to
  * null when it throws, answers out of contract or misses the deadline.
  */
-export function readAvailability(engine: DictationEngine, deadlineMs = AVAILABILITY_DEADLINE_MS): Promise<DictationAvailability | null> {
+export function readAvailability(engine: Engine, deadlineMs = AVAILABILITY_DEADLINE_MS): Promise<DictationAvailability | null> {
   const inFlight = asking.get(engine);
   if (inFlight) return inFlight;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), deadlineMs); });
   const answer = Promise.resolve()
     .then(() => engine.availability())
-    .then(readDictationAvailability, () => null);
+    .then(readDictationAvailability).catch(() => null);
   const question = Promise.race([answer, deadline]).then((availability) => {
     clearTimeout(timer);
     asking.delete(engine);

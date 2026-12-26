@@ -1,6 +1,4 @@
-import { MAX_FIELD, text, readChoice } from '../audio/choice';
-
-import { machineLocalStorage } from '@/lib/machines/machine-storage';
+import { MAX_FIELD, forgetChoiceMemory, readStoredChoice, storeChoice } from '../audio/choice';
 
 /**
  * The dictation engine the user chose (TODO #492), kept per machine through
@@ -35,35 +33,14 @@ const VERSION = 1;
 type Stored = { v: typeof VERSION; choice: DictationChoice; resetFrom?: string };
 
 const listeners = new Set<() => void>();
-/** This window's state when storage is out of reach (private mode). */
-let memory: Stored | null = null;
 
 function readStored(): Stored {
-  if (memory) return memory;
-  let raw: string | null = null;
-  try { raw = machineLocalStorage()?.getItem(STORAGE_KEY) ?? null; } catch { raw = null; }
-  if (!raw) return { v: VERSION, choice: AUTO_CHOICE };
-  try {
-    const parsed = JSON.parse(raw) as Partial<Stored> | null;
-    // Out of shape = never chosen: `auto` is what the product did before.
-    const choice = parsed?.v === VERSION ? readChoice(parsed.choice) : null;
-    if (!choice) return { v: VERSION, choice: AUTO_CHOICE };
-    const resetFrom = text(parsed?.resetFrom);
-    return resetFrom ? { v: VERSION, choice, resetFrom } : { v: VERSION, choice };
-  } catch {
-    return { v: VERSION, choice: AUTO_CHOICE };
-  }
+  const stored = readStoredChoice(STORAGE_KEY);
+  return stored?.choice ? { ...stored, choice: stored.choice } : { v: VERSION, choice: AUTO_CHOICE };
 }
 
 function writeStored(stored: Stored): void {
-  try {
-    const storage = machineLocalStorage();
-    if (!storage) throw new Error('no storage');
-    storage.setItem(STORAGE_KEY, JSON.stringify(stored));
-    memory = null;
-  } catch {
-    memory = stored;
-  }
+  storeChoice(STORAGE_KEY, stored);
   for (const listener of [...listeners]) listener();
 }
 
@@ -113,5 +90,5 @@ export function subscribeDictationChoice(listener: () => void): () => void {
 
 /** Test seam: forget this window's in-memory state. */
 export function resetDictationChoiceForTests(): void {
-  memory = null;
+  forgetChoiceMemory(STORAGE_KEY);
 }

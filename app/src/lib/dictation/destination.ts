@@ -1,3 +1,4 @@
+import { callPluginDeclaringHost } from '../voice/destination';
 import { hostMatches, egressDestination, egressFingerprint } from '../audio/destination';
 export { egressDestination, egressFingerprint } from '../audio/destination';
 
@@ -91,7 +92,7 @@ export function pluginDeclaringHost(host: string): string | null {
       if ((engine.egress as readonly string[]).some((declaredHost) => hostMatches(declaredHost, name))) return pluginId;
     }
   }
-  return null;
+  return callPluginDeclaringHost(name);
 }
 
 /**

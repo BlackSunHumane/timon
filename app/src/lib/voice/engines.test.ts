@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { pageEgressHosts } from '../content-security-policy';
+import { refusedDeclaredHost } from '../dictation/destination';
+import { grantClientPermissions, resetClientPermissionsForTests } from '../plugin-host/plugin-permissions';
+import { register, resetSlotsForTests } from '../plugin-host/slots';
+import { chooseEngine, chosenEngine } from './choice';
+import { consentRequest } from './consent';
+import { readVoiceEvent, readSpeechVoices, type VoiceEngine, type VoiceEngineSession, type VoiceStartOptions, type SpeechEngine } from './contract';
+import { recordCallDeclarations } from './destination';
+import { callEngines, withChosenEngine } from './engines';
+import { callLines } from './lines';
+
+const ref = { pluginId: 'acme', engineId: 'talk', label: 'Talk' };
+const decl = { id: 'talk', runtime: 'page', egress: ['talk.example.org'] };
+const plugin = { id: 'acme', state: 'active', client: {}, voice: { engines: [decl] } };
+const session: VoiceEngineSession = { stop() {}, interrupt() {}, async say() { return 'said'; } };
+const voice: VoiceEngine = {
+  id: 'talk', label: 'Talk', languages: { mode: 'auto', codes: [] },
+  capabilities: { bargeIn: false, verbatim: true },
+  async availability() { return { state: 'ready' }; },
+  async start() { return session; },
+};
+const entry = { slot: 'voice.engine', pluginId: 'acme', voice };
+const options = (): VoiceStartOptions => ({
+  callId: 'call', language: null, brief: '', context: { history: [], facts: { agent: 'agent' } },
+  signal: new AbortController().signal, onEvent() {},
+  microphone: { stream: {} as MediaStream, onPcm: () => () => {} },
+  output: { attach: () => () => {}, play() {}, flush() {}, async drained() {} },
+});
+
+test.beforeEach(() => {
+  resetSlotsForTests();
+  resetClientPermissionsForTests();
+  recordCallDeclarations([plugin]);
+});
+
+test('registration refuses missing permission, malformed metadata, duplicate ids and missing destinations', () => {
+  assert.throws(() => register(entry), /voice:engine/);
+  grantClientPermissions('acme', ['voice:engine']);
+  assert.throws(() => register({ ...entry, voice: { ...voice, label: '' } }), /Invalid/);
+  assert.throws(() => register({ ...entry, voice: { ...voice, id: 'no-declaration' } }), /Undeclared/);
+  register(entry);
+  assert.throws(() => register({ ...entry, key: 'other' }), /already registered/);
+  assert.throws(() => register({ ...entry, slot: 'call.bubble' }), /call:bubble/);
+});
+
+test('no microphone before a choice and consent, including refusal, timeout, lost permission and replacement', async () => {
+  const grant = grantClientPermissions('acme', ['voice:engine']);
+  let opens = 0;
+  const open = () => withChosenEngine('alice', 'voice', () => ++opens, 10);
+  const remove = register(entry);
+  assert.equal(await open(), null);
+  chooseEngine('alice', 'voice', ref);
+  assert.equal(await open(), null);
+  const prompt = consentRequest('alice', 'voice', ref)!;
+  prompt.decide('refused');
+  assert.equal(await open(), null);
+  prompt.decide('granted');
+  assert.equal(chosenEngine('bob', 'voice'), null);
+  assert.equal(consentRequest('bob', 'voice', ref)?.decision, 'ask');
+  remove();
+  const silent = register({ ...entry, voice: { ...voice, availability: () => new Promise(() => {}) } });
+  assert.equal(await open(), null);
+  silent();
+  recordCallDeclarations([plugin, { ...plugin, id: 'another' }]);
+  grantClientPermissions('another', ['voice:engine']);
+  const other = register({ ...entry, pluginId: 'another' });
+  assert.equal(await open(), null);
+  other();
+  register(entry);
+  const pending = open();
+  grant();
+  assert.equal(await pending, null);
+  assert.equal(opens, 0);
+  assert.equal(callEngines('voice').length, 0);
+});
+
+test('consent binds the shown service, hosts, history, person and active machine', t => {
+  const prompt = consentRequest('carol', 'voice', ref)!;
+  prompt.decide('granted');
+  for (const change of [{ webrtc: 'Service' }, { context: 'history' }, { egress: 'daemon' }]) {
+    recordCallDeclarations([{ ...plugin, voice: { engines: [{ ...decl, ...change }] } }]);
+    assert.equal(consentRequest('carol', 'voice', ref)?.decision, 'ask');
+    assert.equal(prompt.decide('granted'), false);
+  }
+  recordCallDeclarations([plugin]);
+  chooseEngine('carol', 'voice', ref);
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  t.after(() => { if (previous) Object.defineProperty(globalThis, 'document', previous); else Reflect.deleteProperty(globalThis, 'document'); });
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { documentElement: { getAttribute: () => 'remote' } } });
+  assert.equal(prompt.decide('granted'), false);
+  assert.equal(consentRequest('carol', 'voice', ref)?.decision, 'ask');
+  assert.equal(chosenEngine('carol', 'voice'), null);
+});
+
+test('a late start is stopped and never delivers an event after the deadline', async () => {
+  grantClientPermissions('acme', ['voice:engine']);
+  let finish!: (value: VoiceEngineSession) => void;
+  let received!: VoiceStartOptions;
+  register({ ...entry, voice: { ...voice, start(input) {
+    received = input;
+    return new Promise(resolve => { finish = resolve; });
+  } } });
+  chooseEngine('late', 'voice', ref);
+  consentRequest('late', 'voice', ref)!.decide('granted');
+  let events = 0;
+  const start = { ...options(), onEvent() { events++; } };
+  await assert.rejects(withChosenEngine('late', 'voice', e => e.start(start), 10), /timed out/);
+  assert.equal(received.signal.aborted, true);
+  assert.equal(received.context, null);
+  let stopped = false;
+  finish({ ...session, stop() { stopped = true; } });
+  await Promise.resolve();
+  received.onEvent({ type: 'connected' });
+  assert.equal(stopped, true);
+  assert.equal(events, 0);
+});
+
+test('only well-formed events and results survive a live session', async () => {
+  for (const event of [null, { type: 'heard', text: 'hi' }, { type: 'request', requestId: '', text: null },
+    { type: 'error', code: 'fake', fatal: true, message: '' }, { type: 'voice-speaking', active: 1 },
+    { type: 'spoken', turnId: 'id', text: 'hi', final: true, startMs: NaN }, { type: 'ended', reason: 'unknown' }]) {
+    assert.equal(readVoiceEvent(event), null);
+  }
+  grantClientPermissions('acme', ['voice:engine']);
+  let received!: VoiceStartOptions;
+  register({ ...entry, voice: { ...voice, async start(input) {
+    received = input;
+    return { ...session, say: async () => 'bad' as 'said' };
+  } } });
+  chooseEngine('dana', 'voice', ref);
+  consentRequest('dana', 'voice', ref)!.decide('granted');
+  const events: unknown[] = [];
+  const live = await withChosenEngine('dana', 'voice', e => e.start({ ...options(), onEvent: e => events.push(e) }));
+  assert.ok(live);
+  received.onEvent({ type: 'request', requestId: 'id', text: null });
+  await assert.rejects(live.say({ kind: 'answer', id: 'id', text: 'yes' }));
+  live.stop();
+  received.onEvent({ type: 'connected' });
+  assert.deepEqual(events, [{ type: 'request', requestId: 'id', text: null }]);
+});
+
+test('speech has independent consent, checked voices and a checked session', async () => {
+  const speech: SpeechEngine = {
+    id: 'talk', label: 'Speech', languages: voice.languages, availability: voice.availability,
+    async voices() { return [{ id: 'en', label: 'Test', language: 'en-US' }]; },
+    async start() { return { stop() {}, interrupt() {}, async speak() { return 'done'; } }; },
+  };
+  assert.equal(readSpeechVoices([{ id: 'bad' }]), null);
+  recordCallDeclarations([{ ...plugin, speech: plugin.voice }]);
+  const registration = { pluginId: 'acme', slot: 'speech.engine', speech };
+  assert.throws(() => register(registration), /speech:engine/);
+  grantClientPermissions('acme', ['speech:engine']);
+  register(registration);
+  chooseEngine('sam', 'speech', ref);
+  consentRequest('sam', 'voice', ref)!.decide('granted');
+  assert.equal(await withChosenEngine('sam', 'speech', () => true), null);
+  consentRequest('sam', 'speech', ref)!.decide('granted');
+  const engine = await withChosenEngine('sam', 'speech', e => e);
+  assert.ok(engine);
+  assert.deepEqual(await engine.voices(), await speech.voices());
+  const { callId, output, signal } = options();
+  const live = await engine.start({ callId, output, signal, voice: null, language: null, onError() {} });
+  assert.equal(await live.speak('Hello'), 'done');
+  live.stop();
+});
+
+test('CSP and install disclosures follow active page declarations only', () => {
+  const both = { ...plugin, speech: { engines: [{ ...decl, egress: ['speech.example.org'] }] } };
+  assert.deepEqual(pageEgressHosts([both]), ['speech.example.org', 'talk.example.org']);
+  assert.deepEqual(pageEgressHosts([{ ...both, state: 'stopped' }]), []);
+  assert.deepEqual(pageEgressHosts([{ ...plugin, voice: { engines: [{ ...decl, runtime: 'daemon' }] } }]), []);
+  assert.deepEqual(pageEgressHosts([{ ...plugin, voice: { engines: [{ ...decl, egress: ['https://invalid'] }] } }]), []);
+  assert.equal(refusedDeclaredHost('connect-src', 'wss://talk.example.org')?.pluginId, 'acme');
+  assert.match(callLines(both).join(' '), /speech.example.org/);
+});

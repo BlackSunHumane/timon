@@ -1,12 +1,12 @@
-import { listeners, known, type Listener, readAvailability } from '../audio/engines';
+import { listeners, known, type Listener, readAvailability, registeredEngines } from '../audio/engines';
 export { AVAILABILITY_DEADLINE_MS, knownAvailability, readAvailability } from '../audio/engines';
 
 import type { ComponentType } from 'react';
 
-import { clientPluginHolds, DICTATION_ENGINE_PERMISSION, subscribeClientPermissions } from '@/lib/plugin-host/plugin-permissions';
-import { slotEntries, subscribeSlots } from '@/lib/plugin-host/slots';
+import { subscribeClientPermissions } from '@/lib/plugin-host/plugin-permissions';
+import { subscribeSlots } from '@/lib/plugin-host/slots';
 
-import { DICTATION_ENGINE_SLOT, type DictationEngine } from './contract';
+import type { DictationEngine } from './contract';
 
 /**
  * The window's single view of the dictation engines (TODO #484): who is
@@ -30,11 +30,7 @@ export type RegisteredEngine = { pluginId: string; engine: DictationEngine; Pane
  * `dictation:engine` is out at once, even before its entry is disposed.
  */
 export function dictationEngines(): RegisteredEngine[] {
-  const engines: RegisteredEngine[] = [];
-  for (const entry of slotEntries(DICTATION_ENGINE_SLOT)) {
-    if (!entry.dictation || !clientPluginHolds(entry.pluginId, DICTATION_ENGINE_PERMISSION)) continue;
-    engines.push({ pluginId: entry.pluginId, engine: entry.dictation, Panel: entry.Component });
-  }
+  const engines = registeredEngines('dictation');
   const product = (pluginId: string) => (pluginId.startsWith('@timon/') ? 0 : 1);
   return engines.sort((a, b) => product(a.pluginId) - product(b.pluginId));
 }

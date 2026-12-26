@@ -1,0 +1,173 @@
+import { AVAILABILITY_DEADLINE_MS, readAvailability, registeredEngines } from '../audio/engines';
+import { machineKey } from '../machines/machine-storage';
+import { subscribeClientPermissions } from '../plugin-host/plugin-permissions';
+import { subscribeSlots } from '../plugin-host/slots';
+import { chosenEngine } from './choice';
+import { consentRequest } from './consent';
+import { callDestination, fingerprint, subscribeCallDeclarations } from './destination';
+import type { EngineKind } from './declaration';
+import { readSpeechVoices, readVoiceError, readVoiceEvent, type SpeechEngine, type SpeechSession,
+  type VoiceEngine, type VoiceEngineSession } from './contract';
+
+const START_MS = 20_000;
+
+function registrations<K extends EngineKind>(kind: K) {
+  return registeredEngines(kind)
+    .map(entry => ({ ...entry, engineId: entry.engine.id }))
+    .filter(entry => callDestination(kind, entry));
+}
+
+/** The selector can probe readiness but cannot start an engine. */
+export function callEngines(kind: EngineKind) {
+  return registrations(kind).map(({ engine, ...entry }) => ({
+    ...entry, label: engine.label, languages: engine.languages,
+    availability: () => readAvailability(engine),
+  }));
+}
+
+export function subscribeCallEngines(listener: () => void) {
+  const cleanups = [subscribeSlots(listener), subscribeClientPermissions(listener), subscribeCallDeclarations(listener)];
+  return () => cleanups.forEach(dispose => dispose());
+}
+
+function selected<K extends EngineKind>(userId: string, kind: K) {
+  const choice = chosenEngine(userId, kind);
+  return choice && registrations(kind).find(entry => entry.pluginId === choice.pluginId && entry.engineId === choice.engineId);
+}
+
+function safely(action: () => void) {
+  try { void Promise.resolve(action()).catch(() => {}); } catch { /* Cleanup must continue. */ }
+}
+
+async function bounded<T>(result: Promise<T>, signal: AbortSignal, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let abort = () => {};
+  try {
+    const deadline = new Promise<never>((_, reject) => {
+      abort = () => reject(new Error('Engine stopped or timed out'));
+      timer = setTimeout(abort, ms);
+      signal.addEventListener('abort', abort, { once: true });
+      if (signal.aborted) abort();
+    });
+    return await Promise.race([result, deadline]);
+  } finally {
+    signal.removeEventListener('abort', abort);
+    clearTimeout(timer);
+  }
+}
+
+/** A start can finish after cancellation. Stop even that session, and drop its events. */
+async function startSession<T extends VoiceEngineSession | SpeechSession>(
+  parent: AbortSignal, ms: number, start: (signal: AbortSignal) => Promise<T>, method: 'say' | 'speak',
+) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  let session: T | undefined;
+  function stop() {
+    if (signal.aborted) return;
+    parent.removeEventListener('abort', stop);
+    controller.abort();
+    if (session) safely(() => session?.stop());
+  }
+  if (parent.aborted) throw new Error('Call ended');
+  parent.addEventListener('abort', stop, { once: true });
+  try {
+    const pending = Promise.resolve(start(signal)).then(value => {
+      session = value;
+      if (signal.aborted) safely(() => value.stop());
+      if (signal.aborted || typeof value?.stop !== 'function' || typeof value.interrupt !== 'function'
+        || typeof (value as unknown as Record<string, unknown>)[method] !== 'function'
+        || ('setHidden' in value && value.setHidden !== undefined && typeof value.setHidden !== 'function')) {
+        throw new Error('Invalid engine session');
+      }
+      return value;
+    });
+    const live = await bounded(pending, signal, ms);
+    return { live, signal, stop, interrupt: () => { if (!signal.aborted) safely(() => live.interrupt()); } };
+  } catch {
+    stop();
+    throw new Error('Engine failed to start or timed out');
+  }
+}
+
+function deliver<T>(read: () => T | null, send: (value: T) => void) {
+  let event: T | null;
+  try { event = read(); } catch { return; }
+  if (event) send(event);
+}
+
+function guardedVoice(engine: VoiceEngine, history: boolean, valid: () => boolean, ms: number): VoiceEngine {
+  return {
+    ...engine,
+    availability: async () => await readAvailability(engine) ?? { state: 'unavailable' },
+    async start(options) {
+      if (!valid()) throw new Error('Voice permission changed');
+      const { live, signal, stop, interrupt } = await startSession(options.signal, ms, active => engine.start({
+        ...options, signal: active, context: history ? options.context : null,
+        onEvent(event) { if (!active.aborted) deliver(() => readVoiceEvent(event), options.onEvent); },
+      }), 'say');
+      return {
+        stop, interrupt,
+        setHidden(hidden) { if (!signal.aborted) safely(() => live.setHidden?.(hidden)); },
+        async say(utterance) {
+          if (signal.aborted) return 'dropped';
+          const result = await bounded(live.say(utterance), signal, ms);
+          if (result !== 'said' && result !== 'interrupted' && result !== 'dropped') throw new Error('Invalid speech result');
+          return result;
+        },
+      };
+    },
+  };
+}
+
+function guardedSpeech(engine: SpeechEngine, valid: () => boolean, ms: number): SpeechEngine {
+  return {
+    ...engine,
+    availability: async () => await readAvailability(engine) ?? { state: 'unavailable' },
+    async voices() {
+      const voices = readSpeechVoices(await bounded(engine.voices(), new AbortController().signal, ms));
+      if (!voices) throw new Error('Invalid voice list');
+      return voices;
+    },
+    async start(options) {
+      if (!valid()) throw new Error('Speech permission changed');
+      const { live, signal, stop, interrupt } = await startSession(options.signal, ms, active => engine.start({
+        ...options, signal: active,
+        onError(error) { if (!active.aborted) deliver(() => readVoiceError(error), options.onError); },
+      }), 'speak');
+      return {
+        stop, interrupt,
+        async speak(text) {
+          if (signal.aborted) return 'interrupted';
+          const result = await bounded(live.speak(text), signal, ms);
+          if (result !== 'done' && result !== 'interrupted') throw new Error('Invalid speech result');
+          return result;
+        },
+      };
+    },
+  };
+}
+
+/** The host opens its microphone inside the callback, after the last synchronous check. */
+export async function withChosenEngine<K extends EngineKind, T>(
+  userId: string, kind: K, open: (engine: { voice: VoiceEngine; speech: SpeechEngine }[K]) => T,
+  deadlineMs = START_MS,
+): Promise<T | null> {
+  const selectedEntry = selected(userId, kind);
+  if (!selectedEntry) return null;
+  const { engine } = selectedEntry;
+  const consent = consentRequest(userId, kind, selectedEntry);
+  if (consent?.decision !== 'granted') return null;
+  const scope = machineKey('');
+  const valid = () => {
+    const current = consentRequest(userId, kind, selectedEntry);
+    return scope === machineKey('') && current?.decision === 'granted'
+      && fingerprint(current.destination) === fingerprint(consent.destination)
+      && selected(userId, kind)?.engine === engine;
+  };
+  if ((await readAvailability(engine, Math.min(AVAILABILITY_DEADLINE_MS, deadlineMs)))?.state !== 'ready' || !valid()) return null;
+  const guarded = kind === 'voice'
+    ? guardedVoice(engine as VoiceEngine, consent.destination.context === 'history', valid, deadlineMs)
+    : guardedSpeech(engine as SpeechEngine, valid, deadlineMs);
+  return open(guarded as { voice: VoiceEngine; speech: SpeechEngine }[K]);
+}
