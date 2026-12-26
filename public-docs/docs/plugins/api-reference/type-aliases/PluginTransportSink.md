@@ -5,7 +5,7 @@
 
 > **PluginTransportSink** = `object`
 
-What a listener reports to the host (API 39). Every method throws `closed` once the host stopped the listener.
+What a listener reports to the host (API 40). Every method throws `closed` once the host stopped the listener.
 
 ## Methods
 
@@ -32,6 +32,28 @@ Answers a prompt received by `onQuestion`.
 #### Returns
 
 `Promise`\<[`PluginPromptOutcome`](PluginPromptOutcome.md)\>
+
+***
+
+### cardAction()
+
+> **cardAction**(`action`): `Promise`\<[`PluginCardResult`](PluginCardResult.md)\>
+
+API 41. Hands over a tap on a card of this connection. Only the connection's
+owner, or the person whose message the card answered while they are still
+allowed there, gets through; the tap then goes on in the mission that showed
+the card. It is never an answer to a question or a permission, and allows
+nothing. Same errors as `message`.
+
+#### Parameters
+
+##### action
+
+[`PluginCardAction`](PluginCardAction.md)
+
+#### Returns
+
+`Promise`\<[`PluginCardResult`](PluginCardResult.md)\>
 
 ***
 

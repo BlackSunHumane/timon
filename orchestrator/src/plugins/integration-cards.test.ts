@@ -179,9 +179,9 @@ test('a driver without cards says the card stayed in Timon', async () => {
 
 test('the limits of a card and of what a tap carries', () => {
   assert.equal(cardFits('a'.repeat(100), { maxHtmlBytes: 100 }), true);
-  assert.equal(cardFits('é'.repeat(51), { maxHtmlBytes: 100 }), false, 'bytes, not characters');
+  assert.equal(cardFits('\u00e9'.repeat(51), { maxHtmlBytes: 100 }), false, 'bytes, not characters');
   assert.equal(cardFits(dense(), LIMITS), false);
   const action = { externalId: 'e', cardId: 'c', data: 'd', sender: { id: 's' } };
   assert.equal(normalizeCardAction(action).data, 'd');
-  for (const data of ['', '   ', 'é'.repeat(2_049), 7]) assert.throws(() => normalizeCardAction({ ...action, data }), /data/i);
+  for (const data of ['', '   ', '\u00e9'.repeat(2_049), 7]) assert.throws(() => normalizeCardAction({ ...action, data }), /data/i);
 });

@@ -13,7 +13,7 @@ Integration contracts and facades, available from apiVersion 3.
 
 > `optional` **attachments?**: readonly [`PluginInboundAttachment`](PluginInboundAttachment.md)[]
 
-API 39. At most 10 files and 18 MB in all, already downloaded. The host
+API 40. At most 10 files and 18 MB in all, already downloaded. The host
 writes them in the mission's folder under names of its own. With one, `text`
 may be empty.
 
@@ -23,7 +23,7 @@ may be empty.
 
 > `optional` **conversationKey?**: `string`
 
-API 39. Same connection and same key: the message goes on in the same
+API 40. Same connection and same key: the message goes on in the same
 mission, after the earlier ones. A thread, a topic, a direct chat; at most
 256 characters. Absent: one mission per message, as before.
 
@@ -41,7 +41,7 @@ Stable authenticated provider id, used for durable deduplication.
 
 > `optional` **place?**: [`PluginMessagePlace`](PluginMessagePlace.md)
 
-API 39. Where it was written.
+API 40. Where it was written.
 
 ***
 
@@ -57,7 +57,7 @@ JSON persisted for the response; must not contain credentials.
 
 > `optional` **sender?**: [`PluginMessageSender`](PluginMessageSender.md)
 
-API 39. Who wrote it, by an id the platform authenticated.
+API 40. Who wrote it, by an id the platform authenticated.
 
 ***
 

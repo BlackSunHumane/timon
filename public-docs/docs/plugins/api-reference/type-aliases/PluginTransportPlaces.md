@@ -5,7 +5,7 @@
 
 > **PluginTransportPlaces** = `object`
 
-Listening transports, followed conversations, prompts and access, available from apiVersion 39.
+Listening transports, followed conversations, prompts and access, available from apiVersion 40.
 
 ## Properties
 

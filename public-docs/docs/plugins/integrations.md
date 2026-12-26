@@ -235,6 +235,70 @@ A transport with `listen` sends a file only while its connection is `online`:
 call `sink.status('online')` once the service is reached. A listener that never
 says so keeps the files waiting for about a day, then gives them up.
 
+#### Sending HTML cards (API 41)
+
+An agent can show an interface of its own in a mission with `ui_render`: a
+table, a chart, a few buttons. A transport that can draw a web page inside its
+chat receives that card with the answer. It declares what a card may weigh:
+
+```js
+ctx.transports.register({
+  name: 'chat', version: 1, configSchema: roomSchema,
+  cards: { maxHtmlBytes: 32768, maxCompressedBytes: 4096 },   // the second is zlib level 9, optional
+  async listen(context, sink) { /* … */ },
+  async send(context, reply) {
+    if (reply.card) {
+      const { id, title, html, expectsReply, height } = reply.card
+      await drawCard(reply.replyContext, id, title, html, context.signal)
+      return { done: true, checkpoint: null }
+    }
+    return sendText(context, reply)
+  },
+})
+```
+
+Without `cards`, nothing changes: the card stays in Timon, where it is always
+shown. With it, each card of a turn that came from your service is one `send`
+after the text and the files, with an empty `text`, a null `checkpoint` and
+`reply.card`. Five cards per answer at most. When the agent shows a card and
+writes nothing, the card comes alone.
+
+- **What `html` is.** The page as the agent wrote it, with the vault's values
+  masked and without the script Timon adds in its own app. A page that answers
+  calls `timon.submit(object)`: if your service can carry an answer back,
+  define it in the page you draw. Count what you add in the limits you declare.
+- **One attempt.** Resolve with `done: true` once the service has the card. A
+  card over your limits, a `send` that throws or answers anything else, and an
+  uncertain outcome after a restart all leave one short note that names the
+  card by its title. A card is never sent twice. The agent is told at once when
+  its card is too large for the conversation it is answering.
+- **With `listen`**, a card waits for the connection to be `online`, like a file.
+
+**What comes back.** When somebody acts on a card, hand it to Timon with the id
+of the person your service authenticated:
+
+```js
+const { status } = await sink.cardAction({
+  externalId: event.id,            // the same event is taken once
+  cardId: card.id,
+  data: event.data,                // a string the page sent, 4096 bytes at most
+  sender: { id: event.user.id, name: event.user.name },
+  place: { id: event.room, kind: 'direct' },
+})
+// 'accepted' | 'duplicate' | 'forbidden' | 'gone'
+```
+
+- Timon accepts it only for a card this connection sent, from the place it was
+  sent to, while the same agent answers there. Otherwise it is `gone`.
+- Only the **owner**, or the person whose message the card answered while they
+  may still write there, can act on it. Anyone else is `forbidden`.
+- The agent gets the data in the mission that showed the card, marked as data
+  from an untrusted third party. It is never a command, a claim code or the
+  answer to a question, and **it approves nothing**: a tap grants no
+  permission, and a turn it opens asks for none in the chat.
+- Never decide anything from the page yourself: the data is whatever the page,
+  or whoever drives it, chose to send.
+
 #### Who may talk to the agent
 
 With `listen`, Timon decides, and refuses everyone it does not know:
