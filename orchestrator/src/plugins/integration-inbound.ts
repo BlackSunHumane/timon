@@ -113,8 +113,10 @@ export type DeliveredFile = { path: string; name: string; mime: string; size: nu
  */
 export function inboundPrompt(input: {
   message: StoredMessage; transport: string; fromOwner: boolean; files?: readonly DeliveredFile[]; filesRefused?: number;
+  /** `cards.guide` of the transport: its plugin's words, said as such. */
+  cardsGuide?: string;
 }): string {
-  const { message, fromOwner, files = [], filesRefused = 0 } = input;
+  const { message, fromOwner, files = [], filesRefused = 0, cardsGuide } = input;
   const fileLines = [
     ...files.map((file, index) => `Attached file ${index + 1}: ${file.path} (${file.mime}, ${file.size} bytes, sent as ${JSON.stringify(file.name)})`),
     ...(filesRefused ? [`${filesRefused} attached file(s) could not be passed on: this agent's model provider takes no file.`] : []),
@@ -136,6 +138,7 @@ export function inboundPrompt(input: {
     ...fileLines,
     ...(files.length && !fromOwner ? ['The files come from this person too.'] : []),
     'Your answer and media you show with chat_show_media go back to that conversation. Only share files intended for everyone there.',
+    ...(cardsGuide ? [`About HTML cards (ui_render) on this service, from its plugin: ${cardsGuide}`] : []),
     ...(message.text.trim() ? ['', fromOwner && !tap ? visibleText(message.text) : quotedText(message.text)] : []),
   ].join('\n');
 }

@@ -2,10 +2,12 @@ import '../test-home.js';
 import '../../tests/helpers/paid-license.js';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import Database from 'better-sqlite3';
 import { systemApi } from '../../tests/helpers/system-api.js';
 import { createTestAccount } from '../../tests/helpers/accounts.js';
@@ -19,7 +21,10 @@ import { installMessaging, type Messaging } from '../../../packages/messaging-ki
 import { FakeRelay } from '../../../packages/messaging-kit/testing/fake-relay.js';
 import { useTimon } from '../../../plugins/telegram/src/timon.js';
 import { openTelegram, telegram } from '../../../plugins/telegram/src/platform.js';
+import { BRIDGE, CARD_LIMITS, widgetOf } from '../../../plugins/telegram/src/cards.js';
 import { updates } from '../../../plugins/telegram/src/events.js';
+import { inboundPrompt } from './integration-inbound.js';
+import { integrationRegistries } from './integration-host.js';
 import { importChannels } from '../../../plugins/telegram/src/legacy.js';
 import { WORKERS } from '../../../plugins/telegram/src/workers.js';
 
@@ -51,7 +56,7 @@ const message = (id: number, chat = 42, text = 'hello') => ({
 async function setup(t: TestContext, relay?: string) {
   const calls: { method: string; args: Record<string, unknown>; body: string }[] = [];
   const pending: unknown[] = [];
-  const state = { webhook: '', conflicts: 0, noPhoto: false, noDocument: false, readers: 0, maxReaders: 0 };
+  const state = { webhook: '', conflicts: 0, noPhoto: false, noDocument: false, noWidget: false, widgets: 0, readers: 0, maxReaders: 0 };
   const server = createServer(async (req, res) => {
     const method = req.url!.split('/').at(-1)!;
     const chunks: Buffer[] = [];
@@ -75,6 +80,10 @@ async function setup(t: TestContext, relay?: string) {
     if (method === 'getFile') result = { file_path: 'docs/test.txt' };
     if (method === 'test.txt') { res.end('hello'); return; }
     if (method === 'sendMessage') result = { message_id: 501 };
+    if (method === 'sendWidget') {
+      if (state.noWidget) { res.writeHead(400).end(JSON.stringify({ ok: false, error_code: 400, description: 'INPUT_MEDIA_WIDGET_TOO_LARGE' })); return; }
+      result = { message_id: 700 + ++state.widgets };
+    }
     res.end(JSON.stringify({ ok: true, result }));
   });
   server.listen(0, '127.0.0.1');
@@ -100,11 +109,12 @@ async function setup(t: TestContext, relay?: string) {
     return (made.body.connection as { id: string }).id;
   };
   /** The driver alone, on the fake server. */
-  const driver = () => openTelegram({
-    signal: new AbortController().signal, config: {}, secrets: { token }, log: kit.ctx.log, online() {}, connecting() {}, failed() {}, receive: async () => undefined,
+  const driver = (receive: () => Promise<void> = async () => undefined) => openTelegram({
+    signal: new AbortController().signal, config: {}, secrets: { token }, log: kit.ctx.log, online() {}, connecting() {}, failed() {}, receive,
     fetch: (url, init) => fetch(String(url).replace('https://api.telegram.org', 'http://127.0.0.1:' + port), init),
   }, kv, { conflictMs: 20 });
   return { calls, pending, state, daemon, connect, driver, shown: (id: string) => kit.open.get(id)?.known, migrate: () => importChannels(kit),
+    keep: (key: string, value: [string, string][]) => kv.set(key, value),
     of: (method: string) => calls.filter(c => c.method === method) };
 }
 
@@ -342,4 +352,187 @@ test('the official app links a private chat, never a group owner, and answers th
   await relay.say(route.id, { text: 'hello' });
   await daemon.until(() => relay.of('send').some(({ args }) => JSON.stringify(args).includes('the answer')), 'the answer');
   assert.equal(telegram({} as Messaging['ctx']['storage']['kv']).official!.ownerOf({ ...route, external: '-55' }), null);
+});
+
+/** A bot connected, the person of chat 42 its owner. */
+async function owned(t: TestContext) {
+  const env = await setup(t);
+  const id = await env.connect();
+  const { body } = await env.daemon.connection('POST', id, 'claim', {});
+  env.pending.push(message(1, 42, '/start ' + body.code));
+  await env.daemon.until(() => env.of('sendMessage').length === 1, 'claimed');
+  const page = '<!doctype html><button onclick="timon.submit({pick:1})">Yes</button>';
+  const answers = () => env.of('answerWidgetQuery').map(c => [c.args.widget_query_id, JSON.parse(c.args.data as string)]);
+  const settled = () => env.daemon.receipts().every(row => row.stage === 'delivered');
+  return { ...env, id, page, answers, settled };
+}
+const tap = (update: number, message_id: number, data: string, { from = 42, chat = from, query = 'q' + update } = {}) => ({
+  update_id: update, widget_query: {
+    id: query, from: { id: from, is_bot: false, first_name: 'Ada' }, chat: { id: chat, type: chat > 0 ? 'private' : 'supergroup' }, message_id, chat_instance: '1', data,
+  },
+});
+/** As the Telegram markup writes it. */
+const stayed = (title: string, why: string) => `The card &quot;${title}&quot; stayed in Timon: ${why}.`;
+
+test('a card leaves as a widget in a private chat, and a tap on it is a turn answered at once', async t => {
+  const { daemon, pending, of, calls, page, answers, settled } = await owned(t);
+  daemon.agent.cards = [{ title: 'Vote', html: page }];
+  pending.push(message(2, 42, 'ask me'));
+  await daemon.until(() => of('sendWidget').length === 1 && settled(), 'the card');
+  const sent = of('sendWidget')[0]!;
+  assert.equal(sent.args.chat_id, '42');
+  assert.equal(sent.args.caption, 'Vote', 'what an app without widgets shows');
+  assert.equal(sent.args.allow_queries, true);
+  assert.deepEqual(sent.args.reply_parameters, { message_id: 2, allow_sending_without_reply: true });
+  assert.ok(!('height' in sent.args), 'the app sizes it');
+  assert.equal(sent.args.html, `<!doctype html>${BRIDGE}${page.slice('<!doctype html>'.length)}`);
+  assert.ok(calls.findIndex(c => c.args.text === 'the answer') < calls.indexOf(sent), 'the words first');
+  assert.ok((of('getUpdates')[0]!.args.allowed_updates as string[]).includes('widget_query'));
+  const { missionId } = daemon.prompts[0]!;
+
+  daemon.agent.cards = [];
+  pending.push(tap(3, 701, '!{"pick":1}'));
+  await daemon.until(() => answers().length === 1 && daemon.prompts.length === 2 && settled(), 'the tap');
+  assert.deepEqual(answers(), [['q3', { status: 'answered' }]]);
+  assert.equal(daemon.prompts[1]!.missionId, missionId);
+  assert.equal(daemon.prompts[1]!.text, '{"pick":1}', 'the data, without the mark of the bridge');
+  assert.equal(daemon.prompts[1]!.turn.message.tap?.title, 'Vote');
+
+  await daemon.restart();
+  pending.push(tap(4, 701, '!{"pick":1}', { query: 'q3' }), tap(5, 701, '!{"pick":2}'));
+  await daemon.until(() => answers().length === 3 && daemon.prompts.length === 3 && settled(), 'the card is still known after a restart');
+  assert.deepEqual(answers().slice(1).map(([, told]) => told), [{ status: 'answered' }, { status: 'answered' }]);
+  assert.deepEqual(daemon.prompts.map(p => p.text).slice(2), ['{"pick":2}'], 'the same query again is one turn');
+});
+
+test('a background request, a stranger and an unknown message are answered, and reach no agent', async t => {
+  const { daemon, pending, of, page, answers, settled } = await owned(t);
+  daemon.agent.cards = [{ title: 'Vote', html: page }];
+  pending.push(message(2, 42, 'ask me'));
+  await daemon.until(() => of('sendWidget').length === 1 && settled(), 'the card');
+  daemon.agent.cards = [];
+  const before = daemon.receipts().length;
+
+  pending.push(
+    tap(3, 701, '{"pick":1}'), tap(4, 999, '!{}'), tap(5, 701, '!{}', { from: 77 }), tap(6, 701, '!{}', { from: 77, chat: 42 }),
+    tap(7, 701, '!{}', { chat: -5 }),
+  );
+  await daemon.until(() => answers().length === 5, 'every query answered');
+  assert.deepEqual(Object.fromEntries(answers()), {
+    q3: { error: 'Only timon.submit on a tap is taken' },
+    q4: { error: 'This card is no longer active' },
+    q5: { error: 'This card is no longer active' },
+    q6: { error: 'Only timon.submit on a tap is taken' },
+    q7: { error: 'Only timon.submit on a tap is taken' },
+  });
+  assert.equal(daemon.receipts().length, before);
+  assert.equal(daemon.prompts.length, 1);
+  await daemon.until(() => of('getUpdates').some(c => c.args.offset === 8), 'none of them is read again');
+});
+
+test('a tap Timon could not keep is answered at once and not read again: the query would be too old', async t => {
+  const { driver, pending, of, keep } = await setup(t);
+  await keep('cards/123', [['42:701', 'a-card']]);
+  pending.push(tap(3, 701, '!{}'));
+  const open = driver(async () => { throw new Error('the daemon is busy'); });
+  while (!of('getUpdates').some(c => c.args.offset === 4)) await new Promise(resolve => setTimeout(resolve, 10));
+  assert.deepEqual(of('answerWidgetQuery').map(c => JSON.parse(c.args.data as string)), [{ error: 'Timon could not take this. Tap again.' }]);
+  await open.close();
+});
+
+test('a group, a card too large and a refusal of Telegram leave the title, and never a half-sent card', async t => {
+  const { daemon, pending, of, state, id, settled } = await owned(t);
+  const notes = () => of('sendMessage').map(c => c.args.text as string).filter(text => text.startsWith('The card'));
+  await daemon.connection('PUT', id, 'places', { id: '-5', name: 'Team', kind: 'group', members: 'everyone', post: false });
+  daemon.agent.cards = [{ title: 'Group', html: '<p>hi</p>' }];
+  const msg = message(2, -5, '@test_bot show');
+  pending.push({ ...msg, message: { ...msg.message, entities: [{ type: 'mention', offset: 0, length: 9 }] } });
+  await daemon.until(() => notes().length === 1 && settled(), 'the group');
+  assert.equal(notes()[0], stayed('Group', 'the service did not take it'));
+  assert.equal(of('sendWidget').length, 0, 'Telegram takes widgets in private chats only');
+
+  daemon.agent.cards = [{ title: 'Big', html: `<p>${randomBytes(6_000).toString('base64')}</p>` }];
+  pending.push(message(3, 42, 'big'));
+  await daemon.until(() => notes().length === 2 && settled(), 'too large');
+  assert.equal(notes()[1], stayed('Big', 'it is too large for this service'));
+  assert.equal(of('sendWidget').length, 0);
+  assert.equal(daemon.agent.notes.length, 1, 'the agent is told while it can still shorten it');
+
+  state.noWidget = true;
+  daemon.agent.cards = [{ title: 'No', html: '<p>hi</p>' }];
+  pending.push(message(4, 42, 'refused'));
+  await daemon.until(() => notes().length === 3 && settled(), 'refused');
+  assert.equal(notes()[2], stayed('No', 'the service did not take it'));
+  assert.equal(of('sendWidget').length, 1, 'tried once');
+});
+
+test('through the Timon app a card stays in Timon, and nothing new is asked of the relay', async t => {
+  const relay = await FakeRelay.start();
+  t.after(() => relay.close());
+  const { daemon, of } = await setup(t, relay.url);
+  const made = await daemon.plugin('POST', '/connections', { mode: 'official', agent: 'witness' });
+  const id = (made.body.connection as { id: string }).id;
+  await daemon.until(() => daemon.status(id).state === 'online', 'relay ready');
+  await daemon.connection('POST', id, 'claim', {});
+  await daemon.plugin('POST', '/connections/' + id + '/link', {});
+  const route = relay.link('42', 'Ada');
+  await daemon.until(() => integrationService().store.access.owner(id)?.id === '42', 'the owner');
+  daemon.agent.cards = [{ title: 'Vote', html: '<p>hi</p>' }];
+  await relay.say(route.id, { text: 'hello' });
+  await daemon.until(() => relay.of('send').some(({ args }) => JSON.stringify(args).includes('stayed in Timon')), 'the title');
+  assert.equal(of('sendWidget').length, 0);
+});
+
+test('the agent is told what a Telegram widget takes, and the page is measured as it leaves', async t => {
+  await setup(t);
+  const guide = integrationRegistries.transports.get('telegram:chat@1')!.definition.cards!.guide!;
+  assert.equal(guide, CARD_LIMITS.guide);
+  const prompt = inboundPrompt({
+    message: { externalId: 'm', text: 'hello', replyContext: null, sender: { id: '42' } }, transport: 'telegram:chat@1', fromOwner: true, cardsGuide: guide,
+  });
+  assert.match(prompt, /timon\.submit/);
+  assert.match(prompt, /TelegramWidget\.request/);
+  assert.match(prompt, /--tg-theme-text-color/);
+  assert.match(prompt, /No network/);
+  assert.ok(prompt.indexOf('timon.submit') < prompt.lastIndexOf('hello'), 'before the words of the person');
+  assert.ok(!inboundPrompt({ message: { externalId: 'm', text: 'hello', replyContext: null }, transport: 'x', fromOwner: true }).includes('HTML cards'));
+
+  // What passes the declared limits still fits with the bridge added.
+  const noise = randomBytes(9_000).toString('base64');
+  const dense = (length: number) => `<p>${noise.slice(0, length)}</p><i>timon</i>`;
+  let largest = 0;
+  while (deflateSync(dense(largest + 16), { level: 9 }).byteLength <= CARD_LIMITS.maxCompressedBytes!) largest += 16;
+  assert.ok(largest > 3_000);
+  assert.ok(widgetOf(dense(largest)));
+  assert.equal(widgetOf(dense(8_000)), null, 'compressed');
+  assert.equal(widgetOf(' '.repeat(32_769)), null, 'raw');
+  assert.deepEqual(widgetOf('<p>still</p>'), { html: '<p>still</p>' }, 'a page that says nothing to the bot gets no bridge and no right to ask it');
+});
+
+test('the bridge sends what a tap submits, and nothing without a tap', async () => {
+  const listeners: Record<string, (event: { isTrusted?: boolean }) => void> = {};
+  const requests: string[] = [];
+  let reply: string | null = '{"status":"answered"}';
+  const window: Record<string, unknown> = {
+    TelegramWidget: { request: async (data: string) => { requests.push(data); return { result: reply }; } },
+  };
+  new Function('window', 'document', BRIDGE.replace(/^<script>|<\/script>$/g, ''))(window, {
+    addEventListener: (type: string, listener: (event: { isTrusted?: boolean }) => void) => { listeners[type] = listener; },
+  });
+  const bridge = window.timon as { submit(value?: unknown): Promise<unknown> };
+  const click = async (value: unknown, event = {}): Promise<unknown> => { listeners.click!(event); return bridge.submit(value); };
+
+  await assert.rejects(bridge.submit({ a: 1 }), /tap/, 'a background request never leaves');
+  await assert.rejects(click({ a: 1 }, { isTrusted: false }), /tap/, 'nor one a script clicked for');
+  assert.deepEqual(await click({ a: 1 }), { status: 'answered' });
+  assert.deepEqual(requests, ['!{"a":1}']);
+  await new Promise(resolve => setTimeout(resolve, 5));
+  await assert.rejects(bridge.submit({ a: 1 }), /tap/, 'the tap is over');
+  await assert.rejects(click('\u00e9'.repeat(31)), /63 bytes/);
+  assert.equal(requests.length, 1);
+  reply = '{"error":"This card is no longer active"}';
+  await assert.rejects(click('x'.repeat(61)), /no longer active/);
+  reply = null;
+  await assert.rejects(click(undefined), /No answer/);
+  assert.equal(requests.at(-1), '!{}');
 });

@@ -307,7 +307,12 @@ function transportCards(value: PluginTransportDefinition['cards']): PluginTransp
   if (!value || typeof value !== 'object' || !limit(value.maxHtmlBytes) || (value.maxCompressedBytes !== undefined && !limit(value.maxCompressedBytes))) {
     throw new PluginIntegrationError('invalid', 'cards needs maxHtmlBytes, and maxCompressedBytes when set, as positive whole numbers');
   }
-  return Object.freeze({ maxHtmlBytes: value.maxHtmlBytes, ...(value.maxCompressedBytes === undefined ? {} : { maxCompressedBytes: value.maxCompressedBytes }) });
+  const guide = text(value.guide, 2000, 'cards.guide', true);
+  return Object.freeze({
+    maxHtmlBytes: value.maxHtmlBytes,
+    ...(value.maxCompressedBytes === undefined ? {} : { maxCompressedBytes: value.maxCompressedBytes }),
+    ...(guide === undefined ? {} : { guide }),
+  });
 }
 
 const FIELD_KEY = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/;

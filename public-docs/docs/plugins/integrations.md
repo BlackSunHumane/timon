@@ -273,6 +273,11 @@ writes nothing, the card comes alone.
   card by its title. A card is never sent twice. The agent is told at once when
   its card is too large for the conversation it is answering.
 - **With `listen`**, a card waits for the connection to be `online`, like a file.
+- **Telling the agent.** `cards.guide`, 2000 characters at most, is given to the
+  agent with each turn that comes through your transport, as your plugin's words.
+  Say what your platform draws (no network, no form, a height), how a page hands
+  over an answer and how much it may carry, so that the card it writes works
+  there.
 
 **What comes back.** When somebody acts on a card, hand it to Timon with the id
 of the person your service authenticated:

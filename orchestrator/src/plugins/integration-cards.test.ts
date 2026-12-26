@@ -81,11 +81,12 @@ test('a tap from someone who is not allowed reaches no agent', async () => {
 test('a transport says what a card may weigh, or takes none', () => {
   const parsed = { parse: (value: unknown) => value };
   const definition = { name: 'cards-check', version: 1, configSchema: parsed, receive: async () => ({}), send: async () => ({ done: true, checkpoint: null }) };
-  for (const cards of [{ maxHtmlBytes: 0 }, { maxHtmlBytes: 1.5 }, { maxHtmlBytes: 10, maxCompressedBytes: -1 }, {}]) {
+  for (const cards of [{ maxHtmlBytes: 0 }, { maxHtmlBytes: 1.5 }, { maxHtmlBytes: 10, maxCompressedBytes: -1 }, {},
+    { maxHtmlBytes: 10, guide: ' ' }, { maxHtmlBytes: 10, guide: 'x'.repeat(2_001) }]) {
     assert.throws(() => integrationRegistries.transports.register(ID, { ...definition, cards } as never), /card/i);
   }
-  const registration = integrationRegistries.transports.register(ID, { ...definition, cards: LIMITS });
-  assert.deepEqual(registration.definition.cards, LIMITS);
+  const registration = integrationRegistries.transports.register(ID, { ...definition, cards: { ...LIMITS, guide: 'No network.' } });
+  assert.deepEqual(registration.definition.cards, { ...LIMITS, guide: 'No network.' });
   registration.dispose();
 });
 
