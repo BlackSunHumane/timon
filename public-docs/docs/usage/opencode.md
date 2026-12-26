@@ -39,7 +39,7 @@ A mission on a free opencode model runs on **that model or not at all**. Left al
 
 The free quota is opencode's, shared by all your agents on this machine. When it is used up, the reply ends with a message that says so, instead of waiting for hours: wait for it to come back, or connect another AI in **Settings → AI models**.
 
-A free model is one opencode names so (`…-free`, Big Pickle). As long as opencode holds no key of its own provider (OpenCode Zen), any `opencode/…` model counts as free. Models you pay for are never locked nor hidden.
+Models named `…-free` and Big Pickle always use the free rules. For other `opencode/…` models, Timon checks whether the mission has an OpenCode Zen key. A key granted to the agent through the vault counts. A key available only to the Timon service does not. Without a detectable key, Timon applies the free rules. With a key, your paid models keep their own settings.
 
 ## What agents can do
 

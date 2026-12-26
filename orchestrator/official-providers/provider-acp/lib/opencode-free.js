@@ -68,14 +68,21 @@ function readObject(path) {
  * @param {Where} where
  */
 function holdsZenKey({ env, home }) {
-  if (env.OPENCODE_API_KEY) return true;
+  if (env.OPENCODE_API_KEY?.trim()) return true;
   const auth = readObject(join(env.XDG_DATA_HOME || join(home, '.local', 'share'), 'opencode', 'auth.json'));
   if (auth && Object.hasOwn(auth, 'opencode')) return true;
-  return globalConfigFiles(env, home).some((file) => {
-    const provider = readObject(file)?.provider;
+  const configs = globalConfigFiles(env, home).map(readObject);
+  if (env.OPENCODE_CONFIG_CONTENT) configs.push(parseJsonc(env.OPENCODE_CONFIG_CONTENT));
+  for (const config of configs.reverse()) {
+    const provider = config?.provider;
     const zen = isRecord(provider) ? provider.opencode : undefined;
-    return isRecord(zen) && isRecord(zen.options) && Boolean(zen.options.apiKey);
-  });
+    if (!isRecord(zen) || !isRecord(zen.options) || !Object.hasOwn(zen.options, 'apiKey')) continue;
+    const key = zen.options.apiKey;
+    if (typeof key !== 'string') return false;
+    const variable = /^\{env:([^}]+)\}$/.exec(key)?.[1];
+    return Boolean((variable ? env[variable] : key)?.trim());
+  }
+  return false;
 }
 
 /**
@@ -290,9 +297,10 @@ export function sessionProblem(options, model) {
  * opencode's definition with the free offer locked and guarded.
  * @param {AcpDefinition} definition
  * @param {import('@timon-ai/sdk/provider').ProviderServices['scratch']} scratch
+ * @param {import('@timon-ai/sdk/provider').ProviderServices['env']} missionEnv
  * @returns {AcpDefinition}
  */
-export function withFreeOffer(definition, scratch) {
+export function withFreeOffer(definition, scratch, missionEnv = async () => ({ env: {}, project: null })) {
   if (!('launch' in definition)) throw new Error('opencode requires a process launcher');
   // The model each launch was locked on, for the session opened on it: the profile's variables are known only there.
   /** @type {Map<string, string>} */
@@ -309,9 +317,17 @@ export function withFreeOffer(definition, scratch) {
     ...definition,
     async launch(spawn, profile) {
       const launch = await definition.launch(spawn, profile);
-      const where = { env: { ...process.env, ...launch.env }, home: homedir() };
-      const model = lockedFreeModel(spawn, where);
       locked.delete(spawn.missionId);
+      if (spawn.oneShot || !(spawn.cfg.model?.trim() || FREE_DEFAULT_MODEL).startsWith(ZEN)) return launch;
+      // Only the SDK knows which grants reach this mission. Never copy that base back into the launch spec.
+      const cwd = spawn.cfg.cwd ?? process.cwd();
+      const env = { ...(await missionEnv(spawn)).env, ...launch.env };
+      for (const name of ['OPENCODE_CONFIG', 'OPENCODE_CONFIG_DIR', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME']) {
+        if (env[name]) env[name] = resolve(cwd, env[name]);
+      }
+      const home = (process.platform === 'win32' ? env.USERPROFILE : env.HOME) || homedir();
+      const where = { env, home };
+      const model = lockedFreeModel(spawn, where);
       if (!model) return launch;
       locked.set(spawn.missionId, model);
       /** @type {string | undefined} */
@@ -321,8 +337,8 @@ export function withFreeOffer(definition, scratch) {
       } catch {
         // A launch on an account has no such folder: opencode keeps its own, and installs its package once.
       }
-      const own = { inline: launch.env?.OPENCODE_CONFIG_CONTENT, scratch: folder, permissionMode: spawn.cfg.permission_mode };
-      return { ...launch, env: { ...launch.env, ...freeLaunchEnv(model, spawn.cfg.cwd ?? process.cwd(), where, own) } };
+      const own = { inline: env.OPENCODE_CONFIG_CONTENT, scratch: folder, permissionMode: spawn.cfg.permission_mode };
+      return { ...launch, env: { ...launch.env, ...freeLaunchEnv(model, cwd, where, own) } };
     },
   };
 }

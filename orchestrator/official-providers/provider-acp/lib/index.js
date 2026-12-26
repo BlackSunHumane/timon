@@ -210,7 +210,10 @@ export function apply(ctx) {
     const definition = withSupportedModes(/** @type {AcpDefinition} */ (acp.defineProvider(ctx.provider, spec)))
     // Only Antigravity reports a quota; the row has no field for it (`agents.js`).
     if (agent.id === 'antigravity') ctx.provider.registerProvider(withAgyStartDiagnosis(withAntigravityKeychain(ctx, definition), ctx.provider.runtime))
-    else if (agent.id === 'opencode') ctx.provider.registerProvider(withFreeOffer(withOpencodeStateFolders(definition, ctx.provider.scratch), ctx.provider.scratch))
+    else if (agent.id === 'opencode') {
+      const state = withOpencodeStateFolders(definition, ctx.provider.scratch)
+      ctx.provider.registerProvider(withFreeOffer(state, ctx.provider.scratch, (spawn) => ctx.provider.env(spawn)))
+    }
     else if (agent.id === 'hermes') ctx.provider.registerProvider(withHermesPycacheFolder(definition, ctx.provider.scratch))
     else ctx.provider.registerProvider(definition)
   }

@@ -288,6 +288,60 @@ test('free opencode: grep cannot bypass file permissions through a pattern, incl
   await assert.rejects(hooks['tool.execute.before']({ tool: 'read' }, { args: { filePath: 'alias/private.txt' } }), /link/);
 });
 
+test('opencode checks the Zen key granted to this launch, including inheritance, without copying secrets into the spec', async () => {
+  const { config, setConfig } = await import('../config/load.js');
+  const { dbApi } = await import('../db.js');
+  const { seal } = await import('../secrets/box.js');
+  const { resolveMasterKey } = await import('../secrets/key.js');
+  const key = resolveMasterKey({ keyring: null });
+  const name = 'OPENCODE_API_KEY';
+  const previous = config();
+  const home = mkdtempSync(join(tmpdir(), 'acp-zen-'));
+  const saved = new Map(['HOME', 'USERPROFILE', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'OPENCODE_CONFIG',
+    'OPENCODE_CONFIG_DIR', 'OPENCODE_CONFIG_CONTENT', name].map(k => [k, process.env[k]] as const));
+  const secret = dbApi.createSecret({ name, value_enc: 'placeholder', mode: 'inject' });
+  const launch = async (agentName: string, model = 'opencode/claude-sonnet-5') => {
+    const { env } = await buildUnderSeal('opencode', opts({ agentName }, { model, cwd: home }));
+    assert.equal(env?.[name], undefined);
+    return env?.OPENCODE_CONFIG_CONTENT;
+  };
+  try {
+    for (const k of saved.keys()) delete process.env[k];
+    process.env.HOME = process.env.USERPROFILE = home;
+    setConfig({ ...previous, secrets: { ...previous.secrets, inheritEnv: false } });
+    dbApi.updateSecret(secret.id, { value_enc: seal('dummy-grant', key, { secretId: secret.id, name }) });
+    dbApi.addSecretGrant(secret.id, 'agent', 'timon.granted');
+    assert.equal(await launch('timon.granted'), undefined, 'the vault grant keeps the paid model untouched');
+    assert.ok(await launch('timon.granted', FREE_MODEL), 'a free model stays locked with a key');
+    process.env[name] = 'dummy-daemon';
+    const locked = JSON.parse((await launch('timon.other')) ?? '{}');
+    assert.equal(locked.model, 'opencode/claude-sonnet-5', 'the daemon key does not reach this agent');
+    assert.match(locked.plugin[0][0], /opencode-guard\.js$/);
+    setConfig({ ...previous, secrets: { ...previous.secrets, inheritEnv: true } });
+    assert.equal(await launch('timon.other'), undefined, 'inherited daemon key');
+    delete process.env[name];
+    assert.ok(await launch('timon.granted'), 'inheritance replaces the grant layer');
+    const inline = (apiKey: string) => JSON.stringify({ provider: { opencode: { options: { apiKey } } } });
+    process.env.OPENCODE_CONFIG_CONTENT = inline('dummy-inline');
+    assert.equal(await launch('timon.other'), undefined, 'inherited inline sign-in');
+    setConfig({ ...previous, secrets: { ...previous.secrets, inheritEnv: false } });
+    assert.ok(await launch('timon.other'), 'daemon-only inline sign-in');
+    delete process.env.OPENCODE_CONFIG_CONTENT;
+    process.env.OPENCODE_CONFIG = join(home, 'zen.json');
+    writeFileSync(process.env.OPENCODE_CONFIG, inline('{env:OPENCODE_API_KEY}'));
+    assert.ok(await launch('timon.other'), 'a reference to a missing key is not a sign-in');
+    writeFileSync(process.env.OPENCODE_CONFIG, inline('dummy-profile'));
+    assert.equal(await launch('timon.other'), undefined, 'the profile supplies the configuration path');
+  } finally {
+    dbApi.deleteSecret(secret.id);
+    setConfig(previous);
+    for (const [k, v] of saved) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});
+
 test('Antigravity runs on the Google sign-in only: the switches to per-token billing are emptied, in a mission and a one-shot', async () => {
   const previous = { GEMINI_API_KEY: process.env.GEMINI_API_KEY, AGY_ADC_AUTH: process.env.AGY_ADC_AUTH };
   // What a daemon started with `secrets.inheritEnv` would hand on: the row must win over it.
