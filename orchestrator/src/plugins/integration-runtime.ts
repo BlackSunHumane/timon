@@ -6,10 +6,13 @@ import { INTEGRATIONS_DB_PATH } from '../paths.js';
 import { settingInt } from '../settings.js';
 import { findChannelMission, serializeReceipt } from '../channel-receipts.js';
 import { readPluginSecret } from '../secrets/plugins.js';
+import { redactDeep } from '../secrets/redact.js';
+import { describeCardCarriage } from '../ui-documents/model.js';
+import { cardFits, oversizedCardNote } from './integration-cards.js';
 import { visibleLabel } from '../third-party-text.js';
 import type { UserEventOrigin } from '../user-origin.js';
 import { assertSpawnAllowed, assertSpawnApproved } from './policy.js';
-import { assertIntegrationPermission, integrationRequestIdentity } from './integration-host.js';
+import { assertIntegrationPermission, integrationRegistries, integrationRequestIdentity } from './integration-host.js';
 import { inboundPrompt, type DeliveredFile } from './integration-inbound.js';
 import type { PromptCard } from './integration-prompts.js';
 import { IntegrationStore, type IntegrationReceipt } from './integration-store.js';
@@ -118,7 +121,7 @@ export function daemonIntegrationHost(): IntegrationHost {
         const source = { channel: sourceOf(connection), meta: { channel_receipt_id: receipt.id, integration_connection_id: connection.id } };
         const base = { ownerUserId: connection.identity.ownerUserId, explicitResume: null };
         const { message, attachments } = turn;
-        // A message with none of what contract 39 adds is the transport's own prompt.
+        // A message with none of what contract 40 adds is the transport's own prompt.
         if (!message.sender && message.conversationKey === undefined && !attachments.length) {
           missionId = await spawnAgent(connection.agent, message.text, source, {
             ...base, origin: { kind: 'channel', from: connection.transport, receipt_id: receipt.id },
@@ -170,13 +173,18 @@ export function daemonIntegrationHost(): IntegrationHost {
       const start = turnStart(id, receiptId);
       const rows = dbApi.scanMissionEvents(id, {
         columns: 'id, type, payload',
-        where: "id>? AND (type IN ('assistant','result') OR (type='media' AND json_valid(payload) AND json_extract(payload,'$.agentTurn')=?))",
+        where: "id>? AND (type IN ('assistant','result','ui_document') OR (type='media' AND json_valid(payload) AND json_extract(payload,'$.agentTurn')=?))",
         params: [start ?? 0, start ?? -1], order: 'ASC',
       }) as { type: string; payload: string }[];
       return {
         status: mission.status, waiting: listPending(id).length > 0,
         events: rows.map((event) => ({ type: event.type, payload: JSON.parse(event.payload) as unknown })),
       };
+    },
+    card(missionId, documentId) {
+      const row = dbApi.getUiDocument(documentId);
+      if (!row || row.mission_id !== missionId || row.origin_kind !== 'agent') return;
+      return { html: row.html, expectsReply: row.expects_reply === 1, height: row.height };
     },
     interrupt(missionId) {
       void import('../agent.js').then(({ interruptAgent }) => { interruptAgent(missionId); })
@@ -281,6 +289,22 @@ function followMissions(service: IntegrationService): () => void {
   return () => { bus.off('event', onEvent); };
 }
 
+/**
+ * A card shown while a message of a connection is being answered, and over what
+ * its service takes: the agent hears it while it can still shorten the card.
+ */
+export function cardCarriageNote(store: IntegrationStore, mission: MissionRow, html: string): string | undefined {
+  const connectionId = connectionOfMission(mission);
+  if (!connectionId) return;
+  const [latest] = dbApi.scanMissionEvents(mission.id, { columns: 'payload', where: "type='user'", order: 'DESC', limit: 1 }) as { payload: string }[];
+  // Somebody typing in Timon opened this turn: nothing of it goes to the service.
+  if (!latest || (JSON.parse(latest.payload) as { origin?: { kind?: unknown } }).origin?.kind !== 'channel') return;
+  const connection = store.getConnection(connectionId);
+  if (!connection?.enabled) return;
+  const limits = integrationRegistries.transports.get(connection.transport)?.definition.cards;
+  return limits && !cardFits(String(redactDeep(html)), limits) ? oversizedCardNote(limits) : undefined;
+}
+
 const RECEIPT_PRUNE_EVERY_MS = 3_600_000;
 
 /** Applies `TIMON_INTEGRATION_RECEIPT_RETENTION_DAYS` once, now. 0 keeps every receipt. */
@@ -288,6 +312,7 @@ export function pruneIntegrationReceipts(store: IntegrationStore, now = Date.now
   const days = settingInt('TIMON_INTEGRATION_RECEIPT_RETENTION_DAYS');
   if (!(days > 0)) return 0;
   const cutoff = now - days * 86_400_000;
+  store.pruneCards(cutoff);
   const delivered = store.pruneDelivered(cutoff);
   const failed = store.pruneFailed(cutoff);
   if (delivered) console.log(`[integrations] ${delivered} delivered receipt(s) older than ${days} days removed`);
@@ -318,6 +343,7 @@ export function startIntegrationRuntime(): { service: IntegrationService; stop: 
   current = service;
   void loadCards().then((loaded) => { cards = loaded; }, () => { console.error('[integrations] questions stay in Timon: their module did not load'); });
   const unfollow = followMissions(service);
+  const forgetCarriage = describeCardCarriage((mission, html) => cardCarriageNote(store, mission, html));
   const stopWorker = startIntegrationWorker(service);
   const stopPrune = startReceiptRetention(store);
   return { service, stop: async () => {
@@ -325,6 +351,7 @@ export function startIntegrationRuntime(): { service: IntegrationService; stop: 
     current = undefined;
     stopPrune();
     unfollow();
+    forgetCarriage();
     await stopWorker();
     store.close();
   } };

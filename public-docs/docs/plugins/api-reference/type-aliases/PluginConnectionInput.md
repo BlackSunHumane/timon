@@ -25,7 +25,7 @@ Integration contracts and facades, available from apiVersion 3.
 
 > `optional` **idleMinutes?**: `number`
 
-API 39: see `PluginMessagingConnection.idleMinutes`.
+API 40: see `PluginMessagingConnection.idleMinutes`.
 
 ***
 

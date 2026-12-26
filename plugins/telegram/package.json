@@ -16,7 +16,7 @@
   },
   "timon": {
     "id": "telegram",
-    "apiVersion": 39,
+    "apiVersion": 40,
     "categories": ["communication"],
     "kind": ["behavior"],
     "label": "Telegram",

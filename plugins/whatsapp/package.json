@@ -13,7 +13,7 @@
   },
   "timon": {
     "id": "whatsapp",
-    "apiVersion": 39,
+    "apiVersion": 40,
     "categories": ["communication"],
     "kind": ["behavior"],
     "label": "WhatsApp",

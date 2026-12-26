@@ -86,6 +86,14 @@ holds back a link that leads elsewhere, `forget` clears what they kept.
   time, after its words. Resolve once the platform has it. Timon never offers a
   file twice: only `rate_limited` is waited for and tried again, any other error
   leaves the file in Timon and the person is told. Stop on `signal`.
+- **`sendCard` draws a page the agent showed** with `ui_render`, inside the
+  chat. Say what a card may weigh in `cards` on the platform, and implement
+  `sendCard(reply, card, signal)`; without both, cards stay in Timon. The page
+  comes without Timon's script: define `window.timon.submit` yourself if the
+  platform can carry an answer back. One attempt, like a file.
+- **A tap on a card is a `card` event** (`card: { id, data }`), with its sender
+  and place. `receive` resolves with what Timon says of it (`accepted`,
+  `duplicate`, `forbidden`, `gone`): show it to the person who tapped.
 - **Leave out what the platform cannot do.** Without `edit`, a question that is
   settled is announced in a new message; without buttons (`maxButtons: 0`), people
   answer with a number.

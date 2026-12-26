@@ -1,6 +1,7 @@
 import { closeSync } from 'node:fs';
 import { buffer } from 'node:stream/consumers';
 import { isStoredMediaFile, mediaStream, openGeneratedMedia } from '../chat-media.js';
+import { extraCardsNotice, MAX_REPLY_CARDS } from './integration-cards.js';
 import { MAX_INBOUND_ATTACHMENTS, MAX_INBOUND_ATTACHMENT_BYTES } from './integration-inbound.js';
 
 /** Same turn-result contract as app channels, kept local because each ships independently. */
@@ -51,22 +52,49 @@ export function turnResult(mission: MissionReplySource): TurnResult | undefined 
 
 export function completedReply(mission: MissionReplySource): string | undefined { return turnResult(mission)?.text; }
 
-/** Host-only progress, independent of the transport's text checkpoint. */
-export type ReplyFiles = { pending: string[]; remaining: number; missed: boolean; textDone: boolean };
+/**
+ * What follows the text of an answer: host-only progress, independent of the
+ * transport's text checkpoint. `cards`: ids of the documents still to send.
+ * `notes`: what the person is told in place of a card, after everything else.
+ */
+export type ReplyFiles = {
+  pending: string[]; remaining: number; missed: boolean; textDone: boolean;
+  cards?: { id: string; title: string }[]; notes?: string[];
+};
 export const FILE_NOTICE = 'At least one file stayed in Timon because delivery could not be confirmed.';
 
-export function replyFiles(events: MissionReplySource['events']): ReplyFiles | null {
+/** `cards`: the transport sends them. Without it they are not looked at. */
+export function replyFiles(events: MissionReplySource['events'], options: { cards?: boolean } = {}): ReplyFiles | null {
   const pending: string[] = [];
+  const cards = new Map<string, string>();
   let missed = false;
+  let extra = 0;
   for (const { type, payload } of events) {
     if (type === 'result') break;
-    if (type !== 'media') continue;
-    const file = (payload as { file?: unknown } | null)?.file;
-    if (!isStoredMediaFile(file) || pending.length >= MAX_INBOUND_ATTACHMENTS) missed = true;
-    else pending.push(file);
+    if (type === 'media') {
+      const file = (payload as { file?: unknown } | null)?.file;
+      if (!isStoredMediaFile(file) || pending.length >= MAX_INBOUND_ATTACHMENTS) missed = true;
+      else pending.push(file);
+    } else if (type === 'ui_document' && options.cards) {
+      const { id, title, origin } = (payload ?? {}) as { id?: unknown; title?: unknown; origin?: { kind?: unknown } };
+      // Only what the agent showed: a plugin's own document has its own screen.
+      if (typeof id !== 'string' || origin?.kind !== 'agent' || cards.has(id)) continue;
+      if (cards.size >= MAX_REPLY_CARDS) extra += 1;
+      else cards.set(id, typeof title === 'string' ? title : '');
+    }
   }
-  return pending.length || missed ? { pending, remaining: MAX_INBOUND_ATTACHMENT_BYTES, missed, textDone: false } : null;
+  if (!pending.length && !missed && !cards.size) return null;
+  return {
+    pending, remaining: MAX_INBOUND_ATTACHMENT_BYTES, missed, textDone: false,
+    ...(cards.size ? { cards: [...cards].map(([id, title]) => ({ id, title })) } : {}),
+    ...(extra ? { notes: [extraCardsNotice(extra)] } : {}),
+  };
 }
+
+/** True once nothing of an answer is left to send. */
+export const replyOver = (files: ReplyFiles): boolean => !files.pending.length && !files.cards?.length && !files.missed && !files.notes?.length;
+/** What is said after the files and the cards: those that stayed in Timon. */
+export const replyNotice = (files: ReplyFiles): string => [...(files.missed ? [FILE_NOTICE] : []), ...(files.notes ?? [])].join('\n\n');
 
 /** Read the chat's own descriptor, bounded even if the file grows during the read. */
 export async function readReplyFile(missionId: string, file: string, remaining: number) {

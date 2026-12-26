@@ -935,6 +935,16 @@ var Voice = class {
       await driver.sendFile(to.reply, file, ending);
     }, { maxWaitMs: FILE_PATIENCE_MS, signal: ending }), this.signal);
   }
+  /** Sends one HTML card, in its turn among the messages of the place. */
+  async card(to, card, signal2) {
+    const { driver } = this;
+    if (!driver.sendCard) throw new DriverError("not_allowed", "This platform takes no card");
+    const ending = AbortSignal.any([this.signal, signal2]);
+    await this.#pace.run(to.place, () => patiently(async () => {
+      if (ending.aborted) throw new DriverError("unavailable", "The card took too long");
+      await driver.sendCard(to.reply, card, ending);
+    }, { maxWaitMs: this.maxWaitMs, signal: ending }), this.signal);
+  }
   /** A short notice of the kit. Returns the id of its last message. */
   async say(to, markdown, buttons = []) {
     const pieces = this.pieces(markdown);
@@ -1012,6 +1022,7 @@ var Live = class {
   // --- From the platform ------------------------------------------------------
   /** See `DriverSession.receive`. */
   receive(event) {
+    if (event.kind === "card") return event.sender.isBot ? Promise.resolve() : this.#tap(event);
     if (event.sender.isBot || event.kind === "message" && !event.addressed || this.#handled.has(event.externalId)) return Promise.resolve();
     const known = this.#handling.get(event.externalId);
     if (known) return known;
@@ -1033,6 +1044,25 @@ var Live = class {
     for (const oldest of this.#handled) {
       if (this.#handled.size <= REMEMBERED2) break;
       this.#handled.delete(oldest);
+    }
+  }
+  /** A tap on a card: Timon alone says whether it counts. */
+  async #tap({ externalId, card, sender, place }) {
+    await this.#opened;
+    if (!card) return;
+    try {
+      const result = await this.#options.sink.cardAction({
+        externalId,
+        cardId: card.id,
+        data: card.data,
+        place,
+        sender: { id: sender.id, ...sender.name ? { name: sender.name } : {} }
+      });
+      return result.status;
+    } catch (error) {
+      if (codeOf(error) !== "invalid") throw error;
+      this.#options.log.warn("a tap Timon cannot take was skipped");
+      return "gone";
     }
   }
   async #message(event) {
@@ -1136,6 +1166,11 @@ var Live = class {
     if (reply.attachments?.length) {
       await this.#opened;
       for (const { name, mime, data } of reply.attachments) await this.#speaking.file(turnOf(reply.replyContext), { name, mime, data }, signal2);
+      return { done: true, checkpoint: null };
+    }
+    if (reply.card) {
+      await this.#opened;
+      await this.#speaking.card(turnOf(reply.replyContext), { ...reply.card, key: messageKey(reply.idempotencyKey, 0) }, signal2);
       return { done: true, checkpoint: null };
     }
     const pieces = this.#speaking.pieces(reply.text);
@@ -2076,6 +2111,7 @@ function installMessaging(ctx, platform, options = {}) {
     configSchema: { parse: (value) => JSON.parse(JSON.stringify(parseConfig(platform, value))) },
     listen: (context, sink) => listen(messaging, context, sink, promptsOf(context.connection.id)),
     sendsAttachments: true,
+    ...platform.cards ? { cards: platform.cards } : {},
     send: (context, reply) => liveOf(context).send(reply, context.signal),
     onAccepted: (context, target) => liveOf(context).accepted(target.replyContext),
     onProgress: (context, progress) => liveOf(context).progress(progress),
