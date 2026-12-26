@@ -22,7 +22,7 @@ import { hashSessionToken, SESSION_COOKIE } from '../users/session.js';
 import { createDaemonAuthMiddleware } from '../plugins-bundled/http/auth.js';
 import { registerLayoutProposalRoutes } from '../plugins-bundled/settings/layout-proposals.js';
 import { registerRoutes } from '../../../plugins/routines/src/routes.js';
-import { useTimon } from '../../../plugins/routines/src/timon.js';
+import { timon, useTimon } from '../../../plugins/routines/src/timon.js';
 import { systemApi } from '../../tests/helpers/system-api.js';
 
 const KIND = 'routine-activation';
@@ -172,6 +172,45 @@ test('the click is judged with the account\'s rights of now', async () => {
   assert.equal(refused.status, 403, JSON.stringify(refused.body));
   assert.equal(enabled(routine), false);
   assert.equal(dbApi.getLayoutProposal(card)!.status, 'pending');
+});
+
+test('a delegation or strict agent refusal is not a stale card, even inside the claim', async () => {
+  const api = timon;
+  for (const strict of [false, true]) {
+    const { routine, card } = await offered({ strict_agent: strict });
+    let checks = 0;
+    try {
+      useTimon(strict
+        ? { ...api, routines: { ...api.routines, routineStrictRefusal: () => ++checks === 2 ? 'agent cannot run this task' : null } }
+        : { ...api, identity: { ...api.identity, delegationRefusal: () => 'delegation denied' } });
+      const refused = await decide(card, ALICE);
+      assert.equal(refused.status, 403, JSON.stringify(refused.body));
+      assert.equal(refused.body.error, 'forbidden');
+      const [problem] = refused.body.problems as { code: string; message: string }[];
+      assert.equal(problem!.code, 'policy_refused');
+      assert.match(problem!.message, strict ? /agent cannot run/ : /delegation denied/);
+      assert.equal(enabled(routine), false);
+      assert.equal(dbApi.getLayoutProposal(card)!.status, 'pending');
+    } finally {
+      useTimon(api);
+    }
+  }
+});
+
+test('a failed card still reports the saved, switched-off routine to the agent', async () => {
+  const api = timon;
+  const from = mission();
+  try {
+    useTimon({ ...api, proposals: { ...api.proposals, create: () => { throw new Error('card unavailable'); } } });
+    const created = await create(from.auth);
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    assert.equal(enabled(routineOf(created.body)), false);
+    assert.equal(created.body.needs_activation, true);
+    assert.match(String(created.body.message), /Saved switched off.*Triggers page.*do not create it again/i);
+    assert.equal(cardsOf(from.id).length, 0);
+  } finally {
+    useTimon(api);
+  }
 });
 
 test('a routine changed since the card was shown refuses the click, whatever changed', async () => {

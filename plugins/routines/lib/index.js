@@ -37,7 +37,7 @@ function judge(rules, payload, req) {
     return problem("routine_changed", "this routine changed since the card was shown");
   }
   const refused = rules.refusal(req, row);
-  return refused ? problem(refused.code ?? "refused", refused.error) : { row };
+  return refused ? problem("policy_refused", refused.error) : { row };
 }
 function reply(status, detail) {
   if (status === "applied") return `The user turned the routine on: ${detail ?? "it runs at its next time"}. Do not create it again.`;
@@ -278,8 +278,9 @@ function registerRoutes(app) {
     const byAgent = callerIsAgent(req);
     const bypass = byAgent ? timon.automations.bypassMission(req) : null;
     const guarded = byAgent && !bypass;
+    let r;
     try {
-      const r = timon.routines.createRoutine({
+      r = timon.routines.createRoutine({
         name: body.name,
         agent_name: body.agent_name,
         prompt: body.prompt,
@@ -291,20 +292,27 @@ function registerRoutes(app) {
         strict_agent: strict.value === true,
         ...extras.value
       });
-      timon.automations.emitAutomationEvent({ kind: "routine_created", row: r, origin: timon.automations.automationOriginOf(req) });
-      if (bypass) {
-        timon.automations.traceUnattended(bypass, { id: r.id, name: r.name, source: "schedule", enabled: r.enabled }, []);
-        timon.identity.auditRequest(req, "routine.create.unattended", r.id);
-      }
-      const onCard = guarded && body.enabled !== false && offerActivation(req, r, card.message);
-      res.status(201).json({
-        routine: r,
-        ...bypass ? { created_unattended: true, message: timon.automations.unattendedMessage(r.enabled === 1, false) } : {},
-        ...guarded ? { needs_activation: true, message: onCard ? ROUTINE_ON_CARD : AGENT_ROUTINE_OFF } : {}
-      });
     } catch (err) {
       res.status(400).json(timon.kit.apiError("routine_save_failed", err.message, { detail: err.message }));
+      return;
     }
+    timon.automations.emitAutomationEvent({ kind: "routine_created", row: r, origin: timon.automations.automationOriginOf(req) });
+    if (bypass) {
+      timon.automations.traceUnattended(bypass, { id: r.id, name: r.name, source: "schedule", enabled: r.enabled }, []);
+      timon.identity.auditRequest(req, "routine.create.unattended", r.id);
+    }
+    let onCard = false;
+    if (guarded && body.enabled !== false) {
+      try {
+        onCard = offerActivation(req, r, card.message);
+      } catch {
+      }
+    }
+    res.status(201).json({
+      routine: r,
+      ...bypass ? { created_unattended: true, message: timon.automations.unattendedMessage(r.enabled === 1, false) } : {},
+      ...guarded ? { needs_activation: true, message: onCard ? ROUTINE_ON_CARD : AGENT_ROUTINE_OFF } : {}
+    });
   });
   app.put("/api/routines/:id", (req, res) => {
     if (!manager(req, res)) return;

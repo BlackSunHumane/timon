@@ -75,7 +75,7 @@ function judge(rules: ActivationRules, payload: unknown, req: Request): { proble
     return problem('routine_changed', 'this routine changed since the card was shown');
   }
   const refused = rules.refusal(req, row);
-  return refused ? problem(refused.code ?? 'refused', refused.error) : { row };
+  return refused ? problem('policy_refused', refused.error) : { row };
 }
 
 function reply(status: LayoutProposalStatus, detail: string | null): string {
