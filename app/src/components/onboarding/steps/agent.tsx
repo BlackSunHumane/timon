@@ -38,7 +38,7 @@ import { TemplatesView } from '../agent/templates-view';
 import { useOnboarding, useOnboardingBack } from '../onboarding-context';
 import { agentViewFor, useOnboardingProfile, type AgentCreationView } from '../onboarding-profile';
 
-/** Long enough to see the mascot land its jump before "Discover Timon" opens. */
+/** Long enough to see the mascot land its jump before the TIMs page opens. */
 const LEAVE_MS = 520;
 /** Pause before a new folder's skills are read: a quick second pick sends one request, not two. */
 const SKILLS_DEBOUNCE_MS = 250;
