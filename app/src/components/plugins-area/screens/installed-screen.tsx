@@ -8,10 +8,11 @@ import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { BRAND } from '@/lib/brand';
 import { t } from '@/lib/i18n';
-import { fetchCatalogVersions } from '@/lib/marketplace';
+import { checkForUpdates, fetchCatalogVersions } from '@/lib/marketplace';
 import { GALLERY_PROVENANCES, GALLERY_TYPES, kindLabel, matchesFilter, type GalleryType, type PluginProvenance } from '@/lib/plugin-gallery';
 import { attentionReason, releaseNoteLine, type PendingUpdate, type UpdateOutcome } from '@/lib/plugin-installed';
 import { removedPluginWords } from '@/lib/plugin-gallery';
@@ -150,6 +151,33 @@ function SkillGroup({ group, title, count, manage, children }: {
   );
 }
 
+/** Asks the catalog now, instead of at the daemon's next round. */
+function CheckUpdates(): ReactElement {
+  const { reload, retryCatalog } = usePluginsArea();
+  const [checking, setChecking] = useState(false);
+  const check = async (): Promise<void> => {
+    setChecking(true);
+    try {
+      const { count, refresh } = await checkForUpdates();
+      if (refresh === 'failed' || refresh === 'offline') toast.warning(t('pluginsInstalled.checkKeptCopy'));
+      else toast.success(count > 0 ? t('pluginsInstalled.checkFound', { count }) : t('pluginsInstalled.checkNone'));
+      retryCatalog();
+      // The answer is said: a list that fails to reload keeps what it shows.
+      await reload().catch(() => {});
+    } catch (error) {
+      toast.error(t('pluginsInstalled.checkFailed'), { description: error instanceof Error ? error.message : undefined });
+    } finally {
+      setChecking(false);
+    }
+  };
+  return (
+    <Button type="button" size="sm" variant="secondary" disabled={checking} onClick={() => { void check(); }}>
+      {checking && <Loader2 className="animate-spin" aria-hidden />}
+      {t(checking ? 'pluginsInstalled.checking' : 'pluginsInstalled.check')}
+    </Button>
+  );
+}
+
 export function InstalledScreen(): ReactElement {
   const router = useRouter();
   const params = useSearchParams();
@@ -199,7 +227,7 @@ export function InstalledScreen(): ReactElement {
 
   return (
     <Screen testId="plugins-installed">
-      <ScreenHead title={t('pluginsInstalled.title')} />
+      <ScreenHead title={t('pluginsInstalled.title')} aside={catalogOn && canInstall ? <CheckUpdates /> : null} />
       {pluginsOnly && (
         <div className="mt-4 flex flex-wrap gap-1.5">
           {legacy.p !== 'all' && <FilterChip label={t(`pluginsPage.provenance.${legacy.p}`)} onRemove={() => write({ p: 'all' })} />}

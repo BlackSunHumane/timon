@@ -148,7 +148,8 @@ test('a member reads the listing, and may not change anything', async () => {
 test('a superadmin reaches the service; bodies and ids are strict, refusals map to statuses', async () => {
   calls.length = 0;
   const cookie = await login('admin@example.com', 'admin-secret');
-  assert.equal((await call('POST', '/api/marketplace/updates/check', {}, { cookie })).status, 200);
+  const check = await call('POST', '/api/marketplace/updates/check', {}, { cookie });
+  assert.deepEqual([check.status, check.body.refresh, check.body.count], [200, 'unchanged', 0]);
   const auto = await call('PUT', '/api/marketplace/updates/acme-notes/auto', { enabled: true }, { cookie });
   assert.deepEqual(auto, { status: 200, body: { id: 'acme-notes', auto: true } });
   const prepare = await call('POST', '/api/marketplace/updates/acme-notes/prepare', {}, { cookie });
