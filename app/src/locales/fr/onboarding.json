@@ -292,6 +292,7 @@
         }
       },
       "style": {
+        "titleNoName": "Le style de votre agent",
         "title": "Le style de {name}",
         "skull": "Crâne",
         "fur": "Pelage",

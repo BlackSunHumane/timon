@@ -22,6 +22,7 @@ const STEP_HEADINGS = [
   'onboarding.agent.templates.title', 'onboarding.agent.templates.subtitle',
   'onboarding.agent.interview.title', 'onboarding.agent.interview.subtitle',
   'onboarding.agent.sheet.title', 'onboarding.agent.sheet.subtitle',
+  'onboarding.agent.style.title', 'onboarding.agent.style.titleNoName',
   'onboarding.signin.title', 'onboarding.signin.subtitle',
   'onboarding.mascot.title', 'onboarding.mascot.subtitle',
   'onboarding.discover.autonomous.title', 'onboarding.discover.autonomous.body',
