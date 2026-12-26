@@ -256,6 +256,7 @@
         }
       },
       "style": {
+        "titleNoName": "エージェントの見た目",
         "title": "{name} の見た目",
         "skull": "頭",
         "fur": "毛並み",

@@ -256,6 +256,7 @@
         }
       },
       "style": {
+        "titleNoName": "O visual do seu agente",
         "title": "O visual de {name}",
         "skull": "Crânio",
         "fur": "Pelagem",

@@ -260,6 +260,7 @@
         }
       },
       "style": {
+        "titleNoName": "Your agent’s look",
         "title": "{name}'s look",
         "skull": "Skull",
         "fur": "Fur",

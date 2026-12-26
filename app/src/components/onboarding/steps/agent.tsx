@@ -261,7 +261,7 @@ export function AgentStep(): ReactElement {
         </div>
         <LookStylerPanel
           open={styling}
-          name={shownName || t('onboarding.agent.createNoName')}
+          name={shownName}
           role={view === 'sheet' ? draft.role : null}
           look={look}
           onChange={(picked) => { update((d) => ({ ...d, customLook: picked })); }}

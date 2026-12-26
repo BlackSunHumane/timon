@@ -256,6 +256,7 @@
         }
       },
       "style": {
+        "titleNoName": "El aspecto de tu agente",
         "title": "El aspecto de {name}",
         "skull": "Cráneo",
         "fur": "Pelaje",

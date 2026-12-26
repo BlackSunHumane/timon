@@ -67,22 +67,32 @@ export function setupTrouble(input: SetupTroubleInput): SetupTrouble {
 /** A tool answer that says the agent cannot act: an error, or an HTTP refusal it got as text. */
 const REFUSAL = /\b(401|403)\b|unauthori[sz]ed|forbidden/i;
 
-type ToolLike = { result?: { text: string; isError: boolean } };
+/**
+ * Asking, delivering and ending: with one of them refused, the welcome cannot
+ * end by itself. Matched on the last part of the name, whose prefix is the
+ * harness's (`mcp__timon__setup_finish`, `timon_setup_finish`, `timon/setup_finish`).
+ */
+const VITAL_TOOLS = /(?:^|[^a-z])(?:question|ask_user|chat_post_message|setup_set_soul|setup_finish)$/;
+
+type ToolLike = { name?: string; result?: { text: string; isError: boolean } };
 type MessageLike = { role: string; tools?: ToolLike[] };
 
 /**
  * Reads the conversation for a failure the agent will not get past alone.
  *
- * Every tool error counts, not only the Timon tools': the setup skill only calls
- * those, so anything failing here is the conversation failing. A notice is
- * what the chat writes for an interrupted turn, a CLI that never started or a
- * replay given up on.
+ * Only the tools the welcome cannot do without count (`VITAL_TOOLS`): its first
+ * result is real work, where a file that is not there, a folder typed wrong or
+ * a search result quoting a "403" is ordinary, and the agent goes on. A call
+ * with no name counts too: nothing says it is not one of them. A notice is what
+ * the chat writes for an interrupted turn, a CLI that never started or a replay
+ * given up on.
  */
 export function chatTroubleSignal(messages: readonly MessageLike[]): SetupChatSignal | null {
   let signal: SetupChatSignal | null = null;
   for (const m of messages) {
     if (m.role === 'notice') signal = signal ?? 'interrupted';
     for (const tool of m.tools ?? []) {
+      if (tool.name && !VITAL_TOOLS.test(tool.name)) continue;
       if (tool.result && (tool.result.isError || REFUSAL.test(tool.result.text))) return 'tool_error';
     }
   }
