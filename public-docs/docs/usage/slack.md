@@ -5,7 +5,7 @@ sidebar_position: 12.7
 
 The **Slack** plugin lets you talk to an agent of Timon from Slack: in a direct message, by mentioning it in a channel, and in the thread that follows. It ships with Timon, switched off: an administrator enables **Slack** from the **Marketplace** page, or runs `timon plugin enable slack` (see [Marketplace](./plugins-gallery.md)).
 
-There are two ways to connect, side by side in **Settings → Slack**:
+There are two ways to connect, side by side in **Settings → Plugins → Slack**:
 
 | | Your own bot | Timon app |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ Neither needs a public address or an open port. Your computer must be on, with T
 
 You need the right to install an app in your Slack workspace; some workspaces ask an administrator to approve it.
 
-1. In **Settings → Slack**, next to **Your own bot**, choose **Connect**, then the agent that will answer.
+1. In **Settings → Plugins → Slack**, next to **Your own bot**, choose **Connect**, then the agent that will answer.
 2. Follow **Create a Slack app from the manifest**. Slack opens with everything filled in: choose the workspace, check the summary, and choose **Create**. If the form is empty, choose **From a manifest** and paste the **App manifest** that Timon shows.
 3. In Slack, open **Basic Information → App-Level Tokens** and generate a token with the `connections:write` permission. It starts with `xapp-`: paste it in **App token**.
 4. Still in Slack, open **OAuth & Permissions**, install the app in the workspace, and copy the **Bot User OAuth Token**. It starts with `xoxb-`: paste it in **Bot token**.

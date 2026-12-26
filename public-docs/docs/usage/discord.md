@@ -52,6 +52,7 @@ A server and your direct messages are linked separately.
 - Each direct chat, channel and thread is a conversation of its own. After 30 minutes without a message, the next one starts a new mission.
 - Send `!new` to start again at once, and `!stop` to stop what is running.
 - You can attach up to 10 files, 18 MB in total.
+- The images and videos the agent shows while it works come back to the same conversation, after its answer. A file it only names stays on your computer. If a file could not be sent, a message says that it stayed in Timon.
 - When the agent asks a question, its choices are buttons. Only the owner can allow or deny an action.
 
 A reaction on your message says where it is: 👀 received, ✅ answered, ❌ failed, ⏹️ stopped.
