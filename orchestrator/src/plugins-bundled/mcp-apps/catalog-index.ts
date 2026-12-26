@@ -2,12 +2,14 @@
 // Do not edit: add or remove a JSON file and run it again, merge conflicts included.
 import app_21st from './catalog/21st.json' with { type: 'json' };
 import app_airtable from './catalog/airtable.json' with { type: 'json' };
+import app_airwallex from './catalog/airwallex.json' with { type: 'json' };
 import app_algolia from './catalog/algolia.json' with { type: 'json' };
 import app_appsignal from './catalog/appsignal.json' with { type: 'json' };
 import app_atlassian from './catalog/atlassian.json' with { type: 'json' };
 import app_aws_knowledge from './catalog/aws-knowledge.json' with { type: 'json' };
 import app_base44 from './catalog/base44.json' with { type: 'json' };
 import app_betterstack from './catalog/betterstack.json' with { type: 'json' };
+import app_brex from './catalog/brex.json' with { type: 'json' };
 import app_buildkite from './catalog/buildkite.json' with { type: 'json' };
 import app_canva from './catalog/canva.json' with { type: 'json' };
 import app_clerk from './catalog/clerk.json' with { type: 'json' };
@@ -18,10 +20,12 @@ import app_context7 from './catalog/context7.json' with { type: 'json' };
 import app_craft from './catalog/craft.json' with { type: 'json' };
 import app_datadog from './catalog/datadog.json' with { type: 'json' };
 import app_datadog_eu from './catalog/datadog-eu.json' with { type: 'json' };
+import app_deepledger from './catalog/deepledger.json' with { type: 'json' };
 import app_deepwiki from './catalog/deepwiki.json' with { type: 'json' };
 import app_digitalocean from './catalog/digitalocean.json' with { type: 'json' };
 import app_evernote from './catalog/evernote.json' with { type: 'json' };
 import app_floot from './catalog/floot.json' with { type: 'json' };
+import app_freee from './catalog/freee.json' with { type: 'json' };
 import app_gitbook from './catalog/gitbook.json' with { type: 'json' };
 import app_github from './catalog/github.json' with { type: 'json' };
 import app_gitlab from './catalog/gitlab.json' with { type: 'json' };
@@ -50,6 +54,7 @@ import app_lovable from './catalog/lovable.json' with { type: 'json' };
 import app_mailerlite from './catalog/mailerlite.json' with { type: 'json' };
 import app_mem from './catalog/mem.json' with { type: 'json' };
 import app_mem0 from './catalog/mem0.json' with { type: 'json' };
+import app_mercury from './catalog/mercury.json' with { type: 'json' };
 import app_miro from './catalog/miro.json' with { type: 'json' };
 import app_monday from './catalog/monday.json' with { type: 'json' };
 import app_neon from './catalog/neon.json' with { type: 'json' };
@@ -58,12 +63,14 @@ import app_otter from './catalog/otter.json' with { type: 'json' };
 import app_outer from './catalog/outer.json' with { type: 'json' };
 import app_pandadoc from './catalog/pandadoc.json' with { type: 'json' };
 import app_paypal from './catalog/paypal.json' with { type: 'json' };
+import app_pennylane from './catalog/pennylane.json' with { type: 'json' };
 import app_pipedrive from './catalog/pipedrive.json' with { type: 'json' };
 import app_planetscale from './catalog/planetscale.json' with { type: 'json' };
 import app_planningcenter from './catalog/planningcenter.json' with { type: 'json' };
 import app_posthog from './catalog/posthog.json' with { type: 'json' };
 import app_postman from './catalog/postman.json' with { type: 'json' };
 import app_prisma from './catalog/prisma.json' with { type: 'json' };
+import app_qonto from './catalog/qonto.json' with { type: 'json' };
 import app_railway from './catalog/railway.json' with { type: 'json' };
 import app_render from './catalog/render.json' with { type: 'json' };
 import app_runpod from './catalog/runpod.json' with { type: 'json' };
@@ -82,12 +89,14 @@ import app_workos from './catalog/workos.json' with { type: 'json' };
 export const CATALOG_FILES: readonly unknown[] = [
   app_21st,
   app_airtable,
+  app_airwallex,
   app_algolia,
   app_appsignal,
   app_atlassian,
   app_aws_knowledge,
   app_base44,
   app_betterstack,
+  app_brex,
   app_buildkite,
   app_canva,
   app_clerk,
@@ -98,10 +107,12 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_craft,
   app_datadog,
   app_datadog_eu,
+  app_deepledger,
   app_deepwiki,
   app_digitalocean,
   app_evernote,
   app_floot,
+  app_freee,
   app_gitbook,
   app_github,
   app_gitlab,
@@ -130,6 +141,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_mailerlite,
   app_mem,
   app_mem0,
+  app_mercury,
   app_miro,
   app_monday,
   app_neon,
@@ -138,12 +150,14 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_outer,
   app_pandadoc,
   app_paypal,
+  app_pennylane,
   app_pipedrive,
   app_planetscale,
   app_planningcenter,
   app_posthog,
   app_postman,
   app_prisma,
+  app_qonto,
   app_railway,
   app_render,
   app_runpod,

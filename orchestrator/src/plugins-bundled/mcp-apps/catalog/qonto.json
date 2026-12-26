@@ -1,0 +1,61 @@
+{
+  "slug": "qonto",
+  "name": "Qonto",
+  "publisher": "Qonto",
+  "category": "business",
+  "tagline": {
+    "en": "Business account, invoices, cards and expenses",
+    "fr": "Compte pro, factures, cartes et dépenses"
+  },
+  "description": {
+    "en": "Lets your agents read the transactions, statements and invoices of your Qonto account and, within your role, create, lock or discard cards, create and send invoices and quotes, create payment links, manage clients, invite members and prepare transfer requests. A transfer request is approved by a person in Qonto.",
+    "fr": "Vos agents lisent transactions, relevés et factures de votre compte Qonto et, selon votre rôle, créent, bloquent ou suppriment des cartes, émettent et envoient factures et devis, créent des liens de paiement, gèrent les clients, invitent des membres et préparent des virements, qu’une personne approuve dans Qonto."
+  },
+  "examples": {
+    "en": [
+      "Which clients have not paid us in the last 60 days?",
+      "Show last month’s transactions with no attachment",
+      "Draft an invoice for this client from their last quote"
+    ],
+    "fr": [
+      "Quels clients ne nous ont pas payés depuis 60 jours ?",
+      "Montre les transactions du mois dernier sans justificatif",
+      "Prépare la facture de ce client à partir de son dernier devis"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.qonto.com/mcp",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://qonto.com",
+    "privacy": "https://legal.qonto.com/fr#template-6lrfpw-ck",
+    "terms": "https://legal.qonto.com/fr#general-terms-conditions-fr"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://docs.qonto.com/mcp/overview.md"
+  },
+  "icon": {
+    "monogram": "Qo",
+    "color": "#050505",
+    "logo": {
+      "viewBox": "60 60 360 360",
+      "paths": [
+        {
+          "d": "M356.2 355.5L355.5 356.2L349.5 355.8L337.5 353.8L315.5 346.7L297.5 336.7L281.5 323.9L267.2 307.5L260.2 296.5L254.2 284.5L248 265.5L246.1 255.5L245.5 245L263.5 247.2L283.5 253.3L303.5 264L319.5 276.9L327 284.5L334.8 294.5L345.8 313.5L352.9 333.5ZM129.8 355.5L122.5 356.2L121.1 355.5L122.2 344.5L126.2 327.5L132.1 312.5L138 301.5L147.1 288.5L155.1 279.5L172.5 265L194.5 253.2L214.5 247.1L226.5 245.2L232.5 245.1L231.8 255.5L229.8 265.5L224.7 281.5L214.5 301.2L203 316.5L190.5 328.8L173.5 340.8L161.5 346.8L150.5 351ZM248.5 232.5L245.3 232.5L246.2 221.5L249.2 207.5L253.2 195.5L264.1 174.5L273 162.5L279.5 155.5L296.5 141.4L314.5 131.2L335.5 124.1L345.5 122.1L356 121.5L353.8 140.5L346.9 161.5L335.9 181.5L322.7 197.5L304.5 212.8L286.5 222.8L266.5 229.6ZM231.9 232.5L211.5 229.8L188.5 221.7L179.5 216.9L167.5 208.8L153.5 196.1L140.2 179.5L131 162.5L124.2 142.5L122.1 131.5L121.5 121.2L142.5 124.2L162.5 131.1L172.5 136.1L183.5 143.2L199.9 157.5L214 175.5L223.8 194.5L229.8 213.5L231.9 226.5Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://qonto.com/en"
+    }
+  },
+  "palette": ["#050505", "#FFFFFF"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic registration 201 with the localhost callback"
+  }
+}
