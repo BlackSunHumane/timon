@@ -8,11 +8,12 @@ import {
   alreadyAsked, appendFragment, closeIdle, emptyTranscript, flushAll, isSpeaking, journalAnchored, startRelay, takeDelegation,
   type Step, type VoiceTranscript, type VoiceTurn,
 } from './bridge';
-import { openCallDevice, sendPlaybackReport, type CallDevice, type CallNavigator } from '../voice/call-device';
+import { newVoicePlayer, openCallDevice, type CallDevice, type CallNavigator } from '../voice/call-device';
 import { endCodexCall, expectCodexAnswer, sayInCodexCall, setCodexHidden, startCodexCall, watchCodexCall } from './codex-call';
 import { createDelegationGate, readChannelEvent } from './events';
 import { missionFacts, type VoiceFacts } from './facts';
 import { isNoiseOnly } from './noises';
+import { sendPlaybackReport } from './playback-report';
 import { turnsChange } from './thread';
 
 export type GptLiveState = 'idle' | 'connecting' | 'live';
@@ -55,15 +56,6 @@ const NO_TURNS: LiveTurns = { visible: [], speaking: false };
 function liveTurns(state: VoiceTranscript, now = Date.now()): LiveTurns {
   const voice = state.open.voice && !state.open.voice.hidden ? [state.open.voice] : [];
   return { visible: [...state.held, ...voice], speaking: isSpeaking(state, now) };
-}
-
-/** The player of the voice, kept from one call to the next. */
-function newVoicePlayer(): HTMLAudioElement {
-  const element = new Audio();
-  element.setAttribute?.('playsinline', '');
-  // Some phones only play an element that belongs to the page.
-  if (typeof HTMLElement !== 'undefined' && element instanceof HTMLElement) document.body.append(element);
-  return element;
 }
 
 function newTurnId(): string {
