@@ -24,6 +24,7 @@ import app_deepledger from './catalog/deepledger.json' with { type: 'json' };
 import app_deepwiki from './catalog/deepwiki.json' with { type: 'json' };
 import app_digitalocean from './catalog/digitalocean.json' with { type: 'json' };
 import app_evernote from './catalog/evernote.json' with { type: 'json' };
+import app_fanvue from './catalog/fanvue.json' with { type: 'json' };
 import app_floot from './catalog/floot.json' with { type: 'json' };
 import app_freee from './catalog/freee.json' with { type: 'json' };
 import app_gitbook from './catalog/gitbook.json' with { type: 'json' };
@@ -82,11 +83,16 @@ import app_square from './catalog/square.json' with { type: 'json' };
 import app_statsig from './catalog/statsig.json' with { type: 'json' };
 import app_stripe from './catalog/stripe.json' with { type: 'json' };
 import app_supabase from './catalog/supabase.json' with { type: 'json' };
+import app_tessie from './catalog/tessie.json' with { type: 'json' };
 import app_turso from './catalog/turso.json' with { type: 'json' };
 import app_twilio_docs from './catalog/twilio-docs.json' with { type: 'json' };
+import app_upwork from './catalog/upwork.json' with { type: 'json' };
 import app_vercel from './catalog/vercel.json' with { type: 'json' };
+import app_vidiq from './catalog/vidiq.json' with { type: 'json' };
 import app_webflow from './catalog/webflow.json' with { type: 'json' };
 import app_whop from './catalog/whop.json' with { type: 'json' };
+import app_windsor from './catalog/windsor.json' with { type: 'json' };
+import app_withings from './catalog/withings.json' with { type: 'json' };
 import app_wix from './catalog/wix.json' with { type: 'json' };
 import app_workos from './catalog/workos.json' with { type: 'json' };
 
@@ -115,6 +121,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_deepwiki,
   app_digitalocean,
   app_evernote,
+  app_fanvue,
   app_floot,
   app_freee,
   app_gitbook,
@@ -173,11 +180,16 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_statsig,
   app_stripe,
   app_supabase,
+  app_tessie,
   app_turso,
   app_twilio_docs,
+  app_upwork,
   app_vercel,
+  app_vidiq,
   app_webflow,
   app_whop,
+  app_windsor,
+  app_withings,
   app_wix,
   app_workos,
 ];

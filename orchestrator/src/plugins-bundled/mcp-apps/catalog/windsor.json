@@ -1,0 +1,61 @@
+{
+  "slug": "windsor",
+  "name": "Windsor.ai",
+  "publisher": "Windsor.ai",
+  "category": "marketing",
+  "tagline": {
+    "en": "Marketing data and ad campaigns in one place",
+    "fr": "Données marketing et campagnes publicitaires réunies"
+  },
+  "description": {
+    "en": "Lets your agents query the marketing, sales and analytics sources you connected to Windsor.ai, such as Google Ads, Meta Ads, Google Analytics or Shopify. They can also change ad campaigns and budgets, publish posts, and update store or CRM records in the connected accounts.",
+    "fr": "Vos agents interrogent les sources marketing, ventes et statistiques que vous avez reliées à Windsor.ai, comme Google Ads, Meta Ads, Google Analytics ou Shopify. Ils peuvent aussi modifier campagnes et budgets publicitaires, publier des posts et mettre à jour boutique ou CRM dans les comptes reliés."
+  },
+  "examples": {
+    "en": [
+      "Compare Google Ads and Meta Ads spend this month",
+      "Which campaigns have the best return on ad spend?",
+      "Pause the campaigns that spent without any sale"
+    ],
+    "fr": [
+      "Compare les dépenses Google Ads et Meta Ads ce mois-ci",
+      "Quelles campagnes ont le meilleur retour sur dépense ?",
+      "Mets en pause les campagnes qui dépensent sans vendre"
+    ]
+  },
+  "mcp": {
+    "url": "https://mcp.windsor.ai",
+    "transport": "streamable-http"
+  },
+  "auth": {
+    "type": "oauth"
+  },
+  "links": {
+    "website": "https://windsor.ai",
+    "privacy": "https://windsor.ai/privacy-statement/",
+    "terms": "https://windsor.ai/terms-of-service/"
+  },
+  "registry": {
+    "proof": "publisher",
+    "evidence": "https://mcp.windsor.ai/llms.txt"
+  },
+  "icon": {
+    "monogram": "Wi",
+    "color": "#0E2640",
+    "logo": {
+      "viewBox": "0 0 300 300",
+      "paths": [
+        {
+          "d": "M247.6 221.5L240.5 220.5L234.5 216.9L230.2 211.5L228.5 207L228 203.5L228.4 198.5L229.3 195.5L233.1 189.5L239.5 185L245.5 183.6L252.5 184.2L259.5 188.1L263.8 193.5L266 200.5L266 204.5L264.8 209.5L260.9 215.5L255.5 219.5ZM200.5 221.5L171.5 221.5L169.8 220.5L142.5 137L141.4 137.5L114.5 220.9L113.5 221.5L84.5 221.5L83.5 221L41.5 100.5L42.5 99.6L72.5 99.6L74.4 100.5L99.5 186L100.5 185.5L125.9 100.5L127.5 99.6L158.5 100L184.3 184.5L185.5 186.6L211.1 100.5L212.5 99.6L242.5 99.8L242.6 101.5L238.9 112.5L201.8 219.5Z",
+          "fill": "#FFFFFF"
+        }
+      ],
+      "source": "https://windsor.ai/wp-content/uploads/2020/02/favicon-310-300x300.png"
+    }
+  },
+  "palette": ["#0E2640", "#6EC7FF", "#B3E2FF"],
+  "reviewed": {
+    "on": "2026-12-26",
+    "probe": "oauth: 401, metadata, dynamic registration 201 with the localhost callback"
+  }
+}
