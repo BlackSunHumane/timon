@@ -349,7 +349,7 @@ export class IntegrationService {
     if (access === 'host' && (!sender || !place)) throw new IntegrationQueueError(400, 'A message needs its sender and its place');
     const known = this.store.findReceipt(connection.id, message.externalId);
     if (known) return { status: 'duplicate', receiptId: known.id };
-    if (sender && this.store.access.claimWithText(connection.id, sender, message.text)) return { status: 'claimed' };
+    if (this.store.claimOwner(connection, message)) return { status: 'claimed' };
     if (access === 'host') {
       const verdict = this.store.access.check(connection.id, sender!, place!);
       if (!verdict.allowed) {
@@ -362,13 +362,17 @@ export class IntegrationService {
       }
     }
     const question = this.questionAnsweredBy(connection, inbound);
-    const { receipt, fresh } = this.store.acceptInbound(connection, message, {
-      attachments, ...(question ? { settled: { missionId: question.missionId } } : {}),
-    });
+    const { receipt, fresh } = this.store.acceptInbound(connection, message, { attachments });
     if (!fresh) return { status: 'duplicate', receiptId: receipt.id };
-    if (question) this.answerPrompt(connection, question.promptId, { text: message.text });
+    // Stored as a turn first: when the question took no answer (expired, or answered in Timon meanwhile), it stays one.
+    if (question && this.tookAnswer(connection, question.promptId, message.text)) this.store.settleAnswer(receipt.id, question.missionId);
     else this.hook(connection, receipt, 'onAccepted', (definition, context) => definition.onAccepted?.(context, targetOf(receipt)));
     return { status: 'accepted', receiptId: receipt.id };
+  }
+  /** Never throws: the message is stored by now, and the platform must hear so. */
+  private tookAnswer(connection: PluginMessagingConnection, promptId: string, text: string): boolean {
+    try { return this.answerPrompt(connection, promptId, { text }) === 'accepted'; }
+    catch { console.error('[integrations] a question took no answer; its message goes to the agent'); return false; }
   }
 
   private wantedListeners(): WantedListener[] {

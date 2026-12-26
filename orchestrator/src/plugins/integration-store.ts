@@ -157,12 +157,31 @@ export class IntegrationStore {
   findReceipt(connectionId: string, externalId: string): IntegrationReceipt | undefined {
     return this.db.prepare('SELECT * FROM receipts WHERE connection_id=? AND external_id=?').get(connectionId, externalId) as IntegrationReceipt | undefined;
   }
-  /** `settled`: the message needs no turn of its own (it answered a question), only its place in the deduplication. */
+  /**
+   * The message carries the open code: its sender becomes the owner. The code
+   * and the receipt go together, so the same message offered again is a
+   * duplicate, not the owner's first words. Neither code nor text is kept.
+   */
+  claimOwner(connection: PluginMessagingConnection, message: StoredMessage): boolean {
+    const { sender, externalId, text } = message;
+    if (!sender) return false;
+    return this.db.transaction(() => {
+      if (!this.access.claimWithText(connection.id, sender, text)) return false;
+      this.acceptInbound(connection, { externalId, text: '', replyContext: null }, { settled: true });
+      return true;
+    }).immediate();
+  }
+  /** The message was the answer to a question of that mission: no turn of its own. False once the worker took it. */
+  settleAnswer(id: string, missionId: string): boolean {
+    return this.db.prepare("UPDATE receipts SET stage='delivered',mission_id=? WHERE id=? AND stage='inbox' AND lease IS NULL")
+      .run(missionId, id).changes > 0;
+  }
+  /** `settled`: the message needs no turn, only its place in the deduplication. */
   acceptInbound(
     connection: PluginMessagingConnection, message: StoredMessage,
-    options: { attachments?: readonly StoredAttachment[]; settled?: { missionId: string } } = {}, now = Date.now(),
+    options: { attachments?: readonly StoredAttachment[]; settled?: boolean } = {}, now = Date.now(),
   ): { receipt: IntegrationReceipt; fresh: boolean } {
-    const { attachments = [], settled } = options;
+    const { attachments = [], settled = false } = options;
     return this.db.transaction(() => {
       const current = this.getConnection(connection.id);
       if (!current?.enabled || current.revision !== connection.revision) throw new IntegrationQueueError(409, 'Connection changed during authentication');
@@ -174,10 +193,10 @@ export class IntegrationStore {
       if (recent.n >= 30) throw new IntegrationQueueError(429, 'Connection rate limited');
       if (attachments.length) this.assertFileRoom(connection.id, attachments);
       const id = randomUUID();
-      this.db.prepare(`INSERT INTO receipts(id,connection_id,external_id,connection,message,created_at,conversation_key,stage,mission_id)
-        VALUES (?,?,?,?,?,?,?,?,?)`)
+      this.db.prepare(`INSERT INTO receipts(id,connection_id,external_id,connection,message,created_at,conversation_key,stage)
+        VALUES (?,?,?,?,?,?,?,?)`)
         .run(id, connection.id, message.externalId, JSON.stringify(connection), JSON.stringify(message), now,
-          message.conversationKey ?? null, settled ? 'delivered' : 'inbox', settled?.missionId ?? null);
+          message.conversationKey ?? null, settled ? 'delivered' : 'inbox');
       const insert = this.db.prepare('INSERT INTO attachments VALUES (?,?,?,?,?,?)');
       attachments.forEach((file, n) => insert.run(id, n, file.name, file.mime, file.data.byteLength, file.data));
       return { receipt: this.getReceipt(id)!, fresh: true };

@@ -20,6 +20,7 @@ import type { MissionReplySource } from './integration-replies.js';
 import type { PromptCard } from './integration-prompts.js';
 import type {
   PluginInboundMessage, PluginMessagingConnection, PluginTransportContext, PluginTransportDefinition, PluginTransportPrompt, PluginTransportReply, PluginTransportSink,
+  PluginReplyTarget,
 } from './integration-types.js';
 
 const pluginId = 'listening-witness';
@@ -291,7 +292,11 @@ test('nobody reaches the agent before the owner is claimed, and a code works onc
   const { code } = f.store.access.startClaim(f.connection.id);
   assert.ok(!readFileSync(f.path).includes(Buffer.from(code)));
   assert.equal((await f.sink.message(message({ text: `/start ${code.replace(/.$/, code.endsWith('2') ? '3' : '2')}`, sender: bob }))).status, 'refused');
-  assert.deepEqual(await f.sink.message(message({ text: `/start ${code.toLowerCase()}` })), { status: 'claimed' });
+  const claim = message({ text: `/start ${code.toLowerCase()}` });
+  assert.deepEqual(await f.sink.message(claim), { status: 'claimed' });
+  assert.equal((await f.sink.message(claim)).status, 'duplicate', 'offered again, the code is not the owner\'s first words');
+  assert.equal(await f.service.processInbox(), false); assert.equal(f.turns.length, 0);
+  assert.ok(!readFileSync(f.path).includes(Buffer.from(code.toLowerCase())) && !readFileSync(`${f.path}-wal`).includes(Buffer.from(code.toLowerCase())));
   assert.equal((await f.sink.message(message({ text: code, sender: bob }))).status, 'refused', 'a spent code is only text');
   const access = f.service.access(pluginId, ownerId, f.connection.id);
   assert.deepEqual(access.owner, alice); assert.deepEqual(access.requests.map((person) => person.id), [bob.id]);
@@ -444,6 +449,46 @@ test('a question goes to its author, one at a time, by button or in plain words'
   assert.deepEqual(f.decisions, [{ cardId: card.id, value: { 'Which one?': 'Blue', 'Why?': 'because' } }]);
   const next = question(turn.missionId); f.service.offerCard(next); f.service.closeCard(next.id); await f.service.hooksSettled();
   assert.equal(await f.sink.answer(prompts.at(-1)!.id, 'o1', bob.id), 'gone', 'answered in Timon meanwhile');
+});
+
+test('words sent to a question that takes no answer any more reach the agent as a message', async () => {
+  const prompts: PluginTransportPrompt[] = [];
+  let answers: () => boolean = () => false;
+  const accepted: PluginReplyTarget[] = [];
+  const f = await fixture({
+    onQuestion: (_context, prompt) => { prompts.push(prompt); }, onAccepted: (_context, target) => { accepted.push(target); },
+  }, { answerQuestion: () => answers() });
+  f.claim();
+  const one = (missionId: string, expiresAt: number | null = null): PromptCard =>
+    ({ id: randomUUID(), missionId, expiresAt, kind: 'question', questions: [{ question: 'Why?', multiple: false, options: [] }] });
+  const cases: [string, () => boolean, number | null][] = [
+    ['answered in Timon', () => false, null],
+    ['refused by an error', () => { throw new Error('boom'); }, null],
+    ['expired', () => true, Date.now() - 1],
+  ];
+  for (const [text, behaviour, expiresAt] of cases) {
+    answers = behaviour;
+    const asking = await f.turn('ask me');
+    const asked = prompts.length;
+    f.service.offerCard(one(asking.missionId, expiresAt)); await f.service.hooksSettled();
+    assert.equal(prompts.length, asked + 1);
+    const words = message({ text });
+    const hooks = accepted.length;
+    const result = await f.sink.message(words);
+    assert.equal(result.status, 'accepted'); assert.equal((await f.sink.message(words)).status, 'duplicate');
+    await f.service.hooksSettled(); assert.equal(accepted.length, hooks + 1, 'announced like any message');
+    await f.answer(asking.missionId); f.due(); await f.service.processInbox();
+    assert.equal(f.turns.at(-1)!.turn.message.text, text);
+    await f.answer(f.turns.at(-1)!.missionId);
+  }
+
+  // An answer that was taken is no turn, even after a restart.
+  answers = () => true;
+  const asking = await f.turn('ask me'); const count = f.turns.length;
+  f.service.offerCard(one(asking.missionId)); await f.service.hooksSettled();
+  assert.equal((await f.sink.message(message({ text: 'because' }))).status, 'accepted');
+  await f.answer(asking.missionId); await f.reopen(); f.due();
+  assert.equal(await f.service.processInbox(), false); assert.equal(f.turns.length, count);
 });
 
 test('an agent writes only where the owner said so, masked and at a bounded pace', async () => {
