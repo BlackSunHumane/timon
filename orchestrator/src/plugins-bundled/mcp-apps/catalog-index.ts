@@ -107,7 +107,6 @@ import app_launchdarkly from './catalog/launchdarkly.json' with { type: 'json' }
 import app_lemlist from './catalog/lemlist.json' with { type: 'json' };
 import app_linear from './catalog/linear.json' with { type: 'json' };
 import app_littlebird from './catalog/littlebird.json' with { type: 'json' };
-import app_localmcp from './catalog/localmcp.json' with { type: 'json' };
 import app_lovable from './catalog/lovable.json' with { type: 'json' };
 import app_lusha from './catalog/lusha.json' with { type: 'json' };
 import app_magicpatterns from './catalog/magicpatterns.json' with { type: 'json' };
@@ -320,7 +319,6 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_lemlist,
   app_linear,
   app_littlebird,
-  app_localmcp,
   app_lovable,
   app_lusha,
   app_magicpatterns,

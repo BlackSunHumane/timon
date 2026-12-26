@@ -2,7 +2,7 @@
   "slug": "grafana",
   "name": "Grafana Cloud",
   "publisher": "Grafana Labs",
-  "category": "data",
+  "category": "code",
   "tagline": {
     "en": "Metrics, logs, dashboards and alerts",
     "fr": "Métriques, journaux, tableaux de bord et alertes"
