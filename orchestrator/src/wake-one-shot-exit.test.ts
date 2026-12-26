@@ -29,7 +29,7 @@ await import('../tests/helpers/claude-provider.js');
 const { witnessCli } = await import('../tests/helpers/witness-cli.js');
 const WITNESS_CLI = witnessCli(tmpdir());
 
-const { isRunning, oneShotStillExiting, spawnAgent, upsertAgent } = await import('./agent.js');
+const { isRunning, oneShotStillExiting, reapStaleMissions, sendToAgent, spawnAgent, upsertAgent } = await import('./agent.js');
 const { dbApi } = await import('./db.js');
 const { bus } = await import('./bus.js');
 const { handleMissionTurnComplete, startWake } = await import('./wake.js');
@@ -37,6 +37,7 @@ const { registerDialect, registerProfile } = await import('./backends/registry.j
 
 const BACKEND = 'oneshot-wake';
 const PILOT_AGENT = 'ow.main';
+const PROJECT = 'ow.project';
 const SESSION = 'pilot-session';
 
 const launches: { message: string; resume: string | null }[] = [];
@@ -61,6 +62,8 @@ const removals = [
 after(() => { for (const remove of removals) remove(); });
 
 upsertAgent({ name: PILOT_AGENT, system_prompt: 'Test agent.',
+  config: { cwd: process.env.TIMON_HOME, backend: BACKEND, skills: [], mcp_servers: [], memory_scope: 'NONE' } });
+upsertAgent({ name: PROJECT, system_prompt: 'Test agent.',
   config: { cwd: process.env.TIMON_HOME, backend: BACKEND, skills: [], mcp_servers: [], memory_scope: 'NONE' } });
 upsertAgent({ name: 'ow.reviewer', system_prompt: 'Test agent.',
   config: { cwd: process.env.TIMON_HOME, backend: 'claude', skills: [], mcp_servers: [], memory_scope: 'NONE' } });
@@ -183,3 +186,94 @@ test('a repeated child completion delivers its report into the parent exactly on
     if (isRunning(pilot)) exitClean(pilot);
   }
 });
+
+async function finishTurn(id: string, text: string): Promise<void> {
+  emit(id, { type: 'assistant', payload: { message: { role: 'assistant', content: [{ type: 'text', text }] } } });
+  emit(id, { type: 'result', payload: { subtype: 'success', result: text } });
+  await until(() => oneShotStillExiting(id), 'the result');
+  exitClean(id);
+  await until(() => !isRunning(id), 'the one-shot exit');
+}
+
+async function delegateProject() {
+  const pilot = await spawnAgent(PILOT_AGENT, 'Delegate.', undefined, { explicitResume: null });
+  emit(pilot, { type: 'system', payload: { subtype: 'init', session_id: randomUUID() } });
+  await finishTurn(pilot, 'Delegated.');
+  const project = await spawnAgent(PROJECT, 'Organize the work.', {
+    channel: 'agent', meta: { parent_agent: PILOT_AGENT, parent_mission_id: pilot },
+  }, { parentMissionId: pilot, explicitResume: null });
+  emit(project, { type: 'system', payload: { subtype: 'init', session_id: randomUUID() } });
+  await until(() => !!dbApi.getMission(project)?.session_id, 'the project session');
+  const returns = () => dbApi.listInbox(PILOT_AGENT).filter((m) => m.from_mission === project);
+  return { pilot, project, returns };
+}
+
+test('one project report after three coders, an idle reap, wake restart and a final blockage', { timeout: 30000 }, async () => {
+  let stop = startWake();
+  try {
+    const { pilot, project, returns } = await delegateProject();
+    const tasks = ['First', 'Second', 'Third'].map((title) => {
+      const id = randomUUID();
+      dbApi.createTask(id, title, 'ow.reviewer', { type: 'code', creatorMissionId: project });
+      return id;
+    });
+    await finishTurn(project, 'Coders started.');
+    assert.equal(returns().length, 0);
+    reapStaleMissions([], Date.now() + 3600_000);
+    assert.equal(dbApi.getMission(project)?.status, 'terminated');
+    assert.equal(dbApi.isMissionReturnNotified(project), false);
+    stop();
+    stop = startWake();
+    dbApi.updateTaskStatus(tasks[0]!, 'DONE', { doneComment: 'First delivery' });
+    await until(() => deliveredInto(project, 'First delivery'), 'the resumed project');
+    await finishTurn(project, 'First handled.');
+    assert.equal(returns().length, 0);
+    dbApi.updateTaskStatus(tasks[1]!, 'DONE', { doneComment: 'Second delivery' });
+    await until(() => deliveredInto(project, 'Second delivery'), 'the second return');
+    // The last coder blocks during this turn. Its recap still needs to land.
+    dbApi.updateTaskStatus(tasks[2]!, 'BLOCKED', { blockedReason: 'Missing input' });
+    await finishTurn(project, 'Second handled.');
+    assert.equal(returns().length, 0);
+    await until(() => deliveredInto(project, 'Missing input'), 'the blockage');
+    await finishTurn(project, 'Two delivered, one blocked.');
+    await until(() => deliveredInto(pilot, 'Two delivered, one blocked.'), 'the sole report');
+    assert.deepEqual(returns().map((m) => [m.to_mission, m.status]), [[pilot, 'picked']]);
+    await finishTurn(pilot, 'Received.');
+  } finally { stop(); }
+});
+
+test('a simple delegated turn reports once and a person continuing the session stays private', async () => {
+  const stop = startWake();
+  try {
+    const { pilot, project, returns } = await delegateProject();
+    await finishTurn(project, 'Direct result.');
+    await until(() => deliveredInto(pilot, 'Direct result.'), 'the direct result');
+    await finishTurn(pilot, 'Received.');
+    assert.equal(await sendToAgent(project, 'Organize the work.'), 'delivered');
+    await finishTurn(project, 'Private answer.');
+    reapStaleMissions([], Date.now() + 3600_000);
+    assert.equal(dbApi.isMissionReturnNotified(project), false);
+    assert.deepEqual(returns().map((m) => JSON.parse(m.payload).final_text), ['Direct result.']);
+  } finally { stop(); }
+});
+
+for (const failure of ['crash', 'quota'] as const) {
+  test(`a ${failure} while waiting reaches the pilot once`, async () => {
+    const stop = startWake();
+    try {
+      const { project, returns } = await delegateProject();
+      dbApi.createTask(randomUUID(), 'Waiting', 'ow.reviewer', { creatorMissionId: project });
+      if (failure === 'quota') {
+        emit(project, { type: 'rate_limit_event', payload: { rate_limit_info: { status: 'rejected', rateLimitType: 'five_hour' } } });
+        await until(() => dbApi.listEvents(project).some((e) => e.type === 'rate_limit_event'), 'the quota event');
+      }
+      const child = children.get(project)!;
+      child.emit('exit', 1);
+      child.emit('close', 1);
+      await until(() => returns().length > 0, 'the failure return');
+      assert.deepEqual(returns().map((m) => JSON.parse(m.payload).status), ['failed']);
+      if (failure === 'quota') assert.equal(dbApi.getMission(project)?.status, 'running');
+      dbApi.expirePendingMessages(returns().map((m) => m.id));
+    } finally { stop(); }
+  });
+}

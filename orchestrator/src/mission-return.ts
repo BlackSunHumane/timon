@@ -1,5 +1,5 @@
 /**
- * Work return of a mission to its pilot — a single producer, one return per turn.
+ * Work return of a mission to its pilot — one producer for both paths.
  *
  * Two moments send this return, and they must send exactly the same thing:
  *  - END OF TURN (`turn_complete` → `wake.ts handleMissionTurnComplete`): the
@@ -16,8 +16,8 @@
  *
  * The guard is `missions.return_notified`, the exact counterpart of
  * `tasks.return_notified`: set when the return goes out, cleared at the start of
- * every turn. A mission whose turn ended properly has already been reported; the
- * death that follows teaches nobody anything and must send NOTHING.
+ * every turn. Intermediate turns leave it clear so that a crash while waiting
+ * can still reach the pilot.
  *
  * The `mission_complete` BUS event is NOT touched here: `verification-loop.ts`,
  * `doc-task.ts`, `dispatcher.ts` and `librarian.ts` listen to it to create
@@ -27,6 +27,8 @@ import { randomUUID } from 'node:crypto';
 import { db, dbApi } from './db.js';
 import { decodeDaemonMessage } from './daemon-message.js';
 import { truncateFinalReport } from './wake-digest.js';
+import { humanStartedTurn, missionWaitingFor } from './mission-wait.js';
+import { isPluginOwner } from './users/api-tokens.js';
 
 export type MissionReturnStatus = 'completed' | 'failed' | 'terminated';
 
@@ -55,6 +57,7 @@ export function discardLegacyWorkflowReturns(): void {
  *  - there is no `parent_agent` lineage, or the pilot is the mission's own agent
  *    (self-notification is useless);
  *  - the mission runs a workflow node (the engine already reports it);
+ *  - a person opened this turn, or delegated work still needs another turn;
  *  - THIS mission's task already reported at closure (`tasks.return_notified`,
  *    posted by `wake.ts handleTaskDone` / `handleTaskBlocked`);
  *  - the mission already reported for this turn (`missions.return_notified`).
@@ -64,13 +67,14 @@ export function discardLegacyWorkflowReturns(): void {
 export function enqueueMissionReturn(
   missionId: string,
   status: MissionReturnStatus,
+  idle = false,
 ): boolean {
   // Serialize the check and the write even across connections. A failed
   // enqueue must leave the turn eligible for the process-exit fallback.
-  return db.transaction(queueReturn).immediate(missionId, status);
+  return db.transaction(queueReturn).immediate(missionId, status, idle);
 }
 
-function queueReturn(missionId: string, status: MissionReturnStatus): boolean {
+function queueReturn(missionId: string, status: MissionReturnStatus, idle: boolean): boolean {
   const m = dbApi.getMission(missionId);
   if (!m || !m.parent_agent) return false;
   if (m.parent_agent === m.agent_name) return false;
@@ -81,6 +85,14 @@ function queueReturn(missionId: string, status: MissionReturnStatus): boolean {
   if (m.workflow_node_id) return false;
   const task = m.task_id ? dbApi.getTask(m.task_id) : null;
   if (task?.return_notified || m.return_notified) return false;
+  if (!m.task_id && !isPluginOwner(m.owner_user_id)) {
+    if (humanStartedTurn(missionId)) return false;
+    // Both an idle reap and a deliberate kill end as 'terminated'. A quota
+    // signal can even accompany a clean exit, so trust the recorded cause.
+    const normal = (status === 'completed' || idle)
+      && (!m.interrupted_reason || (idle && m.interrupted_reason === 'killed'));
+    if (normal && missionWaitingFor(missionId).length) return false;
+  }
 
   const finalText = task ? null : dbApi.getMissionFinalText(missionId);
   // enqueueMessage publishes synchronously. A listener can re-enter this

@@ -3563,7 +3563,7 @@ async function spawnTurn(args: {
         kind: 'mission_complete', missionId, status,
         exitCode: exitCode ?? 1, ts: Date.now(),
       });
-      notifyParentOnComplete(missionId, status);
+      notifyParentOnComplete(missionId, status, intent === 'idle');
       // The mission is over for good: what its CLI started and left running goes with it. A one-shot
       // turn that only ended (the `else` below) keeps it, the next turn resumes the same mission.
       endMissionLeftovers(missionId, agent);
@@ -5621,12 +5621,8 @@ export function missionPermissionModel(missionId: string): PermissionModel | nul
  * DIED. Posted to its inbox via `agent_messages` → the pilot sees it on its next
  * wake-up and can react (check the result, chain the follow-up).
  *
- * This is the FALLBACK path, no longer the nominal one: a mission that finished
- * its turn has already reported (`wake.ts handleMissionTurnComplete`, or
- * `handleTaskDone` when it ran a task), and `enqueueMissionReturn` stays silent
- * on the strength of `missions.return_notified`. What is left here is exactly
- * the death that follows NO complete turn — crash, SIGTERM mid-turn, `killAgent`
- * — which is the only case where the pilot still has everything to learn.
+ * The fallback must distinguish a stop from releasing an idle process.
+ * Both end as terminated, but only a stop interrupts delegated work.
  *
  * All errors are caught locally: a failing notification must NEVER block a
  * mission's cleanup.
@@ -5634,9 +5630,10 @@ export function missionPermissionModel(missionId: string): PermissionModel | nul
 function notifyParentOnComplete(
   missionId: string,
   status: 'completed' | 'failed' | 'terminated',
+  idle = false,
 ): void {
   try {
-    enqueueMissionReturn(missionId, status);
+    enqueueMissionReturn(missionId, status, idle);
   } catch (err) {
     process.stderr.write(
       `[notify] failed for ${missionId.slice(0, 8)}: ${(err as Error).message}\n`,
@@ -5822,9 +5819,8 @@ const AUTONOMOUS_CHANNELS = new Set([
   // behind it either: without this a sub-mission stayed alive
   // indefinitely after its turn ended (incident 2026-07-27: a
   // coder held a process for 12h after delivering). The idle
-  // reap only frees the SLOT: the return went out at the end of the turn
-  // (`wake.ts handleMissionTurnComplete`), so the `terminated` it produces
-  // notifies nothing — `missions.return_notified` has already been posted.
+  // reap only frees the slot. A mission still waiting for delegated work
+  // can resume in place when its next return arrives.
   'agent',
 ]);
 
@@ -6089,7 +6085,7 @@ export function reapStaleMissions(processTable?: readonly ProcessEntry[], now = 
         dbApi.confirmClosureIgnoredReap(m.id);
         const reason = dbApi.finishMission(m.id, 'terminated', 0, 'killed');
         bus.publish({ kind: 'mission_complete', missionId: m.id, status: 'terminated', exitCode: 0, reason });
-        notifyParentOnComplete(m.id, 'terminated');
+        notifyParentOnComplete(m.id, 'terminated', true);
         console.log(
           `[reaper] autonomous one-shot mission ${m.id.slice(0, 8)} (${m.agent_name}, ${backendName}) ` +
             `has no process, idle for ${Math.round((now - lastActivity) / 60000)} min → terminated`,

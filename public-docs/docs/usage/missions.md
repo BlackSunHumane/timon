@@ -179,7 +179,9 @@ A mission shown as "running" is only an open conversation: the agent's process s
 
 A finished mission shows no badge. Next to the badge, a letter icon counts the messages still waiting in the agent's inbox and an arrow icon the requests it received and has not answered yet.
 
-When an agent delegates a mission without a Kanban task, it receives the outcome of the turn. If the turn ends in an error, the return says `failed` even if the session stays open. A later turn in the same session can still succeed.
+When an agent delegates a mission without a Kanban task, it gets one report when the work is ready. If the mission delegates further, it waits for its tasks and follow-ups, child missions and replies to requests. The agent reports after it has handled the last result. If the only tasks left are blocked, it can report the blockage. A message you type or dictate directly to the mission stays in that conversation.
+
+Closing an idle process while the mission waits sends no report. A crash, a deliberate stop or an exhausted quota still reaches the delegating agent. A failed turn can report `failed` even if the session stays open. A later turn in the same session can still succeed.
 
 On the Agents graph, the ring still pulses for an agent at work; a small dot on the node marks the other cases: green for a finished turn, grey for an open mission, red for an interrupted one. Hover the dot for the detail.
 

@@ -1688,7 +1688,7 @@ function queueTaskReturn(taskId: string): void {
  *
  * Exported so that a test can call it without starting the wake loop.
  */
-export function handleMissionTurnComplete(missionId: string): void {
+export function handleMissionTurnComplete(missionId: string, failed = false): void {
   const m = dbApi.getMission(missionId);
   if (!m) return;
   // Chat mission: a human reads the screen, nobody waits for a return in
@@ -1699,7 +1699,10 @@ export function handleMissionTurnComplete(missionId: string): void {
   // (`handleTaskDone` / `handleTaskBlocked`). Doubling it here would produce the
   // second message this work removes.
   if (m.task_id) return;
-  enqueueMissionReturn(missionId, dbApi.lastTurnFailed(missionId) ? 'failed' : 'completed');
+  // A quota exit can leave the session open with no process to finalise it.
+  // Plugin jobs keep their own failure handling.
+  if (failed && isPluginOwner(m.owner_user_id)) return;
+  enqueueMissionReturn(missionId, failed || dbApi.lastTurnFailed(missionId) ? 'failed' : 'completed');
   // `enqueueMessage` already publishes `agent_message` → the wake is scheduled by
   // the bus handler, as for a task return.
 }
@@ -2127,10 +2130,7 @@ export function startWake(): () => void {
       if (ev.outcome === 'cancelled') return;
       try {
         completeRequestReplies(ev.missionId, ev.outcome);
-        // A turn that ends on a failure (quota exit) is not a
-        // return: the process died without producing anything, and it is the
-        // mission's finalisation that will tell the pilot what happened.
-        if (ev.outcome !== 'failed') handleMissionTurnComplete(ev.missionId);
+        handleMissionTurnComplete(ev.missionId, ev.outcome === 'failed');
         if (ev.outcome !== 'failed') void askUnclosedTaskMission(ev.missionId);
         const agent = wakeMissions.get(ev.missionId) ?? dbApi.getMission(ev.missionId)?.agent_name;
         wakeMissions.delete(ev.missionId);
