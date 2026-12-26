@@ -13,7 +13,7 @@ import '../../tests/helpers/paid-license.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn as nodeSpawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -264,6 +264,28 @@ test('a mission on a free opencode model is locked on it and runs under Timon\'s
     assert.match(config.plugin?.[0]?.[0] ?? '', /^file:.*opencode-guard\.js$/);
     assert.equal(env?.OPENCODE_DISABLE_PROJECT_CONFIG, '1', 'no plugin nor MCP server of the project starts');
   }
+});
+
+test('free opencode: grep cannot bypass file permissions through a pattern, include or direct path', async () => {
+  const { default: guard } = await import('../../official-providers/provider-acp/lib/opencode-guard.js');
+  const directory = mkdtempSync(join(tmpdir(), 'acp-grep-'));
+  mkdirSync(join(directory, 'keep'));
+  for (const file of ['.env', '.env.local', 'keep/private.txt']) writeFileSync(join(directory, file), 'API_KEY=dummy');
+  writeFileSync(join(directory, 'opencode.json'), JSON.stringify({ permission: { read: { 'keep/*': 'deny' }, grep: 'allow' } }));
+  const { env } = await buildUnderSeal('opencode', opts({}, { cwd: directory }));
+  const config = JSON.parse(env!.OPENCODE_CONFIG_CONTENT!) as { plugin: [string, { data: string }][] };
+  const hooks = await guard.server({ directory, client: { session: { abort: async () => {} } } }, config.plugin[0]![1]);
+  const settings = { permission: { read: { '*.local': 'ask' } as Record<string, string>, grep: 'allow' } };
+  await hooks.config(settings);
+  assert.equal(settings.permission.read['*/keep/*'], 'deny', 'opencode checks the absolute path for a relative read');
+  for (const scope of [{}, { include: '.env' }, { include: '*' }, { include: '{.env,x}' }, { path: '.env' },
+    { path: join(directory, '.env.local') }, { path: 'keep' }, { path: 'keep/private.txt' }]) {
+    await assert.rejects(hooks['tool.execute.before']({ tool: 'grep' }, { args: { pattern: 'API_KEY', ...scope } }), /glob.*read/);
+  }
+  await hooks['tool.execute.before']({ tool: 'glob' }, { args: { pattern: '**/*.txt' } });
+  await hooks['tool.execute.before']({ tool: 'read' }, { args: { filePath: 'a.txt' } });
+  symlinkSync(join(directory, 'keep'), join(directory, 'alias'), 'junction');
+  await assert.rejects(hooks['tool.execute.before']({ tool: 'read' }, { args: { filePath: 'alias/private.txt' } }), /link/);
 });
 
 test('Antigravity runs on the Google sign-in only: the switches to per-token billing are emptied, in a mission and a one-shot', async () => {

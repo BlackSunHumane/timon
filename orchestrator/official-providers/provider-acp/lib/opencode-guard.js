@@ -59,7 +59,7 @@ const FREE_RULES = {
   read: 'allow',
   edit: 'allow',
   glob: 'allow',
-  grep: 'allow',
+  grep: 'allow', // Kept visible so the pre-execution hook can direct the model to glob and read.
   todowrite: 'allow',
   bash: 'ask',
   webfetch: 'ask',
@@ -152,6 +152,17 @@ export function freePermission(sources) {
   for (const [name, base] of Object.entries(FREE_RULES)) out[name] = patternsFor(name, base, sources);
   const read = /** @type {Record<string, Action>} */ (out.read);
   const refused = Object.values(read).includes('deny');
+  // opencode checks an absolute path even when read was given a relative one. Keep each restriction
+  // on that path too. As for secrets, a trailing ask must never reopen an earlier denial.
+  for (const [pattern, action] of Object.entries(read)) {
+    if (action === 'allow' || pattern === '*' || isAbsolute(pattern) || pattern.startsWith('~')) continue;
+    const suffix = pattern.replace(/^\.\//, '');
+    for (const separator of new Set(['/', sep])) {
+      const absolute = `*${separator}${suffix.replaceAll('/', separator)}`;
+      delete read[absolute];
+      read[absolute] = refused ? 'deny' : action;
+    }
+  }
   for (const pattern of SECRET_FILES) {
     delete read[pattern];
     read[pattern] = refused ? 'deny' : 'ask';
@@ -228,6 +239,10 @@ export function refusalOf(folder, tool, args) {
   if (typeof path !== 'string') return outside('this path');
   const inside = pathInside(folder, path);
   if (inside === null) return outside(path);
+  // A harmless-looking alias would submit its own name to the read rules instead of the target's.
+  if (tool === 'read' && inside !== relative(resolve(folder), resolve(folder, path))) {
+    return 'Timon refuses to read through a link on the free offer. Read the target directly.';
+  }
   if ((tool === 'edit' || tool === 'write') && runsCode(inside)) {
     return `Timon refuses to change ${path} on the free offer: another program would run what it says. Ask the person to change it.`;
   }
@@ -295,6 +310,10 @@ async function server(context, options) {
     async 'tool.execute.before'(input, output) {
       const refusal = refusalOf(folder, input.tool, output.args);
       if (refusal) throw new Error(refusal);
+      // grep checks only the expression. Its hidden files and include globs bypass every per-file read rule.
+      if (input.tool === 'grep') {
+        throw new Error('Timon blocks content searches on free models. Use glob to find files, then read each file separately.');
+      }
       if (input.callID) tellTimon(FREE_CALL_METHOD, { callID: input.callID, args: output.args });
     },
     /** @param {{ callID?: string }} input @param {{ env: Record<string, string> }} output */
