@@ -27,6 +27,7 @@ import app_basecamp from './catalog/basecamp.json' with { type: 'json' };
 import app_beehiiv from './catalog/beehiiv.json' with { type: 'json' };
 import app_betterstack from './catalog/betterstack.json' with { type: 'json' };
 import app_bird from './catalog/bird.json' with { type: 'json' };
+import app_blotato from './catalog/blotato.json' with { type: 'json' };
 import app_brex from './catalog/brex.json' with { type: 'json' };
 import app_brightdata from './catalog/brightdata.json' with { type: 'json' };
 import app_browserless from './catalog/browserless.json' with { type: 'json' };
@@ -62,7 +63,6 @@ import app_dataforseo from './catalog/dataforseo.json' with { type: 'json' };
 import app_dealroom from './catalog/dealroom.json' with { type: 'json' };
 import app_deepledger from './catalog/deepledger.json' with { type: 'json' };
 import app_deepwiki from './catalog/deepwiki.json' with { type: 'json' };
-import app_dida365 from './catalog/dida365.json' with { type: 'json' };
 import app_digitalocean from './catalog/digitalocean.json' with { type: 'json' };
 import app_eden from './catalog/eden.json' with { type: 'json' };
 import app_era from './catalog/era.json' with { type: 'json' };
@@ -200,6 +200,7 @@ import app_vercel from './catalog/vercel.json' with { type: 'json' };
 import app_videogen from './catalog/videogen.json' with { type: 'json' };
 import app_vidiq from './catalog/vidiq.json' with { type: 'json' };
 import app_webflow from './catalog/webflow.json' with { type: 'json' };
+import app_wellnessproject from './catalog/wellnessproject.json' with { type: 'json' };
 import app_whop from './catalog/whop.json' with { type: 'json' };
 import app_windsor from './catalog/windsor.json' with { type: 'json' };
 import app_withings from './catalog/withings.json' with { type: 'json' };
@@ -239,6 +240,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_beehiiv,
   app_betterstack,
   app_bird,
+  app_blotato,
   app_brex,
   app_brightdata,
   app_browserless,
@@ -274,7 +276,6 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_dealroom,
   app_deepledger,
   app_deepwiki,
-  app_dida365,
   app_digitalocean,
   app_eden,
   app_era,
@@ -412,6 +413,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_videogen,
   app_vidiq,
   app_webflow,
+  app_wellnessproject,
   app_whop,
   app_windsor,
   app_withings,

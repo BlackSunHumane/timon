@@ -74,7 +74,7 @@ export function FeatureShot({ light, dark }: { light: string; dark?: string }): 
 }
 
 export function LogoMosaic({ connectors }: { connectors: readonly ConnectorEntry[] }): ReactElement | null {
-  const marked = connectors.filter((entry) => entry.logo?.mark).slice(0, LOGOS);
+  const marked = connectors.filter((entry) => entry.logo?.mark || entry.logo?.image).slice(0, LOGOS);
   if (marked.length === 0) return null;
   return (
     <div className="timon-bento-mosaic" aria-hidden data-bento-art="logos">

@@ -9,6 +9,7 @@ import type { CSSProperties, ReactElement } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Plug, ScrollText, Users } from 'lucide-react';
 import { glyphOf } from '@/components/agent-avatar';
+import { MarkPicture, PICTURE_TILE } from '@/components/app-card/app-card';
 import { t } from '@/lib/i18n';
 import { ITEMS_PAGE_SLOT, ITEMS_ROW_SLOT, ITEMS_TILE_SLOT } from '@/lib/plugin-host/slots';
 import { cn } from '@/lib/utils';
@@ -49,14 +50,14 @@ export function ProductItemTile(): ReactElement | null {
       <span
         aria-hidden
         data-item-tile={tile.id}
-        className={cn('grid shrink-0 place-items-center rounded-[26%] font-semibold', LOGO_TILE, box, letters)}
+        className={cn('grid shrink-0 place-items-center rounded-[26%] font-semibold', tile.logo.image ? PICTURE_TILE : LOGO_TILE, box, letters)}
         style={{ backgroundColor: look.fill, color: look.ink }}
       >
         {tile.logo.mark ? (
           <svg viewBox={tile.logo.mark.viewBox} className={glyph} focusable="false">
             {tile.logo.mark.paths.map((path, index) => <path key={index} d={path.d} fill={path.fill ?? look.ink} />)}
           </svg>
-        ) : tile.logo.monogram}
+        ) : tile.logo.image ? <MarkPicture src={tile.logo.image} /> : tile.logo.monogram}
       </span>
     );
   }

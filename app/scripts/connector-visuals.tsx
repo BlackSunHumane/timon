@@ -112,6 +112,14 @@ function tileProblems(where: string, markup: string): string[] {
   return problems;
 }
 
+/**
+ * A publisher's own icon is theirs to make readable: what is held is that the
+ * tile paints it, and from the answer itself, never from an address.
+ */
+function pictureProblems(where: string, markup: string): string[] {
+  return /<img src="data:image\/(png|webp);base64,/.test(markup) ? [] : [`${where}: the image is not painted`];
+}
+
 /** The banner's colours, read back from the CSS the interface paints it with. */
 export function bannerProblems(background: string, ink: string): string[] {
   const stops = /linear-gradient\(\d+deg, (#[0-9a-f]{6}), (#[0-9a-f]{6}) 55%, (#[0-9a-f]{6})\)/i.exec(background);
@@ -143,7 +151,9 @@ function visualOf(view: AppView, entry: ConnectorEntry): ConnectorVisual {
   );
   const problems = view.icon.logo
     ? [...new Set([...tileProblems('card tile', card), ...tileProblems('list tile', tile)])]
-    : ['tile: no logo'];
+    : view.icon.image
+      ? [...pictureProblems('card tile', card), ...pictureProblems('list tile', tile)]
+      : ['tile: no logo'];
   return { slug: view.slug, name: view.name, card, tile, cover, problems: [...problems, ...bannerProblems(paint.background, paint.ink)] };
 }
 

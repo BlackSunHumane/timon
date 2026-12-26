@@ -1783,12 +1783,15 @@ declare module '@timon/ui' {
     /**
      * The brand tile: `color` is its background. `logo` (since 4 November 2026) is the
      * publisher's mark as SVG path data in `viewBox`; a path without `fill` takes the ink
-     * that reads on `color`. Without `logo`, paint `monogram`.
+     * that reads on `color`. `image` (since 26 December 2026) is the publisher's icon as a
+     * `data:` address, sent instead of `logo`: it fills the tile. With neither, paint
+     * `monogram`.
      */
     icon: {
       monogram: string;
       color: string;
       logo?: { viewBox: string; paths: readonly { d: string; fill?: string }[] };
+      image?: string;
     };
     /** The MCP server it is connected under (`app-<slug>`). */
     mcpId: string;
@@ -2687,9 +2690,10 @@ declare module '@timon/ui' {
     name: string;
     /**
      * The mark of a connector of the catalog, on its publisher's colour: path
-     * data, or the monogram when `mark` is `null`. `null` for any other item.
+     * data in `mark`, or a `data:` address in `image` that fills the tile, or
+     * with neither the monogram. `null` for any other item.
      */
-    logo: { color: string; monogram: string; mark: { viewBox: string; paths: { d: string; fill?: string }[] } | null } | null;
+    logo: { color: string; monogram: string; mark: { viewBox: string; paths: { d: string; fill?: string }[] } | null; image?: string } | null;
     /** The hue of a tile without a logo, in degrees. */
     hue: number;
     size: 'sm' | 'md' | 'lg';
