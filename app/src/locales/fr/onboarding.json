@@ -32,7 +32,10 @@
       "tooShort": "Au moins {min} caractères.",
       "offlineCommand": "Pas de connexion ? Créez le compte depuis un terminal de cet ordinateur :",
       "create": "Créer mon compte",
-      "privacy": "Votre compte et votre mot de passe restent sur cet ordinateur. Votre adresse e-mail et ses codes passent par notre serveur, qui vous les envoie. Des statistiques d'usage anonymes sont partagées par défaut ; vous pouvez les désactiver dans les Réglages."
+      "privacy": "Votre compte et votre mot de passe restent sur cet ordinateur. Notre serveur utilise votre adresse e-mail pour vous envoyer les codes de vérification. Le partage de statistiques d’usage anonymes est activé par défaut. Vous pouvez le désactiver dans les Paramètres.",
+      "legal": "En continuant, vous acceptez les {terms} et prenez connaissance de la {privacy}.",
+      "terms": "Conditions d’utilisation",
+      "privacyPolicy": "Politique de confidentialité"
     },
     "legacy": {
       "opening": "Ouverture de l’écran suivant…"
@@ -55,9 +58,6 @@
         "ollama": "Fait tourner des modèles ouverts (Llama, Qwen, Mistral…) en local.",
         "connect": "Une fois Ollama lancé, ajoutez-le comme fournisseur dans {settingsPath}."
       },
-      "legal": "En continuant, vous acceptez les {terms} et prenez connaissance de la {privacy}.",
-      "terms": "Conditions d’utilisation",
-      "privacy": "Politique de confidentialité",
       "telemetry": "Timon envoie des statistiques d’usage anonymes. {turnOff}",
       "telemetryTurnOff": "Les désactiver",
       "telemetryOff": "Statistiques d’usage désactivées. Réactivez-les dans {settingsPath}."

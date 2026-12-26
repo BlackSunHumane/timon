@@ -31,7 +31,10 @@
       "mismatch": "De twee wachtwoorden komen niet overeen.",
       "tooShort": "Minstens {min} tekens.",
       "create": "Mijn account aanmaken",
-      "privacy": "Je account en wachtwoord blijven op deze computer. Je e-mailadres en de codes ervoor gaan via onze server, die ze je mailt. Anonieme gebruiksstatistieken worden standaard gedeeld; je kunt ze uitzetten in Instellingen."
+      "privacy": "Je account en wachtwoord blijven op deze computer. Je e-mailadres en de codes ervoor gaan via onze server, die ze je mailt. Anonieme gebruiksstatistieken worden standaard gedeeld; je kunt ze uitzetten in Instellingen.",
+      "legal": "Door verder te gaan, accepteer je de {terms} en neem je kennis van het {privacy}.",
+      "terms": "Gebruiksvoorwaarden",
+      "privacyPolicy": "Privacybeleid"
     },
     "legacy": {
       "opening": "Het volgende scherm wordt geopend…"
@@ -53,10 +56,7 @@
         "hint": "Je agents draaien op de eigen modellen van deze computer.",
         "ollama": "Draait open modellen (Llama, Qwen, Mistral…) lokaal.",
         "connect": "Zodra Ollama draait, voeg je het toe als provider in {settingsPath}."
-      },
-      "legal": "Door verder te gaan, accepteer je de {terms} en neem je kennis van het {privacy}.",
-      "terms": "Gebruiksvoorwaarden",
-      "privacy": "Privacybeleid"
+      }
     },
     "agent": {
       "names": "Nova, Pixel, Ziggy, Misty, Oslo, Kiwi, Lumen, Sasha, Tempo, Pico",

@@ -95,7 +95,7 @@ test('the legal sentence is cut around its two links, in every language', () => 
   try {
     for (const tag of ['en', 'fr']) {
       setLocale(tag);
-      const parts = splitAtSlots((vars) => t('onboarding.llm.legal', vars), ['terms', 'privacy']);
+      const parts = splitAtSlots((vars) => t('onboarding.account.legal', vars), ['terms', 'privacy']);
       assert.deepEqual(parts.filter((p) => p.kind === 'slot').map((p) => (p.kind === 'slot' ? p.name : '')), ['terms', 'privacy'], tag);
       assert.ok(parts.every((p) => p.kind === 'slot' || !p.text.includes('\u0000')), tag);
     }
@@ -199,7 +199,7 @@ async function mountStep(server: Server, run: (ui: {
 const backButton = (): Element | null =>
   Array.from(document.querySelectorAll('button')).find((b) => b.textContent === t('onboarding.back')) ?? null;
 
-test('the two choices, the legal links and no statistics box under a fixed header', async () => {
+test('the two choices and no statistics box under a fixed header', async () => {
   const list = [cli('claude', { label: 'Claude Code', brand: 'claude' }), cli('codex', { label: 'Codex', brand: 'openai' })];
   await mountStep({ list, requests: 0, job: null }, async (ui) => {
     await ui.until(() => ui.$('[data-choice="plan"]')?.textContent?.includes('Claude Code or Codex') === true, 'the names read from the daemon');
@@ -209,8 +209,7 @@ test('the two choices, the legal links and no statistics box under a fixed heade
     assert.ok(ui.text().includes(t('onboarding.llm.subtitle')));
     assert.equal(ui.$('[data-view]')?.getAttribute('data-view'), 'choose');
     assert.ok(ui.$('[data-choice="plan"]') && ui.$('[data-choice="local"]'));
-    const links = Array.from(ui.$('[data-legal]')?.querySelectorAll('a') ?? []).map((a) => [a.textContent, a.getAttribute('href')]);
-    assert.deepEqual(links, [[t('onboarding.llm.terms'), LEGAL_LINKS.terms], [t('onboarding.llm.privacy'), LEGAL_LINKS.privacy]]);
+    assert.equal(ui.$('[data-legal]'), null);
     assert.equal(ui.$('input[type="checkbox"]'), null, 'no statistics box: sharing is turned off in the settings');
     assert.equal(ui.$('[role="checkbox"]'), null);
   });

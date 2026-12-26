@@ -31,7 +31,10 @@
       "mismatch": "两次输入的密码不一致。",
       "tooShort": "至少输入 {min} 个字符。",
       "create": "创建账号",
-      "privacy": "你的账号和密码保留在这台电脑上。你的电子邮箱及其验证码会经过我们的服务器，由它发送给你。匿名使用统计默认共享，你可以在设置中关闭。"
+      "privacy": "你的账号和密码保留在这台电脑上。你的电子邮箱及其验证码会经过我们的服务器，由它发送给你。匿名使用统计默认共享，你可以在设置中关闭。",
+      "legal": "继续即表示你同意{terms}，并确认已知悉{privacy}。",
+      "terms": "使用条款",
+      "privacyPolicy": "隐私政策"
     },
     "legacy": {
       "opening": "正在打开下一页…"
@@ -53,10 +56,7 @@
         "hint": "智能体使用此设备上运行的本地模型。",
         "ollama": "在本地运行 Llama、Qwen、Mistral 等开放模型。",
         "connect": "启动 Ollama 后，在 {settingsPath} 中将其添加为提供商。"
-      },
-      "legal": "继续即表示你同意{terms}，并确认已知悉{privacy}。",
-      "terms": "使用条款",
-      "privacy": "隐私政策"
+      }
     },
     "agent": {
       "names": "Nova, Pixel, Ziggy, Misty, Oslo, Kiwi, Lumen, Sasha, Tempo, Pico",

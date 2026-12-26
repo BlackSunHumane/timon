@@ -32,7 +32,10 @@
       "tooShort": "At least {min} characters.",
       "offlineCommand": "No internet? Create the account from a terminal on this computer:",
       "create": "Create my account",
-      "privacy": "Your account and password stay on this computer. Your email address and its codes go through our server, which emails them to you. Anonymous usage statistics are shared by default; you can turn them off in Settings."
+      "privacy": "Your account and password stay on this computer. Your email address and its codes go through our server, which emails them to you. Anonymous usage statistics are shared by default; you can turn them off in Settings.",
+      "legal": "By continuing, you accept the {terms} and acknowledge the {privacy}.",
+      "terms": "Terms of use",
+      "privacyPolicy": "Privacy policy"
     },
     "legacy": {
       "opening": "Opening the next screen…"
@@ -55,9 +58,6 @@
         "ollama": "Runs open models (Llama, Qwen, Mistral…) locally.",
         "connect": "Once Ollama runs, add it as a provider in {settingsPath}."
       },
-      "legal": "By continuing, you accept the {terms} and acknowledge the {privacy}.",
-      "terms": "Terms of use",
-      "privacy": "Privacy policy",
       "telemetry": "Timon sends anonymous usage statistics. {turnOff}",
       "telemetryTurnOff": "Turn them off",
       "telemetryOff": "Usage statistics are off. Turn them back on in {settingsPath}."

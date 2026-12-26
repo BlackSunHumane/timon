@@ -31,7 +31,10 @@
       "mismatch": "Las dos contraseñas no coinciden.",
       "tooShort": "Al menos {min} caracteres.",
       "create": "Crear mi cuenta",
-      "privacy": "Tu cuenta y tu contraseña se quedan en este ordenador. Tu correo y sus códigos pasan por nuestro servidor, que te los envía. Las estadísticas de uso anónimas se comparten por defecto; puedes desactivarlas en Configuración."
+      "privacy": "Tu cuenta y tu contraseña se quedan en este ordenador. Tu correo y sus códigos pasan por nuestro servidor, que te los envía. Las estadísticas de uso anónimas se comparten por defecto; puedes desactivarlas en Configuración.",
+      "legal": "Al continuar, aceptas las {terms} y reconoces haber leído la {privacy}.",
+      "terms": "Condiciones de uso",
+      "privacyPolicy": "Política de privacidad"
     },
     "legacy": {
       "opening": "Abriendo la siguiente pantalla…"
@@ -53,10 +56,7 @@
         "hint": "Tus agentes funcionan con los modelos de este ordenador.",
         "ollama": "Ejecuta modelos abiertos (Llama, Qwen, Mistral…) en local.",
         "connect": "Cuando Ollama esté en marcha, añádelo como proveedor en {settingsPath}."
-      },
-      "legal": "Al continuar, aceptas las {terms} y reconoces haber leído la {privacy}.",
-      "terms": "Condiciones de uso",
-      "privacy": "Política de privacidad"
+      }
     },
     "agent": {
       "names": "Nova, Pixel, Ziggy, Misty, Oslo, Kiwi, Lumen, Sasha, Tempo, Pico",
