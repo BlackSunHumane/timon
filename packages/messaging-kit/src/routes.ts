@@ -9,32 +9,14 @@
  */
 import type { NextFunction, Request, Response } from 'express';
 import type { PluginMessagingConnection } from '../../sdk/src/index.js';
-import { isDriverError, type BotIdentity, type MessagingMode, type OwnMode } from './driver.js';
+import { isDriverError, type BotIdentity, type OwnMode } from './driver.js';
 import { asJson, messageOf, networkOf, newVault, parseConfig, RELAY_KEY, relayAddress, scrubber, type ConnectionConfig } from './keep.js';
 import type { Messaging } from './plugin.js';
 import { promptsKey } from './prompts.js';
 import { askRelay } from './relay/client.js';
 import { createIdentitySecret, openIdentity } from './relay/identity.js';
-import { relayOrigin, type RelayLink } from './relay/protocol.js';
-
-/** The screen has a sentence for each, in its own language (`error.<reason>`). */
-export type RefusalReason =
-  | 'person_required' | 'not_found' | 'invalid' | 'bot_refused' | 'bot_unreachable' | 'bot_taken' | 'bot_other'
-  | 'official_off' | 'relay_unreachable' | 'relay_busy' | 'failed';
-
-/** `available`; `off`: the relay does not carry this platform today; `unreachable`; `none`: the platform has no official mode. */
-export type OfficialAvailability = 'available' | 'off' | 'unreachable' | 'none';
-
-/** What the screen shows of a connection, beyond what Timon tells of it. */
-export type ConnectionView = {
-  id: string;
-  mode: MessagingMode;
-  bot: { name: string; url: string | null } | null;
-  /** Official mode: whether the relay answers right now, and what is linked. Empty while it does not. */
-  relay: { online: boolean; routes: { id: string; label: string }[] } | null;
-};
-export type MessagingView = { modes: Record<MessagingMode, boolean>; connections: ConnectionView[] };
-export type LinkView = RelayLink;
+import { relayOrigin } from './relay/protocol.js';
+import type { ConnectionView, LinkView, MessagingView, OfficialAvailability, RefusalReason } from './views.js';
 
 const STATUS: Record<RefusalReason, number> = {
   person_required: 403, not_found: 404, invalid: 400, bot_refused: 422, bot_unreachable: 502, bot_taken: 409, bot_other: 409,

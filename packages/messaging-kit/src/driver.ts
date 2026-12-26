@@ -7,8 +7,7 @@ import type { PluginJsonObject, PluginLog, PluginMessagePlace } from '../../sdk/
 import type { Dialect } from './render.js';
 import type { RelayPlatform, RelayRoute } from './relay/protocol.js';
 
-/** `own`: the person's bot, reached directly. `official`: the Timon app, through the relay. */
-export type MessagingMode = 'own' | 'official';
+export type { MessagingMode } from './views.js';
 
 /** Where an answer goes: written by the driver, opaque to everyone else, and saved. Never a credential. */
 export type Reply = Record<string, string>;
