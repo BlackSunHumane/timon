@@ -44,7 +44,8 @@ const message = (over: Partial<PluginInboundMessage> = {}): PluginInboundMessage
 
 type Listening = { context: PluginTransportContext; sink: PluginTransportSink; closed: boolean };
 type Turn = { missionId: string; receiptId: string; turn: InboundTurn; via: 'spawn' | 'send' };
-async function fixture(overrides: Partial<PluginTransportDefinition> = {}, hostOverrides: Partial<IntegrationHost> = {}, options: { owner?: string; listening?: boolean } = {}) {
+async function fixture(overrides: Partial<PluginTransportDefinition> = {}, hostOverrides: Partial<IntegrationHost> = {}, options: { owner?: string; listening?: boolean; timing?: Partial<typeof TIMING> } = {}) {
+  const timing = { ...TIMING, ...options.timing };
   const path = join(mkdtempSync(join(tmpdir(), 'integration-listening-')), 'integrations.db');
   let store = new IntegrationStore(path);
   const scope = new PluginIntegrationScope(pluginId);
@@ -93,7 +94,7 @@ async function fixture(overrides: Partial<PluginTransportDefinition> = {}, hostO
     ...overrides,
   };
   const registration = scope.register(integrationRegistries.transports, definition);
-  let service = new IntegrationService(store, host, TIMING);
+  let service = new IntegrationService(store, host, timing);
   const owner = options.owner ?? ownerId;
   const connection = await service.create(pluginId, owner, { transport: registration.id, agent: 'witness' });
   const start = () => {
@@ -108,7 +109,7 @@ async function fixture(overrides: Partial<PluginTransportDefinition> = {}, hostO
     path, host, connection, definition, registration, scope, listens, sends, turns, missions, requests, decisions, interrupted, grants, start,
     async reopen() {
       await service.listeners.stop(); service.stop(); store.close();
-      store = new IntegrationStore(path); service = new IntegrationService(store, host, TIMING); start();
+      store = new IntegrationStore(path); service = new IntegrationService(store, host, timing); start();
     },
     claim(sender = alice, id = connection.id) {
       const { code } = store.access.startClaim(id);
@@ -159,18 +160,23 @@ test('two listeners of one connection never overlap, however slow the first is t
 });
 
 test('a listener that fails comes back after a growing delay and its reason never shows a credential', async () => {
-  const at: number[] = [];
   const f = await fixture({ listen: async (context) => {
-    at.push(Date.now());
     throw new Error(`refused for ${await context.secret('token')}`);
-  } }, {}, { listening: false });
+  } }, {}, { listening: false, timing: { firstDelayMs: 40, maxDelayMs: 60_000 } });
   await f.service.update(pluginId, ownerId, f.connection.id, { secretRefs: { token: 'WITNESS_TOKEN' } });
   f.start();
-  await until(() => at.length >= 4, 'four attempts');
-  const status = f.service.listeners.status(f.connection.id);
-  assert.equal(status.state, 'error'); assert.doesNotMatch(status.reason ?? '', /token-value-witness/);
-  assert.match(status.reason ?? '', /credential/);
-  assert.ok(at[3]! - at[2]! > at[1]! - at[0]!, 'the delay grows');
+  // The delays Timon chose, not the time between two attempts: a busy machine stretches that one at random.
+  const chosen = new Map<number, number>();
+  await until(() => {
+    const status = f.service.listeners.status(f.connection.id);
+    if (status.state === 'error') {
+      assert.doesNotMatch(status.reason ?? '', /token-value-witness/); assert.match(status.reason ?? '', /credential/);
+      chosen.set(status.since, status.retryAt! - status.since);
+    }
+    return chosen.size === 3;
+  }, 'three failures');
+  const delays = [...chosen.values()];
+  assert.ok(delays[0]! < delays[1]! && delays[1]! < delays[2]!, `the delay grows: ${delays.join(', ')}`);
 });
 
 test('a plugin that throws in its listener, its disposer or its hooks stops nothing', async () => {
