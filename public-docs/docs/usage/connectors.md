@@ -11,6 +11,33 @@ Click a connector to open its page. **Overview** shows examples of requests, how
 
 The official connectors are provided by the **Official connectors** plugin, on by default (**Settings → Plugins**).
 
+## What you will find
+
+There are more than 200 official connectors. Each one is filed under one subject, chosen by what its tools do:
+
+| Subject | What its connectors reach |
+|---|---|
+| **Development** | Code hosting, deployment, logs and monitoring, feature flags, documentation for developers. |
+| **Productivity** | Tasks, documents, notes, meetings, mail, calendars, recruiting. |
+| **Data** | Databases, data catalogs, product and web analytics. |
+| **Design** | Interface design, images, video, audio and websites. |
+| **Finance** | Banking, payments, spending, accounting and market data. |
+| **Marketing and sales** | CRM, prospecting, campaigns, social networks and customer support. |
+| **Research** | Web search, page reading, SEO and company data, knowledge bases and agent memory. |
+| **Automation** | Workflows and tools that act across many services. |
+
+Search by the service's name to know whether it is there. Some services host accounts in separate regions: where Timon offers more than one, the region is part of the connector's name, as in **Datadog EU**. Where it offers only one, the connector's page says which accounts it serves. Some publishers also ask for a paid plan, or for an administrator of your organisation to switch the access on first; the connector's page says so when Timon knows.
+
+## What makes a connector official
+
+A connector is a server run by the service's own publisher, never a relay someone else built for it. Timon accepts one of these proofs, and keeps a connector out when it has none:
+
+- the official MCP registry has verified the publisher's domain, and the server is hosted on it;
+- the registry lists the server, and a page of the publisher gives its address;
+- the server is not in the registry, and a page on the publisher's own site gives its full address.
+
+Official does not mean reviewed by the publisher for Timon, and Timon has no partnership with them: it says whose server you are connecting to. What the server can do with your account is decided by the publisher and by the access you approve.
+
 ## Connect a connector
 
 Press **Connect**. The first time, the window asks [**Who can use it?**](#who-can-use-it). Nothing is created until you confirm. While you are on the publisher's page, the window waits and offers to open the page again; once you have approved, it says the connector is ready, who can use it and which tools Timon found. Closing it does not cancel the sign-in. Each connector connects in one of three ways:
@@ -140,6 +167,6 @@ Which agents pass these requests on to you depends on their backend: Claude Code
 
 ## What a connector receives
 
-A connector receives what your agents send it: the requests they make and the data they include. The publisher processes that data under its own privacy policy and terms, linked from each connector's page. Timon only lists a publisher's own server: the official MCP registry has verified who publishes it, or the publisher gives its address on its own site. Each one is reviewed before it ships, and its address and sign-in are checked. The publishers' logos ship with Timon, so nothing is loaded from a publisher's site to display them.
+A connector receives what your agents send it: the requests they make and the data they include. The publisher processes that data under its own privacy policy and terms, linked from each connector's page. Timon only lists [a publisher's own server](#what-makes-a-connector-official). Each one is reviewed before it ships, and its address and sign-in are checked; a full sign-in with an account at each publisher has not been tried for all of them. The publishers' logos ship with Timon, so nothing is loaded from a publisher's site to display them.
 
 Who can connect connectors: an account that holds the `mcp:manage` permission (administrators by default). Other accounts see the connectors and their state, without the buttons that change them. Agents cannot connect or disconnect one, because a connector acts with your own account at the publisher.
