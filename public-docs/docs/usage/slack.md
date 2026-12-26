@@ -48,10 +48,11 @@ Connecting a workspace gives nobody access, not even you. Timon shows a code to 
 ## Talk to the agent
 
 - **In a direct message**, write as you would to anyone. The conversation goes on where it is; a thread you open there is a conversation of its own.
-- **In a channel**, invite the bot (`/invite @Timon`), then mention it. It answers in a thread, and the rest of that thread needs no mention.
+- **In a channel**, invite the bot (`/invite @Timon`), then mention it: a mention from before the invitation is not read. It answers in a thread, and the rest of that thread needs no mention.
 - A reaction on your message shows where things stand: 👀 received, ✅ done, ❌ failed, 🛑 stopped.
 - When the agent asks a question or a permission, answer with the buttons, or in your own words for a question.
 - Attach files to your message: up to 10 files and 18 MB in all.
+- The images and videos the agent shows while it works come back to the same conversation, in the same thread, after its answer. A file it only names stays on your computer. If a file could not be sent, a message says that it stayed in Timon.
 - `!new` starts a new conversation and `!stop` stops the agent. Slack keeps messages that start with `/` for its own commands, hence the exclamation mark.
 
 ## Who can talk to it
@@ -70,8 +71,7 @@ Your own app asks for these permissions and no other:
 | --- | --- |
 | `connections:write` (app token) | Open the connection from your computer to Slack |
 | `im:history` | Receive the direct messages sent to the bot |
-| `app_mentions:read` | Receive the messages that mention the bot |
-| `channels:history`, `groups:history` | Follow a thread without a mention, in the public and private channels the bot was invited to |
+| `channels:history`, `groups:history` | Receive the messages that mention the bot, with their files, and follow a thread without a mention, in the public and private channels the bot was invited to |
 | `channels:read`, `groups:read` | List those channels and show their names in Timon |
 | `users:read` | Check that both tokens belong to the same app, and show the name of a person who asks for access |
 | `chat:write` | Answer |

@@ -8,7 +8,7 @@ const file = z.object({
 const message = z.object({
   team_id: id, api_app_id: id,
   event: z.object({
-    type: z.enum(['message', 'app_mention']), subtype: z.optional(z.enum(['file_share', 'thread_broadcast', 'me_message'])),
+    type: z.literal('message'), subtype: z.optional(z.enum(['file_share', 'thread_broadcast', 'me_message'])),
     user: id, bot_id: z.optional(z.never()), bot_profile: z.optional(z.never()),
     channel: id, ts: timestamp, thread_ts: z.optional(timestamp), parent_user_id: z.optional(id),
     text: z.optional(z.string()), files: z.optional(z.array(z.unknown())),
@@ -47,7 +47,7 @@ function plain(text: string, bot: string): string {
     .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&').trim();
 }
 
-/** Both event subscriptions can describe the very same message, under different event ids. */
+/** The same message can come twice, retried or on two sockets: its id is the channel and its time, not the event's. */
 export class SlackEvents {
   readonly #threads = new Map<string, boolean | Promise<boolean>>();
   /** A thread that began later and is not known has no message of the bot. */
@@ -92,7 +92,7 @@ export class SlackEvents {
     const { api_app_id, team_id, event } = parsed.data;
     const { user, channel, ts, thread_ts, text = '' } = event;
     if (api_app_id !== this.bot.app || team_id !== this.bot.team || user === this.bot.user) return;
-    const ours = isDirect(channel) || event.type === 'app_mention' || text.includes(`<@${this.bot.user}>`) || text.includes(`<@${this.bot.user}|`)
+    const ours = isDirect(channel) || text.includes(`<@${this.bot.user}>`) || text.includes(`<@${this.bot.user}|`)
       || event.parent_user_id === this.bot.user || (thread_ts !== undefined && this.#isOurs(channel, thread_ts));
     if (!ours) return;
     const files = event.files?.slice(0, 10).flatMap((raw) => {

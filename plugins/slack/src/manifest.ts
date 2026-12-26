@@ -1,5 +1,7 @@
+// A mention is read from `message.*`, which a thread needs anyway: Slack does not
+// say that `app_mention` carries the files, and it would come as a second copy.
 export const scopes = [
-  'app_mentions:read', 'im:history', 'channels:history', 'groups:history',
+  'im:history', 'channels:history', 'groups:history',
   'channels:read', 'groups:read', 'users:read', 'chat:write', 'reactions:write', 'files:read', 'files:write',
 ];
 
@@ -11,7 +13,7 @@ export const appManifest = {
   },
   oauth_config: { scopes: { bot: scopes } },
   settings: {
-    event_subscriptions: { bot_events: ['app_mention', 'message.im', 'message.channels', 'message.groups'] },
+    event_subscriptions: { bot_events: ['message.im', 'message.channels', 'message.groups'] },
     interactivity: { is_enabled: true },
     socket_mode_enabled: true,
   },

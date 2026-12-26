@@ -16,7 +16,6 @@ import { createTranslator } from "@timon/ui";
 
 // src/manifest.ts
 var scopes = [
-  "app_mentions:read",
   "im:history",
   "channels:history",
   "groups:history",
@@ -36,7 +35,7 @@ var appManifest = {
   },
   oauth_config: { scopes: { bot: scopes } },
   settings: {
-    event_subscriptions: { bot_events: ["app_mention", "message.im", "message.channels", "message.groups"] },
+    event_subscriptions: { bot_events: ["message.im", "message.channels", "message.groups"] },
     interactivity: { is_enabled: true },
     socket_mode_enabled: true
   }

@@ -880,6 +880,7 @@ function slices(line, limit) {
 var RELAY_PIECE = 8e3;
 var RELAY_SMALL_PIECE = 2e3;
 var REMEMBERED = 500;
+var FILE_PATIENCE_MS = 3e4;
 var messageKey = (idempotencyKey, index) => createHash("sha256").update(`${idempotencyKey}:${index}`).digest("hex").slice(0, 24);
 var Voice = class {
   constructor(driver2, signal2, everyMs = 1e3, maxWaitMs = 8e3) {
@@ -923,6 +924,16 @@ var Voice = class {
     }
     this.#remember(key, id2);
     return id2;
+  }
+  /** Sends one file, in its turn among the messages of the place. */
+  async file(to, file2, signal2) {
+    const { driver: driver2 } = this;
+    if (!driver2.sendFile) throw new DriverError("not_allowed", "This platform takes no file");
+    const ending = AbortSignal.any([this.signal, signal2]);
+    await this.#pace.run(to.place, () => patiently(async () => {
+      if (ending.aborted) throw new DriverError("unavailable", "The file took too long");
+      await driver2.sendFile(to.reply, file2, ending);
+    }, { maxWaitMs: FILE_PATIENCE_MS, signal: ending }), this.signal);
   }
   /** A short notice of the kit. Returns the id of its last message. */
   async say(to, markdown, buttons = []) {
@@ -1098,8 +1109,13 @@ var Live = class {
     return { attachments, skipped };
   }
   // --- From Timon -------------------------------------------------------------
-  /** One piece per step: Timon records it before it asks for the next. */
-  async send(reply) {
+  /** One piece or one file per step: Timon records it before it asks for the next. */
+  async send(reply, signal2) {
+    if (reply.attachments?.length) {
+      await this.#opened;
+      for (const { name, mime, data } of reply.attachments) await this.#speaking.file(turnOf(reply.replyContext), { name, mime, data }, signal2);
+      return { done: true, checkpoint: null };
+    }
     const pieces = this.#speaking.pieces(reply.text);
     const next = isCheckpoint(reply.checkpoint) ? reply.checkpoint.next : 0;
     const piece = pieces[next];
@@ -1255,9 +1271,9 @@ function officialDriver(client, official) {
       const [route = "", id2 = ""] = file2.id.split(/ (.*)/s);
       return client.getFile(route, id2, { maxBytes: MAX_FILE_BYTES2, signal: signal2 });
     },
-    async sendFile(to, file2) {
+    async sendFile(to, file2, signal2) {
       const { route, reply } = target2(to);
-      await client.sendFile(route, reply, file2);
+      await client.sendFile(route, reply, file2, signal2);
     },
     close: () => client.close()
   };
@@ -1544,11 +1560,12 @@ var RelayClient = class {
       if (value.next !== offset || data.length === 0) throw new DriverError("platform_error", "The relay sent a broken file");
     }
   }
-  async sendFile(route, reply, file2) {
+  async sendFile(route, reply, file2, signal2) {
     const transfer = `f${Date.now().toString(36)}-${this.#nextTransfer++}`;
     const data = Buffer.from(file2.data.buffer, file2.data.byteOffset, file2.data.byteLength);
     let offset = 0;
     do {
+      if (signal2?.aborted) throw new DriverError("unavailable", "The file took too long");
       const end = Math.min(offset + FILE_CHUNK_BYTES, data.length);
       const args = { reply, transfer, name: file2.name, mime: file2.mime, base64: data.toString("base64", offset, end), offset, last: end === data.length };
       await this.call(route, "file.send", args, this.#timing.fileMs);
@@ -1995,7 +2012,8 @@ function installMessaging(ctx, platform, options = {}) {
     ...TRANSPORT,
     configSchema: { parse: (value) => JSON.parse(JSON.stringify(parseConfig(platform, value))) },
     listen: (context, sink) => listen(messaging, context, sink, promptsOf(context.connection.id)),
-    send: (context, reply) => liveOf(context).send(reply),
+    sendsAttachments: true,
+    send: (context, reply) => liveOf(context).send(reply, context.signal),
     onAccepted: (context, target2) => liveOf(context).accepted(target2.replyContext),
     onProgress: (context, progress) => liveOf(context).progress(progress),
     onFinished: (context, result) => liveOf(context).finished(result.replyContext, result.status),
@@ -3569,7 +3587,6 @@ function nullable(innerType) {
 
 // src/manifest.ts
 var scopes = [
-  "app_mentions:read",
   "im:history",
   "channels:history",
   "groups:history",
@@ -3754,7 +3771,7 @@ var message = object({
   team_id: id,
   api_app_id: id,
   event: object({
-    type: _enum(["message", "app_mention"]),
+    type: literal("message"),
     subtype: optional(_enum(["file_share", "thread_broadcast", "me_message"])),
     user: id,
     bot_id: optional(never()),
@@ -3847,7 +3864,7 @@ var SlackEvents = class {
     const { api_app_id, team_id, event } = parsed.data;
     const { user, channel, ts, thread_ts, text = "" } = event;
     if (api_app_id !== this.bot.app || team_id !== this.bot.team || user === this.bot.user) return;
-    const ours = isDirect(channel) || event.type === "app_mention" || text.includes(`<@${this.bot.user}>`) || text.includes(`<@${this.bot.user}|`) || event.parent_user_id === this.bot.user || thread_ts !== void 0 && this.#isOurs(channel, thread_ts);
+    const ours = isDirect(channel) || text.includes(`<@${this.bot.user}>`) || text.includes(`<@${this.bot.user}|`) || event.parent_user_id === this.bot.user || thread_ts !== void 0 && this.#isOurs(channel, thread_ts);
     if (!ours) return;
     const files = event.files?.slice(0, 10).flatMap((raw) => {
       const checked = file.safeParse(raw);
