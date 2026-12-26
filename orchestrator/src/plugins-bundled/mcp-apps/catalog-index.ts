@@ -29,6 +29,7 @@ import app_freee from './catalog/freee.json' with { type: 'json' };
 import app_gitbook from './catalog/gitbook.json' with { type: 'json' };
 import app_github from './catalog/github.json' with { type: 'json' };
 import app_gitlab from './catalog/gitlab.json' with { type: 'json' };
+import app_godaddy from './catalog/godaddy.json' with { type: 'json' };
 import app_grafana from './catalog/grafana.json' with { type: 'json' };
 import app_greenhouse from './catalog/greenhouse.json' with { type: 'json' };
 import app_guru from './catalog/guru.json' with { type: 'json' };
@@ -73,9 +74,11 @@ import app_prisma from './catalog/prisma.json' with { type: 'json' };
 import app_qonto from './catalog/qonto.json' with { type: 'json' };
 import app_railway from './catalog/railway.json' with { type: 'json' };
 import app_render from './catalog/render.json' with { type: 'json' };
+import app_revenuecat from './catalog/revenuecat.json' with { type: 'json' };
 import app_runpod from './catalog/runpod.json' with { type: 'json' };
 import app_sanity from './catalog/sanity.json' with { type: 'json' };
 import app_sentry from './catalog/sentry.json' with { type: 'json' };
+import app_square from './catalog/square.json' with { type: 'json' };
 import app_statsig from './catalog/statsig.json' with { type: 'json' };
 import app_stripe from './catalog/stripe.json' with { type: 'json' };
 import app_supabase from './catalog/supabase.json' with { type: 'json' };
@@ -83,6 +86,7 @@ import app_turso from './catalog/turso.json' with { type: 'json' };
 import app_twilio_docs from './catalog/twilio-docs.json' with { type: 'json' };
 import app_vercel from './catalog/vercel.json' with { type: 'json' };
 import app_webflow from './catalog/webflow.json' with { type: 'json' };
+import app_whop from './catalog/whop.json' with { type: 'json' };
 import app_wix from './catalog/wix.json' with { type: 'json' };
 import app_workos from './catalog/workos.json' with { type: 'json' };
 
@@ -116,6 +120,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_gitbook,
   app_github,
   app_gitlab,
+  app_godaddy,
   app_grafana,
   app_greenhouse,
   app_guru,
@@ -160,9 +165,11 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_qonto,
   app_railway,
   app_render,
+  app_revenuecat,
   app_runpod,
   app_sanity,
   app_sentry,
+  app_square,
   app_statsig,
   app_stripe,
   app_supabase,
@@ -170,6 +177,7 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_twilio_docs,
   app_vercel,
   app_webflow,
+  app_whop,
   app_wix,
   app_workos,
 ];
