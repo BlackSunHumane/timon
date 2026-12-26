@@ -11,6 +11,16 @@ What the transport adds to a page comes out of these numbers: declare less.
 
 ## Properties
 
+### guide?
+
+> `optional` **guide?**: `string`
+
+What an agent must know to write a card this platform can draw: its
+sandbox, what a tap may hand over, where cards go. 2000 characters at most.
+Given to the agent with each turn that comes through this transport.
+
+***
+
 ### maxCompressedBytes?
 
 > `optional` **maxCompressedBytes?**: `number`

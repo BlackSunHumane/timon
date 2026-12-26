@@ -226,6 +226,12 @@ export type PluginTransportCards = {
     maxHtmlBytes: number;
     /** Bytes of the HTML once compressed with zlib at level 9, when the platform bounds that too. */
     maxCompressedBytes?: number;
+    /**
+     * What an agent must know to write a card this platform can draw: its
+     * sandbox, what a tap may hand over, where cards go. 2000 characters at most.
+     * Given to the agent with each turn that comes through this transport.
+     */
+    guide?: string;
 };
 /**
  * A tap on a card Timon sent through this connection (API 41). `externalId` is

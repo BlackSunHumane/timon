@@ -89,6 +89,7 @@ async function prepareTurn(connection: PluginMessagingConnection, receipt: Integ
   const files: DeliveredFile[] = saved.map((file, index) => ({ path: file.path, name: attachments[index]!.name, mime: file.mime, size: file.size }));
   const prompt = inboundPrompt({
     message, transport: connection.transport, fromOwner: turn.fromOwner, files, filesRefused: takesFiles ? 0 : attachments.length,
+    cardsGuide: integrationRegistries.transports.get(connection.transport)?.definition.cards?.guide,
   });
   return {
     prompt,
