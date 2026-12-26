@@ -980,6 +980,7 @@ var Live = class {
   #handling = /* @__PURE__ */ new Map();
   /** By conversation, the end of its last message: the next one waits for it. */
   #lines = /* @__PURE__ */ new Map();
+  #held = /* @__PURE__ */ new Set();
   #voice;
   #open;
   #opened = new Promise((resolve) => {
@@ -1039,13 +1040,20 @@ var Live = class {
     const here = { reply: event.reply, place: event.place.id };
     const deadline = Date.now() + FILES_DEADLINE_MS;
     if (STOP.test(event.text)) {
-      if (await sink.stop(event.conversation, event.sender.id)) return;
+      const dropped = await this.#takeBack(event);
+      const stopped = await sink.stop(event.conversation, event.sender.id);
+      await Promise.all(dropped.map(({ reply }) => this.#speaking.driver.react?.(reply, "stopped").catch(() => void 0)));
+      if (stopped || dropped.length) return;
       if (mayTalk(await this.#options.access(), event)) {
         await this.#say(here, text("nothingToStop"));
         return;
       }
     }
-    const handed = await this.#inTurn(event.conversation, () => this.#hand(event, deadline));
+    const held = { event, dropped: new AbortController() };
+    this.#held.add(held);
+    const handed = await this.#inTurn(event.conversation, () => this.#hand(held, deadline)).finally(() => {
+      this.#held.delete(held);
+    });
     if (!handed) return;
     const { result, skipped } = handed;
     if (skipped.length) await this.#say(here, text("filesSkipped", { names: skipped.join(", ") }));
@@ -1062,14 +1070,28 @@ var Live = class {
     this.#lines.set(conversation, line);
     return mine;
   }
-  /** Gives a message to Timon. Null: it was the answer to a question. */
-  async #hand(event, deadline) {
+  /** What `/stop` takes back before Timon has it: the sender's own messages, anybody's for the owner. */
+  async #takeBack({ conversation, sender, place }) {
+    const earlier = [...this.#held].filter(({ event }) => event.conversation === conversation);
+    if (!earlier.length) return [];
+    const access = await this.#options.access();
+    if (!mayTalk(access, { sender, place })) return [];
+    const all = access.owner?.id === sender.id;
+    const taken = earlier.filter((held) => (all || held.event.sender.id === sender.id) && this.#held.delete(held));
+    for (const { dropped } of taken) dropped.abort();
+    return taken.map(({ event }) => event);
+  }
+  /** Gives a message to Timon. Null: it was the answer to a question, or `/stop` took it back. */
+  async #hand(held, deadline) {
     const { sink, prompts } = this.#options;
-    if (await prompts.typed(event)) return null;
+    const { event, dropped } = held;
+    if (!this.#held.has(held) || await prompts.typed(event)) return null;
     const known = !event.files?.length || mayTalk(await this.#options.access(), event);
-    const { attachments, skipped } = known ? await this.#download(event.files ?? [], deadline) : { attachments: [], skipped: [] };
+    const { attachments, skipped } = known ? await this.#download(event.files ?? [], deadline, dropped.signal) : { attachments: [], skipped: [] };
+    if (dropped.signal.aborted) return null;
     const words = event.text.replace(NEW, "/new");
     if (known && !words.trim() && !attachments.length) return { skipped };
+    if (!this.#held.delete(held)) return null;
     const result = await sink.message({
       externalId: event.externalId,
       text: words.trim() || attachments.length ? words : "(file)",
@@ -1086,12 +1108,12 @@ var Live = class {
       this.#options.log.warn("a notice could not be sent");
     });
   }
-  async #download(files, deadline) {
+  async #download(files, deadline, dropped) {
     const attachments = [];
     const skipped = [];
     if (!files.length) return { attachments, skipped };
     const { driver: driver2 } = this.#speaking;
-    const signal2 = AbortSignal.any([this.#options.signal, AbortSignal.timeout(Math.max(0, deadline - Date.now()))]);
+    const signal2 = AbortSignal.any([this.#options.signal, dropped, AbortSignal.timeout(Math.max(0, deadline - Date.now()))]);
     const late = new Promise((resolve) => {
       if (signal2.aborted) resolve(null);
       else signal2.addEventListener("abort", () => resolve(null), { once: true });
@@ -1357,7 +1379,10 @@ var Prompts = class {
     const picked = open?.prompt.multiple ? [...open.picked] : [choice];
     await this.#settleWith(await port.answer(id2, open?.prompt.multiple ? picked : choice, event.sender.id), id2, picked, event);
   }
-  /** The numbers of a question shown without buttons. False: the message is something else. */
+  /**
+   * The numbers of a question shown without buttons. False: the message is
+   * something else, a number from somebody the question is not for included.
+   */
   async typed(event) {
     const port = this.#port;
     const open = [...this.#open.values()].find(({ prompt, buttons }) => !buttons && prompt.choices.length > 0 && prompt.conversationKey === event.conversation);
@@ -1366,7 +1391,11 @@ var Prompts = class {
     if (!picked.every((item) => item !== void 0) || picked.length > 1 && !open.prompt.multiple) return false;
     if (!await port.mayTalk(event)) return false;
     const outcome = await port.answer(open.prompt.id, open.prompt.multiple ? picked : picked[0], event.sender.id);
-    if (outcome === "invalid") return false;
+    if (outcome === "invalid" || outcome === "forbidden") return false;
+    if (outcome === "gone" && event.sender.id !== open.turn.author && !await port.isOwner(event.sender.id)) {
+      await this.#close(open, "settled");
+      return false;
+    }
     await this.#settleWith(outcome, open.prompt.id, picked, event);
     return true;
   }
@@ -3863,12 +3892,14 @@ function plain(text, bot) {
   }).replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&").trim();
 }
 var SlackEvents = class {
-  constructor(bot, api) {
+  constructor(bot, api, log) {
     this.bot = bot;
     this.api = api;
+    this.log = log;
   }
   bot;
   api;
+  log;
   #threads = /* @__PURE__ */ new Map();
   /** A thread that began later and is not known has no message of the bot. */
   #since = Date.now();
@@ -3938,6 +3969,7 @@ var SlackEvents = class {
     if (Number(thread) * 1e3 > this.#since) return false;
     const asked = this.api.spokeIn(channel, thread, this.bot.user).catch(() => {
       if (this.#threads.get(key) === asked) this.#threads.delete(key);
+      this.log?.warn("a reply in an older thread was skipped: Slack did not say whether the bot had written there");
       return false;
     });
     this.#remember(key, asked);
@@ -4181,7 +4213,7 @@ function slack(open = dial) {
       async open(session) {
         const api = new SlackApi(session);
         const bot = await api.bot();
-        const events = new SlackEvents(bot, api);
+        const events = new SlackEvents(bot, api, session.log);
         return driver(api, events, listenToSlack(api, bot.app, events, session, open));
       }
     },
