@@ -4,8 +4,7 @@
  * The partner program application of the signed-in account, as one settings
  * row: title and state at the left, "Apply" at the right, withdrawing (and
  * updating a sent application) in the "…" menu. Shown on Settings › Profile
- * and Settings › License to an account that said it uses Timon for an agency,
- * or that already applied (so it can always withdraw). "Apply" opens the
+ * and Settings › License alongside the optional usage question. "Apply" opens the
  * application panel (`AgencyApplicationSheet`); "Withdraw" tells the daemon,
  * which tells the site.
  */
@@ -19,7 +18,7 @@ import { useMe } from '@/hooks/use-me';
 import { t } from '@/lib/i18n';
 import { formatDate } from '@/lib/intl';
 import {
-  loadAgencyOffer, loadUsageKind, withdrawAgencyOffer, type AgencyOfferView, type UsageKind,
+  USAGE_KINDS, isUsageKind, saveUsageKind, loadAgencyOffer, loadUsageKind, withdrawAgencyOffer, type AgencyOfferView, type UsageKind,
 } from '@/lib/agency-offer';
 
 export function agencyOfferStatus(view: AgencyOfferView): string {
@@ -60,7 +59,20 @@ export function AgencyOfferRow(): ReactElement | null {
       </ProviderSection>
     );
   }
-  if (!view || (view.state === 'none' && usage !== 'agency')) return null;
+  if (!view) return null;
+
+  const chooseUsage = async (value: string): Promise<void> => {
+    if (!isUsageKind(value) || busy || value === usage) return;
+    setBusy(true);
+    try {
+      await saveUsageKind(value);
+      setUsage(value);
+    } catch {
+      toast.error(t('agencyOffer.usage.failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const withdraw = async (): Promise<void> => {
     setBusy(true);
@@ -97,13 +109,28 @@ export function AgencyOfferRow(): ReactElement | null {
   return (
     <ProviderSection title={t('agencyOffer.label')}>
       <ProviderSettingRow
+        title={t('agencyOffer.usage.title')}
+        action={(
+          <select
+            aria-label={t('agencyOffer.usage.title')}
+            className="h-8 max-w-[min(50vw,18rem)] rounded-md border bg-background px-2 text-sm"
+            value={usage ?? ''}
+            disabled={busy}
+            onChange={(event) => { void chooseUsage(event.target.value); }}
+          >
+            <option value="" disabled>{t('agencyOffer.usage.optional')}</option>
+            {USAGE_KINDS.map((kind) => <option key={kind} value={kind}>{t(`agencyOffer.usage.${kind}`)}</option>)}
+          </select>
+        )}
+      />
+      {(usage === 'agency' || view.state !== 'none') && <ProviderSettingRow
         data-agency-offer={view.state}
         title={t('agencyOffer.title')}
         status={agencyOfferStatus(view)}
         action={action}
         menu={menu}
         menuLabel={t('agencyOffer.more')}
-      />
+      />}
       <AgencyApplicationSheet
         open={open}
         onOpenChange={setOpen}

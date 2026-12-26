@@ -3595,6 +3595,14 @@
     }
   },
   "agencyOffer": {
+    "usage": {
+      "title": "Voor wie gebruik je Timon?",
+      "optional": "Optioneel",
+      "solo": "Voor mezelf",
+      "team": "Voor mijn team of bedrijf",
+      "agency": "Voor mijn bureau of mijn klanten",
+      "failed": "Je antwoord kon niet worden opgeslagen. Probeer het opnieuw."
+    },
     "label": "Partners",
     "title": "Partnerprogramma",
     "status": {

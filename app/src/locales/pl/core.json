@@ -3595,6 +3595,14 @@
     }
   },
   "agencyOffer": {
+    "usage": {
+      "title": "Dla kogo używasz Timona?",
+      "optional": "Opcjonalnie",
+      "solo": "Dla siebie",
+      "team": "Dla mojego zespołu lub firmy",
+      "agency": "Dla mojej agencji lub moich klientów",
+      "failed": "Nie udało się zapisać twojej odpowiedzi. Spróbuj ponownie."
+    },
     "label": "Partnerzy",
     "title": "Program partnerski",
     "status": {

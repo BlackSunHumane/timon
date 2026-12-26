@@ -3595,6 +3595,14 @@
     }
   },
   "agencyOffer": {
+    "usage": {
+      "title": "Für wen nutzt du Timon?",
+      "optional": "Optional",
+      "solo": "Für mich",
+      "team": "Für mein Team oder Unternehmen",
+      "agency": "Für meine Agentur oder meine Kunden",
+      "failed": "Deine Antwort konnte nicht gespeichert werden. Versuche es noch einmal."
+    },
     "label": "Partner",
     "title": "Partnerprogramm",
     "status": {
