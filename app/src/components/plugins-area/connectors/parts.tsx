@@ -8,7 +8,7 @@
 import type { ReactElement } from 'react';
 import Link from 'next/link';
 import { Check, Pencil, Plug, Trash2 } from 'lucide-react';
-import { AppCardHost } from '@/components/app-card/app-card';
+import { AppCardHost, MarkPicture } from '@/components/app-card/app-card';
 import { Button } from '@/components/ui/button';
 import { isModuleExplicitlyOn, useCapabilities } from '@/lib/capabilities';
 import { t } from '@/lib/i18n';
@@ -38,6 +38,7 @@ function connectorMark(entry: ConnectorEntry): ReactElement {
       </svg>
     );
   }
+  if (entry.logo?.image) return <MarkPicture src={entry.logo.image} className="rounded-[22%]" />;
   if (entry.logo) return <span className="text-[120px] font-bold leading-none max-[760px]:text-[84px]">{entry.logo.monogram}</span>;
   return <Plug className="size-full" strokeWidth={1.1} />;
 }
