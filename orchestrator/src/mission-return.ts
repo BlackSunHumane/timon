@@ -1,9 +1,11 @@
 /**
- * Work return of a mission to its pilot — one producer for both paths.
+ * Work return of a mission to its pilot — one producer for all paths.
  *
- * Two moments send this return, and they must send exactly the same thing:
+ * These paths must send exactly the same return:
  *  - END OF TURN (`turn_complete` → `wake.ts handleMissionTurnComplete`): the
  *    nominal path for an autonomous mission WITHOUT a task. It is instant.
+ *  - A SILENT SETTLEMENT: the last item a finished turn awaited went away
+ *    without sending anything that would start another turn.
  *  - DEATH OF THE PROCESS (`agent.ts notifyParentOnComplete`): the fallback for
  *    a mission that never finished a turn — crash, SIGTERM mid-turn, kill.
  *
@@ -57,7 +59,8 @@ export function discardLegacyWorkflowReturns(): void {
  *  - there is no `parent_agent` lineage, or the pilot is the mission's own agent
  *    (self-notification is useless);
  *  - the mission runs a workflow node (the engine already reports it);
- *  - a person opened this turn, or delegated work still needs another turn;
+ *  - a person opened this turn, or delegated work still needs another turn
+ *    (a failure while waiting still reports its status);
  *  - THIS mission's task already reported at closure (`tasks.return_notified`,
  *    posted by `wake.ts handleTaskDone` / `handleTaskBlocked`);
  *  - the mission already reported for this turn (`missions.return_notified`).
@@ -71,10 +74,10 @@ export function enqueueMissionReturn(
 ): boolean {
   // Serialize the check and the write even across connections. A failed
   // enqueue must leave the turn eligible for the process-exit fallback.
-  return db.transaction(queueReturn).immediate(missionId, status, idle);
+  return publishReturn.immediate(missionId, status, idle);
 }
 
-function queueReturn(missionId: string, status: MissionReturnStatus, idle: boolean): boolean {
+function queueReturn(missionId: string, status: MissionReturnStatus, idle: boolean, deferredOnly = false): boolean {
   const m = dbApi.getMission(missionId);
   if (!m || !m.parent_agent) return false;
   if (m.parent_agent === m.agent_name) return false;
@@ -85,16 +88,24 @@ function queueReturn(missionId: string, status: MissionReturnStatus, idle: boole
   if (m.workflow_node_id) return false;
   const task = m.task_id ? dbApi.getTask(m.task_id) : null;
   if (task?.return_notified || m.return_notified) return false;
+  if (deferredOnly && (!m.return_deferred || dbApi.missionTurnOpen(missionId) || dbApi.lastTurnAwaitsReplay(missionId))) return false;
+  let human = false;
   if (!m.task_id && !isPluginOwner(m.owner_user_id)) {
-    if (humanStartedTurn(missionId)) return false;
     // Both an idle reap and a deliberate kill end as 'terminated'. A quota
     // signal can even accompany a clean exit, so trust the recorded cause.
-    const normal = (status === 'completed' || idle)
-      && (!m.interrupted_reason || (idle && m.interrupted_reason === 'killed'));
-    if (normal && missionWaitingFor(missionId).length) return false;
+    const normal = deferredOnly || ((status === 'completed' || idle)
+      && (!m.interrupted_reason || (idle && m.interrupted_reason === 'killed')));
+    human = humanStartedTurn(missionId);
+    if (human) {
+      if (normal || !missionWaitingFor(missionId).length) return false;
+    } else if (normal && missionWaitingFor(missionId).length) {
+      if (!m.return_deferred) db.prepare('UPDATE missions SET return_deferred = 1 WHERE id = ?').run(missionId);
+      return false;
+    }
   }
 
-  const finalText = task ? null : dbApi.getMissionFinalText(missionId);
+  // A failure can concern the pilot without making a private answer part of its report.
+  const finalText = task || human ? null : dbApi.getMissionFinalText(missionId);
   // enqueueMessage publishes synchronously. A listener can re-enter this
   // path before it returns, so both markers must already be visible.
   if (task) dbApi.markTaskReturnNotified(task.id);
@@ -138,4 +149,20 @@ function queueReturn(missionId: string, status: MissionReturnStatus, idle: boole
     }),
   });
   return true;
+}
+
+const deferred = db.prepare('SELECT id FROM missions WHERE return_deferred = 1 AND return_notified = 0').pluck();
+const publishReturn = db.transaction(queueReturn);
+
+/** Some settlements produce no inbox message. Retry only the turns that
+ *  deferred their report, including those whose idle process is gone. */
+export function reconcileMissionReturns(): void {
+  for (const id of deferred.all() as string[]) {
+    try {
+      // The work completed normally even if the process was reaped.
+      publishReturn.immediate(id, 'completed', false, true);
+    } catch (err) {
+      console.error(`[wake] deferred return failed ${id}: ${(err as Error).message}`);
+    }
+  }
 }

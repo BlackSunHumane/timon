@@ -30,7 +30,7 @@ process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-mission-return-test-'
 const { AGENTS_DIR } = await import('./paths.js');
 const { bus } = await import('./bus.js');
 const { dbApi } = await import('./db.js');
-const { enqueueMissionReturn } = await import('./mission-return.js');
+const { enqueueMissionReturn, reconcileMissionReturns } = await import('./mission-return.js');
 const { missionWaitingFor, missionWaitReasons } = await import('./mission-wait.js');
 const { handleMissionTurnComplete, handleTaskBlocked, handleTaskDone } = await import('./wake.js');
 const { sendAgentMessage } = await import('./agent-messages.js');
@@ -124,6 +124,10 @@ test('an idle child can still be waiting on its own work after a reap', () => {
   assert.equal(enqueueMissionReturn(child, 'terminated', true), false);
   assert.deepEqual(missionWaitingFor(id), [{ kind: 'mission', id: child }]);
   dbApi.updateTaskStatus(task, 'DONE');
+  reconcileMissionReturns();
+  const [delivery] = missionWaitingFor(id);
+  assert.equal(delivery?.kind, 'return');
+  dbApi.pickMessage(delivery!.id);
   assert.deepEqual(missionWaitingFor(id), []);
 });
 
@@ -152,15 +156,34 @@ test('the origin survives tool results and retries, then changes with the next i
   const id = delegated();
   const input = { type: 'user', message: { content: 'Same text' } };
   dbApi.insertEvent(id, 'user', { ...input, origin: { presentation: {} } });
+  dbApi.insertEvent(id, 'result', { timon_retry: { attempt: 1 } });
   dbApi.insertEvent(id, 'user', { ...input, origin: { kind: 'system', from: 'orchestrator', turn_retry: 1 } });
   dbApi.insertEvent(id, 'user', { type: 'user', message: { content: [{ type: 'tool_result' }] } });
+  dbApi.insertEvent(id, 'result', { subtype: 'success' });
   handleMissionTurnComplete(id);
   assert.equal(enqueueMissionReturn(id, 'completed'), false);
   assert.equal(enqueueMissionReturn(id, 'terminated', true), false);
   assert.equal(dbApi.isMissionReturnNotified(id), false);
   dbApi.insertEvent(id, 'user', { ...input, origin: { kind: 'agent', from: PILOT } });
+  dbApi.insertEvent(id, 'user', input);
+  dbApi.insertEvent(id, 'result', { subtype: 'success' });
   handleMissionTurnComplete(id);
   assert.equal(returnsOf(id).length, 1);
+});
+
+test('a human opener stays private through an agent steer and a sweep skips unmarked history', () => {
+  const id = delegated();
+  const old = delegated();
+  dbApi.insertEvent(old, 'result', { subtype: 'success' });
+  const input = { type: 'user', message: { content: 'Check' } };
+  dbApi.insertEvent(id, 'user', input);
+  dbApi.insertEvent(id, 'user', { ...input, origin: { kind: 'agent', from: PILOT } });
+  dbApi.insertEvent(id, 'result', { subtype: 'success' });
+  handleMissionTurnComplete(id);
+  reconcileMissionReturns();
+  assert.equal(enqueueMissionReturn(id, 'failed'), false);
+  assert.deepEqual(returnsOf(id), []);
+  assert.deepEqual(returnsOf(old), []);
 });
 
 for (const status of ['failed', 'terminated'] as const) {

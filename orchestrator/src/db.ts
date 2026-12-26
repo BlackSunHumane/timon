@@ -1742,6 +1742,10 @@ if (!cols.includes('preamble')) db.exec(`ALTER TABLE missions ADD COLUMN preambl
 // Reset to 0 at the START of every turn (spawn, `timon send`): a mission relaunched
 // in place owes a new return, one per turn and never two.
 if (!cols.includes('return_notified')) db.exec(`ALTER TABLE missions ADD COLUMN return_notified INTEGER NOT NULL DEFAULT 0`);
+// Only an autonomous turn that actually waited owes a later check. Historical
+// and human turns also have return_notified = 0 and must never be replayed.
+if (!cols.includes('return_deferred')) db.exec(`ALTER TABLE missions ADD COLUMN return_deferred INTEGER NOT NULL DEFAULT 0`);
+db.exec('CREATE INDEX IF NOT EXISTS idx_missions_deferred ON missions(id) WHERE return_deferred = 1');
 // Where `title` came from (TODO #358): `manual` (the user renamed it), `preset`
 // (the launcher named it at spawn), `native` (read from the CLI's own session)
 // or `generated` (a one-shot at the end of the first turn). NULL = no title.
@@ -3717,6 +3721,7 @@ export type MissionRow = {
   title_generation: number;
   /** Work return already delivered to the pilot for the current turn. */
   return_notified: number;
+  return_deferred: number;
   /** Owning account (`docs/MULTI-USER.md` §5). NULL = system / unattributed. */
   owner_user_id: string | null;
   /** Causal root (PRD workflows §3.1). Own id when nothing precedes the
@@ -4708,7 +4713,7 @@ const markTaskStrictAgentStmt = db.prepare(`UPDATE tasks SET strict_agent = 1 WH
 const setTaskPreambleStmt = db.prepare(`UPDATE tasks SET preamble = ? WHERE id = ?`);
 const setMissionPreambleStmt = db.prepare(`UPDATE missions SET preamble = ? WHERE id = ?`);
 const markMissionReturnNotifiedStmt = db.prepare(
-  `UPDATE missions SET return_notified = ? WHERE id = ?`,
+  `UPDATE missions SET return_notified = ?, return_deferred = 0 WHERE id = ?`,
 );
 const missionReturnNotifiedStmt = db.prepare(
   `SELECT return_notified FROM missions WHERE id = ?`,
@@ -5438,11 +5443,12 @@ const lastEventIdOfTypeStmt = db.prepare(
 // way have their payload read, and one a steer stopped is the rare one to skip.
 const lastTurnEndIdStmt = db.prepare(
   `SELECT id FROM events
-    WHERE mission_id = ? AND type = 'result' AND NOT (${steeredResultSql('payload')})
+    WHERE mission_id = ? AND id < ? AND type = 'result' AND NOT (${steeredResultSql('payload')})
+      AND (? OR CASE WHEN json_valid(payload) THEN json_extract(payload, '$.timon_retry') IS NULL ELSE 1 END)
     ORDER BY id DESC LIMIT 1`,
 );
-const lastTurnEndId = (missionId: string): number =>
-  ((lastTurnEndIdStmt.get(missionId) as { id: number } | undefined)?.id) ?? -1;
+const lastTurnEndId = (missionId: string, before = Number.MAX_SAFE_INTEGER, includeRetries = true): number =>
+  ((lastTurnEndIdStmt.get(missionId, before, Number(includeRetries)) as { id: number } | undefined)?.id) ?? -1;
 const countEventsStmt = db.prepare(`SELECT COUNT(*) as n FROM events WHERE mission_id = ?`);
 // Inbox items still owed to a mission: addressed to it, or — while it is the
 // agent's live mission — to its agent with no mission named. Human escalations
@@ -5494,7 +5500,7 @@ const setLlmOverridesStmt = db.prepare(
 );
 const restoreMissionHandoverStmt = db.prepare(
   `UPDATE missions SET backend_override = ?, model_override = ?, session_id = ?, status = ?, ended_at = ?,
-                       exit_code = ?, interrupted_reason = ?, return_notified = ?
+                       exit_code = ?, interrupted_reason = ?, return_notified = ?, return_deferred = ?
    WHERE id = ?`,
 );
 const setReasoningEffortStmt = db.prepare(`UPDATE missions SET reasoning_effort = ? WHERE id = ?`);
@@ -9558,6 +9564,20 @@ export const dbApi = {
     const lastUser = ((lastEventIdOfTypeStmt.get(missionId, 'user') as { id: number | null } | undefined)?.id) ?? -1;
     return result >= 0 && result > lastUser;
   },
+  /** The current result is already stored at turn_complete. On a crash the
+   *  same turn is still open. A replay continues its original input. */
+  turnInputBounds(missionId: string): { after: number; before: number } {
+    const last = lastTurnEndId(missionId);
+    const user = (lastEventIdOfTypeStmt.get(missionId, 'user') as { id: number | null }).id ?? -1;
+    const before = last > user ? last : Number.MAX_SAFE_INTEGER;
+    const previous = lastTurnEndId(missionId, before, false);
+    // Only a cut BEFORE the input starts another turn. A steer resumes it.
+    const cut = db.prepare(`SELECT MAX(id) FROM events WHERE mission_id = ? AND id > ? AND id < ?
+      AND (type IN ('spawn_failed', 'turn_retry_abandoned') OR (type = 'turn_interrupted'
+        AND CASE WHEN json_valid(payload) THEN json_extract(payload, '$.reason') IS NOT 'steered' ELSE 1 END))`)
+      .pluck().get(missionId, previous, user) as number | null;
+    return { after: cut ?? previous, before };
+  },
   /** True when the mission's last turn neither ended nor was already marked
    *  cut: no `result`, `turn_interrupted` or `spawn_failed` after the most
    *  recent user input. Unlike `missionTurnEnded`, a turn the user already
@@ -9853,7 +9873,7 @@ export const dbApi = {
   restoreMissionHandover(row: MissionRow): void {
     restoreMissionHandoverStmt.run(
       row.backend_override, row.model_override, row.session_id, row.status, row.ended_at,
-      row.exit_code, row.interrupted_reason, row.return_notified, row.id,
+      row.exit_code, row.interrupted_reason, row.return_notified, row.return_deferred, row.id,
     );
   },
   /** The preamble a mission is launched with (`preamble-mode.ts`); null is the full one. */
@@ -10886,6 +10906,7 @@ export const dbApi = {
                  OR NOT EXISTS (SELECT 1 FROM missions WHERE missions.id = agent_messages.to_mission))`,
       )
       .run(cutoff);
+    if (r.changes) bus.emit('mission_wait_changed');
     return r.changes;
   },
   /** Take these still-pending messages out of delivery for good (recipient gone,
@@ -10894,16 +10915,20 @@ export const dbApi = {
   expirePendingMessages(ids: readonly string[]): number {
     if (ids.length === 0) return 0;
     const stmt = db.prepare(`UPDATE agent_messages SET status = 'expired' WHERE id = ? AND status = 'pending'`);
-    return db.transaction(() => ids.reduce((n, id) => n + stmt.run(id).changes, 0))();
+    const expired = db.transaction(() => ids.reduce((n, id) => n + stmt.run(id).changes, 0))();
+    if (expired) bus.emit('mission_wait_changed');
+    return expired;
   },
   /** An agent was deleted: what is still waiting for it will never be read.
    *  Messages from `orchestrator` are human alerts (Inbox UI), not agent mail:
    *  they stay. Returns the number expired. */
   expirePendingForAgent(agent: string): number {
-    return db.prepare(
+    const expired = db.prepare(
       `UPDATE agent_messages SET status = 'expired'
         WHERE status = 'pending' AND to_agent = ? AND from_agent <> 'orchestrator'`,
     ).run(agent).changes;
+    if (expired) bus.emit('mission_wait_changed');
+    return expired;
   },
   /** Take a still-pending message out of delivery. True if it was pending. */
   holdMessage(id: string): boolean {

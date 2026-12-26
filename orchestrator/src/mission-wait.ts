@@ -29,14 +29,19 @@ export function missionWaitReasons(snapshot: WaitSnapshot): MissionWaitReason[] 
   return reasons;
 }
 
-const inputs = db.prepare("SELECT payload FROM events WHERE mission_id = ? AND type = 'user' ORDER BY id DESC");
+const inputs = db.prepare(`SELECT type, payload FROM events
+  WHERE mission_id = ? AND id > ? AND id < ? AND type IN ('user', 'turn_interrupted') ORDER BY id`);
 
 /** A retry continues the original input. Tool results and nested prompts
  *  can also appear as user events, even hundreds of times in a long turn. */
 export function humanStartedTurn(missionId: string): boolean {
-  for (const row of inputs.iterate(missionId) as Iterable<{ payload: string }>) {
+  const { after, before } = dbApi.turnInputBounds(missionId);
+  for (const row of inputs.iterate(missionId, after, before) as Iterable<{ type: string; payload: string }>) {
     let payload: unknown;
     try { payload = JSON.parse(row.payload); } catch { continue; }
+    // Older delegated launches passed the brief on the command line.
+    // Their first persisted input may be the instruction after a steer.
+    if (row.type === 'turn_interrupted') return false;
     if (!isTurnInput(payload) || payload.origin?.turn_retry !== undefined) continue;
     return isHumanInput(payload) || isChromeOrigin(payload.origin);
   }
@@ -64,6 +69,7 @@ const requests = db.prepare(`
       AND r.from_agent = q.to_agent AND r.to_agent = q.from_agent AND r.owner_user_id IS q.owner_user_id
   ) AS answered
   FROM agent_messages q WHERE q.from_mission = ? AND q.kind = 'request' AND q.status IN ('pending', 'picked')
+    AND NOT EXISTS (SELECT 1 FROM agent_request_deliveries d WHERE d.request_id = q.id AND d.settled_at IS NOT NULL)
 `);
 
 const pendingReturns = db.prepare(`
@@ -77,9 +83,9 @@ const pendingReturns = db.prepare(`
 
 // A busy pilot can have hundreds of task missions with long briefs.
 // Task status already accounts for them. Placement alone promises no return.
-type Child = Pick<MissionRow, 'id' | 'status' | 'return_notified' | 'owner_user_id'>;
+type Child = Pick<MissionRow, 'id' | 'status' | 'return_notified' | 'return_deferred' | 'owner_user_id'>;
 const delegations = db.prepare(`
-  SELECT id, status, return_notified, owner_user_id FROM missions
+  SELECT id, status, return_notified, return_deferred, owner_user_id FROM missions
   WHERE parent_mission_id = ? AND parent_agent IS NOT NULL AND parent_agent <> agent_name
     AND task_id IS NULL AND workflow_node_id IS NULL
 `);
@@ -96,7 +102,9 @@ export function missionWaitingFor(missionId: string, seen = new Set<string>()): 
       const working = !reported && (child.status === 'queued' || (child.status === 'running'
         && (dbApi.missionTurnOpen(child.id) || dbApi.lastTurnAwaitsReplay(child.id))
         && !humanStartedTurn(child.id)));
-      const waiting = !reported && !working && missionWaitingFor(child.id, seen).length > 0;
+      // The child's deferred report must reach this inbox before the parent
+      // can report, whichever row the boot sweep visits first.
+      const waiting = !reported && !working && (!!child.return_deferred || missionWaitingFor(child.id, seen).length > 0);
       return { id: child.id, reported, working, waiting };
     });
   return missionWaitReasons({

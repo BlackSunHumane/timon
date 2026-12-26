@@ -1,4 +1,4 @@
 ---
 type: fixed
 ---
-An agent that delegates a job now gets one report after the last result, without repeated updates or replies to messages you send directly to the delegated mission.
+An agent that delegates a job gets one report after the last result, even if you redirect the work mid-turn. Replies to new turns you start yourself stay in your conversation.

@@ -179,9 +179,11 @@ A mission shown as "running" is only an open conversation: the agent's process s
 
 A finished mission shows no badge. Next to the badge, a letter icon counts the messages still waiting in the agent's inbox and an arrow icon the requests it received and has not answered yet.
 
-When an agent delegates a mission without a Kanban task, it gets one report when the work is ready. If the mission delegates further, it waits for its tasks and follow-ups, child missions and replies to requests. The agent reports after it has handled the last result. If the only tasks left are blocked, it can report the blockage. A message you type or dictate directly to the mission stays in that conversation.
+When an agent delegates a mission without a Kanban task, it gets one report when the work is ready. If the mission delegates further, it waits for its tasks and follow-ups, child missions and replies to requests. The agent reports after it has handled the last result. If the only tasks left are blocked, it can report the blockage. If the last task is deleted or a request expires, Timon can deliver the report without starting another turn.
 
-Closing an idle process while the mission waits sends no report. A crash, a deliberate stop or an exhausted quota still reaches the delegating agent. A failed turn can report `failed` even if the session stays open. A later turn in the same session can still succeed.
+When you start a new turn by typing or dictating a message, the answer stays in that conversation. If you redirect an agent during a delegated turn, the agent still reports the result to the agent that sent it.
+
+Closing an idle process while the mission waits sends no report. A crash, a deliberate stop of the mission or an exhausted quota while work is pending still reaches the delegating agent. A failed turn can report `failed` even if the session stays open. A later turn in the same session can still succeed.
 
 On the Agents graph, the ring still pulses for an agent at work; a small dot on the node marks the other cases: green for a finished turn, grey for an open mission, red for an interrupted one. Hover the dot for the detail.
 
@@ -287,6 +289,7 @@ timon stop project PROJECT_SLUG
 or **Stop everything** in the right-click menu of an agent's avatar in the chat card. For that agent, or for every agent of the project, Timon:
 
 - terminates the running missions;
+- cancels deferred reports from or to those agents, even if an idle process has already closed;
 - cancels the messages still waiting in their inboxes, and those they sent that were not delivered yet;
 - closes the requests they were answering, or waiting on, without sending an automatic reply;
 - moves their `PENDING` and `IN_PROGRESS` tasks to `BLOCKED`, with the reason "Stopped by …". A project stop also covers the project's tasks assigned to agents from elsewhere;
