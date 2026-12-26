@@ -97,7 +97,7 @@ import {
   loadConfig,
 } from './agent.js';
 import { CwdUnusableError } from './cwd-check.js';
-import { discardLegacyWorkflowReturns, enqueueMissionReturn, reconcileMissionReturns } from './mission-return.js';
+import { discardLegacyWorkflowReturns, reconcileMissionReturns, reportTurnEnd } from './mission-return.js';
 import { cooldownReason, redirectIfStillDry } from './backend-fallback.js';
 import { agentDir } from './paths.js';
 import { canonicalAgentName } from './agent-config.js';
@@ -1702,7 +1702,7 @@ export function handleMissionTurnComplete(missionId: string, failed = false): vo
   // A quota exit can leave the session open with no process to finalise it.
   // Plugin jobs keep their own failure handling.
   if (failed && isPluginOwner(m.owner_user_id)) return;
-  enqueueMissionReturn(missionId, failed || dbApi.lastTurnFailed(missionId) ? 'failed' : 'completed');
+  reportTurnEnd(missionId, failed);
   // `enqueueMessage` already publishes `agent_message` → the wake is scheduled by
   // the bus handler, as for a task return.
 }

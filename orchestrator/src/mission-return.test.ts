@@ -31,7 +31,7 @@ const { AGENTS_DIR } = await import('./paths.js');
 const { bus } = await import('./bus.js');
 const { dbApi } = await import('./db.js');
 const { enqueueMissionReturn, reconcileMissionReturns } = await import('./mission-return.js');
-const { missionWaitingFor, missionWaitReasons } = await import('./mission-wait.js');
+const { missionWaitingFor, missionWaitReasons, returnVerdict } = await import('./mission-wait.js');
 const { handleMissionTurnComplete, handleTaskBlocked, handleTaskDone } = await import('./wake.js');
 const { sendAgentMessage } = await import('./agent-messages.js');
 
@@ -77,18 +77,34 @@ test('waiting reasons distinguish work from idle sessions, settled requests and 
     tasks: [{ id: 'todo', status: 'PENDING' }, { id: 'busy', status: 'IN_PROGRESS' },
       { id: 'blocked', status: 'BLOCKED' }, { id: 'done', status: 'DONE' }],
     children: [
-      { id: 'idle', reported: false, working: false, waiting: false },
-      { id: 'sent', reported: true, working: true, waiting: false },
-      { id: 'active', reported: false, working: true, waiting: false },
-      { id: 'nested', reported: false, working: false, waiting: true },
+      { id: 'idle', reported: false, working: false, asking: false, waiting: false },
+      { id: 'active', reported: false, working: true, asking: false, waiting: false },
+      { id: 'nested', reported: false, working: false, asking: false, waiting: true },
+      { id: 'sent', reported: true, working: false, asking: false, waiting: false },
+      { id: 'crashed with a task', reported: true, working: false, asking: false, waiting: true },
+      { id: 'sent, turn open', reported: true, working: true, asking: false, waiting: false },
+      { id: 'sent, answer due', reported: true, working: false, asking: true, waiting: false },
     ],
     requests: [{ id: 'answered', answered: true }, { id: 'question', answered: false }],
     pendingReturns: ['unread'],
   }), [
     { kind: 'task', id: 'todo' }, { kind: 'task', id: 'busy' },
     { kind: 'mission', id: 'active' }, { kind: 'mission', id: 'nested' },
+    { kind: 'mission', id: 'sent, turn open' }, { kind: 'mission', id: 'sent, answer due' },
     { kind: 'request', id: 'question' }, { kind: 'return', id: 'unread' },
   ]);
+});
+
+test('a return leaves when it is owed, nothing is awaited and no turn is open', () => {
+  const due = { owed: true, answered: false, inTurn: false, waiting: false, broken: false };
+  assert.equal(returnVerdict(due), 'send');
+  assert.equal(returnVerdict({ ...due, owed: false }), 'none');
+  assert.equal(returnVerdict({ ...due, owed: false, broken: true }), 'none');
+  assert.equal(returnVerdict({ ...due, inTurn: true }), 'hold');
+  assert.equal(returnVerdict({ ...due, waiting: true }), 'hold');
+  assert.equal(returnVerdict({ ...due, waiting: true, broken: true }), 'send');
+  assert.equal(returnVerdict({ ...due, answered: true }), 'none', 'the agent answered its pilot itself');
+  assert.equal(returnVerdict({ ...due, answered: true, waiting: true }), 'hold', 'it answered before the end of the work');
 });
 
 test('follow-ups count through review, merge and doc, until only a blockage remains', () => {

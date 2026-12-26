@@ -50,7 +50,7 @@ const INPUT_KEYS = new Set(['type', 'message', 'origin']);
  * latter for a human would reset the pair on every turn of the very loop the
  * breaker is meant to stop.
  */
-export function isTurnInput(payload: unknown): payload is { origin?: { kind?: unknown; from?: unknown; turn_retry?: unknown } } {
+export function isTurnInput(payload: unknown): payload is { origin?: { kind?: unknown; from?: unknown; turn_retry?: unknown; message_ids?: unknown } } {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false;
   const p = payload as Record<string, unknown>;
   if (p.type !== 'user' || Object.keys(p).some((k) => !INPUT_KEYS.has(k))) return false;

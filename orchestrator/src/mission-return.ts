@@ -16,20 +16,23 @@
  * 13:08 → return at 13:20. The pilot got its return ten minutes late, in the
  * middle of another conversation.
  *
- * The guard is `missions.return_notified`, the exact counterpart of
- * `tasks.return_notified`: set when the return goes out, cleared at the start of
- * every turn. Intermediate turns leave it clear so that a crash while waiting
- * can still reach the pilot.
+ * `mission-wait.ts` states the rule these paths follow. `missions.return_owed`
+ * is the debt: it lasts from the input that opens it to the return that settles
+ * it. `missions.return_notified` only says that the pilot heard from the agent
+ * during the current turn, and is cleared when the next one starts.
  *
  * The `mission_complete` BUS event is NOT touched here: `verification-loop.ts`,
  * `doc-task.ts`, `dispatcher.ts` and `librarian.ts` listen to it to create
  * follow-up work. Only the trigger of the MESSAGE enqueue moves.
  */
 import { randomUUID } from 'node:crypto';
-import { db, dbApi } from './db.js';
+import { db, dbApi, type MissionRow } from './db.js';
 import { decodeDaemonMessage } from './daemon-message.js';
+import { toInterruptionReason, triggersBackendFallback } from './interruption.js';
 import { truncateFinalReport } from './wake-digest.js';
-import { humanStartedTurn, missionWaitingFor } from './mission-wait.js';
+import {
+  missionInTurn, missionWaitingFor, owesReturn, returnVerdict, RETURN_BROKEN, RETURN_OWED, turnOpener, turnOpensDebt,
+} from './mission-wait.js';
 import { isPluginOwner } from './users/api-tokens.js';
 
 export type MissionReturnStatus = 'completed' | 'failed' | 'terminated';
@@ -51,35 +54,80 @@ export function discardLegacyWorkflowReturns(): void {
   ).run();
 }
 
+/** A mission whose return follows the debt rule. Tasks report at closure,
+ *  workflow nodes through their engine, plugin jobs at the end of each turn. */
+function owesByJob(m: MissionRow): boolean {
+  return !!m.parent_agent && m.parent_agent !== m.agent_name
+    && !m.task_id && !m.workflow_node_id && !isPluginOwner(m.owner_user_id);
+}
+
+/** An input nobody typed was stored: does it owe the pilot a return? The opener
+ *  of the turn decides, not a message that redirects it. `resumed`: Timon moved
+ *  the job to another provider after it broke down, so it goes on. */
+export function recordTurnInput(missionId: string, resumed = false): void {
+  const m = dbApi.getMission(missionId);
+  if (!m || !owesByJob(m) || !turnOpensDebt(resumed ? { id: m.id, return_owed: 0 } : m)) return;
+  dbApi.setMissionReturnOwed(missionId, RETURN_OWED);
+}
+
 /**
- * Enqueue the return of `missionId` into its pilot's inbox, unless it has
- * already been delivered for this turn.
- *
- * Nothing is sent when:
- *  - there is no `parent_agent` lineage, or the pilot is the mission's own agent
- *    (self-notification is useless);
- *  - the mission runs a workflow node (the engine already reports it);
- *  - a person opened this turn, or delegated work still needs another turn
- *    (a failure while waiting still reports its status);
- *  - THIS mission's task already reported at closure (`tasks.return_notified`,
- *    posted by `wake.ts handleTaskDone` / `handleTaskBlocked`);
- *  - the mission already reported for this turn (`missions.return_notified`).
+ * The process of `missionId` ended: enqueue the return it still owes. `released`
+ * says that only an idle process was let go, the conversation can resume.
  *
  * Returns true when a message was actually enqueued.
  */
 export function enqueueMissionReturn(
   missionId: string,
   status: MissionReturnStatus,
-  idle = false,
+  released = false,
 ): boolean {
   // Serialize the check and the write even across connections. A failed
-  // enqueue must leave the turn eligible for the process-exit fallback.
-  return publishReturn.immediate(missionId, status, idle);
+  // enqueue must leave the return owed.
+  return publishReturn.immediate(missionId, status, released ? 'release' : 'exit');
 }
 
-function queueReturn(missionId: string, status: MissionReturnStatus, idle: boolean, deferredOnly = false): boolean {
+/** The turn of `missionId` ended, its process may live on. */
+export function reportTurnEnd(missionId: string, failed: boolean): boolean {
+  return publishReturn.immediate(missionId, failed ? 'failed' : null, 'turn');
+}
+
+type ReturnCause = 'turn' | 'exit' | 'release' | 'sweep';
+
+/** What the pilot is told when no process exit says it. */
+function lastTurnStatus(m: MissionRow): MissionReturnStatus {
+  const cut = dbApi.lastTurnCut(m.id);
+  if (cut) return cut;
+  if (dbApi.lastTurnFailed(m.id)) return 'failed';
+  // The process can be gone without a result, or since a turn that succeeded.
+  if (dbApi.missionTurnEnded(m.id) || m.status === 'running') return 'completed';
+  return m.status === 'failed' ? 'failed' : 'terminated';
+}
+
+/** A crash, a kill or an exhausted quota. The recorded cause decides: a quota
+ *  can end on a clean exit, a kill and an idle reap both end as 'terminated'.
+ *  A person who stops one turn (`stopped`) does not stop the job. */
+function jobBroken(m: MissionRow, status: MissionReturnStatus, cause: ReturnCause): boolean {
+  if (cause === 'sweep') return false;
+  const reason = toInterruptionReason(m.interrupted_reason);
+  if (reason && triggersBackendFallback(reason)) return true;
+  return cause === 'exit' && reason !== 'stopped' && status !== 'completed';
+}
+
+/** The last text of the job. It can predate the last turn, but never comes from a person's turn. */
+function reportText(missionId: string): string | null {
+  let { after } = dbApi.turnInputBounds(missionId);
+  for (;;) {
+    const text = dbApi.getMissionFinalText(missionId, 40, after);
+    if (text || after < 0) return text;
+    if (turnOpener(missionId, after) === 'person') return null;
+    ({ after } = dbApi.turnInputBounds(missionId, after));
+  }
+}
+
+function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause: ReturnCause): boolean {
   const m = dbApi.getMission(missionId);
   if (!m || !m.parent_agent) return false;
+  // Self-notification is useless.
   if (m.parent_agent === m.agent_name) return false;
   // A workflow node reports to its pilot through the engine (`workflow-report:`
   // rows, `finishAgentNode`), crash included. A second, generic return is pinned
@@ -87,29 +135,32 @@ function queueReturn(missionId: string, status: MissionReturnStatus, idle: boole
   // long after its run ended.
   if (m.workflow_node_id) return false;
   const task = m.task_id ? dbApi.getTask(m.task_id) : null;
-  if (task?.return_notified || m.return_notified) return false;
-  if (deferredOnly && (!m.return_deferred || dbApi.missionTurnOpen(missionId) || dbApi.lastTurnAwaitsReplay(missionId))) return false;
-  let human = false;
-  if (!m.task_id && !isPluginOwner(m.owner_user_id)) {
-    // Both an idle reap and a deliberate kill end as 'terminated'. A quota
-    // signal can even accompany a clean exit, so trust the recorded cause.
-    const normal = deferredOnly || ((status === 'completed' || idle)
-      && (!m.interrupted_reason || (idle && m.interrupted_reason === 'killed')));
-    human = humanStartedTurn(missionId);
-    if (human) {
-      if (normal || !missionWaitingFor(missionId).length) return false;
-    } else if (normal && missionWaitingFor(missionId).length) {
-      if (!m.return_deferred) db.prepare('UPDATE missions SET return_deferred = 1 WHERE id = ?').run(missionId);
+  const status = ended ?? lastTurnStatus(m);
+  let personal = false;
+  let broken = false;
+  if (owesByJob(m)) {
+    personal = turnOpener(missionId) === 'person';
+    broken = jobBroken(m, status, cause);
+    const verdict = returnVerdict({
+      owed: owesReturn(m),
+      answered: !!m.return_notified,
+      inTurn: cause === 'sweep' && missionInTurn(m),
+      waiting: missionWaitingFor(missionId).length > 0,
+      broken,
+    });
+    if (verdict !== 'send') {
+      // The answer its agent gave the pilot came before the end of the work: the return is still due.
+      if (verdict === 'hold' && cause !== 'sweep') dbApi.setMissionReturnOwed(missionId, RETURN_OWED);
+      if (verdict === 'none' && m.return_owed === RETURN_OWED) dbApi.setMissionReturnOwed(missionId, 0);
       return false;
     }
-  }
+  } else if (cause === 'sweep' || task?.return_notified || m.return_notified) return false;
 
-  // A failure can concern the pilot without making a private answer part of its report.
-  const finalText = task || human ? null : dbApi.getMissionFinalText(missionId);
+  const finalText = task || personal ? null : reportText(missionId);
   // enqueueMessage publishes synchronously. A listener can re-enter this
   // path before it returns, so both markers must already be visible.
   if (task) dbApi.markTaskReturnNotified(task.id);
-  dbApi.markMissionReturnNotified(missionId);
+  dbApi.setMissionReturnOwed(missionId, broken ? RETURN_BROKEN : 0);
   dbApi.enqueueMessage({
     id: randomUUID(),
     fromMission: missionId,
@@ -151,18 +202,17 @@ function queueReturn(missionId: string, status: MissionReturnStatus, idle: boole
   return true;
 }
 
-const deferred = db.prepare('SELECT id FROM missions WHERE return_deferred = 1 AND return_notified = 0').pluck();
+const owed = db.prepare(`SELECT id FROM missions WHERE return_owed = ${RETURN_OWED}`).pluck();
 const publishReturn = db.transaction(queueReturn);
 
-/** Some settlements produce no inbox message. Retry only the turns that
- *  deferred their report, including those whose idle process is gone. */
+/** Some settlements start no turn, and a restart ends one without a word.
+ *  Look again at every return still owed, even if its process is gone. */
 export function reconcileMissionReturns(): void {
-  for (const id of deferred.all() as string[]) {
+  for (const id of owed.all() as string[]) {
     try {
-      // The work completed normally even if the process was reaped.
-      publishReturn.immediate(id, 'completed', false, true);
+      publishReturn.immediate(id, null, 'sweep');
     } catch (err) {
-      console.error(`[wake] deferred return failed ${id}: ${(err as Error).message}`);
+      console.error(`[wake] owed return failed ${id}: ${(err as Error).message}`);
     }
   }
 }
