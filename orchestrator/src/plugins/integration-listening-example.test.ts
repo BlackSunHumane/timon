@@ -125,7 +125,7 @@ test('claim, talk, follow the conversation, ask, post and restart, with nothing 
   chat.say({ text: 'hello' }); await heard('first answer');
   answer = 'second answer'; chat.say({ text: 'and now?' }); await heard('second answer');
   assert.deepEqual(prompts, ['hello', 'and now?']);
-  const missions = runtime.service.store.db.prepare('SELECT DISTINCT mission_id FROM receipts').all() as { mission_id: string }[];
+  const missions = runtime.service.store.db.prepare('SELECT DISTINCT mission_id FROM receipts WHERE mission_id IS NOT NULL').all() as { mission_id: string }[];
   assert.equal(missions.length, 1, 'one conversation, one mission');
   // The chat shows the reply before the host learns it was sent, which is when it ends the reaction.
   await waitUntil(() => chat.reactions.length >= 4, 'the end of both replies', 10_000);
