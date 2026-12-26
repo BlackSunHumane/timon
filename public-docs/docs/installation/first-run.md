@@ -29,7 +29,7 @@ Once created, your main agent — your first TIM — welcomes you on the **TIMs*
 
 - **Personal assistant**: what you have to do this week. It answers with a plan of your week, priorities first.
 - **Code partner**: a folder of yours, or the demo project. It adds the project to Timon itself, reads it without changing anything, explains it and suggests one improvement. It makes that change only if you say yes.
-- **Watch and research**: which topic to follow. It searches the web and gives you a first digest with links to its sources, then offers to do it every morning. The routine it creates is saved switched off: switch it on in the **Triggers** page, where it waits under **Needs a look** (see [Triggers](../usage/triggers.md)).
+- **Watch and research**: which topic to follow. It searches the web and gives you a first digest with links to its sources, then offers to do it every morning: a card in the conversation shows the routine, and it starts once you click **Turn on**. With **Not now**, it stays saved switched off in the **Triggers** page (see [Triggers](../usage/triggers.md#for-agents)).
 - **Writer**: what you are writing. It gives you a first complete text.
 - **Custom**, or an agent made without choosing: what it can do for you. It starts on whatever you ask.
 
