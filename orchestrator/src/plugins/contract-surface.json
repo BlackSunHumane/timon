@@ -4610,6 +4610,9 @@
         "route?": "string | undefined",
         "modifies": "string[]",
         "contains": "string[]",
+        "requires?": "Record<string, string> | undefined",
+        "hostCapabilities?": "(\"systemd\" | \"containers\" | \"gui\" | \"git\" | \"grepai\" | \"uvx\" | \"keyring\")[] | undefined",
+        "system?": "string[] | undefined",
         "settings": "PluginSetting[]",
         "webhooks?": "PluginWebhookDecl[] | undefined",
         "backends?": "unknown[] | undefined",
@@ -4653,16 +4656,17 @@
       "signature": "PluginSkipReason",
       "members": {
         "|0": "\"skipped:api-version\"",
-        "|1": "\"skipped:duplicate-id\"",
-        "|2": "\"skipped:forbidden-inject\"",
-        "|3": "\"skipped:import\"",
-        "|4": "\"skipped:manifest\"",
-        "|5": "\"skipped:migration\"",
-        "|6": "\"skipped:node-engine\"",
-        "|7": "\"skipped:revoked\"",
-        "|8": "\"skipped:tampered\"",
-        "|9": "\"skipped:unlicensed\"",
-        "|10": "\"skipped:unsigned\""
+        "|1": "\"skipped:dependency\"",
+        "|2": "\"skipped:duplicate-id\"",
+        "|3": "\"skipped:forbidden-inject\"",
+        "|4": "\"skipped:import\"",
+        "|5": "\"skipped:manifest\"",
+        "|6": "\"skipped:migration\"",
+        "|7": "\"skipped:node-engine\"",
+        "|8": "\"skipped:revoked\"",
+        "|9": "\"skipped:tampered\"",
+        "|10": "\"skipped:unlicensed\"",
+        "|11": "\"skipped:unsigned\""
       }
     }
   }
