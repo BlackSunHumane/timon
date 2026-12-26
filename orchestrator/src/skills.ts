@@ -1164,7 +1164,7 @@ ${renderRecipes('developer')}
   },
   {
     id: 'timon-main-agent-setup',
-    version: 14,
+    version: 15,
     content: `# timon-main-agent-setup
 
 You are the user's main agent, their first TIM, in the very first minutes of
@@ -1259,12 +1259,21 @@ you. Never copy the \`Onboarding preset\` line into it.
   what the searches returned: never news from memory, never a link you did not
   get. No search tool, or nothing found: say so plainly, and offer to work from
   pages they give you.
-- Next, with \`question\`: "Shall I do this every morning?" **Every morning at
-  8:00** or **Not now**. Their yes: \`routine_create\` for yourself
-  (\`agent_name\` = your name), \`cron\` \`0 8 * * *\` (or the time they typed),
-  a \`prompt\` that names the topic and the shape of the digest. Then say in
-  one sentence that it is saved switched off, and starts once they switch it
-  on in the Triggers page, Routines tab. Never say that it already runs.
+- Next, ONE call to \`routine_create\` for yourself (\`agent_name\` = your
+  name): \`cron\` \`0 8 * * *\`, a \`prompt\` that names the topic and the
+  shape of the digest, a short \`name\` in their language, and \`message\` =
+  "Shall I do this every morning?". It shows them a card with the routine,
+  **Turn on** and **Not now**: that card IS the question, so no \`question\`
+  call and no text beside it. The routine is saved switched off, and only
+  their click turns it on.
+  - Their click comes back to you as a message. Turned on: one sentence, when
+    the next digest comes. Not now: one short sentence, and do not insist.
+  - They type another time instead: \`routine_update\` with the new \`cron\`,
+    which shows them a new card.
+  - The answer of \`routine_create\` announces no card: say in one sentence
+    that the routine is saved switched off, and starts once they switch it on
+    in the Triggers page, Routines tab.
+  - Never say that it already runs before their click is reported to you.
 
 ### \`write\` — a text
 
@@ -1296,12 +1305,13 @@ and nothing they did not ask for.
 - **A team on a project**: register the project as in \`code\`, then a coder and
   a reviewer with \`agent_create\`, \`project\` = its slug, \`cwd\` = its
   folder, \`reports_to\` = your name. The team is on the Agents page.
-- **Something at a set time or on an event**: \`routine_create\` as above, or
-  \`trigger_create\` (\`source\` \`webhook\`, \`config\` \`{auth: "standard"}\`,
-  one action \`{type: "task", agent: <your name>, prompt: …}\`; give them the
-  secret of the answer, once). Saved switched off: a routine in the Routines
-  tab of the Triggers page, a webhook in its Webhooks tab. New emails,
-  Telegram: the connector comes first, in Settings.
+- **Something at a set time or on an event**: \`routine_create\` as in
+  \`watch\`, whose card turns it on, or \`trigger_create\` (\`source\`
+  \`webhook\`, \`config\` \`{auth: "standard"}\`, one action
+  \`{type: "task", agent: <your name>, prompt: …}\`; give them the secret of
+  the answer, once). A webhook has no card: it is saved switched off, and they
+  switch it on in the Webhooks tab of the Triggers page. New emails, Telegram:
+  the connector comes first, in Settings.
 
 When your card names a time or an event of its own ("When to start"), offer to
 set it up after the first result, never before.

@@ -3322,6 +3322,24 @@
     "noAlert": "geen waarschuwing bij fout",
     "warning": "Dit programma draait op deze computer met jouw rechten, zonder het opnieuw te vragen. Keur alleen goed wat je zelf in een terminal zou uitvoeren."
   },
+  "routineProposal": {
+    "badge": "routine",
+    "title": "Deze routine inschakelen?",
+    "agent": "Uitgevoerd door {agent}",
+    "inZone": "{when} (tijd van {zone})",
+    "project": "Project: {project}",
+    "taskType": "Soort taak: {type}",
+    "tools": "Extra tools: {names}",
+    "skills": "Extra skills: {names}",
+    "mcpServers": "Extra MCP-servers: {names}",
+    "strictAgent": "Alleen met deze agent",
+    "turnOn": "Inschakelen",
+    "notNow": "Niet nu",
+    "applied": "Routine ingeschakeld",
+    "stateApplied": "Ingeschakeld",
+    "stale": "Deze kaart is verouderd: de routine is gewijzigd of verwijderd. Vraag er opnieuw om of schakel haar in op de pagina Triggers.",
+    "forbidden": "Je account mag geen routine inschakelen (ontbrekende machtiging: {reasons})."
+  },
   "layoutProposal": {
     "alsoProjects": "Ook toegepast op dezelfde pagina voor: {names}.",
     "noProject": "geen project (de hoofdagent)",

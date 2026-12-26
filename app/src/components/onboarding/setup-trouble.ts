@@ -74,6 +74,21 @@ const REFUSAL = /\b(401|403)\b|unauthori[sz]ed|forbidden/i;
  */
 const VITAL_TOOLS = /(?:^|[^a-z])(?:question|ask_user|chat_post_message|setup_set_soul|setup_finish)$/;
 
+/**
+ * What a question brings back holds the person's own words, or the options they
+ * picked: "explain the 403 error of my site" is an answer, not a refusal. Some
+ * harnesses hand the result over still escaped, hence the optional backslash.
+ */
+const ASKING_TOOLS = /(?:^|[^a-z])(?:question|ask_user)$/;
+const ANSWERS = /\\?"answers\\?"\s*:/;
+
+function refused(tool: ToolLike): boolean {
+  if (!tool.result) return false;
+  if (tool.result.isError) return true;
+  if (tool.name && ASKING_TOOLS.test(tool.name) && ANSWERS.test(tool.result.text)) return false;
+  return REFUSAL.test(tool.result.text);
+}
+
 type ToolLike = { name?: string; result?: { text: string; isError: boolean } };
 type MessageLike = { role: string; tools?: ToolLike[] };
 
@@ -93,7 +108,7 @@ export function chatTroubleSignal(messages: readonly MessageLike[]): SetupChatSi
     if (m.role === 'notice') signal = signal ?? 'interrupted';
     for (const tool of m.tools ?? []) {
       if (tool.name && !VITAL_TOOLS.test(tool.name)) continue;
-      if (tool.result && (tool.result.isError || REFUSAL.test(tool.result.text))) return 'tool_error';
+      if (refused(tool)) return 'tool_error';
     }
   }
   return signal;

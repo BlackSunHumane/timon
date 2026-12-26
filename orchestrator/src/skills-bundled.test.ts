@@ -168,7 +168,7 @@ test('the main agent welcome starts from the onboarding: one question first, not
   rmSync(skillDir('timon-main-agent-setup'), { recursive: true, force: true });
   seedBundledSkills();
   const content = getSkill('timon-main-agent-setup')!.content;
-  assert.match(content, /<!-- timon-bundled-version: 14 -->/);
+  assert.match(content, /<!-- timon-bundled-version: 15 -->/);
   assert.ok(!content.includes('Which language do you speak?'), 'the language was chosen on the first screen');
   assert.ok(!content.includes('setup_request_avatar'), 'the look exists already');
   assert.ok(!content.includes('onboarding_profile_set'), 'the profile was chosen on the onboarding screens');
@@ -237,8 +237,11 @@ test('each preset asks its own question once, then delivers; the end of the welc
   const watch = branch('watch');
   assert.match(watch, /a link to its source/);
   assert.ok(watch.indexOf('First result:') < watch.indexOf('`routine_create`'), 'the digest comes before the routine');
-  assert.match(watch, /saved switched off, and starts once they switch it\s+on in the Triggers page/);
-  assert.match(watch, /Never say that it already runs/);
+  // The card of the routine is the question: asked once, and only their click turns it on.
+  assert.match(watch, /that card IS the question, so no `question`\s+call and no text beside it/);
+  assert.match(watch, /only\s+their click turns it on/);
+  assert.match(watch, /announces no card: say in one sentence\s+that the routine is saved switched off, and starts once they switch it on\s+in the Triggers page/);
+  assert.match(watch, /Never say that it already runs before their click/);
 });
 
 test('another TIM, a team or a trigger is made on request, never offered as the opening', async () => {
@@ -256,7 +259,7 @@ test('another TIM, a team or a trigger is made on request, never offered as the 
   assert.ok(asked.indexOf('**Create it**') < asked.indexOf('`setup_create_tim`'), 'the yes comes before the creation');
   assert.match(asked, /after `setup_finish`: show them the "New TIM" button/);
   assert.match(asked, /a coder and\s+a reviewer with `agent_create`/);
-  assert.match(asked, /a routine in the Routines\s+tab of the Triggers page, a webhook in its Webhooks tab/);
+  assert.match(asked, /A webhook has no card: it is saved switched off, and they\s+switch it on in the Webhooks tab of the Triggers page/);
   assert.match(asked, /offer to\s+set it up after the first result, never before/);
 });
 
@@ -265,10 +268,10 @@ test('an install seeded with the previous welcome gets the new one at the next b
   rmSync(skillDir(id), { recursive: true, force: true });
   seedBundledSkills();
   const current = getSkill(id)!.content;
-  upsertSkill(id, current.replace('timon-bundled-version: 14', 'timon-bundled-version: 13').replace('1. **Your one question.**', '1. **What now, before anything else.**'));
+  upsertSkill(id, current.replace('timon-bundled-version: 15', 'timon-bundled-version: 14').replace('1. **Your one question.**', '1. **What now, before anything else.**'));
   seedBundledSkills();
   const reseeded = getSkill(id)!.content;
-  assert.match(reseeded, /<!-- timon-bundled-version: 14 -->/);
+  assert.match(reseeded, /<!-- timon-bundled-version: 15 -->/);
   assert.ok(reseeded.includes('1. **Your one question.**'));
 });
 

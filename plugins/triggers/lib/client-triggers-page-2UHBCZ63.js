@@ -1,6 +1,4 @@
 import {
-  ACTION_TYPES,
-  AUTH_SCHEMES,
   ArrowLeft,
   Bell,
   Bot,
@@ -9,33 +7,53 @@ import {
   CircleAlert,
   Clock,
   Copy,
-  EVENT_KINDS,
-  EVENT_VARIABLES,
-  FILTER_OPS,
   History,
   KeyRound,
   Layers,
   Lightbulb,
   List,
-  MAX_ACTIONS,
-  PATH_RE,
   PackageScope,
   Pencil,
   Play,
   Plus,
-  ROUTINES_MODULE,
-  SCHEDULE_VARIABLES,
   Search,
   Send,
-  TASK_TYPES,
-  TRIGGERS_MODULE,
   Terminal,
   Trash2,
-  URGENCIES,
   Webhook,
   Workflow,
   X,
-  Zap,
+  Zap
+} from "/api/ui/plugin-bundles/triggers/client-chunk-HQSXVGYB.js";
+import {
+  SCHEDULE_MODES,
+  actionDetail,
+  actionText,
+  attentionTag,
+  attentionText,
+  cronFromDraft,
+  dayName,
+  draftFromCron,
+  eventLabel,
+  nextRuns,
+  scheduleText,
+  switchMode,
+  thenText,
+  whenText
+} from "/api/ui/plugin-bundles/triggers/client-chunk-NUSK4CDZ.js";
+import {
+  ACTION_TYPES,
+  AUTH_SCHEMES,
+  EVENT_KINDS,
+  EVENT_VARIABLES,
+  FILTER_OPS,
+  MAX_ACTIONS,
+  PATH_RE,
+  ROUTINES_MODULE,
+  SCHEDULE_VARIABLES,
+  TASK_TYPES,
+  TRIGGERS_MODULE,
+  URGENCIES,
   draftFromTrigger,
   draftToBody,
   emptyAction,
@@ -47,7 +65,7 @@ import {
   slugify,
   strictTypeMatters,
   t
-} from "/api/ui/plugin-bundles/triggers/client-chunk-JUVQVBKI.js";
+} from "/api/ui/plugin-bundles/triggers/client-chunk-RKJGCGUG.js";
 
 // src/triggers-page.tsx
 import { createElement as createElement10, Fragment as Fragment5, useEffect as useEffect6, useMemo, useState as useState8 } from "react";
@@ -82,343 +100,7 @@ function triggerApi(id, sub = "") {
 
 // src/agenda-view.tsx
 import { createElement as createElement2 } from "react";
-import { cn as cn2, formatDate as formatDate2, formatTime as formatTime2 } from "@timon/ui";
-
-// src/automation-text.ts
-import { formatDate, formatList, formatRelativeTime, formatTime } from "@timon/ui";
-
-// src/schedule.ts
-import { dateTimeFormat } from "@timon/system";
-var MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-var DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-function atom(text, names, offset) {
-  if (/^\d+$/.test(text)) return Number(text);
-  if (!names) return null;
-  const index = names.indexOf(text.toLowerCase());
-  return index < 0 ? null : index + offset;
-}
-function field(text, min, max, names = null, nameOffset = 0) {
-  const out = /* @__PURE__ */ new Set();
-  for (const part of text.split(",")) {
-    const [range2, stepText, extra] = part.split("/");
-    if (extra !== void 0 || range2 === void 0 || range2 === "") return null;
-    const step = stepText === void 0 ? 1 : /^\d+$/.test(stepText) ? Number(stepText) : 0;
-    if (step < 1) return null;
-    let from;
-    let to;
-    if (range2 === "*") {
-      from = min;
-      to = max;
-    } else if (range2.includes("-")) {
-      const [a, b, more] = range2.split("-");
-      if (more !== void 0 || a === void 0 || b === void 0) return null;
-      from = atom(a, names, nameOffset);
-      to = atom(b, names, nameOffset);
-    } else {
-      from = atom(range2, names, nameOffset);
-      to = stepText === void 0 ? from : max;
-    }
-    if (from === null || to === null || from < min || to > max || from > to) return null;
-    for (let value2 = from; value2 <= to; value2 += step) out.add(value2);
-  }
-  return [...out].sort((a, b) => a - b);
-}
-function parseCron(expr) {
-  const parts = expr.trim().split(/\s+/);
-  if (parts.length !== 5) return null;
-  const [m, h, dom, mon, dow] = parts;
-  const minute = field(m, 0, 59);
-  const hour = field(h, 0, 23);
-  const days = dom === "*" ? null : field(dom, 1, 31);
-  const months = mon === "*" ? null : field(mon, 1, 12, MONTHS, 1);
-  const weekdays = dow === "*" ? null : field(dow, 0, 7, DAYS, 0);
-  if (!minute || !hour || dom !== "*" && !days || mon !== "*" && !months || dow !== "*" && !weekdays) return null;
-  const dowSet = weekdays ? [...new Set(weekdays.map((d) => d % 7))].sort((a, b) => a - b) : null;
-  return { minute, hour, dom: days, month: months, dow: dowSet };
-}
-var range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
-var same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
-function stepOf(values, min, max) {
-  if (values.length < 2 || values[0] !== min) return null;
-  const step = values[1] - values[0];
-  return same(values, range(0, Math.floor((max - min) / step)).map((i) => min + i * step)) ? step : null;
-}
-function describeCron(expr) {
-  const custom = { kind: "custom", expr: expr.trim() };
-  const f = parseCron(expr);
-  if (!f || f.month) return custom;
-  const everyHour = same(f.hour, range(0, 23));
-  if (!f.dom && !f.dow && everyHour) {
-    if (f.minute.length === 1) return { kind: "hourly", minute: f.minute[0] };
-    const every = stepOf(f.minute, 0, 59);
-    if (every) return { kind: "minutes", every };
-    return custom;
-  }
-  if (f.minute.length !== 1) return custom;
-  const minute = f.minute[0];
-  if (!f.dom && !f.dow && f.hour.length > 1) {
-    const every = stepOf(f.hour, 0, 23);
-    if (every) return { kind: "hours", every, minute };
-  }
-  const times2 = f.hour.map((h) => ({ h, m: minute }));
-  if (times2.length > 6) return custom;
-  if (f.dom && f.dow) return custom;
-  if (f.dom) return { kind: "monthly", days: f.dom, times: times2 };
-  if (!f.dow || f.dow.length === 7) return { kind: "daily", times: times2 };
-  if (same(f.dow, [1, 2, 3, 4, 5])) return { kind: "weekdays", times: times2 };
-  if (same(f.dow, [0, 6])) return { kind: "weekends", times: times2 };
-  return { kind: "weekly", days: f.dow, times: times2 };
-}
-var WEEKDAY_INDEX = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
-function partsIn(ms, tz) {
-  let format;
-  try {
-    format = dateTimeFormat({
-      timeZone: tz,
-      hourCycle: "h23",
-      month: "numeric",
-      day: "numeric",
-      weekday: "short",
-      hour: "numeric",
-      minute: "numeric"
-    }, "en-US");
-  } catch {
-    return null;
-  }
-  const parts = {};
-  for (const part of format.formatToParts(ms)) parts[part.type] = part.value;
-  const weekday = WEEKDAY_INDEX[parts.weekday ?? ""];
-  if (weekday === void 0) return null;
-  return { month: Number(parts.month), day: Number(parts.day), weekday, hour: Number(parts.hour) % 24, minute: Number(parts.minute) };
-}
-function dayMatches(f, p) {
-  if (f.month && !f.month.includes(p.month)) return false;
-  if (f.dom && f.dow) return f.dom.includes(p.day) || f.dow.includes(p.weekday);
-  if (f.dom) return f.dom.includes(p.day);
-  if (f.dow) return f.dow.includes(p.weekday);
-  return true;
-}
-var MINUTE = 6e4;
-var HOUR = 60 * MINUTE;
-function nextRuns(expr, opts) {
-  const f = parseCron(expr);
-  if (!f) return [];
-  const max = opts.max ?? 50;
-  const out = [];
-  const minutes = new Set(f.minute);
-  for (let start = Math.floor(opts.from / HOUR) * HOUR; start < opts.to && out.length < max; start += HOUR) {
-    const first = partsIn(start, opts.tz);
-    if (!first) return [];
-    const cuts = first.minute === 0 ? [start] : [start, start + (60 - first.minute) * MINUTE];
-    for (let i = 0; i < cuts.length; i++) {
-      const at = cuts[i];
-      const p = i === 0 ? first : partsIn(at, opts.tz);
-      if (!p || !f.hour.includes(p.hour) || !dayMatches(f, p)) continue;
-      const end = cuts[i + 1] ?? start + HOUR;
-      for (let ms = at; ms < end; ms += MINUTE) {
-        const minute = p.minute + (ms - at) / MINUTE;
-        if (minutes.has(minute) && ms >= opts.from && ms < opts.to) out.push(ms);
-      }
-    }
-  }
-  return out.sort((a, b) => a - b).slice(0, max);
-}
-var SCHEDULE_MODES = ["minutes", "hours", "daily", "weekly", "monthly", "cron"];
-function draftFromCron(expr) {
-  const shape = describeCron(expr);
-  switch (shape.kind) {
-    case "minutes":
-      return { mode: "minutes", every: shape.every };
-    case "hourly":
-      return { mode: "hours", every: 1, minute: shape.minute };
-    case "hours":
-      return { mode: "hours", every: shape.every, minute: shape.minute };
-    case "daily":
-      return { mode: "daily", times: shape.times };
-    case "weekdays":
-      return { mode: "weekly", days: [1, 2, 3, 4, 5], times: shape.times };
-    case "weekends":
-      return { mode: "weekly", days: [0, 6], times: shape.times };
-    case "weekly":
-      return { mode: "weekly", days: shape.days, times: shape.times };
-    case "monthly":
-      return shape.days.length === 1 ? { mode: "monthly", day: shape.days[0], times: shape.times } : { mode: "cron", expr: expr.trim() };
-    default:
-      return { mode: "cron", expr: expr.trim() };
-  }
-}
-function timeFields(times2) {
-  if (times2.length === 0) return { ok: false, problem: "times_empty" };
-  const minute = times2[0].m;
-  if (times2.some((time) => time.m !== minute)) return { ok: false, problem: "times_minutes" };
-  const hours = [...new Set(times2.map((time) => time.h))].sort((a, b) => a - b);
-  return { ok: true, minute, hours: hours.join(",") };
-}
-function compactDays(days) {
-  const sorted = [...new Set(days)].sort((a, b) => a - b);
-  if (same(sorted, [1, 2, 3, 4, 5])) return "1-5";
-  return sorted.join(",");
-}
-function cronFromDraft(draft) {
-  switch (draft.mode) {
-    case "minutes":
-      if (!Number.isInteger(draft.every) || draft.every < 1 || draft.every > 59) return { ok: false, problem: "every_range" };
-      return { ok: true, cron: draft.every === 1 ? "* * * * *" : `*/${draft.every} * * * *` };
-    case "hours":
-      if (!Number.isInteger(draft.every) || draft.every < 1 || draft.every > 23) return { ok: false, problem: "every_range" };
-      return { ok: true, cron: `${draft.minute} ${draft.every === 1 ? "*" : `*/${draft.every}`} * * *` };
-    case "daily": {
-      const t2 = timeFields(draft.times);
-      return t2.ok ? { ok: true, cron: `${t2.minute} ${t2.hours} * * *` } : t2;
-    }
-    case "weekly": {
-      if (draft.days.length === 0) return { ok: false, problem: "days_empty" };
-      const t2 = timeFields(draft.times);
-      return t2.ok ? { ok: true, cron: `${t2.minute} ${t2.hours} * * ${draft.days.length === 7 ? "*" : compactDays(draft.days)}` } : t2;
-    }
-    case "monthly": {
-      if (!Number.isInteger(draft.day) || draft.day < 1 || draft.day > 31) return { ok: false, problem: "every_range" };
-      const t2 = timeFields(draft.times);
-      return t2.ok ? { ok: true, cron: `${t2.minute} ${t2.hours} ${draft.day} * *` } : t2;
-    }
-    case "cron":
-      return parseCron(draft.expr) ? { ok: true, cron: draft.expr.trim().split(/\s+/).join(" ") } : { ok: false, problem: "cron_invalid" };
-  }
-}
-function switchMode(draft, mode) {
-  if (draft.mode === mode) return draft;
-  const times2 = "times" in draft && draft.times.length ? draft.times : [{ h: 9, m: 0 }];
-  switch (mode) {
-    case "minutes":
-      return { mode, every: 15 };
-    case "hours":
-      return { mode, every: 1, minute: 0 };
-    case "daily":
-      return { mode, times: times2 };
-    case "weekly":
-      return { mode, days: draft.mode === "weekly" ? draft.days : [1], times: times2 };
-    case "monthly":
-      return { mode, day: 1, times: times2 };
-    case "cron": {
-      const built = cronFromDraft(draft);
-      return { mode, expr: built.ok ? built.cron : "0 9 * * *" };
-    }
-  }
-}
-
-// src/automation-text.ts
-function clockText(clock) {
-  return formatTime(new Date(2e3, 0, 3, clock.h, clock.m), { hour: "numeric", minute: "2-digit" });
-}
-function dayName(day, width = "long") {
-  return formatDate(new Date(2e3, 0, 2 + day % 7), { weekday: width });
-}
-var times = (list) => formatList(list.map(clockText));
-var pad = (n) => String(n).padStart(2, "0");
-function scheduleText(cron) {
-  const shape = describeCron(cron);
-  switch (shape.kind) {
-    case "minutes":
-      return t("triggersView.when.minutes", { n: shape.every });
-    case "hourly":
-      return shape.minute === 0 ? t("triggersView.when.hourly") : t("triggersView.when.hourlyAt", { minute: pad(shape.minute) });
-    case "hours":
-      return shape.minute === 0 ? t("triggersView.when.hours", { n: shape.every }) : t("triggersView.when.hoursAt", { n: shape.every, minute: pad(shape.minute) });
-    case "daily":
-      return t("triggersView.when.daily", { times: times(shape.times) });
-    case "weekdays":
-      return t("triggersView.when.weekdays", { times: times(shape.times) });
-    case "weekends":
-      return t("triggersView.when.weekends", { times: times(shape.times) });
-    case "weekly":
-      return t("triggersView.when.weekly", { days: formatList(shape.days.map((d) => dayName(d))), times: times(shape.times) });
-    case "monthly":
-      return t("triggersView.when.monthly", { days: formatList(shape.days.map(String)), times: times(shape.times) });
-    case "custom":
-      return t("triggersView.when.cron", { expr: shape.expr });
-  }
-}
-function eventLabel(event) {
-  return isEventKind(event) ? t(`triggersView.event.${event}`) : t("triggersView.event.plugin", { event });
-}
-function whenText(item) {
-  if (item.source === "schedule") return item.cron ? scheduleText(item.cron) : t("triggersView.when.noSchedule");
-  const config = item.trigger?.config;
-  if (item.source === "webhook") {
-    const auth = config?.auth;
-    const slug = item.trigger?.slug ?? "";
-    if (auth === "github") return t("triggersView.when.github");
-    if (auth === "gitlab") return t("triggersView.when.gitlab");
-    return t("triggersView.when.webhook", { slug });
-  }
-  const event = config?.event;
-  return event ? eventLabel(event) : t("triggersView.when.noEvent");
-}
-function hostOf(url) {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
-function basename(command) {
-  return command.split(/[\\/]/).pop() || command;
-}
-function actionText(action, agentLabel = (name) => name) {
-  switch (action.type) {
-    case "task":
-      return t("triggersView.then.task", { agent: agentLabel(action.agent) });
-    case "notify":
-      return t("triggersView.then.notify");
-    case "todo":
-      return t("triggersView.then.todo");
-    case "workflow":
-      return t("triggersView.then.workflow");
-    case "webhook":
-      return t("triggersView.then.webhook", { host: hostOf(action.url) });
-    case "script":
-      return t("triggersView.then.script", { command: basename(action.command) });
-  }
-}
-function actionDetail(action) {
-  switch (action.type) {
-    case "task":
-      return action.prompt;
-    case "notify":
-      return action.body ? `${action.title} · ${action.body}` : action.title;
-    case "todo":
-      return action.text;
-    case "workflow":
-      return action.workflow;
-    case "webhook":
-      return action.url;
-    case "script":
-      return [action.command, ...action.args ?? []].join(" ");
-  }
-}
-function thenText(actions, agentLabel) {
-  const [first, ...rest] = actions;
-  if (!first) return t("triggersView.then.nothing");
-  const text = actionText(first, agentLabel);
-  return rest.length ? t("triggersView.then.more", { text, n: rest.length }) : text;
-}
-function attentionText(attention, now = Date.now()) {
-  switch (attention.kind) {
-    case "script":
-      return t(`triggersPage.scriptApproval.${attention.state}`);
-    case "unavailable":
-      return t(`triggersPage.eventUnavailable.${attention.code}`);
-    case "waiting":
-      return t("triggersView.attention.waiting", { agent: attention.agent });
-    case "failed":
-      return t(attention.status === "rejected" ? "triggersView.attention.rejected" : "triggersView.attention.failed", {
-        when: formatRelativeTime(attention.at, now, "long")
-      });
-  }
-}
-function attentionTag(attention) {
-  return t(`triggersView.tag.${attention.kind === "failed" && attention.status === "rejected" ? "rejected" : attention.kind}`);
-}
+import { cn as cn2, formatDate, formatTime } from "@timon/ui";
 
 // src/automations.ts
 var FAILED = ["error", "rejected"];
@@ -557,7 +239,7 @@ function matchesQuery(item, query) {
 
 // src/automation-list.tsx
 import { createElement } from "react";
-import { cn, formatRelativeTime as formatRelativeTime2 } from "@timon/ui";
+import { cn, formatRelativeTime } from "@timon/ui";
 var SOURCE_ICON = {
   schedule: Clock,
   webhook: Webhook,
@@ -681,7 +363,7 @@ function Status({ item, now }) {
   if (!next && !last) {
     return /* @__PURE__ */ createElement("span", { className: "shrink-0 whitespace-nowrap text-[11.5px] text-muted-foreground" }, t(item.source === "webhook" ? "triggersView.neverCalled" : "triggersView.neverRun"));
   }
-  return /* @__PURE__ */ createElement("span", { className: "flex shrink-0 flex-col items-end whitespace-nowrap text-[11.5px] leading-tight text-muted-foreground" }, next ? /* @__PURE__ */ createElement("span", { className: "text-foreground/80" }, t("triggersView.nextIn", { when: formatRelativeTime2(next, now) })) : null, last ? /* @__PURE__ */ createElement("span", null, t("triggersView.lastAt", { when: formatRelativeTime2(last, now) })) : null);
+  return /* @__PURE__ */ createElement("span", { className: "flex shrink-0 flex-col items-end whitespace-nowrap text-[11.5px] leading-tight text-muted-foreground" }, next ? /* @__PURE__ */ createElement("span", { className: "text-foreground/80" }, t("triggersView.nextIn", { when: formatRelativeTime(next, now) })) : null, last ? /* @__PURE__ */ createElement("span", null, t("triggersView.lastAt", { when: formatRelativeTime(last, now) })) : null);
 }
 function AutomationRows({ groups, selected, onOpen, agentLabel, now }) {
   return /* @__PURE__ */ createElement("div", { className: "flex flex-col gap-1 px-2 pb-4" }, groups.map((group) => /* @__PURE__ */ createElement("section", { key: group.key, "aria-label": t(`triggersView.groups.${group.key}`), "data-triggers-group": group.key }, /* @__PURE__ */ createElement("h2", { className: cn("m-0 px-4 pb-1.5 pt-3 text-[11.5px] font-medium", group.key === "attention" ? "text-destructive" : "text-muted-foreground") }, t(`triggersView.groups.${group.key}`)), /* @__PURE__ */ createElement("ul", { className: "m-0 flex list-none flex-col gap-0.5 p-0" }, group.items.map((item) => /* @__PURE__ */ createElement("li", { key: item.id }, /* @__PURE__ */ createElement(
@@ -701,15 +383,15 @@ function AutomationRows({ groups, selected, onOpen, agentLabel, now }) {
 }
 
 // src/agenda-view.tsx
-var DAYS2 = 7;
+var DAYS = 7;
 function dayKey(ms) {
   const d = new Date(ms);
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 function dayTitle(ms, now) {
-  if (dayKey(ms) === dayKey(now)) return t("triggersView.agenda.today", { date: formatDate2(ms, { weekday: "long", day: "numeric", month: "long" }) });
-  if (dayKey(ms) === dayKey(now + 24 * 36e5)) return t("triggersView.agenda.tomorrow", { date: formatDate2(ms, { weekday: "long", day: "numeric", month: "long" }) });
-  return formatDate2(ms, { weekday: "long", day: "numeric", month: "long" });
+  if (dayKey(ms) === dayKey(now)) return t("triggersView.agenda.today", { date: formatDate(ms, { weekday: "long", day: "numeric", month: "long" }) });
+  if (dayKey(ms) === dayKey(now + 24 * 36e5)) return t("triggersView.agenda.tomorrow", { date: formatDate(ms, { weekday: "long", day: "numeric", month: "long" }) });
+  return formatDate(ms, { weekday: "long", day: "numeric", month: "long" });
 }
 function Line({ item, onOpen, agentLabel, selected }) {
   return /* @__PURE__ */ createElement2(
@@ -727,7 +409,7 @@ function Line({ item, onOpen, agentLabel, selected }) {
   );
 }
 function AgendaView({ items, onOpen, agentLabel, selected, now }) {
-  const runs = agendaRuns(items.filter((item) => item.enabled), { from: now, days: DAYS2 });
+  const runs = agendaRuns(items.filter((item) => item.enabled), { from: now, days: DAYS });
   const paused = items.filter((item) => item.source === "schedule" && !item.enabled);
   const days = [];
   for (const run of runs) {
@@ -737,7 +419,7 @@ function AgendaView({ items, onOpen, agentLabel, selected, now }) {
     else days.push({ key, at: run.at, runs: [run] });
   }
   const others = items.filter((item) => item.source !== "schedule");
-  return /* @__PURE__ */ createElement2("div", { className: "grid gap-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]", "data-triggers-agenda": "" }, /* @__PURE__ */ createElement2("section", { className: "min-w-0 rounded-2xl bg-card px-4 py-4", "aria-label": t("triggersView.agenda.title") }, /* @__PURE__ */ createElement2("h2", { className: "m-0 text-[14px] font-semibold" }, t("triggersView.agenda.title")), /* @__PURE__ */ createElement2("p", { className: "m-0 mt-0.5 text-[12px] text-muted-foreground" }, t("triggersView.agenda.hint", { days: DAYS2 })), days.length === 0 ? /* @__PURE__ */ createElement2("p", { className: "m-0 mt-4 text-[13px] text-muted-foreground" }, t("triggersView.agenda.none")) : null, days.map((day) => /* @__PURE__ */ createElement2("div", { key: day.key, className: "mt-4", "data-agenda-day": day.key }, /* @__PURE__ */ createElement2("h3", { className: "m-0 mb-1.5 text-[11.5px] font-medium first-letter:uppercase text-muted-foreground" }, dayTitle(day.at, now)), /* @__PURE__ */ createElement2("ul", { className: "m-0 flex list-none flex-col gap-1 p-0" }, day.runs.map((run) => /* @__PURE__ */ createElement2("li", { key: `${run.item.id}-${run.at}` }, /* @__PURE__ */ createElement2(
+  return /* @__PURE__ */ createElement2("div", { className: "grid gap-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]", "data-triggers-agenda": "" }, /* @__PURE__ */ createElement2("section", { className: "min-w-0 rounded-2xl bg-card px-4 py-4", "aria-label": t("triggersView.agenda.title") }, /* @__PURE__ */ createElement2("h2", { className: "m-0 text-[14px] font-semibold" }, t("triggersView.agenda.title")), /* @__PURE__ */ createElement2("p", { className: "m-0 mt-0.5 text-[12px] text-muted-foreground" }, t("triggersView.agenda.hint", { days: DAYS })), days.length === 0 ? /* @__PURE__ */ createElement2("p", { className: "m-0 mt-4 text-[13px] text-muted-foreground" }, t("triggersView.agenda.none")) : null, days.map((day) => /* @__PURE__ */ createElement2("div", { key: day.key, className: "mt-4", "data-agenda-day": day.key }, /* @__PURE__ */ createElement2("h3", { className: "m-0 mb-1.5 text-[11.5px] font-medium first-letter:uppercase text-muted-foreground" }, dayTitle(day.at, now)), /* @__PURE__ */ createElement2("ul", { className: "m-0 flex list-none flex-col gap-1 p-0" }, day.runs.map((run) => /* @__PURE__ */ createElement2("li", { key: `${run.item.id}-${run.at}` }, /* @__PURE__ */ createElement2(
     "button",
     {
       type: "button",
@@ -749,7 +431,7 @@ function AgendaView({ items, onOpen, agentLabel, selected, now }) {
         run.item.id === selected ? "bg-muted" : "bg-muted/40 hover:bg-muted/70"
       )
     },
-    /* @__PURE__ */ createElement2("span", { className: "text-[13px] font-semibold tabular-nums text-sky-600 dark:text-sky-300" }, formatTime2(run.at, { hour: "numeric", minute: "2-digit" })),
+    /* @__PURE__ */ createElement2("span", { className: "text-[13px] font-semibold tabular-nums text-sky-600 dark:text-sky-300" }, formatTime(run.at, { hour: "numeric", minute: "2-digit" })),
     /* @__PURE__ */ createElement2("span", { className: "min-w-0" }, /* @__PURE__ */ createElement2("span", { className: "block truncate text-[13px] font-medium" }, run.item.name), /* @__PURE__ */ createElement2("span", { className: "block truncate text-[12px] text-muted-foreground" }, thenText(run.item.actions, agentLabel))),
     /* @__PURE__ */ createElement2(
       "span",
@@ -763,7 +445,7 @@ function AgendaView({ items, onOpen, agentLabel, selected, now }) {
 
 // src/automation-sheet.tsx
 import { createElement as createElement3, Fragment, useEffect, useState } from "react";
-import { Button, cn as cn3, formatDateTime, formatRelativeTime as formatRelativeTime3, Switch } from "@timon/ui";
+import { Button, cn as cn3, formatDateTime, formatRelativeTime as formatRelativeTime2, Switch } from "@timon/ui";
 function value(leaf) {
   if ("values" in leaf) return leaf.values.map((v) => JSON.stringify(v)).join(", ");
   if ("pattern" in leaf) return `/${leaf.pattern}/${leaf.flags ?? ""}`;
@@ -818,7 +500,7 @@ function RecentRuns({ item, onJournal }) {
   return /* @__PURE__ */ createElement3("section", { className: "mt-6", "aria-label": t("triggersView.sheet.runs") }, /* @__PURE__ */ createElement3("h3", { className: "m-0 mb-2 text-[11.5px] font-medium text-muted-foreground" }, t("triggersView.sheet.runs")), rows === null ? /* @__PURE__ */ createElement3("p", { className: "m-0 text-[12.5px] text-muted-foreground" }, t("triggersPage.loading")) : null, rows?.length === 0 ? /* @__PURE__ */ createElement3("p", { className: "m-0 text-[12.5px] text-muted-foreground" }, t("triggersView.sheet.noRuns")) : null, rows?.length ? /* @__PURE__ */ createElement3("ul", { className: "m-0 flex list-none flex-col gap-1.5 p-0", "data-trigger-runs": "" }, rows.map((row) => {
     const failed = row.status === "error" || row.status === "rejected";
     const script = isScriptRun(row.result) ? row.result : null;
-    return /* @__PURE__ */ createElement3("li", { key: row.id, className: "flex items-start gap-2.5 text-[12.5px]" }, /* @__PURE__ */ createElement3("span", { "aria-hidden": true, className: cn3("mt-1.5 h-2 w-2 shrink-0 rounded-full", failed ? "bg-destructive" : row.status === "received" ? "bg-[hsl(var(--success))]" : "bg-muted-foreground/40") }), /* @__PURE__ */ createElement3("span", { className: "min-w-0 flex-1" }, /* @__PURE__ */ createElement3("span", { className: "block" }, t(`triggersPage.status.${row.status}`), script ? ` · ${t("triggersView.sheet.exit", { code: script.code ?? "—" })}` : ""), row.reason ? /* @__PURE__ */ createElement3("span", { className: "block truncate text-[12px] text-muted-foreground" }, row.reason) : null), /* @__PURE__ */ createElement3("span", { className: "shrink-0 text-[12px] text-muted-foreground" }, formatRelativeTime3(row.at)));
+    return /* @__PURE__ */ createElement3("li", { key: row.id, className: "flex items-start gap-2.5 text-[12.5px]" }, /* @__PURE__ */ createElement3("span", { "aria-hidden": true, className: cn3("mt-1.5 h-2 w-2 shrink-0 rounded-full", failed ? "bg-destructive" : row.status === "received" ? "bg-[hsl(var(--success))]" : "bg-muted-foreground/40") }), /* @__PURE__ */ createElement3("span", { className: "min-w-0 flex-1" }, /* @__PURE__ */ createElement3("span", { className: "block" }, t(`triggersPage.status.${row.status}`), script ? ` · ${t("triggersView.sheet.exit", { code: script.code ?? "—" })}` : ""), row.reason ? /* @__PURE__ */ createElement3("span", { className: "block truncate text-[12px] text-muted-foreground" }, row.reason) : null), /* @__PURE__ */ createElement3("span", { className: "shrink-0 text-[12px] text-muted-foreground" }, formatRelativeTime2(row.at)));
   })) : null, /* @__PURE__ */ createElement3("button", { type: "button", onClick: onJournal, className: "mt-2 inline-flex items-center gap-1.5 text-[12.5px] text-primary hover:underline", "data-trigger-journal": "" }, /* @__PURE__ */ createElement3(History, { className: "h-3.5 w-3.5" }), t("triggersView.sheet.journal")));
 }
 function AutomationSheet({ item, handlers, agentLabel, now }) {
@@ -884,11 +566,11 @@ import { Button as Button2, cn as cn6 } from "@timon/ui";
 
 // src/schedule-picker.tsx
 import { createElement as createElement5, Fragment as Fragment2, useState as useState2 } from "react";
-import { cn as cn5, formatDateTime as formatDateTime2, formatList as formatList2 } from "@timon/ui";
+import { cn as cn5, formatDateTime as formatDateTime2, formatList } from "@timon/ui";
 var PICKER_INPUT = "h-9 rounded-lg bg-field-page px-2.5 text-[13px] outline-none ring-1 ring-border [@media_(pointer:coarse)]:text-[16px] focus-visible:ring-primary";
 var WEEK = [1, 2, 3, 4, 5, 6, 0];
-var pad2 = (n) => String(n).padStart(2, "0");
-var toInput = (clock) => `${pad2(clock.h)}:${pad2(clock.m)}`;
+var pad = (n) => String(n).padStart(2, "0");
+var toInput = (clock) => `${pad(clock.h)}:${pad(clock.m)}`;
 function fromInput(value2) {
   const match = /^(\d{1,2}):(\d{2})$/.exec(value2);
   if (!match) return null;
@@ -896,25 +578,25 @@ function fromInput(value2) {
   const m = Number(match[2]);
   return h < 24 && m < 60 ? { h, m } : null;
 }
-function Times({ times: times2, set }) {
-  return /* @__PURE__ */ createElement5("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ createElement5("span", { className: "text-[13px] text-muted-foreground" }, t("triggersView.picker.at")), times2.map((clock, index) => /* @__PURE__ */ createElement5("span", { key: index, className: "inline-flex items-center gap-0.5" }, /* @__PURE__ */ createElement5(
+function Times({ times, set }) {
+  return /* @__PURE__ */ createElement5("div", { className: "flex flex-wrap items-center gap-1.5" }, /* @__PURE__ */ createElement5("span", { className: "text-[13px] text-muted-foreground" }, t("triggersView.picker.at")), times.map((clock, index) => /* @__PURE__ */ createElement5("span", { key: index, className: "inline-flex items-center gap-0.5" }, /* @__PURE__ */ createElement5(
     "input",
     {
       type: "time",
       value: toInput(clock),
       onChange: (e) => {
         const next = fromInput(e.target.value);
-        if (next) set(times2.map((c, i) => i === index ? next : c));
+        if (next) set(times.map((c, i) => i === index ? next : c));
       },
       "aria-label": t("triggersView.picker.timeN", { n: index + 1 }),
       className: PICKER_INPUT,
       "data-schedule-time": index
     }
-  ), times2.length > 1 ? /* @__PURE__ */ createElement5("button", { type: "button", onClick: () => set(times2.filter((_, i) => i !== index)), "aria-label": t("triggersView.picker.removeTime", { n: index + 1 }), className: "grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" }, /* @__PURE__ */ createElement5(X, { className: "h-3.5 w-3.5" })) : null)), times2.length < 6 ? /* @__PURE__ */ createElement5(
+  ), times.length > 1 ? /* @__PURE__ */ createElement5("button", { type: "button", onClick: () => set(times.filter((_, i) => i !== index)), "aria-label": t("triggersView.picker.removeTime", { n: index + 1 }), className: "grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" }, /* @__PURE__ */ createElement5(X, { className: "h-3.5 w-3.5" })) : null)), times.length < 6 ? /* @__PURE__ */ createElement5(
     "button",
     {
       type: "button",
-      onClick: () => set([...times2, { h: Math.min(23, (times2[times2.length - 1]?.h ?? 8) + 4), m: times2[0]?.m ?? 0 }]),
+      onClick: () => set([...times, { h: Math.min(23, (times[times.length - 1]?.h ?? 8) + 4), m: times[0]?.m ?? 0 }]),
       className: "inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12.5px] text-primary hover:bg-muted",
       "data-schedule-add-time": ""
     },
@@ -974,7 +656,7 @@ function SchedulePicker({ cron, tz, onChange, idPrefix }) {
       },
       dayName(day, "short")
     );
-  })) : null, draft.mode === "daily" || draft.mode === "weekly" || draft.mode === "monthly" ? /* @__PURE__ */ createElement5(Times, { times: draft.times, set: (times2) => update({ ...draft, times: times2 }) }) : null, draft.mode === "cron" ? /* @__PURE__ */ createElement5(
+  })) : null, draft.mode === "daily" || draft.mode === "weekly" || draft.mode === "monthly" ? /* @__PURE__ */ createElement5(Times, { times: draft.times, set: (times) => update({ ...draft, times }) }) : null, draft.mode === "cron" ? /* @__PURE__ */ createElement5(
     "input",
     {
       value: draft.expr,
@@ -984,7 +666,7 @@ function SchedulePicker({ cron, tz, onChange, idPrefix }) {
       className: cn5(PICKER_INPUT, "w-full font-mono"),
       "data-schedule-cron": ""
     }
-  ) : null, problem ? /* @__PURE__ */ createElement5("p", { role: "alert", className: "m-0 text-[12px] text-destructive", "data-schedule-problem": problem }, t(`triggersView.picker.problems.${problem}`)) : /* @__PURE__ */ createElement5("p", { className: "m-0 text-[12px] text-muted-foreground", "data-schedule-next": "" }, runs.length ? t("triggersView.picker.next", { runs: formatList2(runs.map((ms) => formatDateTime2(ms, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }))) }) : t("triggersView.picker.noNext"), built.ok && draft.mode !== "cron" ? (
+  ) : null, problem ? /* @__PURE__ */ createElement5("p", { role: "alert", className: "m-0 text-[12px] text-destructive", "data-schedule-problem": problem }, t(`triggersView.picker.problems.${problem}`)) : /* @__PURE__ */ createElement5("p", { className: "m-0 text-[12px] text-muted-foreground", "data-schedule-next": "" }, runs.length ? t("triggersView.picker.next", { runs: formatList(runs.map((ms) => formatDateTime2(ms, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }))) }) : t("triggersView.picker.noNext"), built.ok && draft.mode !== "cron" ? (
     // code-font: the cron expression the picker wrote
     /* @__PURE__ */ createElement5("span", { className: "ml-1.5 font-mono text-[11.5px] opacity-80" }, "(", built.cron, ")")
   ) : null));
@@ -1169,8 +851,8 @@ function Field({ label, htmlFor, children, hint }) {
   return /* @__PURE__ */ createElement8("div", null, /* @__PURE__ */ createElement8("label", { htmlFor, className: LABEL2 }, label), children, hint && /* @__PURE__ */ createElement8("p", { className: HINT }, hint));
 }
 function pluginPayload(event) {
-  const field2 = (event?.fields ?? []).find((name) => !name.includes(".") && PATH_RE.test(name));
-  const path = `payload.${field2 ?? "id"}`;
+  const field = (event?.fields ?? []).find((name) => !name.includes(".") && PATH_RE.test(name));
+  const path = `payload.${field ?? "id"}`;
   return { path, template: `{${path}}`, known: event === void 0 || event.fields != null };
 }
 function SourceStep({ draft, set, editing, slugTouched, onSlug, groups, eventVariables, unavailable, plugin }) {
@@ -1284,7 +966,7 @@ function TriggerEditor({ source, trigger, agents, agentRoles = NO_ROLES, workflo
   const [draft, setDraft] = useState5(initial2);
   const [groups, setGroups] = useState5(/* @__PURE__ */ new Map());
   const selectedEvent = [...groups.values()].flatMap((group) => group.events).find(({ event }) => event === draft.event);
-  const eventVariables = isEventKind(draft.event) ? EVENT_VARIABLES[draft.event] : (selectedEvent?.fields ?? []).filter((field2) => !field2.includes(".") && PATH_RE.test(field2)).map((field2) => `{payload.${field2}}`);
+  const eventVariables = isEventKind(draft.event) ? EVENT_VARIABLES[draft.event] : (selectedEvent?.fields ?? []).filter((field) => !field.includes(".") && PATH_RE.test(field)).map((field) => `{payload.${field}}`);
   const plugin = draft.source === "event" && !isEventKind(draft.event) ? pluginPayload(selectedEvent) : null;
   const [slugTouched, setSlugTouched] = useState5(editing);
   const [problem, setProblem] = useState5(null);
@@ -1319,9 +1001,9 @@ function TriggerEditor({ source, trigger, agents, agentRoles = NO_ROLES, workflo
   }, [source]);
   useEffect3(() => {
     if (confirmingDiscard) return;
-    const field2 = resumeFocus.current;
+    const field = resumeFocus.current;
     resumeFocus.current = null;
-    if (field2?.isConnected) field2.focus();
+    if (field?.isConnected) field.focus();
   }, [confirmingDiscard]);
   function escapeRefused() {
     if (confirmingDiscard) {

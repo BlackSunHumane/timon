@@ -3322,6 +3322,24 @@
     "noAlert": "실패 시 경고 없음",
     "warning": "이 프로그램은 이 컴퓨터에서 내 권한으로 다시 묻지 않고 실행됩니다. 터미널에서 직접 실행할 만한 것만 승인하세요."
   },
+  "routineProposal": {
+    "badge": "루틴",
+    "title": "이 루틴을 켤까요?",
+    "agent": "담당: {agent}",
+    "inZone": "{when} ({zone} 시간)",
+    "project": "프로젝트: {project}",
+    "taskType": "작업 유형: {type}",
+    "tools": "추가 도구: {names}",
+    "skills": "추가 스킬: {names}",
+    "mcpServers": "추가 MCP 서버: {names}",
+    "strictAgent": "이 에이전트로만 실행",
+    "turnOn": "켜기",
+    "notNow": "나중에",
+    "applied": "루틴을 켰습니다",
+    "stateApplied": "켜짐",
+    "stale": "이 카드는 더 이상 최신이 아닙니다. 루틴이 변경되었거나 삭제되었습니다. 다시 요청하거나 트리거 페이지에서 켜세요.",
+    "forbidden": "이 계정은 루틴을 켤 수 없습니다(없는 권한: {reasons})."
+  },
   "layoutProposal": {
     "alsoProjects": "같은 페이지에 다음 프로젝트에도 적용됨: {names}.",
     "noProject": "프로젝트 없음 (메인 에이전트)",

@@ -3322,6 +3322,24 @@
     "noAlert": "nessun avviso in caso di errore",
     "warning": "Questo programma verrà eseguito su questo computer con i tuoi permessi, senza chiedere di nuovo. Approva solo ciò che eseguiresti tu stesso in un terminale."
   },
+  "routineProposal": {
+    "badge": "routine",
+    "title": "Attivare questa routine?",
+    "agent": "Affidata a {agent}",
+    "inZone": "{when} (ora di {zone})",
+    "project": "Progetto: {project}",
+    "taskType": "Tipo di attività: {type}",
+    "tools": "Strumenti aggiunti: {names}",
+    "skills": "Skill aggiunte: {names}",
+    "mcpServers": "Server MCP aggiunti: {names}",
+    "strictAgent": "Solo con questo agente",
+    "turnOn": "Attiva",
+    "notNow": "Non ora",
+    "applied": "Routine attivata",
+    "stateApplied": "Attivata",
+    "stale": "Questa scheda non è più aggiornata: la routine è cambiata o è stata eliminata. Chiedila di nuovo o attivala dalla pagina Trigger.",
+    "forbidden": "Il tuo account non può attivare una routine (permesso mancante: {reasons})."
+  },
   "layoutProposal": {
     "alsoProjects": "Applicato anche alla stessa pagina per: {names}.",
     "noProject": "nessun progetto (l’agente principale)",
