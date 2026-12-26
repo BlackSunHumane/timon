@@ -38,7 +38,7 @@ export class Events {
     if (!server) return;
     if ([10, 11, 12].includes(item.type) && item.parent_id) {
       this.channels.set(item.id, { guild: server, name: item.name ?? item.id, parent: item.parent_id });
-    } else if ([0, 5, 15, 16].includes(item.type)) {
+    } else if ([0, 2, 5, 13, 15, 16].includes(item.type)) { // Voice and stage channels carry a text chat.
       this.channels.set(item.id, { guild: server, name: item.name ?? item.id });
     }
   }

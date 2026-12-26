@@ -42,7 +42,7 @@ async function gateway(t: TestContext, secret = token) {
   let online = 0;
   let peer!: Peer;
   let ack = true;
-  let next: Response | undefined;
+  let next: Response | Promise<Response> | undefined;
   const frame = (op: number, d: unknown, name?: string, s?: number) => peer.send(JSON.stringify({ op, d, t: name, s }));
   server.on('connection', (ws) => {
     peer = ws;
@@ -78,7 +78,7 @@ async function gateway(t: TestContext, secret = token) {
   return {
     session, driver, urls, packets, frame, events, calls, errors,
     cut: (code: number) => peer.close(code, secret),
-    mute: () => { ack = false; }, reply: (response: Response) => { next = response; },
+    mute: () => { ack = false; }, reply: (response: Response | Promise<Response>) => { next = response; },
     dispatch: (type: string, value: unknown, s = 8) => frame(0, value, type, s),
   };
 }
@@ -118,6 +118,15 @@ test('heartbeat, lost ACK, resume at the last sequence, and invalid session star
   assert.equal(g.urls[2], g.urls[0]);
 });
 
+test('a heartbeat Discord asks for does not count as a missing ACK at the next tick', async (t) => {
+  t.mock.method(Math, 'random', () => 0.99);
+  const g = await gateway(t);
+  g.mute();
+  g.frame(1, null);
+  await waitUntil(() => g.packets.length >= 3, 'the regular heartbeat', 2_000);
+  assert.deepEqual(g.packets.slice(0, 3).map(({ op }) => op), [2, 1, 1], 'still the same connection');
+});
+
 for (const code of [4004, 4014]) test(`fatal close ${code} explains the problem and stops even across host retries`, async (t) => {
   const g = await gateway(t, token + code);
   g.cut(code);
@@ -131,7 +140,7 @@ for (const code of [4004, 4014]) test(`fatal close ${code} explains the problem 
 test('only DMs, mentions, replies and our buttons arrive, with parent access and separate threads', async (t) => {
   const g = await gateway(t);
   const group = { ...dm, guild_id: '60', channel_id: '61' };
-  g.dispatch('GUILD_CREATE', { id: '60', name: 'Lab', channels: [{ id: '61', type: 0, name: 'notes' }], threads: [{ id: '62', type: 11, parent_id: '61' }] });
+  g.dispatch('GUILD_CREATE', { id: '60', name: 'Lab', channels: [{ id: '61', type: 0, name: 'notes' }, { id: '63', type: 2, name: 'voice' }, { id: '64', type: 4, name: 'category' }], threads: [{ id: '62', type: 11, parent_id: '61' }] });
   g.dispatch('MESSAGE_CREATE', group);
   g.dispatch('MESSAGE_CREATE', { ...dm, author: bot });
   g.dispatch('MESSAGE_CREATE', { ...dm, webhook_id: '30' });
@@ -154,7 +163,7 @@ test('only DMs, mentions, replies and our buttons arrive, with parent access and
   assert.ok(!JSON.stringify(g.events).includes(click.token));
   assert.equal(g.calls[0]?.init?.body, '{"type":6}');
   assert.equal(new Headers(g.calls[0]?.init?.headers).has('authorization'), false);
-  assert.deepEqual((await g.driver.places!()).places, [{ id: '61', kind: 'group', name: 'Lab / #notes' }]);
+  assert.deepEqual((await g.driver.places!()).places, [{ id: '61', kind: 'group', name: 'Lab / #notes' }, { id: '63', kind: 'group', name: 'Lab / #voice' }]);
 });
 
 test('balanced code, no mentions on replies, edits, posts or uploads, reactions, typing and bounded downloads', async (t) => {
@@ -191,6 +200,16 @@ test('balanced code, no mentions on replies, edits, posts or uploads, reactions,
   g.reply(new Response('abc'));
   await assert.rejects(d.getFile!(file, g.session.signal));
   await assert.rejects(d.post!('../users', message));
+});
+
+test('an upload that lasts holds up no other conversation', async (t) => {
+  const g = await gateway(t);
+  let finish!: (response: Response) => void;
+  g.reply(new Promise((resolve) => { finish = resolve; }));
+  const upload = g.driver.sendFile!({ channel: '62', message: '42' }, { name: 'a.png', mime: 'image/png', data: Uint8Array.of(1) });
+  assert.equal(await g.driver.send({ channel: '61', message: '43' }, { text: 'meanwhile', key: 'k' }), '123');
+  finish(Response.json({ id: '1' }));
+  await upload;
 });
 
 test('remaining, reset-after, bucket scope and global retry-after', async (t) => {

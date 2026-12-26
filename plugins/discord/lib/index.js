@@ -3828,6 +3828,7 @@ var Rest = class {
   // Learn the bucket before the next request checks it. An exhausted bucket
   // returns a retry delay to the kit without holding up other channels.
   request(method, path, body2) {
+    if (body2 instanceof FormData) return this.run(method, path, body2);
     const next = this.tail.then(() => this.run(method, path, body2));
     this.tail = next.then(() => void 0, () => void 0);
     return next;
@@ -3846,7 +3847,7 @@ var Rest = class {
       response = await this.session.fetch(API + path, {
         method,
         redirect: "error",
-        signal: AbortSignal.any([signal2, AbortSignal.timeout(2e4)]),
+        signal: AbortSignal.any([signal2, AbortSignal.timeout(form ? 28e3 : 2e4)]),
         headers: { Authorization: "Bot " + secrets.token, ...form ? {} : { "Content-Type": "application/json" } },
         body: form ? body2 : JSON.stringify(body2)
       });
@@ -3997,7 +3998,7 @@ var Events = class {
     if (!server) return;
     if ([10, 11, 12].includes(item.type) && item.parent_id) {
       this.channels.set(item.id, { guild: server, name: item.name ?? item.id, parent: item.parent_id });
-    } else if ([0, 5, 15, 16].includes(item.type)) {
+    } else if ([0, 2, 5, 13, 15, 16].includes(item.type)) {
       this.channels.set(item.id, { guild: server, name: item.name ?? item.id });
     }
   }
@@ -4172,10 +4173,6 @@ function openDiscord(session) {
         if (ended || socket.readyState !== WebSocket.OPEN) return;
         socket.send(JSON.stringify({ op, d }));
       }
-      function beat() {
-        waiting = true;
-        send(1, sequence);
-      }
       signal2.addEventListener("abort", abort, { once: true });
       socket.onclose = ({ code }) => finish(code);
       socket.onerror = () => finish();
@@ -4195,7 +4192,8 @@ function openDiscord(session) {
           if (!interval) return finish();
           const tick = () => {
             if (waiting) return finish();
-            beat();
+            waiting = true;
+            send(1, sequence);
             heartbeat = setTimeout(tick, interval);
           };
           heartbeat = setTimeout(tick, Math.random() * interval);
@@ -4206,7 +4204,7 @@ function openDiscord(session) {
             send(2, { token, intents: INTENTS, properties: { os: process.platform, browser: "Timon", device: "Timon" } });
           }
         } else if (op === 11) waiting = false;
-        else if (op === 1) beat();
+        else if (op === 1) send(1, sequence);
         else if (op === 7) finish();
         else if (op === 9) {
           if (d !== true) forget();

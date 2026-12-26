@@ -6,7 +6,7 @@
   "type": "module",
   "main": "lib/index.js",
   "exports": { ".": "./lib/index.js" },
-  "files": ["lib", "README.md"],
+  "files": ["lib", "NOTICE", "README.md"],
   "scripts": {
     "build": "node ../../scripts/build-package.mjs .",
     "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
@@ -25,6 +25,7 @@
     ],
     "settings": [{ "key": "relayUrl", "type": "string", "label": "Relay address", "default": "" }],
     "http": { "hosts": [
+      { "host": "*.discord.gg", "why": "Receive the messages meant for the bot." },
       { "host": "discord.com", "why": "Check the bot token, reply and acknowledge buttons." },
       { "host": "cdn.discordapp.com", "why": "Download files from allowed senders." }
     ] },

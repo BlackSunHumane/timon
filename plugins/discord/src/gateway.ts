@@ -73,7 +73,6 @@ export function openDiscord(session: DriverSession): Driver {
         if (ended || socket.readyState !== WebSocket.OPEN) return;
         socket.send(JSON.stringify({ op, d }));
       }
-      function beat() { waiting = true; send(1, sequence); }
       signal.addEventListener('abort', abort, { once: true });
       socket.onclose = ({ code }) => finish(code);
       socket.onerror = () => finish();
@@ -89,7 +88,8 @@ export function openDiscord(session: DriverSession): Driver {
           if (!interval) return finish();
           const tick = () => {
             if (waiting) return finish();
-            beat();
+            waiting = true;
+            send(1, sequence);
             heartbeat = setTimeout(tick, interval);
           };
           heartbeat = setTimeout(tick, Math.random() * interval);
@@ -100,7 +100,9 @@ export function openDiscord(session: DriverSession): Driver {
             send(2, { token, intents: INTENTS, properties: { os: process.platform, browser: 'Timon', device: 'Timon' } });
           }
         } else if (op === 11) waiting = false;
-        else if (op === 1) beat();
+        // An extra beat Discord asks for: only the regular one judges a missing ACK,
+        // or a tick right behind this one would cut a healthy connection.
+        else if (op === 1) send(1, sequence);
         else if (op === 7) finish();
         else if (op === 9) {
           if (d !== true) forget();
