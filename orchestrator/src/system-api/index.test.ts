@@ -248,8 +248,9 @@ const SURFACE: Record<string, string[]> = {
     'DEFAULT_VAULT_EXCLUDES', 'addVault', 'configuredVaults', 'declaredVaults', 'isExcluded', 'isInsideRoot', 'removeVault', 'setVaultExcludes',
   ],
   workers: [
-    'MAX_RESTARTS', 'RESTART_WINDOW_MS', 'appDirOf', 'appEntryArgs', 'appEntryRunnable', 'botSecretEnv', 'channelsDir', 'config',
-    'daemonMessage', 'home', 'nodeRuntime', 'supervise',
+    'MAX_RESTARTS', 'RESTART_WINDOW_MS', 'appDirOf', 'appEntryArgs', 'appEntryRunnable', 'botSecretEnv', 'channelChats', 'channelCursor',
+    'channelImported', 'channelsDir', 'config',
+    'daemonMessage', 'home', 'importChannel', 'nodeRuntime', 'supervise',
   ],
   workflows: [
     'SCRIPT_NODE_AGENT_REFUSAL', 'abortPluginExecutors', 'acceptWorkflowProposal', 'answerWorkflowHuman', 'armWorkflowTriggers',
