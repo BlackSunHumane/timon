@@ -51,7 +51,7 @@ const message = (id: number, chat = 42, text = 'hello') => ({
 async function setup(t: TestContext, relay?: string) {
   const calls: { method: string; args: Record<string, unknown>; body: string }[] = [];
   const pending: unknown[] = [];
-  const state = { webhook: '', conflicts: 0, noPhoto: false, readers: 0, maxReaders: 0 };
+  const state = { webhook: '', conflicts: 0, noPhoto: false, noDocument: false, readers: 0, maxReaders: 0 };
   const server = createServer(async (req, res) => {
     const method = req.url!.split('/').at(-1)!;
     const chunks: Buffer[] = [];
@@ -71,7 +71,7 @@ async function setup(t: TestContext, relay?: string) {
       }
       result = pending.splice(0);
     }
-    if (method === 'sendPhoto' && state.noPhoto) { res.writeHead(400).end(JSON.stringify({ ok: false, error_code: 400 })); return; }
+    if ((method === 'sendPhoto' && state.noPhoto) || (method === 'sendDocument' && state.noDocument)) { res.writeHead(400).end(JSON.stringify({ ok: false, error_code: 400 })); return; }
     if (method === 'getFile') result = { file_path: 'docs/test.txt' };
     if (method === 'test.txt') { res.end('hello'); return; }
     if (method === 'sendMessage') result = { message_id: 501 };
@@ -268,6 +268,33 @@ test('a file leaves as a document, a picture as a photo, or as a document when T
   await open.sendFile!(reply, { name: 'b.png', mime: 'image/png', data: Buffer.from('png') });
   assert.deepEqual(calls.map(c => c.method).filter(m => /^send/.test(m)), ['sendDocument', 'sendPhoto', 'sendPhoto', 'sendDocument']);
   await open.close();
+});
+
+test('what an agent shows in its answer follows the words into the topic that asked, and a refusal is said', async t => {
+  const { daemon, connect, pending, state, of, calls } = await setup(t);
+  const picture = (marker: number) => `data:image/jpeg;base64,${Buffer.from([255, 216, 255, marker]).toString('base64')}`;
+  const id = await connect();
+  await daemon.connection('PUT', id, 'places', { id: '-5', name: 'Team', kind: 'group', members: 'everyone', post: false });
+  const ask = (update: number) => {
+    const msg = message(update, -5, '@test_bot show me');
+    return { ...msg, message: { ...msg.message, is_topic_message: true, message_thread_id: 17, entities: [{ type: 'mention', offset: 0, length: 9 }] } };
+  };
+  daemon.agent.shows = [picture(1)];
+  pending.push(ask(1));
+  await daemon.until(() => of('sendPhoto').length === 1, 'the picture');
+  const sent = of('sendPhoto')[0]!;
+  assert.match(sent.body, /name="chat_id"\r\n\r\n-5\r\n/);
+  assert.match(sent.body, /name="message_thread_id"\r\n\r\n17\r\n/);
+  assert.match(sent.body, /name="photo"; filename="[a-f0-9-]+\.jpg"\r\nContent-Type: image\/jpeg/);
+  assert.ok(calls.findIndex(c => c.args.text === 'the answer') < calls.indexOf(sent), 'the words first');
+
+  state.noPhoto = state.noDocument = true;
+  daemon.agent.shows = [picture(2)];
+  pending.push(ask(2));
+  const notice = 'At least one file stayed in Timon because delivery could not be confirmed.';
+  await daemon.until(() => of('sendMessage').some(c => c.args.text === notice), 'the notice');
+  assert.deepEqual([of('sendPhoto').length, of('sendDocument').length], [2, 1], 'each way is tried once');
+  assert.equal(of('sendMessage').filter(c => c.args.text === 'the answer').length, 2, 'the words arrived all the same');
 });
 
 test('mentions and replies stay in their topic, actions keep the person who pressed', () => {
