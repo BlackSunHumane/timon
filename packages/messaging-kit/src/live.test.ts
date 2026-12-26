@@ -1,6 +1,7 @@
 /** Questions, delivery and ids, against a scripted Timon. A whole daemon runs the kit in `orchestrator/src/plugins/messaging-kit.test.ts`. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 import type { PluginConnectionAccess, PluginPromptChoice, PluginPromptOutcome, PluginTransportPrompt, PluginTransportSink } from '../../sdk/src/index.js';
 import { FAKE_TOKEN, FakeChat, type FakeOptions } from '../testing/fake-chat.js';
 import { chatTexts, knownLanguage } from './chat-texts.js';
@@ -170,11 +171,60 @@ test('a message waits for the file of the one before; another conversation, a bu
   const second = chat.say('second');
   await chat.say({ text: 'elsewhere', conversation: 'thread' });
   await chat.press('Red');
-  await chat.say('/stop');
+  await chat.say({ text: '/stop', conversation: 'quiet' });
   assert.deepEqual([heard, answers.length, chat.last!.text], [['elsewhere'], 1, 'Nothing is running here.']);
   arrive();
   await Promise.all([first, second]);
   assert.deepEqual(heard, ['elsewhere', 'first', 'second']);
+});
+
+test('`/stop` takes back the messages that still wait, those behind a download included', async () => {
+  const { chat, heard } = await setUp();
+  chat.filesReady = new Promise(() => undefined);
+  const first = chat.say({ text: 'first', files: [file] });
+  const second = chat.say('second');
+  await setImmediate();
+  await chat.say('/stop');
+  await Promise.all([first, second]);
+  assert.deepEqual([heard, chat.texts(), chat.reactions.map(({ state }) => state)], [[], [], ['stopped', 'stopped']]);
+  await chat.say('third');
+  assert.deepEqual(heard, ['third']);
+});
+
+test('somebody else takes back their own messages only; the owner takes back everybody’s', async () => {
+  const room = { id: 'room', kind: 'group' as const };
+  const bob = { place: room, sender: { id: 'bob' } };
+  const ada = { place: room, sender: { id: 'ada' } };
+  const { chat, heard } = await setUp();
+  let arrive!: () => void;
+  chat.filesReady = new Promise((resolve) => { arrive = resolve; });
+  const hers = chat.say({ ...ada, text: 'hers', files: [file] });
+  const his = chat.say({ ...bob, text: 'his' });
+  await setImmediate();
+  await chat.say({ ...bob, text: '/stop' });
+  await chat.say({ place: room, sender: { id: 'eve' }, text: 'aside', conversation: 'elsewhere' });
+  arrive();
+  await Promise.all([hers, his]);
+  assert.deepEqual(heard, ['aside', 'hers']);
+
+  chat.filesReady = new Promise(() => undefined);
+  const again = chat.say({ ...bob, text: 'again', files: [file] });
+  await setImmediate();
+  await chat.say({ ...ada, text: '/stop' });
+  await again;
+  assert.deepEqual(heard, ['aside', 'hers']);
+});
+
+test('a number from somebody the question is not for goes to the agent', async () => {
+  const bob = { place: { id: 'room', kind: 'group' as const }, sender: { id: 'bob' }, conversation: 'ada' };
+  for (const outcome of ['forbidden', 'gone'] as const) {
+    const { chat, live, answers, heard, timon } = await setUp({ maxButtons: 0 });
+    await live.ask(question([{ label: 'Red' }, { label: 'Blue' }]));
+    timon.outcome = outcome;
+    await chat.say({ ...bob, text: '2' });
+    assert.deepEqual([heard, answers.length], [['2'], 1], outcome);
+    assert.ok(!chat.texts().includes('This choice is not yours to make.'), outcome);
+  }
 });
 
 test('a message Timon could not take is offered again, and does not hold the next one', async () => {

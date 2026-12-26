@@ -114,7 +114,10 @@ export class Prompts {
     await this.#settleWith(await port.answer(id, open?.prompt.multiple ? picked : choice, event.sender.id), id, picked, event);
   }
 
-  /** The numbers of a question shown without buttons. False: the message is something else. */
+  /**
+   * The numbers of a question shown without buttons. False: the message is
+   * something else, a number from somebody the question is not for included.
+   */
   async typed(event: InboundEvent): Promise<boolean> {
     const port = this.#port;
     const open = [...this.#open.values()].find(({ prompt, buttons }) => !buttons && prompt.choices.length > 0 && prompt.conversationKey === event.conversation);
@@ -124,7 +127,12 @@ export class Prompts {
     // A stranger's number is a message like any other: Timon refuses it, and notes who asks.
     if (!await port.mayTalk(event)) return false;
     const outcome = await port.answer(open.prompt.id, open.prompt.multiple ? picked : picked[0]!, event.sender.id);
-    if (outcome === 'invalid') return false;
+    // Taken as their words: swallowing it would lose what they wrote.
+    if (outcome === 'invalid' || outcome === 'forbidden') return false;
+    if (outcome === 'gone' && event.sender.id !== open.turn.author && !await port.isOwner(event.sender.id)) {
+      await this.#close(open, 'settled');
+      return false;
+    }
     await this.#settleWith(outcome, open.prompt.id, picked, event);
     return true;
   }
