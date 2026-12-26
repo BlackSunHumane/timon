@@ -29,11 +29,8 @@ test('each entry validates on its own, and no endpoint is listed twice', () => {
   assert.deepEqual(urls.filter((url, i) => urls.indexOf(url) !== i), []);
 });
 
-test('the categories of the first catalogue are all used', () => {
-  // `marketing`, `research` and `automation` fill up as entries arrive: the screens show no
-  // empty category. Once they hold entries, this asks for every one of APP_CATEGORIES.
-  const asked = ['code', 'data', 'design', 'productivity', 'business'] as const;
-  for (const category of asked) {
+test('every category is used, and no entry has another one', () => {
+  for (const category of APP_CATEGORIES) {
     assert.ok(APP_CATALOG.some((e) => e.category === category), `category ${category} is empty`);
   }
   assert.ok(APP_CATALOG.every((e) => APP_CATEGORIES.includes(e.category)));
