@@ -272,7 +272,7 @@
       },
       "telegram": {
         "label": "Telegram",
-        "description": "Talk to an agent from Telegram."
+        "description": "Talk to an agent in private chats, groups and topics, with your own bot or the Timon app."
       },
       "whatsapp": {
         "label": "WhatsApp",

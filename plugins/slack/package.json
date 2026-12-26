@@ -17,7 +17,7 @@
     "categories": ["communication"],
     "kind": ["behavior"],
     "label": "Slack",
-    "title": "Timon for Slack workspaces",
+    "title": "Talk to your agents from Slack",
     "summary": "Ask an agent in a direct message or mention it in a channel. Answers stay in the thread.",
     "keywords": ["Slack", "Socket Mode", "messaging", "threads"],
     "homepage": "https://docs.timon-ai.com/usage/slack",

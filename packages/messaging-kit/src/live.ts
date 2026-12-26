@@ -39,6 +39,9 @@ export type LiveOptions = {
 /** What a hook shows of the turn it is about. */
 type Turn = { waiting: number; told: boolean; typedAt: number };
 
+/** A message still on this side of Timon, waiting for its turn or for its files: `/stop` can take it back. */
+type Held = { event: InboundEvent; dropped: AbortController };
+
 export class Live {
   readonly #options: LiveOptions;
   readonly #turns = new Map<string, Turn>();
@@ -47,6 +50,7 @@ export class Live {
   readonly #handling = new Map<string, Promise<void>>();
   /** By conversation, the end of its last message: the next one waits for it. */
   readonly #lines = new Map<string, Promise<void>>();
+  readonly #held = new Set<Held>();
   #voice: Voice | undefined;
   #open!: () => void;
   readonly #opened = new Promise<void>((resolve) => { this.#open = resolve; });
@@ -102,13 +106,19 @@ export class Live {
     const here = { reply: event.reply, place: event.place.id };
     // Counted from its arrival: waiting for its turn takes from the same time.
     const deadline = Date.now() + FILES_DEADLINE_MS;
-    // Ahead of the messages that wait: it is about what already runs.
+    // Ahead of the messages that wait: it is about them and about what already runs.
     if (STOP.test(event.text)) {
-      if (await sink.stop(event.conversation, event.sender.id)) return;
+      // Taken back first: none of them may reach Timon after the running turn stopped.
+      const dropped = await this.#takeBack(event);
+      const stopped = await sink.stop(event.conversation, event.sender.id);
+      await Promise.all(dropped.map(({ reply }) => this.#speaking.driver.react?.(reply, 'stopped').catch(() => undefined)));
+      if (stopped || dropped.length) return;
       if (mayTalk(await this.#options.access(), event)) { await this.#say(here, text('nothingToStop')); return; }
       // Somebody unknown: Timon hears about them, and answers once a day.
     }
-    const handed = await this.#inTurn(event.conversation, () => this.#hand(event, deadline));
+    const held = { event, dropped: new AbortController() };
+    this.#held.add(held);
+    const handed = await this.#inTurn(event.conversation, () => this.#hand(held, deadline)).finally(() => { this.#held.delete(held); });
     if (!handed) return;
     // The message is dealt with: a notice that fails must not bring it back, nor hold the next one.
     const { result, skipped } = handed;
@@ -126,14 +136,31 @@ export class Live {
     return mine;
   }
 
-  /** Gives a message to Timon. Null: it was the answer to a question. */
-  async #hand(event: InboundEvent, deadline: number): Promise<{ result?: PluginInboundResult; skipped: string[] } | null> {
+  /** What `/stop` takes back before Timon has it: the sender's own messages, anybody's for the owner. */
+  async #takeBack({ conversation, sender, place }: InboundEvent): Promise<InboundEvent[]> {
+    const earlier = [...this.#held].filter(({ event }) => event.conversation === conversation);
+    if (!earlier.length) return [];
+    const access = await this.#options.access();
+    if (!mayTalk(access, { sender, place })) return [];
+    const all = access.owner?.id === sender.id;
+    // One handed over while the access was read is no longer held: Timon's own stop sees it.
+    const taken = earlier.filter((held) => (all || held.event.sender.id === sender.id) && this.#held.delete(held));
+    for (const { dropped } of taken) dropped.abort();
+    return taken.map(({ event }) => event);
+  }
+
+  /** Gives a message to Timon. Null: it was the answer to a question, or `/stop` took it back. */
+  async #hand(held: Held, deadline: number): Promise<{ result?: PluginInboundResult; skipped: string[] } | null> {
     const { sink, prompts } = this.#options;
-    if (await prompts.typed(event)) return null;
+    const { event, dropped } = held;
+    if (!this.#held.has(held) || await prompts.typed(event)) return null;
     const known = !event.files?.length || mayTalk(await this.#options.access(), event);
-    const { attachments, skipped } = known ? await this.#download(event.files ?? [], deadline) : { attachments: [], skipped: [] };
+    const { attachments, skipped } = known ? await this.#download(event.files ?? [], deadline, dropped.signal) : { attachments: [], skipped: [] };
+    if (dropped.signal.aborted) return null;
     const words = event.text.replace(NEW, '/new');
     if (known && !words.trim() && !attachments.length) return { skipped };
+    // From here on it is Timon's, and `/stop` is Timon's to carry out.
+    if (!this.#held.delete(held)) return null;
     const result = await sink.message({
       externalId: event.externalId, text: words.trim() || attachments.length ? words : '(file)', conversationKey: event.conversation,
       sender: { id: event.sender.id, ...(event.sender.name ? { name: event.sender.name } : {}) }, place: event.place,
@@ -147,12 +174,12 @@ export class Live {
     await this.#speaking.say(to, words).catch(() => { this.#options.log.warn('a notice could not be sent'); });
   }
 
-  async #download(files: readonly RemoteFile[], deadline: number): Promise<{ attachments: PluginInboundAttachment[]; skipped: string[] }> {
+  async #download(files: readonly RemoteFile[], deadline: number, dropped: AbortSignal): Promise<{ attachments: PluginInboundAttachment[]; skipped: string[] }> {
     const attachments: PluginInboundAttachment[] = [];
     const skipped: string[] = [];
     if (!files.length) return { attachments, skipped };
     const { driver } = this.#speaking;
-    const signal = AbortSignal.any([this.#options.signal, AbortSignal.timeout(Math.max(0, deadline - Date.now()))]);
+    const signal = AbortSignal.any([this.#options.signal, dropped, AbortSignal.timeout(Math.max(0, deadline - Date.now()))]);
     // A driver that forgets the signal must not hold the conversation.
     const late = new Promise<null>((resolve) => {
       if (signal.aborted) resolve(null);

@@ -20,7 +20,7 @@
     "categories": ["communication"],
     "kind": ["behavior"],
     "label": "Telegram",
-    "description": "Talk to an agent from Telegram.",
+    "description": "Talk to an agent in private chats, groups and topics, with your own bot or the Timon app.",
     "author": "Timon",
     "icon": "icon.svg",
     "title": "Talk to your agents from Telegram",

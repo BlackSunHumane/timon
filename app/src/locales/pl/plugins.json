@@ -533,7 +533,7 @@
       },
       "telegram": {
         "label": "Telegram",
-        "description": "Przychodzący kanał Telegram: rozmawiaj z agentem z czatu."
+        "description": "Rozmawiaj z agentem w czatach prywatnych, grupach i tematach, przez własnego bota lub aplikację Timon."
       },
       "whatsapp": {
         "label": "WhatsApp",

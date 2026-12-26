@@ -118,6 +118,24 @@ test('outgoing files use the signed reply and the same window on every chunk', a
   assert.deepEqual(relay.of('file.send')[0]?.args.data, data);
 });
 
+test('only a WhatsApp link is offered, and unlinking forgets the window of that route alone', async () => {
+  const rows = new Map<string, unknown>([['window/c1/r1/', 1], ['window/c1/r2/', 2], ['window/c2/r1/', 3]]);
+  const official = whatsapp({
+    get: async <T,>(key: string) => rows.get(key) as T | undefined,
+    set: async (key: string, value: unknown) => { rows.set(key, value); },
+    del: async (key: string) => { rows.delete(key); },
+    list: async (prefix = '') => [...rows].filter(([key]) => key.startsWith(prefix)).map(([key, value]) => ({ key, value })),
+  } as unknown as Parameters<typeof whatsapp>[0]);
+  assert.ok(official.validateLink!('https://wa.me/33123456789?text=abcdefghijklmnop'));
+  for (const url of ['https://wa.me.example.test/33123456789?text=abcdefghijklmnop', 'http://wa.me/33123456789?text=abcdefghijklmnop', 'https://wa.me/33123456789']) {
+    assert.ok(!official.validateLink!(url), url);
+  }
+  await official.forget!('c1', 'r1');
+  assert.deepEqual([...rows.keys()], ['window/c1/r2/', 'window/c2/r1/']);
+  await official.forget!('c1');
+  assert.deepEqual([...rows.keys()], ['window/c2/r1/']);
+});
+
 test('expired replies remain visible with the reason and posts need a fresh message in the same chat', async (t) => {
   const { daemon, relay, route, id } = await linked(t);
   await relay.say(route.id, { text: 'old', at: Date.now() - 86_400_000 });

@@ -44,6 +44,7 @@ It shows, in `lib/index.js`:
 4. Put the token in the vault as `LOCAL_CHAT` and grant it to
    `plugin:messaging-listener`.
 5. Signed in to Timon, call `POST /api/plugins/messaging-listener/connections`
+   <!-- timon-check: the address of this example's own service, sent with the call -->
    with `{ "agent": "assistant", "url": "http://127.0.0.1:8790", "secret": "LOCAL_CHAT" }`.
 6. Claim the connection: `POST /api/integrations/connections/<id>/claim` answers
    a code. Type it in the terminal of the service. You are its owner, and the
@@ -54,6 +55,8 @@ A plugin of yours does step 6 on its settings page, with
 
 ## What to keep when you copy it
 
+- The manifest names `chat.example.com`: put the host of your service there, and
+  say why the plugin reaches it.
 - Move the cursor of the service only once `sink.message` has answered: Timon
   holds the message from then on, through a restart too. A message sent twice is
   taken once, by its `externalId`.

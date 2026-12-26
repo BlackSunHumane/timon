@@ -231,6 +231,10 @@ no file. An upload has two minutes, or your `timeoutMs` when it is longer. When
 the agent shows a file and writes nothing, the file comes alone.
 Without `sendsAttachments`, the notice accompanies the original text.
 
+A transport with `listen` sends a file only while its connection is `online`:
+call `sink.status('online')` once the service is reached. A listener that never
+says so keeps the files waiting for about a day, then gives them up.
+
 #### Who may talk to the agent
 
 With `listen`, Timon decides, and refuses everyone it does not know:

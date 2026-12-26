@@ -204,7 +204,7 @@
       },
       "telegram": {
         "label": "Telegram",
-        "description": "接收来自 Telegram 的消息，让你在聊天中与智能体对话。"
+        "description": "使用你自己的机器人或 Timon 应用，在私聊、群组和话题中与智能体对话。"
       },
       "whatsapp": {
         "label": "WhatsApp",
