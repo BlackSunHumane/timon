@@ -175,6 +175,17 @@ test('a channel open to everybody keeps the chats it talked with, and nobody new
   assert.deepEqual(access(id).requests.map(p => p.id), ['77']);
 });
 
+test('two messages of a chat never seen before, read at once, keep their order', async t => {
+  const { daemon, pending, migrate } = await setup(t);
+  oldHome(t, { old: { ...oldChannel, allowed_chat_ids: [42, -7] } });
+  pending.push(message(1, 42, 'first'), message(2, 42, 'second'), message(3, -7, 'group first'), message(4, -7, 'group second'));
+  await migrate();
+  await daemon.until(() => daemon.prompts.length === 4, 'the four messages');
+  const texts = daemon.prompts.map(p => p.text);
+  assert.deepEqual(texts.filter(text => !text.startsWith('group')), ['first', 'second']);
+  assert.deepEqual(texts.filter(text => text.startsWith('group')), ['group first', 'group second']);
+});
+
 test('the agent of the file is kept, the unnamed main agent included', async t => {
   const { migrate } = await setup(t);
   const { connections } = oldHome(t, { old: { ...oldChannel, default_agent: '_main', allowed_chat_ids: [42] } });

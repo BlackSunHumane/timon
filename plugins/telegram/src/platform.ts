@@ -143,8 +143,8 @@ export function openTelegram(session: DriverSession, kv: Storage, { conflictMs }
       const read = parse(update, bot);
       if (!read) return;
       if (read.callback) void call('answerCallbackQuery', { callback_query_id: read.callback }).catch(() => undefined);
-      if (read.event.addressed) await places.add(read.event.place);
-      await session.receive(read.event);
+      // Handed over without waiting for anything: the next message of the batch would pass in front.
+      await Promise.all([read.event.addressed ? places.add(read.event.place) : undefined, session.receive(read.event)]);
     };
 
     let conflictAt = -Infinity;

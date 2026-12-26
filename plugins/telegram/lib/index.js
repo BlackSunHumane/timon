@@ -2554,8 +2554,7 @@ function openTelegram(session, kv, { conflictMs }) {
       const read = parse2(update, bot);
       if (!read) return;
       if (read.callback) void call("answerCallbackQuery", { callback_query_id: read.callback }).catch(() => void 0);
-      if (read.event.addressed) await places.add(read.event.place);
-      await session.receive(read.event);
+      await Promise.all([read.event.addressed ? places.add(read.event.place) : void 0, session.receive(read.event)]);
     };
     let conflictAt = -Infinity;
     for (let timeout = 0; !signal2.aborted; ) {
