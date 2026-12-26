@@ -124,7 +124,13 @@ function Connection({ screens, api, timon, agents, connection, known, onOpen, re
     <div className="space-y-5" data-messaging-connection={id}>
       <ProviderSection title={connection.bot?.name ?? t('mode.official')}>
         <ProviderSettingRow title={t('state.row')}
-          status={closed ? t('mode.off', { name: screens.name }) : <span title={status.reason ?? undefined}><TonePill tone={TONES[state]}>{t(`state.${state}`)}{state === 'error' && status.reason ? ` · ${status.reason}` : ''}</TonePill></span>}
+          status={closed ? t('mode.off', { name: screens.name }) : (
+            <>
+              <TonePill tone={TONES[state]}>{t(`state.${state}`)}</TonePill>
+              {/* It says what to do: whole, however narrow the page. */}
+              {(state === 'error' || state === 'connecting') && status.reason ? <span className="block [overflow-wrap:anywhere]">{status.reason}</span> : null}
+            </>
+          )}
           action={<Switch checked={known.enabled} disabled={busy} aria-label={t('state.row')} onCheckedChange={(enabled) => change(() => api.change(id, { enabled }))} />} />
         <ProviderSettingRow title={t('agent.row')}
           action={<AgentSelect agents={agents} value={known.agent} disabled={busy} className="h-8 w-36 text-xs sm:w-48" onChange={(agent) => change(() => api.change(id, { agent }))} />} />
@@ -173,7 +179,7 @@ function Connection({ screens, api, timon, agents, connection, known, onOpen, re
         </ProviderSection>
       ) : null}
 
-      {offers.choosesPlaces && access.owner && !screens.directOnly ? (
+      {offers.choosesPlaces && (access.owner || access.places.length > 0) && !screens.directOnly ? (
         <ProviderSection title={t('places.section')} actions={state === 'online'
           ? <Button type="button" size="sm" variant="ghost" className="h-7" onClick={() => onOpen({ what: 'place', id })}><Plus aria-hidden />{t('action.add')}</Button> : undefined}>
           {access.places.length === 0 ? <ProviderSettingRow title={<span className="font-normal text-muted-foreground">{t('places.none')}</span>} /> : access.places.map((place) => (

@@ -278,6 +278,7 @@ var de_default = {
     invalid: "Etwas fehlt oder stimmt in deinen Angaben nicht.",
     bot_refused: "Diese Zugangsdaten wurden abgelehnt. Prüfe, ob du sie vollständig kopiert hast.",
     bot_unreachable: "{name} ist gerade nicht erreichbar.",
+    host_closed: "Timon lässt dieses Plugin {name} noch nicht erreichen. Erlaube es auf der Seite des Plugins und versuche es erneut.",
     bot_taken: "Eine andere Verbindung nutzt diesen Bot bereits.",
     bot_other: "Diese Zugangsdaten gehören zu einem anderen Bot. Füge für ihn eine Verbindung hinzu.",
     official_off: "Die Timon-App ist für {name} noch nicht verfügbar.",
@@ -414,6 +415,7 @@ var en_default = {
     invalid: "Something is missing or wrong in what you entered.",
     bot_refused: "These credentials were refused. Check that you copied them whole.",
     bot_unreachable: "{name} cannot be reached right now.",
+    host_closed: "Timon does not let this plugin reach {name} yet. Allow it on the plugin's page, then try again.",
     bot_taken: "Another connection already uses this bot.",
     bot_other: "These credentials belong to another bot. Add a connection for it.",
     official_off: "The Timon app is not available for {name} yet.",
@@ -550,6 +552,7 @@ var es_default = {
     invalid: "Falta algo o hay un dato incorrecto.",
     bot_refused: "Se han rechazado estas credenciales. Comprueba que las copiaste enteras.",
     bot_unreachable: "No se puede contactar con {name} ahora mismo.",
+    host_closed: "Timon aún no permite que este plugin acceda a {name}. Autorízalo en la página del plugin y vuelve a intentarlo.",
     bot_taken: "Otra conexión ya usa este bot.",
     bot_other: "Estas credenciales son de otro bot. Añade una conexión para él.",
     official_off: "La app de Timon aún no está disponible para {name}.",
@@ -686,6 +689,7 @@ var fr_default = {
     invalid: "Il manque quelque chose, ou une valeur est incorrecte.",
     bot_refused: "Ces identifiants sont refusés. Vérifiez que vous les avez copiés en entier.",
     bot_unreachable: "{name} est injoignable pour le moment.",
+    host_closed: "Timon ne laisse pas encore ce plugin joindre {name}. Autorisez-le sur la page du plugin, puis réessayez.",
     bot_taken: "Une autre connexion utilise déjà ce bot.",
     bot_other: "Ces identifiants sont ceux d'un autre bot. Ajoutez une connexion pour lui.",
     official_off: "L'app Timon n'est pas encore disponible pour {name}.",
@@ -822,6 +826,7 @@ var it_default = {
     invalid: "Manca qualcosa o un valore non è corretto.",
     bot_refused: "Queste credenziali sono state rifiutate. Controlla di averle copiate per intero.",
     bot_unreachable: "{name} non è raggiungibile al momento.",
+    host_closed: "Timon non permette ancora a questo plugin di raggiungere {name}. Autorizzalo nella pagina del plugin, poi riprova.",
     bot_taken: "Un'altra connessione usa già questo bot.",
     bot_other: "Queste credenziali sono di un altro bot. Aggiungi una connessione per quello.",
     official_off: "L'app Timon non è ancora disponibile per {name}.",
@@ -958,6 +963,7 @@ var ja_default = {
     invalid: "入力内容に不足または誤りがあります。",
     bot_refused: "この認証情報は拒否されました。すべてコピーされているか確認してください。",
     bot_unreachable: "現在 {name} に接続できません。",
+    host_closed: "このプラグインはまだ {name} への接続を許可されていません。プラグインのページで許可してから、もう一度お試しください。",
     bot_taken: "このボットは別の接続で使用中です。",
     bot_other: "この認証情報は別のボットのものです。そのボット用の接続を追加してください。",
     official_off: "Timon アプリは {name} ではまだ利用できません。",
@@ -1094,6 +1100,7 @@ var ko_default = {
     invalid: "입력한 내용에 빠졌거나 잘못된 것이 있습니다.",
     bot_refused: "인증 정보가 거부되었습니다. 전체를 복사했는지 확인하세요.",
     bot_unreachable: "지금은 {name}에 연결할 수 없습니다.",
+    host_closed: "이 플러그인은 아직 {name}에 연결할 수 없습니다. 플러그인 페이지에서 허용한 뒤 다시 시도하세요.",
     bot_taken: "다른 연결에서 이미 이 봇을 사용하고 있습니다.",
     bot_other: "다른 봇의 인증 정보입니다. 그 봇을 위한 연결을 추가하세요.",
     official_off: "Timon 앱은 아직 {name}에서 사용할 수 없습니다.",
@@ -1230,6 +1237,7 @@ var nl_default = {
     invalid: "Er ontbreekt iets of er klopt iets niet in wat je hebt ingevuld.",
     bot_refused: "Deze gegevens zijn geweigerd. Controleer of je ze volledig hebt gekopieerd.",
     bot_unreachable: "{name} is op dit moment niet bereikbaar.",
+    host_closed: "Timon laat deze plugin {name} nog niet bereiken. Sta het toe op de pagina van de plugin en probeer het opnieuw.",
     bot_taken: "Een andere verbinding gebruikt deze bot al.",
     bot_other: "Deze gegevens horen bij een andere bot. Voeg daarvoor een verbinding toe.",
     official_off: "De Timon-app is nog niet beschikbaar voor {name}.",
@@ -1366,6 +1374,7 @@ var pl_default = {
     invalid: "Czegoś brakuje lub wpisana wartość jest błędna.",
     bot_refused: "Te dane zostały odrzucone. Sprawdź, czy skopiowano je w całości.",
     bot_unreachable: "{name} jest teraz nieosiągalny.",
+    host_closed: "Timon nie pozwala jeszcze tej wtyczce łączyć się z {name}. Zezwól na to na stronie wtyczki i spróbuj ponownie.",
     bot_taken: "Inne połączenie już używa tego bota.",
     bot_other: "Te dane należą do innego bota. Dodaj dla niego połączenie.",
     official_off: "Aplikacja Timon nie jest jeszcze dostępna dla {name}.",
@@ -1502,6 +1511,7 @@ var pt_BR_default = {
     invalid: "Falta algo ou há um valor incorreto.",
     bot_refused: "Estas credenciais foram recusadas. Verifique se você as copiou por inteiro.",
     bot_unreachable: "{name} está inacessível no momento.",
+    host_closed: "O Timon ainda não permite que este plugin acesse {name}. Autorize na página do plugin e tente de novo.",
     bot_taken: "Outra conexão já usa este bot.",
     bot_other: "Estas credenciais são de outro bot. Adicione uma conexão para ele.",
     official_off: "O app do Timon ainda não está disponível para {name}.",
@@ -1638,6 +1648,7 @@ var zh_CN_default = {
     invalid: "你输入的内容有缺失或错误。",
     bot_refused: "凭据被拒绝。请检查是否已完整复制。",
     bot_unreachable: "目前无法连接 {name}。",
+    host_closed: "Timon 尚未允许此插件访问 {name}。请在插件页面中允许，然后重试。",
     bot_taken: "另一个连接已在使用此机器人。",
     bot_other: "这些凭据属于另一个机器人。请为它添加一个连接。",
     official_off: "Timon 应用暂不支持 {name}。",
@@ -1657,6 +1668,7 @@ var REASONS = [
   "invalid",
   "bot_refused",
   "bot_unreachable",
+  "host_closed",
   "bot_taken",
   "bot_other",
   "official_off",
@@ -2091,7 +2103,7 @@ function Connection({ screens, api, timon, agents, connection, known, onOpen, re
     ProviderSettingRow,
     {
       title: t("state.row"),
-      status: closed ? t("mode.off", { name: screens.name }) : /* @__PURE__ */ createElement5("span", { title: status.reason ?? void 0 }, /* @__PURE__ */ createElement5(TonePill, { tone: TONES[state] }, t(`state.${state}`), state === "error" && status.reason ? ` · ${status.reason}` : "")),
+      status: closed ? t("mode.off", { name: screens.name }) : /* @__PURE__ */ createElement5(Fragment2, null, /* @__PURE__ */ createElement5(TonePill, { tone: TONES[state] }, t(`state.${state}`)), (state === "error" || state === "connecting") && status.reason ? /* @__PURE__ */ createElement5("span", { className: "block [overflow-wrap:anywhere]" }, status.reason) : null),
       action: /* @__PURE__ */ createElement5(Switch2, { checked: known.enabled, disabled: busy, "aria-label": t("state.row"), onCheckedChange: (enabled) => change(() => api.change(id, { enabled })) })
     }
   ), /* @__PURE__ */ createElement5(
@@ -2144,7 +2156,7 @@ function Connection({ screens, api, timon, agents, connection, known, onOpen, re
       status: refused ? `${t("people.refused")} · ${placeOf(person)}` : placeOf(person),
       action: /* @__PURE__ */ createElement5(RowIcon, { icon: X, label: t("action.forget", { name: nameOf(person) }), disabled: busy, onClick: () => decide(person, "forget") })
     }
-  ))) : null, offers.choosesPlaces && access.owner && !screens.directOnly ? /* @__PURE__ */ createElement5(ProviderSection, { title: t("places.section"), actions: state === "online" ? /* @__PURE__ */ createElement5(Button3, { type: "button", size: "sm", variant: "ghost", className: "h-7", onClick: () => onOpen({ what: "place", id }) }, /* @__PURE__ */ createElement5(Plus, { "aria-hidden": true }), t("action.add")) : void 0 }, access.places.length === 0 ? /* @__PURE__ */ createElement5(ProviderSettingRow, { title: /* @__PURE__ */ createElement5("span", { className: "font-normal text-muted-foreground" }, t("places.none")) }) : access.places.map((place) => /* @__PURE__ */ createElement5(
+  ))) : null, offers.choosesPlaces && (access.owner || access.places.length > 0) && !screens.directOnly ? /* @__PURE__ */ createElement5(ProviderSection, { title: t("places.section"), actions: state === "online" ? /* @__PURE__ */ createElement5(Button3, { type: "button", size: "sm", variant: "ghost", className: "h-7", onClick: () => onOpen({ what: "place", id }) }, /* @__PURE__ */ createElement5(Plus, { "aria-hidden": true }), t("action.add")) : void 0 }, access.places.length === 0 ? /* @__PURE__ */ createElement5(ProviderSettingRow, { title: /* @__PURE__ */ createElement5("span", { className: "font-normal text-muted-foreground" }, t("places.none")) }) : access.places.map((place) => /* @__PURE__ */ createElement5(
     ProviderSettingRow,
     {
       key: place.id,

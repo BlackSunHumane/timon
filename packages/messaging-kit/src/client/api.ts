@@ -34,7 +34,7 @@ export type MessagingScreens = {
 };
 
 const REASONS: readonly RefusalReason[] = [
-  'person_required', 'not_found', 'invalid', 'bot_refused', 'bot_unreachable', 'bot_taken', 'bot_other', 'official_off', 'relay_unreachable', 'relay_busy', 'failed',
+  'person_required', 'not_found', 'invalid', 'bot_refused', 'bot_unreachable', 'host_closed', 'bot_taken', 'bot_other', 'official_off', 'relay_unreachable', 'relay_busy', 'failed',
 ];
 const sentence = (reason: unknown, name: string): string => t(`error.${REASONS.find((known) => known === reason) ?? 'failed'}`, { name });
 

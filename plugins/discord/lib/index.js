@@ -1812,6 +1812,7 @@ var STATUS = {
   invalid: 400,
   bot_refused: 422,
   bot_unreachable: 502,
+  host_closed: 409,
   bot_taken: 409,
   bot_other: 409,
   official_off: 409,
@@ -1853,13 +1854,13 @@ function mountRoutes(messaging) {
   };
   const view = (connection) => {
     const { mode, bot: bot2 } = parseConfig(platform, connection.config);
-    const client = open.get(connection.id)?.client;
+    const { client, known = bot2 } = open.get(connection.id) ?? {};
     const official = platform.official;
     const offered = official && client?.offers(official.platform);
     return {
       id: connection.id,
       mode,
-      bot: bot2 ? { name: bot2.name, url: bot2.url ?? null } : null,
+      bot: known ? { name: known.name, url: known.url ?? null } : null,
       relay: mode === "official" ? {
         online: offered === true,
         ...offered === false ? { off: true } : {},
@@ -1985,9 +1986,20 @@ function credentials(own2, value) {
 }
 async function identify({ ctx, platform }, secrets, config2) {
   const scrub = scrubber(Object.values(secrets));
+  const reach = networkOf(ctx);
+  let closed = false;
+  const fetch = async (...input) => {
+    try {
+      return await reach(...input);
+    } catch (error) {
+      closed ||= error instanceof Error && error.name === "PluginPolicyError";
+      throw error;
+    }
+  };
   try {
-    return await platform.own.identify({ secrets, config: config2.own, fetch: networkOf(ctx), signal: AbortSignal.timeout(IDENTIFY_MS) });
+    return await platform.own.identify({ secrets, config: config2.own, fetch, signal: AbortSignal.timeout(IDENTIFY_MS) });
   } catch (error) {
+    if (closed) throw new Refusal("host_closed", "Timon does not let this plugin reach the platform yet");
     const refused2 = isDriverError(error, "not_allowed") || isDriverError(error, "bad_request");
     throw new Refusal(refused2 ? "bot_refused" : "bot_unreachable", scrub(messageOf(error)));
   }
@@ -2084,6 +2096,9 @@ async function listen(messaging, context, sink, prompts) {
     fetch: networkOf(ctx),
     log: ctx.log,
     online: () => tell("online"),
+    known: (identity) => {
+      if (identity.id === bot2) entry.known = identity;
+    },
     connecting: (reason) => tell("connecting", reason),
     failed: (error) => tell("error", messageOf(error)),
     receive: (event) => asOwner(() => live.receive(event))

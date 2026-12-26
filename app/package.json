@@ -13,7 +13,6 @@
     "typecheck": "tsc --noEmit -p tsconfig.check.json",
     "pretest": "node scripts/build-locales.mjs",
     "test": "node ../scripts/run-tests.mjs",
-    "worker:telegram": "tsx src/workers/telegram-poll.ts",
     "worker:reply": "tsx src/workers/mission-watcher.ts"
   },
   "timonTests": {

@@ -124,6 +124,7 @@
     "invalid": "你输入的内容有缺失或错误。",
     "bot_refused": "凭据被拒绝。请检查是否已完整复制。",
     "bot_unreachable": "目前无法连接 {name}。",
+    "host_closed": "Timon 尚未允许此插件访问 {name}。请在插件页面中允许，然后重试。",
     "bot_taken": "另一个连接已在使用此机器人。",
     "bot_other": "这些凭据属于另一个机器人。请为它添加一个连接。",
     "official_off": "Timon 应用暂不支持 {name}。",

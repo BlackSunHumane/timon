@@ -175,6 +175,10 @@
       "title": "{name} demande à parler à {agent}",
       "body": "La demande est arrivée par {transport}. Autorisez-la ou refusez-la dans les réglages du plugin."
     },
+    "channel_not_carried_over": {
+      "title": "Le canal {channel} n’a pas été repris",
+      "body": "Son bot ne répond plus. Connectez-le dans les réglages du plugin, ou vérifiez son jeton et redémarrez Timon. Son fichier est toujours là."
+    },
     "integration_gave_up": {
       "title": "Une intégration de messagerie a cessé de réessayer un message",
       "body": "Un message de la connexion {transport} n’a pas pu être traité. Rejouez-le depuis {settingsPath}."
@@ -365,7 +369,7 @@
     "task_auto_close_refused": "La mission s’est terminée sans clore sa task, et la clôture automatique a été refusée. {refusal}",
     "telegram_worker_stopped": {
       "title": "Le worker Telegram {worker} ne démarre plus",
-      "body": "{restarts} redémarrages sans tenir {seconds} s ({why}). Les messages Telegram ne sont plus relevés : vérifiez les jetons des bots (`~/.timon/secrets.env`) et les journaux du daemon."
+      "body": "{restarts} redémarrages sans tenir {seconds} s ({why}). Les messages des webhooks et les notifications transmises ne sont plus traités : vérifiez les fichiers des canaux (`~/.timon/channels/`) et les journaux du daemon."
     },
     "web_app_port_occupied": {
       "title": "L'app web ne démarre plus",
