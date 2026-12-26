@@ -521,6 +521,9 @@ export type {
   PluginTransportPost, PluginTransportPrompt, PluginTransportSink,
 } from './contract/integration.js';
 
+/** HTML cards an agent shows, carried to a messaging service and back, available from apiVersion 41. */
+export type { PluginCardAction, PluginCardResult, PluginReplyCard, PluginTransportCards } from './contract/integration.js';
+
 /** Quota shapes carried by `ctx.usage` / `clientCtx.usage`. */
 export type { AccountUsage, UsageProbeOptions, UsageWindow } from './provider/types.js';
 

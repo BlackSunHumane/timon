@@ -189,11 +189,71 @@ export type PluginTransportReply = {
    * shown by the agent. No path or source URL is supplied.
    */
   attachments?: readonly { name: string; mime: string; size: number; data: Uint8Array }[];
+  /**
+   * API 41, only for a transport that declares `cards`. After the text and the
+   * files, one separate send per card, with empty text, its own key and a null
+   * checkpoint. `done: false` or a throw: the card is not sent again, and the
+   * person gets its title in a short note.
+   */
+  card?: PluginReplyCard;
   replyContext: PluginJsonValue;
   idempotencyKey: string;
   /** Persisted progress for transports that send multiple fragments. */
   checkpoint: PluginJsonValue;
 };
+
+/**
+ * An HTML card the agent showed with `ui_render` in this turn (API 41). `html`
+ * is the page the agent wrote, with the vault's values masked and without the
+ * `timon.*` bridge of the app: what the platform needs in its place is the
+ * transport's to add. `title` is one line, to show beside the card.
+ */
+export type PluginReplyCard = {
+  /** 16 characters. Give it back to `sink.cardAction` when the person acts on this card. */
+  readonly id: string;
+  readonly title: string;
+  readonly html: string;
+  /** The page calls `timon.submit(object)` and waits for that answer. */
+  readonly expectsReply: boolean;
+  /** Initial height in pixels the agent asked for, or null. */
+  readonly height: number | null;
+};
+
+/**
+ * The HTML cards a transport can send (API 41), with the limits of its platform.
+ * Timon keeps a card over one of them and tells the person its title instead.
+ * What the transport adds to a page comes out of these numbers: declare less.
+ */
+export type PluginTransportCards = {
+  /** UTF-8 bytes of the HTML. */
+  maxHtmlBytes: number;
+  /** Bytes of the HTML once compressed with zlib at level 9, when the platform bounds that too. */
+  maxCompressedBytes?: number;
+};
+
+/**
+ * A tap on a card Timon sent through this connection (API 41). `externalId` is
+ * the platform's id of the tap, used to take it once. `data` is what the page
+ * handed over, 1 to 4096 UTF-8 bytes: the agent reads it as data from an
+ * untrusted third party. `sender` and `place` are those the platform
+ * authenticated, never read from the page.
+ */
+export type PluginCardAction = {
+  externalId: string;
+  cardId: string;
+  data: string;
+  sender: PluginMessageSender;
+  place?: PluginMessagePlace;
+};
+
+/**
+ * `accepted`: written on disk, the agent will get it. `duplicate`: this
+ * `externalId` was already taken. `forbidden`: this person may not act on this
+ * card. `gone`: no such card in this conversation, or no longer.
+ */
+export type PluginCardResult =
+  | { readonly status: 'accepted' | 'duplicate'; readonly receiptId: string }
+  | { readonly status: 'forbidden' | 'gone' };
 
 export type PluginTransportDelivery = { done: boolean; checkpoint: PluginJsonValue };
 
@@ -247,6 +307,14 @@ export type PluginTransportSink = {
    * opened it or the connection's owner. False when there is nothing they may stop.
    */
   stop(conversationKey: string, senderId: string): Promise<boolean>;
+  /**
+   * API 41. Hands over a tap on a card of this connection. Only the connection's
+   * owner, or the person whose message the card answered while they are still
+   * allowed there, gets through; the tap then goes on in the mission that showed
+   * the card. It is never an answer to a question or a permission, and allows
+   * nothing. Same errors as `message`.
+   */
+  cardAction(action: PluginCardAction): Promise<PluginCardResult>;
   /**
    * Makes this person the connection's owner without the code, when the
    * platform itself proves they opened the link shown in Timon. False unless
@@ -309,6 +377,12 @@ export type PluginTransportDefinition = PluginIntegrationDefinition & {
    * Without this flag the notice accompanies the text.
    */
   sendsAttachments?: boolean;
+  /**
+   * API 41. Accept card steps in `send`: the HTML cards an agent shows while it
+   * answers a message of this transport. Absent: cards stay in Timon, as
+   * before. Taps come back through `sink.cardAction`, so they need `listen`.
+   */
+  cards?: PluginTransportCards;
   /**
    * Throw on failed authentication; null acknowledges an authenticated ignored
    * event. Optional from API 40 when `listen` exists: the connection then has no

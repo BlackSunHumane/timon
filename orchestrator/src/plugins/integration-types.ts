@@ -17,4 +17,5 @@ export type {
   PluginSinkErrorCode, PluginTransportPlaces, PluginTransportPost, PluginTransportPrompt, PluginTransportSink,
   PluginContractCallContext, PluginContractDefinition, PluginContractErrorCode, PluginContractHandler,
   PluginContractImplementer, PluginContracts,
+  PluginCardAction, PluginCardResult, PluginReplyCard, PluginTransportCards,
 } from './sdk-contract/integration.js';

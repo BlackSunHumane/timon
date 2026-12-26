@@ -334,8 +334,15 @@ import type { Capability } from '../host/types.js';
  * `remove` of `ctx.connections`. Additive and not gated: a transport written
  * for contract 3 runs as before, one with no `receive` is refused by an older
  * daemon when it registers.
+ *
+ * 41 — HTML cards over messaging. A transport that declares `cards` gets the
+ * cards an agent shows with `ui_render` while it answers one of its messages,
+ * one `send` step each, and hands a tap back through `sink.cardAction`. A tap
+ * reaches the agent as data from a third party: it answers no question and no
+ * permission. Additive and not gated: without `cards` nothing changes, and an
+ * older daemon ignores it.
  */
-export const PLUGIN_API_VERSION = 40;
+export const PLUGIN_API_VERSION = 41;
 
 /** First contract that knows `license.features` and `ctx.license.entitled`. */
 export const LICENSE_FEATURES_API_VERSION = 32;
