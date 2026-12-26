@@ -533,7 +533,7 @@
       },
       "telegram": {
         "label": "Telegram",
-        "description": "Inkomend Telegram-kanaal: praat vanuit een chat met een agent."
+        "description": "Praat met een agent in privéchats, groepen en onderwerpen, met je eigen bot of de Timon-app."
       },
       "whatsapp": {
         "label": "WhatsApp",

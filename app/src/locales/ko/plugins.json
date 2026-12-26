@@ -533,7 +533,7 @@
       },
       "telegram": {
         "label": "Telegram",
-        "description": "Telegram 수신 채널: 채팅에서 에이전트와 대화합니다."
+        "description": "내 봇이나 Timon 앱으로 개인 채팅, 그룹, 토픽에서 에이전트와 대화합니다."
       },
       "whatsapp": {
         "label": "WhatsApp",

@@ -533,7 +533,7 @@
       },
       "telegram": {
         "label": "Telegram",
-        "description": "Telegram の受信チャネル: チャットからエージェントと話します。"
+        "description": "自分のボットまたは Timon アプリを使って、個人チャット、グループ、トピックでエージェントと話せます。"
       },
       "whatsapp": {
         "label": "WhatsApp",

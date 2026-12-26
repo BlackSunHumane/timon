@@ -533,7 +533,7 @@
       },
       "telegram": {
         "label": "Telegram",
-        "description": "Canale Telegram in ingresso: parla con un agente da una chat."
+        "description": "Parla con un agente nelle chat private, nei gruppi e negli argomenti, con il tuo bot o con l’app Timon."
       },
       "whatsapp": {
         "label": "WhatsApp",
