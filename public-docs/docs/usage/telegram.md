@@ -71,7 +71,7 @@ In a group opened to everyone, anyone who can write there puts the agent to work
 | The bot does not answer in a group | Reply to one of its messages, then check that the group is open in the settings |
 | The bot stopped after its group became a supergroup | Telegram gave the group a new identity: open it again under **Channels and groups** |
 
-To leave, choose **Disconnect**: Timon erases the token, and the people and groups of the connection. The bot itself stays yours: delete it with BotFather if you no longer need it.
+To leave, choose **Disconnect**: Timon erases the token from its vault, and the people and groups of the connection. A bot that comes from an older version may still [send notifications](#coming-from-an-older-version). The bot itself stays yours: delete it with BotFather if you no longer need it.
 
 ## Coming from an older version
 
@@ -84,7 +84,9 @@ Until now, a bot was described by a file in `~/.timon/channels/`. The first time
 
 The running conversations are not followed: the next message of each chat starts a new mission. A tag at the start of a message (`agent_routing`) no longer sends it to another agent: a connection has one agent. For a second agent, connect a second bot.
 
-The files stay where they are, and Timon still reads `forward_notifications` in them. If you go back to an older version, it finds its bots and continues where this one stopped. If a bot cannot be carried over, a notification names its file.
+A channel that acted with a **limited API token** (`api_token_env`) is not carried over: a connection has the rights of its account, and Timon does not widen them for you. Its bot stops answering, and a notification names the channel. Connect the bot again in **Settings → Plugins → Telegram**.
+
+The files stay where they are, and Timon still reads `forward_notifications` in them, even after **Disconnect**: the bot goes on sending your notifications with the token of the file's variable. To stop them, remove `forward_notifications` from the file, or delete the file. If you go back to an older version, it finds its bots and continues where this one stopped. If a bot cannot be carried over, a notification names its channel.
 
 **With Docker Compose**, an older `telegram-poll` container may still read your bot. Stop and remove it, then turn the plugin on: the daemon reads the bot from now on. Two readers of one bot would take each other's messages.
 
