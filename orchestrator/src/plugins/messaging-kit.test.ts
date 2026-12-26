@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { DAEMON_TOKEN, startMessagingDaemon, type MessagingDaemon } from '../../tests/helpers/messaging-daemon.js';
 import { waitUntil } from '../../tests/helpers/wait-until.js';
 import { installMessaging, type MessagingPlatform } from '../../../packages/messaging-kit/src/index.js';
+import { DriverError } from '../../../packages/messaging-kit/src/driver.js';
 import { FAKE_TOKEN, FakeChat, type FakeOptions } from '../../../packages/messaging-kit/testing/fake-chat.js';
 import { FakeRelay } from '../../../packages/messaging-kit/testing/fake-relay.js';
 import { dbApi } from '../db.js';
@@ -87,6 +88,19 @@ test('a credential goes to the vault and comes back nowhere', async () => {
   await daemon.plugin('DELETE', `/connections/${id}`);
   assert.ok(!JSON.stringify(dbApi.pluginKvList(ID, '')).includes('@secrets/'), 'nothing is left of it');
   await waitUntil(() => chat.readers === 0, 'the end of the listener');
+});
+
+test('a platform Timon does not let the plugin reach yet is not said to be down', async () => {
+  const chat = new FakeChat();
+  const { platform } = chat;
+  const daemon = await daemonFor({ ...platform, own: { ...platform.own!, identify: async ({ fetch }) => {
+    // What a driver does: the address of the call may hold the credential.
+    try { await fetch('https://chat.example.test/me'); } catch { throw new DriverError('unavailable', 'No answer'); }
+    return { id: 'bot1', name: 'Tim' };
+  } } });
+  const refused = await daemon.plugin('POST', '/connections', { mode: 'own', agent: 'witness', secrets: { token: FAKE_TOKEN } });
+  assert.deepEqual([refused.status, refused.body.reason], [409, 'host_closed']);
+  assert.deepEqual((await daemon.plugin('GET', '/connections')).body.connections, []);
 });
 
 test('new credentials of the same bot replace the old ones; those of another bot do not', async () => {

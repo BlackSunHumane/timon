@@ -123,6 +123,17 @@ test('the Timon app: the digits beside the link, wait for the confirmation, and 
   await until(() => text().includes('Ada is the owner'), 'the owner');
 });
 
+test('a bot carried over: why it waits is said, and its groups show before it has an owner', async (t) => {
+  const { text, until } = await open(t, (fake) => {
+    const { timon } = fake.add('own');
+    timon.status = { ...timon.status, state: 'connecting', reason: 'Another program reads this bot' };
+    timon.access.places = [{ id: 'family', name: 'Family', kind: 'group', members: 'everyone', post: false }];
+  });
+  await until(() => text().includes('Another program reads this bot'), 'the reason');
+  assert.ok(text().includes('Family'));
+  assert.ok(text().includes('Nobody yet'));
+});
+
 test('a connection: one line per setting, people and places decided in Timon, disconnect behind its question', async (t) => {
   const { daemon, text, until, press, confirmed } = await open(t, (fake) => {
     const { timon, view } = fake.add('official');
