@@ -101,7 +101,9 @@ import { attachBundledReconciler, createBundledReconciler } from './kernel/bundl
 import { PluginLoader, configuredPlugins, fromMarketplace } from './plugins/loader.js';
 import { marketplaceCacheDir } from './plugins/marketplace/store.js';
 import { sharedMarketplaceStore } from './plugins/marketplace/shared.js';
-import { MarketplaceClient } from './plugins/marketplace/client.js';
+import { MarketplaceClient, catalogBaseUrl } from './plugins/marketplace/client.js';
+import { LicensedCatalog } from './plugins/marketplace/licensed.js';
+import { installedLicence } from './plugins/marketplace/pro-download.js';
 import { ALERTS_FILE, RevocationWatch } from './plugins/marketplace/revocation-watch.js';
 import { closePluginSpawnCards, narrowLivePluginGrants } from './plugins/policy.js';
 import { expectPluginTree, pluginTreeSettled, settlePluginTree } from './plugins/plugin-activity.js';
@@ -298,15 +300,18 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
     const marketplaceDir = marketplaceCacheDir(TIMON_HOME);
     // The catalog client without the module: the same address and offline switch
     // the module reads, so a catalog the module would not reach is not reached here either.
+    const catalogUrl = (): string => settingStr('TIMON_MARKETPLACE_URL');
+    const catalogAllowed = (): boolean => !settingBool('TIMON_OFFLINE');
     const revocationClient = new MarketplaceClient({
-      baseUrl: () => settingStr('TIMON_MARKETPLACE_URL'),
-      allowed: () => !settingBool('TIMON_OFFLINE'),
+      baseUrl: catalogUrl,
+      allowed: catalogAllowed,
+      licensed: new LicensedCatalog({ allowed: catalogAllowed, catalog: () => catalogBaseUrl(catalogUrl()), licence: installedLicence() }),
     });
     const revocationWatch: RevocationWatch = new RevocationWatch({
       // The module's store: one holder of the replay floors in `state.json`,
       // and an index always checked against the revocations already accepted.
       store: sharedMarketplaceStore(),
-      source: () => revocationClient.document('revocations'),
+      source: () => revocationClient.revocations(),
       hasMarketplacePlugins: () => loader.list().some((record) => fromMarketplace(record, PLUGIN_PUBLIC_KEYS)),
       apply: () => loader.update(),
       staleAfterDays: () => settingInt('TIMON_MARKETPLACE_REVOCATION_STALE_DAYS'),

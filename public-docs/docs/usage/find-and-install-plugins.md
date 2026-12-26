@@ -136,7 +136,7 @@ The terminal shows the same facts as the consent sheet and asks before installin
 
 ## What the catalog learns
 
-Browsing the catalog sends no account and no identifier of yours: Timon downloads the signed list of plugins and the pages you open. Downloading a Timon Pro plugin is the exception: your licence goes with that one request, so the catalog can check it. A catalog set by your organisation with `TIMON_MARKETPLACE_URL` never receives it. If you share [usage statistics](privacy.md), Timon also counts each install and uninstall of a catalog plugin, by its name and version only, without the random identifier of your installation. Turn statistics off and nothing is counted.
+Without a licence, browsing the catalog sends no account and no identifier of yours: Timon downloads the signed list of plugins and the pages you open. With an active licence, that licence goes with the requests to Timon's own catalog, so it can show and deliver the plugins reserved to it: Timon Pro plugins, and those offered to beta testers first. A catalog set by your organisation with `TIMON_MARKETPLACE_URL` never receives it. If you share [usage statistics](privacy.md), Timon also counts each install and uninstall of a catalog plugin, by its name and version only, without the random identifier of your installation. Turn statistics off and nothing is counted.
 
 ## For plugin authors
 

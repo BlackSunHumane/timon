@@ -133,7 +133,7 @@ export type UpdateServiceDeps = {
   isRevoked?: (subject: RevocationSubject) => RevocationVerdict;
   /**
    * Bytes of a version's archive, size and SHA-256 checked against the index
-   * (`fetchCatalogArchive`, or `fetchProArchive` for a Pro plugin).
+   * (`fetchCatalogArchive`, or `LicensedCatalog.archive` for one under licence).
    */
   fetchArchive: (entry: IndexVersion, access: 'free' | 'pro') => Promise<Buffer>;
   installPath: () => UpdateInstallPath;
