@@ -329,7 +329,7 @@ function ViewSwitcher({ view, recommended, styling, onPick }: {
       data-view-switcher
       className={cn(
         // In the corner from tablets up; above the card on a phone, where the corner is "Back"'s row.
-        'z-[25] mb-3 flex items-center gap-1 self-center rounded-xl bg-card p-1 md:fixed md:right-[calc(1rem+var(--timon-window-controls-w,0px))] md:top-3.5 md:mb-0 timon-window-band-centred-md',
+        'z-[25] mb-3 flex items-center gap-1 self-center rounded-xl bg-card p-1 md:fixed md:mr-20 md:max-w-[calc(50vw-9rem-var(--timon-window-controls-w,0px))] md:overflow-x-auto md:right-[calc(1rem+var(--timon-window-controls-w,0px))] md:top-3.5 md:mb-0 timon-window-band-centred-md',
       )}
     >
       <span className="pl-2 pr-1.5 text-[11.5px] text-muted-foreground">{t('onboarding.agent.views.label')}</span>

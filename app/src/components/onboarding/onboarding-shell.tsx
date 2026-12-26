@@ -219,7 +219,7 @@ export function OnboardingShell({
           {at.step === 'splash' && <MascotStyleToggle />}
           <SchemeSwitch />
         </div>
-        <main className="absolute inset-0 flex flex-col items-center justify-center overflow-auto p-8">
+        <main key={at.step} className="absolute inset-0 flex flex-col items-center overflow-auto px-8 pb-8 pt-14 [&>*]:my-auto [&>*]:shrink-0">
           {Step && <Gate step={at.step}><Step key={at.step} /></Gate>}
         </main>
         {companions.map((Companion, i) => <Companion key={i} step={at.step} stays={stays} />)}
