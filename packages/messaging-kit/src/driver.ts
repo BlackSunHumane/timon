@@ -132,6 +132,21 @@ export type OfficialMode = {
   ownerOf(route: RelayRoute): { id: string; name?: string } | null;
   /** `route`: a person's id is only unique inside its workspace. Default `global`. */
   readonly senderIds?: 'global' | 'route';
+  /**
+   * Rules of the platform itself. They see a route and its ids as the relay
+   * gives them. `accept`: `false` drops the event, and it is acknowledged.
+   */
+  accept?(connection: string, route: RelayRoute, event: InboundEvent): Promise<boolean>;
+  /**
+   * Runs right before each call leaves, every piece of a file included. Throws
+   * a `DriverError` to refuse it: its message is the reason shown in Timon.
+   * `messageKey` is the same when Timon sends the same message again.
+   */
+  beforeCall?(connection: string, route: RelayRoute, op: string, messageKey?: string): Promise<void>;
+  /** Clears what the two above kept, for one route or for the whole connection. */
+  forget?(connection: string, route?: string): Promise<void>;
+  /** Whether a link of the relay leads to the platform. Any other is not shown. */
+  validateLink?(url: string): boolean;
 };
 
 /** One platform, as its plugin declares it. */

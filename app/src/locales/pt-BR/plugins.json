@@ -531,6 +531,10 @@
         "label": "Telegram",
         "description": "Canal de entrada do Telegram: converse com um agente a partir de um chat."
       },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Converse com um agente pelo WhatsApp, por meio do relay do Timon."
+      },
       "resources-guard": {
         "label": "Guarda de recursos",
         "description": "Evita que os cgroups das missões se acumulem. Exige o systemd; sem ele, dois daemons na mesma máquina se encerram mutuamente."

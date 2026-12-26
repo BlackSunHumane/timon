@@ -270,6 +270,10 @@
         "label": "Telegram",
         "description": "Talk to an agent from Telegram."
       },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Talk to an agent from WhatsApp, through Timon's relay."
+      },
       "resources-guard": {
         "label": "Resource guard",
         "description": "Stops missions from overloading the machine."

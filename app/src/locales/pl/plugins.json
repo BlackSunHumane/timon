@@ -531,6 +531,10 @@
         "label": "Telegram",
         "description": "Przychodzący kanał Telegram: rozmawiaj z agentem z czatu."
       },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Rozmawiaj z agentem w WhatsApp przez przekaźnik Timon."
+      },
       "resources-guard": {
         "label": "Strażnik zasobów",
         "description": "Zapobiega nakładaniu się cgroup misji. Wymaga systemd; bez niego dwa demony na tej samej maszynie zabijają się nawzajem."

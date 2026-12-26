@@ -1,5 +1,5 @@
 /** What the screens ask of their plugin (`../routes.ts`, whose answers are `../views.ts`). Access, codes and places are Timon's: `useMessagingConnections`. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { sharedGet } from '@timon/system';
 import { getLocale } from '@timon/ui';
 import type { ConnectionView, LinkView, MessagingView, OfficialAvailability, RefusalReason } from '../views.js';
@@ -16,6 +16,16 @@ export type MessagingScreens = {
   name: string;
   /** The own mode: what a person types, in their language, and where to find it. */
   own?: { fields: readonly { name: string; label: string; placeholder?: string }[]; help?: { label: string; url: string } };
+  official?: {
+    /** What a person must know before they connect: short sentences, one a line. */
+    notice?: readonly string[];
+    /** Draws the link for a phone to scan. */
+    scan?: ComponentType<{ url: string }>;
+    /** What to think when the platform does not answer the link. */
+    silent?: string;
+  };
+  /** The platform has direct chats alone: no channel nor group to open. `posts`: when the agent may write there on its own. */
+  directOnly?: { posts: string };
 };
 
 const REASONS: readonly RefusalReason[] = [

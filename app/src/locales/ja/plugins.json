@@ -531,6 +531,10 @@
         "label": "Telegram",
         "description": "Telegram の受信チャネル: チャットからエージェントと話します。"
       },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Timon のリレー経由で、WhatsApp からエージェントと会話できます。"
+      },
       "resources-guard": {
         "label": "リソースガード",
         "description": "ミッションの cgroup が積み重ならないようにします。systemd が必要です。ない場合、同じマシン上の 2 つのデーモンが互いを強制終了します。"
