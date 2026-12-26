@@ -8,7 +8,7 @@ import {
   alreadyAsked, appendFragment, closeIdle, emptyTranscript, flushAll, isSpeaking, journalAnchored, startRelay, takeDelegation,
   type Step, type VoiceTranscript, type VoiceTurn,
 } from './bridge';
-import { openCallDevice, sendPlaybackReport, type CallDevice, type CallNavigator } from './call-device';
+import { openCallDevice, sendPlaybackReport, type CallDevice, type CallNavigator } from '../voice/call-device';
 import { endCodexCall, expectCodexAnswer, sayInCodexCall, setCodexHidden, startCodexCall, watchCodexCall } from './codex-call';
 import { createDelegationGate, readChannelEvent } from './events';
 import { missionFacts, type VoiceFacts } from './facts';
