@@ -112,7 +112,13 @@ function Connection({ screens, api, timon, agents, connection, known, onOpen, re
     <div className="space-y-5" data-messaging-connection={id}>
       <ProviderSection title={connection.bot?.name ?? t('mode.official')}>
         <ProviderSettingRow title={t('state.row')}
-          status={<span title={status.reason ?? undefined}><TonePill tone={TONES[state]}>{t(`state.${state}`)}{(state === 'error' || state === 'connecting') && status.reason ? ` · ${status.reason}` : ''}</TonePill></span>}
+          status={(
+            <>
+              <TonePill tone={TONES[state]}>{t(`state.${state}`)}</TonePill>
+              {/* It says what to do: whole, however narrow the page. */}
+              {(state === 'error' || state === 'connecting') && status.reason ? <span className="block [overflow-wrap:anywhere]">{status.reason}</span> : null}
+            </>
+          )}
           action={<Switch checked={known.enabled} disabled={busy} aria-label={t('state.row')} onCheckedChange={(enabled) => change(() => api.change(id, { enabled }))} />} />
         <ProviderSettingRow title={t('agent.row')}
           action={<AgentSelect agents={agents} value={known.agent} disabled={busy} className="h-8 w-36 text-xs sm:w-48" onChange={(agent) => change(() => api.change(id, { agent }))} />} />

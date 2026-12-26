@@ -2090,7 +2090,7 @@ function Connection({ screens, api, timon, agents, connection, known, onOpen, re
     ProviderSettingRow,
     {
       title: t("state.row"),
-      status: /* @__PURE__ */ createElement5("span", { title: status.reason ?? void 0 }, /* @__PURE__ */ createElement5(TonePill, { tone: TONES[state] }, t(`state.${state}`), (state === "error" || state === "connecting") && status.reason ? ` · ${status.reason}` : "")),
+      status: /* @__PURE__ */ createElement5(Fragment2, null, /* @__PURE__ */ createElement5(TonePill, { tone: TONES[state] }, t(`state.${state}`)), (state === "error" || state === "connecting") && status.reason ? /* @__PURE__ */ createElement5("span", { className: "block [overflow-wrap:anywhere]" }, status.reason) : null),
       action: /* @__PURE__ */ createElement5(Switch2, { checked: known.enabled, disabled: busy, "aria-label": t("state.row"), onCheckedChange: (enabled) => change(() => api.change(id, { enabled })) })
     }
   ), /* @__PURE__ */ createElement5(
