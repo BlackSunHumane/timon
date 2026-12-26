@@ -83,7 +83,7 @@ export function officialDriver(client: RelayClient, official: OfficialMode): Dri
       };
     },
     async post(placeId, message) {
-      const route = client.routes.find(({ external }) => placeId === external || placeId.startsWith(`${external}/`));
+      const route = client.routes.find(({ external }) => placeId === external || placeId.startsWith(`${external}/`)); // portability: ids of a platform, not a path
       if (!route) throw new DriverError('not_linked', 'This place is not linked any more');
       const place = placeId === route.external ? placeId : placeId.slice(route.external.length + 1);
       return messageOf(await client.call(route.id, 'post', { place, text: message.text }));
