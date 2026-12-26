@@ -189,7 +189,7 @@ A complete plugin, with the local chat server it listens to, is in [`examples/pl
 | Answer | What it means |
 |---|---|
 | `accepted`, `duplicate` | Timon holds the message, now or already. `receiptId` names it |
-| `claimed` | The text was the connection's one-use code: its sender is now the owner |
+| `claimed` | The text was the connection's one-use code: its sender is now the owner. Offered again, the same message is a `duplicate` |
 | `refused` | Nobody allowed this person here. The text is dropped and a request waits in Timon. Answer the person only when `notify` is true, once a day at most |
 
 It throws an error whose `code` is `rate_limited` or `unavailable` (nothing was written: do not acknowledge, offer it again later), `invalid` (it will never be accepted: skip it) or `closed` (this listener was stopped).
@@ -232,9 +232,9 @@ const outcome = await sink.answer(promptId, choiceId, senderId)   // or [ids] wh
 // 'accepted' | 'forbidden' | 'gone' | 'invalid'
 ```
 
-- A **question** takes the answer of the person who wrote the message, or of the owner. A plain message from them in the conversation answers it too.
+- A **question** takes the answer of the person who wrote the message, or of the owner. A plain message from them in the conversation answers it too; when the question has expired or was answered in Timon meanwhile, that message goes to the agent like any other.
 - A **permission** is sent to the service only when the owner wrote the message being answered. Only the owner can answer it, once, for this mission.
-- What a chat cannot show in full stays in Timon, and so do the decisions Timon keeps for its own screen. The agent never gets more rights than it has in Timon.
+- The text of a permission shows everything it allows: show it whole. What a chat cannot show in full stays in Timon, and so do a command that leaves the sandbox and the decisions Timon keeps for its own screen. The agent never gets more rights than it has in Timon.
 - `gone` covers a prompt already answered in Timon or expired: tell the person, and remove the buttons.
 
 #### Messages an agent sends on its own
