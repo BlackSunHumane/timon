@@ -3377,6 +3377,14 @@ Roles and groups are not the core's: the plugin that serves the accounts
 
 ***
 
+### voice
+
+> **voice**: [`VoiceHostApi`](VoiceHostApi.md)
+
+API 40. Only the engine serving a call can handle its answers.
+
+***
+
 ### webhooks
 
 > **webhooks**: `object`

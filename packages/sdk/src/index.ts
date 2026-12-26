@@ -11,6 +11,7 @@ export {
   type PluginSetting,
   type PluginWebhookDecl,
   type PluginDictationDecl,
+  type PluginVoiceDecl, type PluginVoiceEngineDecl, type PluginSpeechDecl, type PluginSpeechEngineDecl,
   type PluginDictationEngineDecl,
   type PluginMascotDecl,
   type PluginSecretDecl,
@@ -745,6 +746,8 @@ export type ProjectSettingsSectionOptions = {
 };
 
 import type { DictationEngine } from './dictation.js';
+import type { VoiceEngine, SpeechEngine } from './voice.js';
+export type * from './voice.js';
 import type { MascotPart } from './contract/mascot.js';
 
 export type { MascotHeadComponent, MascotPart, MascotPartLabel, MascotPoint } from './contract/mascot.js';
@@ -845,6 +848,7 @@ export type ClientContext = {
     register(
       options: {
         slot: string; key?: string; widget?: WidgetOptions; island?: IslandContentOptions; view?: AgentsViewOptions;
+        voice?: VoiceEngine; speech?: SpeechEngine;
         dictation?: DictationEngine; mascotPart?: MascotPart; section?: ProjectSettingsSectionOptions; children?: SlotChildren;
       },
       Component?: ClientComponent,

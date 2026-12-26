@@ -40,7 +40,7 @@ What the window of a page installed as an app may do on the person's desktop (no
 | `settings` | Declared plugin settings |
 | `secrets:read` | **Sensitive.** Authorised vault secret lookup: the plugin reads the values granted to it |
 | `users:read` | Explicit checks for user-protected functionality |
-| `http:outbound` | Outbound `ctx.fetch` and the durable `ctx.outbox`, from the host half. A browser half reaches only the app's own origin: it calls its host half with `ctx.api` (only a `page` dictation engine adds the hosts it declares) |
+| `http:outbound` | Outbound `ctx.fetch` and the durable `ctx.outbox`, from the host half. A browser half reaches only the app's own origin: it calls its host half with `ctx.api` (only a `page` dictation, voice or speech engine adds the hosts it declares) |
 | `host:exec` | **Sensitive.** Host command execution, behind the operator's allowlist |
 | `events:subscribe` | Permitted daemon event subscriptions (TO DO events also need `todos:read`; memory events need `memory:read`; `mission_started` and `turn_complete` need `missions:read`; the transcript stream needs `missions:transcript`) |
 | `usage:read`, `usage:collect` | Read usage; register usage probes |
@@ -78,6 +78,9 @@ What the window of a page installed as an app may do on the person's desktop (no
 | `browser:control` | **Sensitive.** `command()` of `useBrowserChrome()`: navigate, type, click and fill saved credentials in the built-in browser your `browser.toolbar`, `browser.drawer` or `browser.surface` entry is painted in. It also gates every action of `useBrowserRecording()` and `useBrowserAnnotations()` (start, pick, comment, send…), and lets `useBrowserAnnotations()` read the annotations. Without it, these actions reject; the browser's state stays readable. Requires `apiVersion: 13` |
 | `browser:annotations:read`, `browser:annotations:write` | **Sensitive.** Annotations of the built-in browser, in their owner's request only: list, read (the comment and what the page showed at that element), resolve or dismiss, delete, link to an outside object (`ctx.browserAnnotations`), and their `browser_annotation_*` events. In the app, `read` also lets `useBrowserAnnotations()` read the list and the details, without acting on them. Sending annotations to an agent stays the user's. Requires `apiVersion: 13` |
 | `dictation:engine` | **Sensitive.** Register a speech-to-text engine in the `dictation.engine` slot (`kind: dictation`): Timon opens the microphone and hands your engine the audio between the start and the end of a dictation. Mandatory for `kind: dictation`. Requires `apiVersion: 14` |
+| `voice:engine` | **Sensitive.** Handle microphone audio, turns and replies in [voice calls](voice.md) (API 40). |
+| `speech:engine` | **Sensitive.** Read replies aloud (API 40). |
+| `call:bubble` | Display the call and read recent turns (API 40). |
 | `forge:read` | **Sensitive.** Read the GitHub repository of a project whose integration opens pull requests: open issues carrying a label, one issue, open pull requests, one pull request and its checks (`ctx.forge`), with the project's account, which the plugin never sees ([The GitHub repository of a project](forge.md)). Requires `apiVersion: 19` |
 | `forge:propose` | **Sensitive.** Propose a comment on an issue or a pull request of such a project (`ctx.forge.propose`): a person reads it and publishes or discards it in **Publish on GitHub**; the plugin never publishes. Requires `apiVersion: 19` |
 | `http:public-images` | **Sensitive.** Fetch an image from any public host with `ctx.fetchPublicImage`, without an entry in `pluginPolicy.http` ([Images from public hosts](#images-from-public-hosts)). Does not open `ctx.fetch`. Requires `apiVersion: 20` |
@@ -154,6 +157,8 @@ Some permissions act on other people's work, validate an action, hand out a secr
 | `browser:control` | Drives a signed-in browsing session and can fill saved credentials. |
 | `browser:annotations:read` | What you pointed at in your browser, what you said about it and what the page showed there. |
 | `browser:annotations:write` | Resolves, links and deletes those annotations. |
+| `voice:engine` | Receives microphone audio and, when declared, recent messages. |
+| `speech:engine` | Receives replies to read aloud. |
 | `dictation:engine` | Hears the user's voice and turns it into text, which may leave the window. |
 | `forge:read` | A project's issues and pull requests, read with the project's GitHub account, private repositories included. |
 | `forge:propose` | Puts a public comment, to be published under the project's GitHub account, before a person. |

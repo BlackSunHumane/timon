@@ -45,6 +45,8 @@ import type { UsageCollector, UsageEntry } from './usage.js';
 import type { PluginWebhookHandler, PluginWebhookOwnerRun } from './webhooks.js';
 import type { PluginWorktree } from './worktrees.js';
 export type PluginContext = {
+    /** API 40. Only the engine serving a call can handle its answers. */
+    voice: import('./voice.js').VoiceHostApi;
     realtime: PluginRealtime;
     /** Versioned business events; the internal event bus remains read-only. */
     businessEvents: PluginBusinessEvents;

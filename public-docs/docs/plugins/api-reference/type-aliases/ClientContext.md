@@ -226,9 +226,17 @@ the row under "Integrations".
 
 `string`
 
+###### speech?
+
+[`SpeechEngine`](SpeechEngine.md)
+
 ###### view?
 
 [`AgentsViewOptions`](AgentsViewOptions.md)
+
+###### voice?
+
+[`VoiceEngine`](VoiceEngine.md)
 
 ###### widget?
 

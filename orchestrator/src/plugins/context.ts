@@ -55,6 +55,8 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Context } from '@deepseek-ai/cordis';
 import { bus } from '../bus.js';
 import { dbApi, type DbViewer } from '../db.js';
+import { daemonAudioEngine } from './manifest.js';
+import { voiceFor } from './voice-facade.js';
 import { getHost } from '../host/index.js';
 import { PLUGIN_TOKEN_KEY_FILE, pluginDataDir } from '../paths.js';
 import { openPluginKvValue, readPluginSecret, sealPluginKvValue } from '../secrets/plugins.js';
@@ -507,6 +509,7 @@ export type PluginAdminHost = {
  * tests provide doubles.
  */
 export type PluginHost = {
+  voice?: typeof voiceFor;
   realtime?: { publish: typeof publishPluginRealtime };
   /** Optional on legacy/test hosts; capabilities fail explicitly when unavailable. */
   integrations?: { open(pluginId: string, permissions: readonly PluginPermission[], options?: PluginIntegrationSessionOptions): PluginIntegrationSession };
@@ -1250,6 +1253,11 @@ export function createPluginContext(
    * session checks: the permissions here are the plugin's, like a connection type's.
    */
   const contracts = userConnections;
+  const voice = () => {
+    assert('voice:engine');
+    if (!host.voice) throw new Error('Voice service unavailable');
+    return host.voice(id, spec.manifest.voice?.engines ?? [], dispose => ctx.effect(() => dispose));
+  };
   const ownConnections = () => {
     const session = userConnections('connections:users:write');
     if (!vouched) {
@@ -1366,6 +1374,11 @@ export function createPluginContext(
     transports: {
       register(definition) { return integration('transports:register').registerTransport(definition); },
     },
+    voice: {
+      ownsCall(request, callId) { return voice().ownsCall(request, callId); },
+      onAnswer(engineId, say) { return voice().onAnswer(engineId, say); },
+      onCallEnded(listener) { return voice().onCallEnded(listener); },
+    },
     contracts: {
       define(definition) { return contracts('contracts:define').defineContract(definition); },
       async implementers(contract, options) { return contracts('contracts:define').contractImplementers(contract, options); },
@@ -1453,11 +1466,11 @@ export function createPluginContext(
         });
         ctx.effect(() => unregister);
       }
-      // Audio blocks of a daemon dictation engine: the parser must refuse an
+      // Audio blocks of a daemon engine: the parser must refuse an
       // oversized one before reading it, the plugin can only check it after.
       // A caller who may not see the plugin keeps the general limit, so a 413
       // does not confirm a hidden plugin exists (the router answers 404).
-      if (prefix === `${PLUGIN_ROUTE_PREFIX}/${id}` && spec.manifest.dictation?.engines.some((engine) => engine.runtime === 'daemon')) {
+      if (prefix === `${PLUGIN_ROUTE_PREFIX}/${id}` && daemonAudioEngine(spec.manifest)) {
         const unregister = registerRouteBodyLimit(id, (req) => (
           thirdPartyPluginVisible(identityFromRequest(req).viewer, id) ? DICTATION_DAEMON_BODY_LIMIT : undefined
         ));
@@ -2460,6 +2473,7 @@ function daemonOutbox(): PluginOutboxHost {
  */
 export function daemonHost(ctx: Context): PluginHost {
   return {
+    voice: voiceFor,
     integrations: { open: openIntegrationSession },
     realtime: { publish: publishPluginRealtime },
     mountRouter(prefix, router, owner) {
