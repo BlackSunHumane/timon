@@ -88,6 +88,8 @@ export type DriverSession = {
   readonly log: PluginLog;
   /** Messages arrive. */
   online(): void;
+  /** The bot as the platform names it today: shown instead of what was saved when it was connected. */
+  known?(bot: BotIdentity): void;
   /** Reconnecting on its own. `reason` is shown in Timon. */
   connecting(reason?: string): void;
   /** Cannot go on: the kit closes the driver, and Timon opens another after a growing delay. */

@@ -19,7 +19,7 @@ import { relayOrigin } from './relay/protocol.js';
 import type { ConnectionView, LinkView, MessagingView, OfficialAvailability, RefusalReason } from './views.js';
 
 const STATUS: Record<RefusalReason, number> = {
-  person_required: 403, not_found: 404, invalid: 400, bot_refused: 422, bot_unreachable: 502, bot_taken: 409, bot_other: 409,
+  person_required: 403, not_found: 404, invalid: 400, bot_refused: 422, bot_unreachable: 502, host_closed: 409, bot_taken: 409, bot_other: 409,
   official_off: 409, relay_unreachable: 502, relay_busy: 429, failed: 500,
 };
 class Refusal extends Error { constructor(readonly reason: RefusalReason, message: string) { super(message); } }
@@ -49,9 +49,9 @@ export function mountRoutes(messaging: Messaging): void {
   };
   const view = (connection: PluginMessagingConnection): ConnectionView => {
     const { mode, bot } = parseConfig(platform, connection.config);
-    const client = open.get(connection.id)?.client;
+    const { client, known = bot } = open.get(connection.id) ?? {};
     return {
-      id: connection.id, mode, bot: bot ? { name: bot.name, url: bot.url ?? null } : null,
+      id: connection.id, mode, bot: known ? { name: known.name, url: known.url ?? null } : null,
       relay: mode === 'official' ? { online: client?.online === true, routes: (client?.routes ?? []).map(({ id, label, external }) => ({ id, label: label || external })) } : null,
     };
   };
@@ -177,8 +177,16 @@ function credentials(own: OwnMode, value: unknown): Record<string, string> {
 
 async function identify({ ctx, platform }: Messaging, secrets: Record<string, string>, config: ConnectionConfig): Promise<BotIdentity> {
   const scrub = scrubber(Object.values(secrets));
-  try { return await platform.own!.identify({ secrets, config: config.own, fetch: networkOf(ctx), signal: AbortSignal.timeout(IDENTIFY_MS) }); }
+  const reach = networkOf(ctx);
+  let closed = false;
+  // Seen here, since a driver may hide why a call failed: its address can hold a credential.
+  const fetch: typeof globalThis.fetch = async (...input) => {
+    try { return await reach(...input); }
+    catch (error) { closed ||= error instanceof Error && error.name === 'PluginPolicyError'; throw error; }
+  };
+  try { return await platform.own!.identify({ secrets, config: config.own, fetch, signal: AbortSignal.timeout(IDENTIFY_MS) }); }
   catch (error) {
+    if (closed) throw new Refusal('host_closed', 'Timon does not let this plugin reach the platform yet');
     const refused = isDriverError(error, 'not_allowed') || isDriverError(error, 'bad_request');
     throw new Refusal(refused ? 'bot_refused' : 'bot_unreachable', scrub(messageOf(error)));
   }

@@ -5,7 +5,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { PluginContext, PluginTransportContext, PluginTransportSink } from '../../sdk/src/index.js';
 import { chatTexts } from './chat-texts.js';
-import type { Driver, DriverSession, MessagingPlatform } from './driver.js';
+import type { BotIdentity, Driver, DriverSession, MessagingPlatform } from './driver.js';
 import { messageOf, networkOf, parseConfig, RELAY_KEY, scrubber, Vault, type ConnectionConfig } from './keep.js';
 import { Live } from './live.js';
 import { eventOfRoute, officialDriver } from './official.js';
@@ -21,7 +21,7 @@ export type MessagingOptions = {
 };
 
 /** An open connection, as the settings screen needs it. */
-export type OpenConnection = { live: Live; bot: string | undefined; client?: RelayClient };
+export type OpenConnection = { live: Live; bot: string | undefined; known?: BotIdentity; client?: RelayClient };
 
 const TRANSPORT = { name: 'chat', version: 1 } as const;
 const FAREWELL_EVERY_MS = 3_600_000;
@@ -107,6 +107,7 @@ async function listen(messaging: Messaging, context: PluginTransportContext, sin
   const session: DriverSession = {
     signal: closing.signal, config: config.own, secrets, fetch: networkOf(ctx), log: ctx.log,
     online: () => tell('online'),
+    known: (identity) => { if (identity.id === bot) entry.known = identity; },
     connecting: (reason) => tell('connecting', reason),
     failed: (error) => tell('error', messageOf(error)),
     receive: (event) => asOwner(() => live.receive(event)),

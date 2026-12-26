@@ -5,7 +5,7 @@ export type MessagingMode = 'own' | 'official';
 
 /** The screen has a sentence for each, in its own language (`error.<reason>`). */
 export type RefusalReason =
-  | 'person_required' | 'not_found' | 'invalid' | 'bot_refused' | 'bot_unreachable' | 'bot_taken' | 'bot_other'
+  | 'person_required' | 'not_found' | 'invalid' | 'bot_refused' | 'bot_unreachable' | 'host_closed' | 'bot_taken' | 'bot_other'
   | 'official_off' | 'relay_unreachable' | 'relay_busy' | 'failed';
 
 /** `available`; `off`: the relay does not carry this platform today; `unreachable`; `none`: the platform has no official mode. */
