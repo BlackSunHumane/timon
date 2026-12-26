@@ -124,6 +124,7 @@
     "invalid": "Czegoś brakuje lub wpisana wartość jest błędna.",
     "bot_refused": "Te dane zostały odrzucone. Sprawdź, czy skopiowano je w całości.",
     "bot_unreachable": "{name} jest teraz nieosiągalny.",
+    "host_closed": "Timon nie pozwala jeszcze tej wtyczce łączyć się z {name}. Zezwól na to na stronie wtyczki i spróbuj ponownie.",
     "bot_taken": "Inne połączenie już używa tego bota.",
     "bot_other": "Te dane należą do innego bota. Dodaj dla niego połączenie.",
     "official_off": "Aplikacja Timon nie jest jeszcze dostępna dla {name}.",

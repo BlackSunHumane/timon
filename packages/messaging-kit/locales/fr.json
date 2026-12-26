@@ -124,6 +124,7 @@
     "invalid": "Il manque quelque chose, ou une valeur est incorrecte.",
     "bot_refused": "Ces identifiants sont refusés. Vérifiez que vous les avez copiés en entier.",
     "bot_unreachable": "{name} est injoignable pour le moment.",
+    "host_closed": "Timon ne laisse pas encore ce plugin joindre {name}. Autorisez-le sur la page du plugin, puis réessayez.",
     "bot_taken": "Une autre connexion utilise déjà ce bot.",
     "bot_other": "Ces identifiants sont ceux d'un autre bot. Ajoutez une connexion pour lui.",
     "official_off": "L'app Timon n'est pas encore disponible pour {name}.",

@@ -124,6 +124,7 @@
     "invalid": "Falta algo ou há um valor incorreto.",
     "bot_refused": "Estas credenciais foram recusadas. Verifique se você as copiou por inteiro.",
     "bot_unreachable": "{name} está inacessível no momento.",
+    "host_closed": "O Timon ainda não permite que este plugin acesse {name}. Autorize na página do plugin e tente de novo.",
     "bot_taken": "Outra conexão já usa este bot.",
     "bot_other": "Estas credenciais são de outro bot. Adicione uma conexão para ele.",
     "official_off": "O app do Timon ainda não está disponível para {name}.",

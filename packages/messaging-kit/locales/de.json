@@ -124,6 +124,7 @@
     "invalid": "Etwas fehlt oder stimmt in deinen Angaben nicht.",
     "bot_refused": "Diese Zugangsdaten wurden abgelehnt. Prüfe, ob du sie vollständig kopiert hast.",
     "bot_unreachable": "{name} ist gerade nicht erreichbar.",
+    "host_closed": "Timon lässt dieses Plugin {name} noch nicht erreichen. Erlaube es auf der Seite des Plugins und versuche es erneut.",
     "bot_taken": "Eine andere Verbindung nutzt diesen Bot bereits.",
     "bot_other": "Diese Zugangsdaten gehören zu einem anderen Bot. Füge für ihn eine Verbindung hinzu.",
     "official_off": "Die Timon-App ist für {name} noch nicht verfügbar.",

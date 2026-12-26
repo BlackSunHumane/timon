@@ -124,6 +124,7 @@
     "invalid": "Er ontbreekt iets of er klopt iets niet in wat je hebt ingevuld.",
     "bot_refused": "Deze gegevens zijn geweigerd. Controleer of je ze volledig hebt gekopieerd.",
     "bot_unreachable": "{name} is op dit moment niet bereikbaar.",
+    "host_closed": "Timon laat deze plugin {name} nog niet bereiken. Sta het toe op de pagina van de plugin en probeer het opnieuw.",
     "bot_taken": "Een andere verbinding gebruikt deze bot al.",
     "bot_other": "Deze gegevens horen bij een andere bot. Voeg daarvoor een verbinding toe.",
     "official_off": "De Timon-app is nog niet beschikbaar voor {name}.",
