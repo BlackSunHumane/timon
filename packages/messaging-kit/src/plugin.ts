@@ -15,8 +15,6 @@ import { openIdentity } from './relay/identity.js';
 import { mountRoutes } from './routes.js';
 
 export type MessagingOptions = {
-  /** A file supplied entirely in the answer, without reading paths or URLs on the host. */
-  fileOf?: (text: string) => import('./driver.js').OutgoingFile | undefined;
   /** For tests, which do not wait like a person does. */
   relayTiming?: Partial<RelayTiming>;
   paceMs?: number;
@@ -100,7 +98,6 @@ async function listen(messaging: Messaging, context: PluginTransportContext, sin
     try { sink.status(state, reason === undefined ? undefined : scrub(reason)); } catch { /* closed */ }
   };
   const live = new Live({
-    fileOf: options.fileOf,
     sink, prompts, log: ctx.log, text: chatTexts(config.language), signal: closing.signal,
     access: () => asOwner(() => ctx.connections.access(connection.id)),
     ...(options.paceMs === undefined ? {} : { paceMs: options.paceMs }),

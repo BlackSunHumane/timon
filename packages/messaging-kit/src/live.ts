@@ -25,7 +25,6 @@ const STOP = /^\s*[/!]stop(?:@\w{1,64})?\s*$/i;
 const NEW = /^\s*!new(?=\s|$)/i;
 
 export type LiveOptions = {
-  fileOf?: (text: string) => import('./driver.js').OutgoingFile | undefined;
   sink: PluginTransportSink;
   prompts: Prompts;
   text: ChatText;
@@ -176,12 +175,6 @@ export class Live {
 
   /** One piece per step: Timon records it before it asks for the next. */
   async send(reply: PluginTransportReply): Promise<PluginTransportDelivery> {
-    const file = this.#options.fileOf?.(reply.text);
-    const { driver } = this.#speaking;
-    if (file && driver.sendFile) {
-      await driver.sendFile(turnOf(reply.replyContext).reply, file);
-      return { done: true, checkpoint: null };
-    }
     const pieces = this.#speaking.pieces(reply.text);
     const next = isCheckpoint(reply.checkpoint) ? reply.checkpoint.next : 0;
     const piece = pieces[next];
