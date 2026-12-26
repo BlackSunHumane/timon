@@ -59,213 +59,28 @@
       }
     },
     "agent": {
+      "title": "Wat gaat je agent doen?",
+      "presets": {
+        "assist": "Persoonlijke assistent",
+        "code": "Programmeerpartner",
+        "watch": "Volgen en onderzoeken",
+        "write": "Schrijver",
+        "custom": "Op maat"
+      },
       "names": "Nova, Pixel, Ziggy, Misty, Oslo, Kiwi, Lumen, Sasha, Tempo, Pico",
-      "random": "Willekeurig",
-      "customise": "Aanpassen",
       "nameLabel": "Zijn naam",
       "namePlaceholder": "Geef hem een naam",
-      "nameRoll": "Willekeurige naam",
       "create": "{name} tot leven wekken",
       "createNoName": "Je agent tot leven wekken",
       "creating": "{name} komt tot leven…",
       "configFailed": "{name} heeft een naam, maar zijn instellingen konden niet worden opgeslagen. Probeer het opnieuw.",
-      "will": "Hij gaat",
-      "loading": "Je profiel wordt geladen…",
-      "profileError": "Je profiel kon niet worden gelezen, dus hier is de eenvoudigste weergave.",
-      "retry": "Opnieuw proberen",
-      "cap": {
-        "base": "Met je chatten in Timon",
-        "mail": "Je e-mail lezen en sorteren",
-        "agenda": "Je agenda bekijken en vullen",
-        "code": "Werken in je Git-repositories",
-        "watch": "Elke ochtend het nieuws volgen",
-        "write": "Documenten en berichten schrijven",
-        "research": "Zoeken en vergelijken op het web"
-      },
-      "mission": {
-        "mail": "E-mail",
-        "agenda": "Agenda",
-        "code": "Code",
-        "watch": "Nieuwsmonitoring",
-        "write": "Schrijven",
-        "research": "Onderzoek"
-      },
-      "views": {
-        "label": "Weergave",
-        "recommended": "Aanbevolen voor je profiel",
-        "templates": "Beginner · Sjablonen",
-        "interview": "Automatisering · Interview",
-        "sheet": "Ontwikkelaar · Fiche"
-      },
-      "templates": {
-        "title": "Kies zijn profiel",
-        "subtitle": "Een kant-en-klaar vertrekpunt. Je kunt later alles wijzigen.",
-        "none": "Nog geen profiel",
-        "empty": "Kies rechts een profiel: de kaart ervan verschijnt hier.",
-        "hint": "Kies eerst een profiel.",
-        "assist": {
-          "title": "Persoonlijke assistent",
-          "description": "E-mail, agenda, herinneringen."
-        },
-        "dev": {
-          "title": "Programmeermaatje",
-          "description": "Repareert, reviewt en levert op in je repositories."
-        },
-        "watch": {
-          "title": "Verkenner",
-          "description": "Elke ochtend een nieuwsoverzicht."
-        },
-        "write": {
-          "title": "Schrijver",
-          "description": "Artikelen, posts en antwoorden."
-        },
-        "research": {
-          "title": "Speurder",
-          "description": "Zoekt, vergelijkt en vat samen."
-        },
-        "blank": {
-          "title": "Vanaf nul beginnen",
-          "description": "Een generalist die je gaandeweg vormgeeft."
-        }
-      },
-      "interview": {
-        "title": "Laten we je automatisering instellen",
-        "subtitle": "Vijf vragen, en je agent weet wat hij moet doen, waarmee en wanneer.",
-        "role": "Automatiseerder",
-        "count": "{current}/{total}",
-        "edit": "Bewerken",
-        "finish": "Afronden",
-        "hint": "Beantwoord de vragen ({current}/{total}).",
-        "q1": "Wat automatiseer ik voor je?",
-        "q2": "Welke tools mag ik gebruiken?",
-        "q3": "Wanneer begin ik?",
-        "q4": "Wat doe ik vóór een belangrijke actie?",
-        "q5": "Waar laat ik het je weten?",
-        "other": "Iets anders? Beschrijf het…",
-        "toolsHint": "De tools die nog niet verbonden zijn, worden je direct daarna aangeboden.",
-        "always": "altijd",
-        "dailyAt": "Elke dag om",
-        "urlProvided": "URL opgegeven",
-        "tool": {
-          "gmail": "Gmail",
-          "gcal": "Google Agenda",
-          "gdrive": "Google Drive",
-          "slack": "Slack",
-          "notion": "Notion",
-          "telegram": "Telegram",
-          "github": "GitHub",
-          "browser": "Ingebouwde browser",
-          "files": "Lokale bestanden",
-          "webhook": "Webhooks"
-        },
-        "trigger": {
-          "chat": "Als je met me praat",
-          "daily": "Elke dag om {at}",
-          "mail": "Bij elke nieuwe e-mail",
-          "hook": "Bij een gebeurtenis (webhook)"
-        },
-        "autonomy": {
-          "ask": {
-            "title": "Vraag het me eerst",
-            "description": "Aanbevolen om mee te beginnen: je keurt elke verzending of wijziging goed."
-          },
-          "report": {
-            "title": "Doe het, vertel het me achteraf",
-            "description": "Voor routinewerk: hij handelt en brengt daarna verslag uit."
-          },
-          "silent": {
-            "title": "Doe het stilletjes",
-            "description": "Alleen voor veilige, goed geteste routines."
-          }
-        },
-        "notify": {
-          "timon": "In Timon",
-          "telegram": "Telegram",
-          "email": "Per e-mail"
-        },
-        "sum": {
-          "tools": "Tools",
-          "starts": "Start",
-          "autonomy": "Autonomie",
-          "notifies": "Meldt via"
-        }
-      },
-      "sheet": {
-        "title": "Configureer je agent",
-        "subtitle": "Elke instelling blijft aanpasbaar in zijn profiel.",
-        "tab": {
-          "base": "Rol en project",
-          "engine": "Engine",
-          "perms": "Toestemmingen",
-          "tools": "Tools"
-        },
-        "roleTitle": "Hoofdtaak",
-        "roleHint": "Hij blijft je hoofdagent, de piloot: dit bepaalt alleen waar hij zich op richt.",
-        "role": {
-          "orchestrator": {
-            "title": "Orchestrator / piloot",
-            "description": "Verdeelt het werk in taken en delegeert."
-          },
-          "code": {
-            "title": "Coder",
-            "description": "Schrijft en wijzigt de code van je project."
-          },
-          "review": {
-            "title": "Reviewer",
-            "description": "Controleert wijzigingen voordat ze live gaan."
-          },
-          "research": {
-            "title": "Onderzoeker",
-            "description": "Verkent, leest documentatie, vergelijkt benaderingen."
-          },
-          "chore": {
-            "title": "Beheer",
-            "description": "Builds, deploys, onderhoud."
-          }
-        },
-        "project": "Project",
-        "noFolder": "Geen map gekozen",
-        "choose": "Kiezen…",
-        "worktree": "Eén geïsoleerde git-worktree per codetaak",
-        "worktreeDetail": "Hij werkt naast je branch, nooit erin.",
-        "engine": "Engine",
-        "effort": "Redeneerinspanning",
-        "effortDefault": "Standaard van het model",
-        "effortHint": "Hoe grondig het nadenkt voordat het antwoordt. Hoger is trager en verbruikt meer van je abonnement.",
-        "permissions": "Toestemmingen",
-        "perm": {
-          "default": "Vragen bij elke gevoelige tool",
-          "acceptEdits": "Bestandswijzigingen accepteren, de rest vragen",
-          "plan": "Alleen lezen: plant, wijzigt niets",
-          "auto": "Auto: de classifier van Timon beslist, alleen een kaart bij twijfel",
-          "bypassPermissions": "Alles toestaan, zonder enige controle"
-        },
-        "bypassWarning": "Helemaal geen goedkeuringskaart: hij kan alles doen op deze machine.",
-        "skills": "Skills",
-        "noSkills": "Nog geen skill geïnstalleerd.",
-        "mcp": "MCP-servers",
-        "noMcp": "Nog geen MCP-server opgegeven.",
-        "rules": "Instructies",
-        "rulesPlaceholder": "Bijv. antwoord in het Nederlands, push nooit zonder te vragen.",
-        "sum": {
-          "project": "Project",
-          "toChoose": "nog te kiezen",
-          "permissions": "Toestemmingen",
-          "skills": "Skills",
-          "mcp": "MCP"
-        }
-      },
       "style": {
-        "titleNoName": "Het uiterlijk van je agent",
-        "title": "Het uiterlijk van {name}",
         "skull": "Schedel",
         "fur": "Vacht",
         "eyes": "Ogen",
         "accessory": "Accessoire",
         "try": "Een toestand uitproberen",
-        "random": "Verras me",
-        "done": "Klaar",
-        "close": "Sluiten"
+        "random": "Verras me"
       }
     },
     "signin": {

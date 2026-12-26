@@ -63,213 +63,28 @@
       "telemetryOff": "Usage statistics are off. Turn them back on in {settingsPath}."
     },
     "agent": {
+      "title": "What will it do?",
+      "presets": {
+        "assist": "Personal assistant",
+        "code": "Code partner",
+        "watch": "Watch and research",
+        "write": "Writer",
+        "custom": "Custom"
+      },
       "names": "Nova, Pixel, Ziggy, Misty, Oslo, Kiwi, Lumen, Sasha, Tempo, Pico",
-      "random": "Random",
-      "customise": "Customise",
       "nameLabel": "Its name",
       "namePlaceholder": "Give it a name",
-      "nameRoll": "Random name",
       "create": "Bring {name} to life",
       "createNoName": "Bring your agent to life",
       "creating": "Bringing {name} to life…",
       "configFailed": "{name} is named, but its settings could not be saved. Try again.",
-      "will": "It will",
-      "loading": "Loading your profile…",
-      "profileError": "Your profile could not be read, so here is the simplest view.",
-      "retry": "Retry",
-      "cap": {
-        "base": "Chat with you in Timon",
-        "mail": "Read and sort your email",
-        "agenda": "Check and fill your calendar",
-        "code": "Work in your Git repositories",
-        "watch": "Run a news watch every morning",
-        "write": "Write documents and messages",
-        "research": "Search and compare on the web"
-      },
-      "mission": {
-        "mail": "Email",
-        "agenda": "Calendar",
-        "code": "Code",
-        "watch": "News watch",
-        "write": "Writing",
-        "research": "Research"
-      },
-      "views": {
-        "label": "View",
-        "recommended": "Recommended for your profile",
-        "templates": "Beginner · Templates",
-        "interview": "Automation · Interview",
-        "sheet": "Developer · Sheet"
-      },
-      "templates": {
-        "title": "Pick its profile",
-        "subtitle": "A ready-made starting point. You can change everything later.",
-        "none": "No profile yet",
-        "empty": "Pick a profile on the right: its card fills in here.",
-        "hint": "Pick a profile first.",
-        "assist": {
-          "title": "Personal assistant",
-          "description": "Email, calendar, reminders."
-        },
-        "dev": {
-          "title": "Coding partner",
-          "description": "Fixes, reviews and ships in your repositories."
-        },
-        "watch": {
-          "title": "Scout",
-          "description": "A news digest every morning."
-        },
-        "write": {
-          "title": "Writer",
-          "description": "Articles, posts and replies."
-        },
-        "research": {
-          "title": "Investigator",
-          "description": "Searches, compares and sums up."
-        },
-        "blank": {
-          "title": "Start from scratch",
-          "description": "A generalist you shape as you go."
-        }
-      },
-      "interview": {
-        "title": "Let’s set up your automation",
-        "subtitle": "Five questions, and your agent knows what to do, with what and when.",
-        "role": "Automator",
-        "count": "{current}/{total}",
-        "edit": "Edit",
-        "finish": "Finish",
-        "hint": "Answer the questions ({current}/{total}).",
-        "q1": "What do I automate for you?",
-        "q2": "Which tools may I use?",
-        "q3": "When do I start?",
-        "q4": "Before an important action, what do I do?",
-        "q5": "Where do I let you know?",
-        "other": "Something else? Describe it…",
-        "toolsHint": "The ones not connected yet will be offered right after.",
-        "always": "always",
-        "dailyAt": "Every day at",
-        "urlProvided": "URL provided",
-        "tool": {
-          "gmail": "Gmail",
-          "gcal": "Google Calendar",
-          "gdrive": "Google Drive",
-          "slack": "Slack",
-          "notion": "Notion",
-          "telegram": "Telegram",
-          "github": "GitHub",
-          "browser": "Built-in browser",
-          "files": "Local files",
-          "webhook": "Webhooks"
-        },
-        "trigger": {
-          "chat": "When you talk to me",
-          "daily": "Every day at {at}",
-          "mail": "On every new email",
-          "hook": "On an event (webhook)"
-        },
-        "autonomy": {
-          "ask": {
-            "title": "Ask me first",
-            "description": "Recommended to start: you approve every send or change."
-          },
-          "report": {
-            "title": "Act, tell me after",
-            "description": "For routine work: it acts and reports back."
-          },
-          "silent": {
-            "title": "Act silently",
-            "description": "Only for safe, well-tested routines."
-          }
-        },
-        "notify": {
-          "timon": "In Timon",
-          "telegram": "Telegram",
-          "email": "By email"
-        },
-        "sum": {
-          "tools": "Tools",
-          "starts": "Starts",
-          "autonomy": "Autonomy",
-          "notifies": "Notifies"
-        }
-      },
-      "sheet": {
-        "title": "Configure your agent",
-        "subtitle": "Every setting stays editable in its profile.",
-        "tab": {
-          "base": "Role and project",
-          "engine": "Engine",
-          "perms": "Permissions",
-          "tools": "Tools"
-        },
-        "roleTitle": "Main line of work",
-        "roleHint": "It stays your main agent, the pilot: this only sets what it focuses on.",
-        "role": {
-          "orchestrator": {
-            "title": "Orchestrator / pilot",
-            "description": "Splits work into tasks and delegates."
-          },
-          "code": {
-            "title": "Coder",
-            "description": "Writes and changes your project’s code."
-          },
-          "review": {
-            "title": "Reviewer",
-            "description": "Reviews changes before they ship."
-          },
-          "research": {
-            "title": "Researcher",
-            "description": "Explores, reads docs, compares approaches."
-          },
-          "chore": {
-            "title": "Ops",
-            "description": "Builds, deploys, maintenance."
-          }
-        },
-        "project": "Project",
-        "noFolder": "No folder chosen",
-        "choose": "Choose…",
-        "worktree": "One isolated git worktree per code task",
-        "worktreeDetail": "It works beside your branch, never in it.",
-        "engine": "Engine",
-        "effort": "Reasoning effort",
-        "effortDefault": "Model default",
-        "effortHint": "How hard it thinks before it answers. Higher is slower and uses more of your subscription.",
-        "permissions": "Permissions",
-        "perm": {
-          "default": "Ask for every sensitive tool",
-          "acceptEdits": "Accept file edits, ask for the rest",
-          "plan": "Read-only: plans, changes nothing",
-          "auto": "Auto: the LLM’s own judge decides, a card only when in doubt",
-          "bypassPermissions": "Allow everything, no checks at all"
-        },
-        "bypassWarning": "No approval card at all: it can do anything on this machine.",
-        "skills": "Skills",
-        "noSkills": "No skill installed yet.",
-        "mcp": "MCP servers",
-        "noMcp": "No MCP server declared yet.",
-        "rules": "Instructions",
-        "rulesPlaceholder": "E.g. answer in English, never push without asking.",
-        "sum": {
-          "project": "Project",
-          "toChoose": "to choose",
-          "permissions": "Permissions",
-          "skills": "Skills",
-          "mcp": "MCP"
-        }
-      },
       "style": {
-        "titleNoName": "Your agent’s look",
-        "title": "{name}'s look",
         "skull": "Skull",
         "fur": "Fur",
         "eyes": "Eyes",
         "accessory": "Accessory",
         "try": "Try a state",
-        "random": "Surprise me",
-        "done": "Done",
-        "close": "Close"
+        "random": "Surprise me"
       }
     },
     "signin": {
