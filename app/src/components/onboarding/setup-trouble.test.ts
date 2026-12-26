@@ -46,3 +46,16 @@ test('the conversation reads a 401 from a Timon tool as a tool error, flagged or
   // A tool still running has no result yet.
   assert.equal(chatTroubleSignal([{ role: 'agent', tools: [{}] }]), null);
 });
+
+test('the work of the first result may stumble without raising the way out', () => {
+  const tool = (name: string, text: string, isError: boolean) => [{ role: 'agent', tools: [{ name, result: { text, isError } }] }];
+  assert.equal(chatTroubleSignal(tool('Read', 'File does not exist.', true)), null);
+  assert.equal(chatTroubleSignal(tool('WebSearch', 'Why your site answers 403 Forbidden', false)), null);
+  assert.equal(chatTroubleSignal(tool('mcp__timon__project_create', 'cwd must be an existing directory', true)), null);
+  assert.equal(chatTroubleSignal(tool('mcp__timon__project_create', 'HTTP 403 forbidden', true)), null);
+  // What the welcome cannot do without, under the names each harness gives.
+  for (const name of [
+    'mcp__timon_ask__question', 'timon_ask_question', 'question', 'mcp__timon__setup_finish', 'timon/setup_finish',
+    'mcp_timon_setup_set_soul', 'mcp__timon__chat_post_message',
+  ]) assert.equal(chatTroubleSignal(tool(name, 'HTTP 401 unauthorized', true)), 'tool_error', name);
+});
