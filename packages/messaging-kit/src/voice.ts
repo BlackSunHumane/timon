@@ -1,6 +1,6 @@
 /** Speaking through a driver: rendering, cutting, pacing, and no copy of a message already sent. */
 import { createHash, randomUUID } from 'node:crypto';
-import { DriverError, isDriverError, type Button, type Driver, type OutgoingFile, type Reply } from './driver.js';
+import { DriverError, isDriverError, type Button, type Driver, type OutgoingCard, type OutgoingFile, type Reply } from './driver.js';
 import { Pace, patiently } from './pace.js';
 import { renderMarkdown, splitMarkdown } from './render.js';
 
@@ -63,6 +63,17 @@ export class Voice {
       if (ending.aborted) throw new DriverError('unavailable', 'The file took too long');
       await driver.sendFile!(to.reply, file, ending);
     }, { maxWaitMs: FILE_PATIENCE_MS, signal: ending }), this.signal);
+  }
+
+  /** Sends one HTML card, in its turn among the messages of the place. */
+  async card(to: { reply: Reply; place: string }, card: OutgoingCard, signal: AbortSignal): Promise<void> {
+    const { driver } = this;
+    if (!driver.sendCard) throw new DriverError('not_allowed', 'This platform takes no card');
+    const ending = AbortSignal.any([this.signal, signal]);
+    await this.#pace.run(to.place, () => patiently(async () => {
+      if (ending.aborted) throw new DriverError('unavailable', 'The card took too long');
+      await driver.sendCard!(to.reply, card, ending);
+    }, { maxWaitMs: this.maxWaitMs, signal: ending }), this.signal);
   }
 
   /** A short notice of the kit. Returns the id of its last message. */

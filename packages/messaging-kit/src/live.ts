@@ -9,7 +9,7 @@ import type {
   PluginReplyStatus, PluginTransportDelivery, PluginTransportPlaces, PluginTransportPost, PluginTransportPrompt, PluginTransportReply, PluginTransportSink,
 } from '../../sdk/src/index.js';
 import type { ChatText } from './chat-texts.js';
-import type { Driver, InboundEvent, ReactionState, RemoteFile, Reply } from './driver.js';
+import type { CardTapStatus, Driver, InboundEvent, ReactionState, RemoteFile, Reply } from './driver.js';
 import type { Prompts, PromptTurn } from './prompts.js';
 import { messageKey, Voice } from './voice.js';
 
@@ -78,7 +78,9 @@ export class Live {
   // --- From the platform ------------------------------------------------------
 
   /** See `DriverSession.receive`. */
-  receive(event: InboundEvent): Promise<void> {
+  receive(event: InboundEvent): Promise<CardTapStatus | void> {
+    // Timon takes a tap once by itself, and its answer is wanted every time.
+    if (event.kind === 'card') return event.sender.isBot ? Promise.resolve() : this.#tap(event);
     if (event.sender.isBot || (event.kind === 'message' && !event.addressed) || this.#handled.has(event.externalId)) return Promise.resolve();
     // Offered again while its files still download: one treatment, one answer to both.
     const known = this.#handling.get(event.externalId);
@@ -99,6 +101,23 @@ export class Live {
     }
     this.#handled.add(event.externalId);
     for (const oldest of this.#handled) { if (this.#handled.size <= REMEMBERED) break; this.#handled.delete(oldest); }
+  }
+
+  /** A tap on a card: Timon alone says whether it counts. */
+  async #tap({ externalId, card, sender, place }: InboundEvent): Promise<CardTapStatus | void> {
+    await this.#opened;
+    if (!card) return;
+    try {
+      const result = await this.#options.sink.cardAction({
+        externalId, cardId: card.id, data: card.data, place,
+        sender: { id: sender.id, ...(sender.name ? { name: sender.name } : {}) },
+      });
+      return result.status;
+    } catch (error) {
+      if (codeOf(error) !== 'invalid') throw error;
+      this.#options.log.warn('a tap Timon cannot take was skipped');
+      return 'gone';
+    }
   }
 
   async #message(event: InboundEvent): Promise<void> {
@@ -206,6 +225,11 @@ export class Live {
       // A driver may be online a moment before it finished opening, and Timon offers a file once.
       await this.#opened;
       for (const { name, mime, data } of reply.attachments) await this.#speaking.file(turnOf(reply.replyContext), { name, mime, data }, signal);
+      return { done: true, checkpoint: null };
+    }
+    if (reply.card) {
+      await this.#opened;
+      await this.#speaking.card(turnOf(reply.replyContext), { ...reply.card, key: messageKey(reply.idempotencyKey, 0) }, signal);
       return { done: true, checkpoint: null };
     }
     const pieces = this.#speaking.pieces(reply.text);

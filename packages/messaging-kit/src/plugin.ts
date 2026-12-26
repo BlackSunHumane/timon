@@ -68,6 +68,7 @@ export function installMessaging(ctx: PluginContext, platform: MessagingPlatform
     configSchema: { parse: (value) => JSON.parse(JSON.stringify(parseConfig(platform, value))) },
     listen: (context, sink) => listen(messaging, context, sink, promptsOf(context.connection.id)),
     sendsAttachments: true,
+    ...(platform.cards ? { cards: platform.cards } : {}),
     send: (context, reply) => liveOf(context).send(reply, context.signal),
     onAccepted: (context, target) => liveOf(context).accepted(target.replyContext),
     onProgress: (context, progress) => liveOf(context).progress(progress),
