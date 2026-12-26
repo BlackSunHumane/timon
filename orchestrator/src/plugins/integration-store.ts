@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { IntegrationAccess } from './integration-access.js';
 import { IntegrationQueueError } from './integration-error.js';
+import type { ReplyFiles } from './integration-replies.js';
 import type { IntegrationConversation, StoredAttachment, StoredMessage } from './integration-inbound.js';
 import type { PluginJsonValue, PluginMessagingConnection, PluginReplyStatus } from './integration-types.js';
 
@@ -17,6 +18,7 @@ export type IntegrationReceipt = {
   stage: 'inbox' | 'reply' | 'delivered';
   mission_id: string | null;
   reply_text: string | null;
+  reply_files: string | null;
   checkpoint: string;
   attempts: number;
   next_at: number;
@@ -88,6 +90,7 @@ export class IntegrationStore {
       if (!columns.includes('last_error')) this.db.exec('ALTER TABLE receipts ADD COLUMN last_error TEXT');
       if (!columns.includes('conversation_key')) this.db.exec('ALTER TABLE receipts ADD COLUMN conversation_key TEXT');
       if (!columns.includes('outcome')) this.db.exec('ALTER TABLE receipts ADD COLUMN outcome TEXT');
+      if (!columns.includes('reply_files')) this.db.exec('ALTER TABLE receipts ADD COLUMN reply_files TEXT');
       this.db.exec(`
         CREATE INDEX IF NOT EXISTS receipt_failed ON receipts(connection_id,failed_at) WHERE failed_at>0;
         CREATE INDEX IF NOT EXISTS receipt_open ON receipts(connection_id,created_at) WHERE stage!='delivered';
@@ -287,10 +290,11 @@ export class IntegrationStore {
       return done;
     }).immediate();
   }
-  saveReplyText(row: IntegrationReceipt, text: string, now = Date.now(), outcome: PluginReplyStatus = 'done'): boolean {
+  saveReplyText(row: IntegrationReceipt, text: string, files: ReplyFiles | null, outcome: PluginReplyStatus, now = Date.now()): boolean {
     return this.db.transaction(() => {
-      const saved = this.db.prepare(`UPDATE receipts SET reply_text=COALESCE(reply_text,?),outcome=COALESCE(outcome,?)
-        WHERE id=? AND stage='reply' AND lease=? AND lease_until>?`).run(text, outcome, row.id, row.lease, now).changes > 0;
+      const saved = this.db.prepare(`UPDATE receipts SET reply_text=?,reply_files=?,outcome=COALESCE(outcome,?)
+        WHERE id=? AND stage='reply' AND reply_text IS NULL AND lease=? AND lease_until>?`)
+        .run(text, files && JSON.stringify(files), outcome, row.id, row.lease, now).changes > 0;
       // The delay of inactivity runs from the answer, not from a question that took an hour.
       if (saved && row.conversation_key !== null) {
         this.db.prepare('UPDATE conversations SET last_at=? WHERE connection_id=? AND conversation_key=? AND mission_id=?')
@@ -299,10 +303,15 @@ export class IntegrationStore {
       return saved;
     }).immediate();
   }
-  saveDelivery(row: IntegrationReceipt, checkpoint: PluginJsonValue, done: boolean, now = Date.now()): boolean {
-    return this.db.prepare(`UPDATE receipts SET checkpoint=?,stage=?,attempts=0,last_error=NULL,next_at=?,lease=NULL,lease_until=0
+  /** A crash after the platform accepted a file must leave a notice, never a second upload. */
+  startFile(row: IntegrationReceipt, rest: ReplyFiles): boolean {
+    return this.db.prepare(`UPDATE receipts SET reply_files=? WHERE id=? AND stage='reply' AND lease=? AND lease_until>?`)
+      .run(JSON.stringify({ ...rest, missed: true }), row.id, row.lease, Date.now()).changes > 0;
+  }
+  saveDelivery(row: IntegrationReceipt, checkpoint: PluginJsonValue, done: boolean, files: ReplyFiles | null, now = Date.now()): boolean {
+    return this.db.prepare(`UPDATE receipts SET checkpoint=?,reply_files=?,stage=?,attempts=0,last_error=NULL,next_at=?,lease=NULL,lease_until=0
       WHERE id=? AND stage='reply' AND lease=? AND lease_until>?`)
-      .run(JSON.stringify(checkpoint), done ? 'delivered' : 'reply', now, row.id, row.lease, now).changes > 0;
+      .run(JSON.stringify(checkpoint), !done && files ? JSON.stringify(files) : null, done ? 'delivered' : 'reply', now, row.id, row.lease, now).changes > 0;
   }
   /** Puts a claimed receipt back. Returns true when this failure used up its retries. */
   defer(row: IntegrationReceipt, failed: boolean, now = Date.now(), error: string | null = null): boolean {

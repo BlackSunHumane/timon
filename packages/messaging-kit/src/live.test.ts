@@ -200,7 +200,7 @@ test('a driver that never gives a file up does not hold the conversation once th
 test('a delivery resumes at the piece that failed, and waits for a platform that asks for it', async () => {
   const { chat, live } = await setUp({ limit: 40 });
   const reply = { text: `${'a'.repeat(30)}\n\n${'b'.repeat(30)}`, idempotencyKey: 'k', replyContext: { reply: { chat: 'ada' }, place: 'ada', sender: 'ada', event: 'm1' } };
-  const send = (checkpoint: unknown) => live.send({ ...reply, checkpoint } as Parameters<Live['send']>[0]);
+  const send = (checkpoint: unknown) => live.send({ ...reply, checkpoint } as Parameters<Live['send']>[0], new AbortController().signal);
   const first = await send(null);
   assert.equal(first.done, false);
   chat.refuse('send', 'platform_error');
@@ -210,6 +210,23 @@ test('a delivery resumes at the piece that failed, and waits for a platform that
   // The end of the first step was not recorded: nothing goes out twice.
   await send(null);
   assert.deepEqual(chat.texts().map((text) => text[0]), ['a', 'b']);
+});
+
+test('a file leaves in its turn, once, after a pause the platform asks for; one nobody waits for stays', async () => {
+  const { chat, live } = await setUp();
+  const data = Uint8Array.of(1, 2, 3);
+  const reply = { text: '', idempotencyKey: 'f', checkpoint: null, attachments: [{ name: 'a.png', mime: 'image/png', size: 3, data }], replyContext: { reply: { chat: 'ada' }, place: 'ada', sender: 'ada', event: 'm1' } };
+  const waiting = new AbortController();
+  chat.refuse('sendFile', 'rate_limited', 'Slow down', 250);
+  assert.deepEqual(await live.send(reply, waiting.signal), { done: true, checkpoint: null });
+  assert.deepEqual(chat.uploads, [{ chat: 'ada', name: 'a.png', mime: 'image/png', data, after: 0 }]);
+  chat.refuse('sendFile', 'too_large');
+  await assert.rejects(live.send(reply, waiting.signal), /refused sendFile/);
+  waiting.abort();
+  await assert.rejects(live.send(reply, waiting.signal), /took too long/);
+  assert.equal(chat.uploads.length, 1);
+  const { live: plain } = await setUp({ without: ['sendFile'] });
+  await assert.rejects(plain.send(reply, new AbortController().signal), /takes no file/);
 });
 
 test('dense Markdown the relay finds too large goes in smaller pieces', async () => {
