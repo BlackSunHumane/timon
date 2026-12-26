@@ -1893,7 +1893,7 @@
       "titleFallback": "Repli automatique",
       "fallbackExplained": "Le backend précédent n'avait plus de quota — la conversation a continué sur celui-ci, contexte conservé.",
       "fallbackRepointed": "Le backend précédent n'avait plus de quota — la conversation s'est arrêtée et continuera sur celui-ci.",
-      "contextPending": "Arrêtée, pas relancée : la conversation enregistrée passe à ce backend avec ton prochain message ici",
+      "contextPending": "Arrêtée, pas relancée : la conversation enregistrée passe à ce backend avec votre prochain message ici",
       "defaultModel": "modèle par défaut",
       "effectApplied": "Actif immédiatement",
       "effectQueued": "Appliqué à la fin du tour en cours",

@@ -59,3 +59,18 @@ test('the work of the first result may stumble without raising the way out', () 
     'mcp_timon_setup_set_soul', 'mcp__timon__chat_post_message',
   ]) assert.equal(chatTroubleSignal(tool(name, 'HTTP 401 unauthorized', true)), 'tool_error', name);
 });
+
+test("the person's own answer to a question is never read as a refusal", () => {
+  const tool = (name: string, text: string, isError: boolean) => [{ role: 'agent', tools: [{ name, result: { text, isError } }] }];
+  const answer = JSON.stringify({ answers: { 'What shall we do?': 'explain the 403 error of my site, it says Forbidden' } });
+  for (const name of ['mcp__timon_ask__question', 'timon_ask_question', 'question', 'mcp__timon_permission__ask_user']) {
+    assert.equal(chatTroubleSignal(tool(name, answer, false)), null, name);
+    // Handed over still escaped inside its content block.
+    assert.equal(chatTroubleSignal(tool(name, JSON.stringify([{ type: 'text', text: answer }]), false)), null, name);
+    // A real failure still raises the way out: flagged, or a refusal that is not an answer.
+    assert.equal(chatTroubleSignal(tool(name, answer, true)), 'tool_error', name);
+    assert.equal(chatTroubleSignal(tool(name, '{"error":"unauthorized","status":401}', false)), 'tool_error', name);
+  }
+  // Only a question brings answers back: elsewhere the word lifts nothing.
+  assert.equal(chatTroubleSignal(tool('mcp__timon__setup_finish', '{"answers":{},"error":"403 forbidden"}', false)), 'tool_error');
+});
