@@ -34,6 +34,7 @@ const sidebars: SidebarsConfig = {
         "usage/how-timon-works",
         "usage/agents",
         "usage/bots",
+        "usage/discord",
         "usage/whatsapp",
         "usage/import-agents",
         "usage/agent-tools",

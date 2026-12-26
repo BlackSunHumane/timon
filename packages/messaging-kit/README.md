@@ -114,7 +114,8 @@ Optional: `official.notice`, what a person must know before they connect;
 what to think when the platform does not answer; `directOnly`, for a platform
 without channels nor groups; `help.template`, a text to copy, for a platform
 whose bots are made from one; `credentialError`, which puts a refusal of
-`identify` in the person's words.
+`identify` in the person's words; `botLink`, what the button beside the owner's
+code does when the `url` of `identify` does not open a chat with the bot.
 
 The plugin translates only its own words. The names are those of `own.secrets`.
 

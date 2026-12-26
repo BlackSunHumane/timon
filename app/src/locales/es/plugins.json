@@ -471,6 +471,10 @@
         "label": "Docker",
         "description": "Estado de los contenedores por proyecto e inicio/parada. Requiere un motor de contenedores."
       },
+      "discord": {
+        "label": "Discord",
+        "description": "Habla con un agente en mensajes directos, canales e hilos de Discord, con tu propio bot o la app de Timon."
+      },
       "video-factory": {
         "label": "Fábrica de vídeo",
         "description": "Genera vídeos a partir de una imagen fija y un prompt."

@@ -44,6 +44,7 @@ async function open(t: TestContext, prepare: (daemon: FakeSettings) => void = ()
   confirm.answerConfirmsForTests((request) => { confirmed.push(request.title); return true; });
   const shipped = plugin === undefined ? undefined : await packageSurfaces(plugin);
   const { MessagingSettings } = await packagePart<{ MessagingSettings: FunctionComponent<MessagingScreens> }>('packages/messaging-kit', ['client/settings.tsx']);
+  assert.deepEqual(shipped?.surfaces.map(({ slot }) => slot) ?? ['settings.section'], ['settings.section']);
   const root = createRoot(document.getElementById('root')!);
   t.after(async () => {
     await React.act(async () => { root.unmount(); });
@@ -152,6 +153,24 @@ test('a connection: one line per setting, people and places decided in Timon, di
   await until(() => text().includes('Connect Telegram'), 'the modes again');
   assert.deepEqual(confirmed, ['Disconnect Telegram?']);
   assert.equal(daemon.calls.at(-1)!.method, 'DELETE');
+});
+
+test('Discord as it ships: the bot token, then the code beside the invitation of the bot', async (t) => {
+  const { daemon, until, press, type, button, text } = await open(t, (fake) => { fake.agents = fake.agents.slice(0, 1); }, 'discord');
+  await until(() => document.querySelector('[data-connect="own"]') !== null, 'the modes');
+  assert.ok(text().includes('Connect Discord'));
+  const { act } = await import('react');
+  await act(async () => { document.querySelector<HTMLElement>('[data-connect="own"]')!.click(); });
+  await until(() => button('Create a bot on Discord') !== undefined, 'the window');
+  assert.equal(button('Create a bot on Discord')!.getAttribute('href'), 'https://discord.com/developers/applications');
+  await type('Bot token', 'dummy-credential');
+  await press('Connect');
+  await until(() => text().includes('Send this code to Tim'), 'the code');
+  assert.ok(button('Invite the bot')?.getAttribute('href'), 'a bot of Discord cannot be written to before it shares a server');
+  assert.equal(button('Open Discord'), undefined);
+  daemon.claimed('c1');
+  await until(() => text().includes('Ada is the owner'), 'the owner');
+  await press('Close');
 });
 
 const whatsapp = (daemon: FakeSettings): void => {

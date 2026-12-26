@@ -10,6 +10,8 @@ export type { ConnectionView, LinkView };
 /** What a plugin tells its screens. */
 export type MessagingScreens = {
   pluginId: string;
+  /** What the bot's address does when it does not open a chat with it: "Invite the bot". */
+  botLink?: string;
   /** The platform, as people call it. */
   name: string;
   /** The own mode: what a person types, in their language, and where to find it. */

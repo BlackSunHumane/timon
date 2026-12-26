@@ -230,6 +230,10 @@
         "label": "Docker",
         "description": "Per-project container status and start/stop. Needs a container engine."
       },
+      "discord": {
+        "label": "Discord",
+        "description": "Talk to an agent in Discord direct messages, channels and threads, with your own bot or the Timon app."
+      },
       "video-factory": {
         "label": "Video factory",
         "description": "Renders videos from a still and a prompt."

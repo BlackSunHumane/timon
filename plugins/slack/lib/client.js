@@ -4,7 +4,7 @@ var styles_default = ":where([data-timon-in-slack]) .visible, :where([data-timon
 // ../../packages/messaging-kit/src/client/index.tsx
 import { createElement, lazy, Suspense } from "react";
 import { installPackageStyles, scopedToPackage } from "@timon/system";
-var Settings = lazy(() => import("/api/ui/plugin-bundles/slack/client-settings-VBZBZF2S.js").then((m) => ({ default: m.MessagingSettings })));
+var Settings = lazy(() => import("/api/ui/plugin-bundles/slack/client-settings-H464ESWS.js").then((m) => ({ default: m.MessagingSettings })));
 function registerMessagingSettings(ctx, css, screens2) {
   const { pluginId } = screens2();
   ctx.effect(() => installPackageStyles(pluginId, css));

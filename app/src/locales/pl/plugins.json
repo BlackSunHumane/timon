@@ -471,6 +471,10 @@
         "label": "Docker",
         "description": "Stan kontenerów projektu oraz uruchamianie i zatrzymywanie. Wymaga silnika kontenerów."
       },
+      "discord": {
+        "label": "Discord",
+        "description": "Rozmawiaj z agentem w wiadomościach prywatnych, kanałach i wątkach Discorda, przez własnego bota lub aplikację Timon."
+      },
       "video-factory": {
         "label": "Fabryka wideo",
         "description": "Renderuje filmy z obrazu i promptu."
