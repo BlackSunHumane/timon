@@ -1,0 +1,4 @@
+{
+  "extends": "../../packages/messaging-kit/tsconfig.json",
+  "include": ["src/index.ts"]
+}

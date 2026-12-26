@@ -1,0 +1,33 @@
+{
+  "name": "@timon-ai/plugin-slack",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": { ".": "./lib/index.js" },
+  "files": ["lib", "NOTICE", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
+  },
+  "timon": {
+    "id": "slack",
+    "apiVersion": 39,
+    "categories": ["communication"],
+    "kind": ["behavior"],
+    "label": "Slack",
+    "description": "Talk to an agent in direct messages and channel threads with your own Slack app or the Timon app.",
+    "author": "Timon",
+    "permissions": [
+      "transports:register", "connections:read", "connections:write", "missions:spawn", "missions:read", "questions:answer",
+      "storage", "settings", "http:outbound"
+    ],
+    "settings": [{ "key": "relayUrl", "type": "string", "label": "Relay address", "default": "" }],
+    "http": { "hosts": [
+      { "host": "slack.com", "why": "Verify credentials, open Socket Mode and call the Slack Web API." },
+      { "host": "files.slack.com", "why": "Download and upload attachments." }
+    ] },
+    "license": { "required": false }
+  }
+}
