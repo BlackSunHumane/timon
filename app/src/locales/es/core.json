@@ -3338,6 +3338,7 @@
     "applied": "Rutina activada",
     "stateApplied": "Activada",
     "stale": "Esta tarjeta ya no está al día: la rutina ha cambiado o se ha eliminado. Vuelve a pedirla o actívala en la página Disparadores.",
+    "policyRefused": "Este agente no puede ejecutar la rutina con la configuración actual. Revisa su rol y los permisos de delegación.",
     "forbidden": "Tu cuenta no puede activar una rutina (falta el permiso: {reasons})."
   },
   "layoutProposal": {
@@ -3616,6 +3617,7 @@
     "usage": {
       "title": "¿Para quién usas Timon?",
       "optional": "Opcional",
+      "loadFailed": "No se pudo cargar tu respuesta",
       "solo": "Para mí",
       "team": "Para mi equipo o mi empresa",
       "agency": "Para mi agencia o mis clientes",

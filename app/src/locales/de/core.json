@@ -3338,6 +3338,7 @@
     "applied": "Routine eingeschaltet",
     "stateApplied": "Eingeschaltet",
     "stale": "Diese Karte ist veraltet: Die Routine wurde geändert oder gelöscht. Bitte erneut darum oder schalte sie auf der Seite „Trigger“ ein.",
+    "policyRefused": "Dieser Agent kann die Routine mit den aktuellen Einstellungen nicht ausführen. Prüfe seine Rolle und die Berechtigungen zur Delegation.",
     "forbidden": "Dein Konto darf keine Routine einschalten (fehlende Berechtigung: {reasons})."
   },
   "layoutProposal": {
@@ -3616,6 +3617,7 @@
     "usage": {
       "title": "Für wen nutzt du Timon?",
       "optional": "Optional",
+      "loadFailed": "Deine Antwort konnte nicht geladen werden",
       "solo": "Für mich",
       "team": "Für mein Team oder Unternehmen",
       "agency": "Für meine Agentur oder meine Kunden",

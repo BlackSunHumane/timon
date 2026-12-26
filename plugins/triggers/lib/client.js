@@ -44,7 +44,7 @@ function registerTriggersSurfaces(ctx, plugin, zone) {
     nav: { label: () => t("nav.triggers"), icon: Zap, order: 80, zone }
   });
   registerProductPage(ctx, { route: LEGACY_ROUTINES_ROUTE, formerRoutes: [TRIGGERS_ROUTE], Component: scopedToPackage(plugin, RoutinesRedirect) });
-  ctx.effect(() => registerProposalKind("routine-activation", () => import("/api/ui/plugin-bundles/triggers/client-routine-proposal-kind-7OABAKQ6.js").then((m) => m.routineProposalRenderer(plugin))));
+  ctx.effect(() => registerProposalKind("routine-activation", () => import("/api/ui/plugin-bundles/triggers/client-routine-proposal-kind-33VIFFE2.js").then((m) => m.routineProposalRenderer(plugin))));
 }
 
 // src/client.tsx

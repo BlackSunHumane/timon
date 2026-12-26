@@ -27,7 +27,7 @@ const card = (payload: Record<string, unknown> = {}): LayoutProposalView => ({
 type Call = { method: string; url: string; body?: unknown };
 
 /** `resolve`: the daemon's answer to a click, when not a plain success. */
-async function mount(ctx: TestContext, view: LayoutProposalView, resolve?: () => Response) {
+async function mount(ctx: TestContext, view: LayoutProposalView, resolve?: () => Response, thread = [view]) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/chat', pretendToBeVisual: true });
   const saved = new Map<string, PropertyDescriptor | undefined>();
@@ -65,7 +65,7 @@ async function mount(ctx: TestContext, view: LayoutProposalView, resolve?: () =>
     for (const [key, d] of saved) { if (d) Object.defineProperty(globalThis, key, d); else Reflect.deleteProperty(globalThis, key); }
   });
   await React.act(async () => {
-    root.render(React.createElement(LayoutProposalCard, { proposal: view, time: '12:00', owner: 'user-1' }));
+    root.render(React.createElement(LayoutProposalCard, { proposal: view, thread, time: '12:00', owner: 'user-1' }));
   });
   await waitUntil(React.act, () => document.querySelector('[data-routine-proposal]') !== null, 'the routine to be painted');
   return {
@@ -122,6 +122,31 @@ test('a routine changed since the card (409) says so, and nothing is shown as on
   const toasts = t.mock.method(toast, 'error', () => '');
   await w.click('applied', () => toasts.mock.callCount() > 0, 'the refusal');
   assert.match(String(toasts.mock.calls[0]!.arguments[0]), /out of date: the routine changed or was deleted/);
+  assert.match(w.text(), /out of date/);
+  assert.deepEqual(w.buttons(), []);
+});
+
+test('a later card for the same routine replaces the buttons before a click', async (t) => {
+  const first = card();
+  const next = { ...card({ cron: '0 7 * * *' }), id: 'p2' };
+  const w = await mount(t, first, undefined, [first, next]);
+  assert.match(w.text(), /out of date/);
+  assert.deepEqual(w.buttons(), []);
+  assert.deepEqual(w.writes(), []);
+});
+
+test('the replacement card stays actionable alongside a different routine', async (t) => {
+  const next = { ...card({ cron: '0 7 * * *' }), id: 'p2' };
+  const other = { ...card({ routineId: 'r2' }), id: 'p3', createdAt: 3 };
+  const w = await mount(t, next, undefined, [card(), next, other]);
+  assert.deepEqual(w.buttons(), BUTTONS);
+});
+
+test('a policy refusal explains why this agent cannot run the routine and allows dismissal', async (t) => {
+  const w = await mount(t, card(), () => Response.json({ error: 'forbidden', problems: [{ code: 'policy_refused', message: 'task refused' }] }, { status: 403 }));
+  const toasts = t.mock.method(toast, 'error', () => '');
+  await w.click('applied', () => toasts.mock.callCount() > 0, 'the refusal');
+  assert.match(String(toasts.mock.calls[0]!.arguments[0]), /This agent can’t run the routine/);
   assert.deepEqual(w.buttons(), BUTTONS);
 });
 

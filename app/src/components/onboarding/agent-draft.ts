@@ -11,19 +11,19 @@ export const COLORS = [
 export type AgentDraft = {
   name: string;
   preset: Preset;
-  customLook: AgentLook | null;
+  customLook: Partial<Pick<AgentLook, 'shape' | 'color' | 'eyes'>>;
 };
 
 export function initialDraft(): AgentDraft {
-  return { name: '', preset: 'custom', customLook: null };
+  return { name: '', preset: 'custom', customLook: {} };
 }
 
 export function lookOf({ preset, customLook }: AgentDraft): AgentLook {
   const base = preset === 'assist'
     ? { ...defaultLookFor([]), color: '#ff5fbf', acc: 'clipboard' } as const
     : defaultLookFor(preset === 'custom' ? [] : [preset]);
-  // Once styled, only the tool in the mascot's hand still follows the job.
-  return customLook ? { ...customLook, acc: base.acc } : base;
+  // Only saved eyes override the job's expression. The step has no eye picker.
+  return { ...base, ...customLook };
 }
 
 export function namePool(line: string): string[] {
@@ -41,7 +41,7 @@ export function surprise(draft: AgentDraft, pool: readonly string[], rng: Random
     ...draft,
     name: randomName(pool, draft.name, rng),
     customLook: {
-      ...look,
+      ...draft.customLook,
       shape: pick(SHAPES.filter((shape) => shape !== look.shape), rng),
       color: pick(COLORS.filter((color) => color !== look.color), rng),
     },
