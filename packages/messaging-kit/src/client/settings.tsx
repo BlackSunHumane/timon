@@ -20,9 +20,9 @@ type Opened =
 const TONES = { online: 'ready', connecting: 'action', error: 'blocked', off: 'off' } as const;
 
 export function MessagingSettings(screens: MessagingScreens): ReactElement | null {
-  const { pluginId, name } = screens;
+  const { pluginId, name, credentialError } = screens;
   // The plugin gives the same description for as long as it is there.
-  const api = useMemo(() => messagingApi({ pluginId, name }), [pluginId, name]);
+  const api = useMemo(() => messagingApi({ pluginId, name, credentialError }), [pluginId, name, credentialError]);
   const { view, error, refresh } = useMessagingView(api);
   const timon = useMessagingConnections(pluginId);
   const agents = useAgentChoices();

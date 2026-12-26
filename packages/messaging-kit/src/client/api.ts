@@ -13,7 +13,12 @@ export type MessagingScreens = {
   /** The platform, as people call it. */
   name: string;
   /** The own mode: what a person types, in their language, and where to find it. */
-  own?: { fields: readonly { name: string; label: string; placeholder?: string }[]; help?: { label: string; url: string } };
+  own?: {
+    fields: readonly { name: string; label: string; placeholder?: string }[];
+    help?: { label: string; url: string; template?: { label: string; value: string } };
+  };
+  /** Translate known credential errors only. Unknown responses keep the generic refusal. */
+  credentialError?: (error: string) => string | undefined;
 };
 
 const REASONS: readonly RefusalReason[] = [
@@ -23,7 +28,7 @@ const sentence = (reason: unknown, name: string): string => t(`error.${REASONS.f
 
 export type MessagingApi = ReturnType<typeof messagingApi>;
 
-export function messagingApi({ pluginId, name }: MessagingScreens) {
+export function messagingApi({ pluginId, name, credentialError }: MessagingScreens) {
   const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
     let response: Response;
     try {
@@ -32,7 +37,11 @@ export function messagingApi({ pluginId, name }: MessagingScreens) {
       });
     } catch { throw new Error(sentence('failed', name)); }
     const answer: unknown = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(sentence((answer as { reason?: unknown } | null)?.reason, name));
+    if (!response.ok) {
+      const { reason, error } = (answer ?? {}) as { reason?: unknown; error?: unknown };
+      const detail = reason === 'bot_refused' && typeof error === 'string' ? credentialError?.(error) : undefined;
+      throw new Error(detail ?? sentence(reason, name));
+    }
     return answer as T;
   };
   const one = (id: string): string => `/connections/${encodeURIComponent(id)}`;

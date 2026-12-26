@@ -28,6 +28,7 @@
       "external": ["react", "@timon/ui", "@timon/system"],
       "mode": "esm"
     },
+    "system": ["kit"],
     "license": { "required": false }
   }
 }
