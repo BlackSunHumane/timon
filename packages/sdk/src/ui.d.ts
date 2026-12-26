@@ -2867,6 +2867,53 @@ declare module '@timon/ui' {
   };
   /** The value of `connectors.access` (client API 38); `null` outside the slot. */
   export function useConnectorAccess(): ConnectorAccessValue | null;
+  /** A place of a messaging service (client API 39). */
+  export type MessagingPlace = { id: string; name?: string; kind: 'direct' | 'group' };
+  /** `members`: only the people allowed there, or anyone who can write there. `post`: an agent may write there on its own. */
+  export type MessagingOpenPlace = MessagingPlace & { members: 'listed' | 'everyone'; post: boolean };
+  export type MessagingPerson = { id: string; name: string | null; place: MessagingPlace; at: number };
+  /** One connection of a transport, as its owner sets it up (client API 39). */
+  export type MessagingConnection = {
+    id: string;
+    pluginId: string;
+    transport: string;
+    agent: string;
+    enabled: boolean;
+    status: { state: 'off' | 'connecting' | 'online' | 'error'; reason: string | null; since: number; retryAt: number | null };
+    /** When the code being waited for stops working, or `null`. */
+    claimExpiresAt: number | null;
+    access: {
+      owner: { id: string; name: string | null } | null;
+      places: MessagingOpenPlace[];
+      people: MessagingPerson[];
+      requests: MessagingPerson[];
+      refused: MessagingPerson[];
+    };
+    /** What the transport can do; all false while its plugin is off. `hostAccess`: Timon's lists decide who may write. */
+    offers: { listens: boolean; choosesPlaces: boolean; posts: boolean; hostAccess: boolean };
+  };
+  /**
+   * The messaging connections of the signed-in person, for your plugin's
+   * settings (client API 39): read every few seconds, `pluginId` keeps those of
+   * one plugin. A refused gesture rejects with an `Error` already worded.
+   */
+  export function useMessagingConnections(pluginId?: string): {
+    connections: MessagingConnection[];
+    /** Nothing was read yet. */
+    loading: boolean;
+    /** The last read failed; `connections` holds the one before. */
+    failed: boolean;
+    refresh(): Promise<void>;
+    /** A one-use code, shown once: whoever sends it to the bot becomes the owner. An earlier one stops working. */
+    startClaim(connectionId: string): Promise<{ code: string; expiresAt: number }>;
+    forgetOwner(connectionId: string): Promise<void>;
+    /** Answers a request, or changes an answer. `forget` lets the person ask again. */
+    decide(connectionId: string, person: { place: string; sender: string }, decision: 'allow' | 'refuse' | 'forget'): Promise<void>;
+    /** The places the bot can see, a page at a time. */
+    availablePlaces(connectionId: string, cursor?: string): Promise<{ places: MessagingPlace[]; cursor?: string }>;
+    setPlace(connectionId: string, place: MessagingOpenPlace): Promise<void>;
+    removePlace(connectionId: string, placeId: string): Promise<void>;
+  };
   /** The attachments of `skills.recipients` (client API 38); `null` outside the slot. */
   export function useSkillRecipients(): SkillRecipientsValue | null;
   /** The agents of `skills.holders` (client API 38); `null` outside the slot. */

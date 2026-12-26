@@ -317,8 +317,18 @@ import type { Capability } from '../host/types.js';
  * each with the oldest version it works with, `hostCapabilities`, what the
  * machine must offer, and the loader's
  * `skipped:dependency` state when one is missing (docs/SDK-COMPAT.md §192).
+ *
+ * 39 — messaging with no public route. A transport may `listen` on an outgoing
+ * connection instead of `receive`-ing HTTP requests, hand over a message with
+ * its sender, place, conversation and attachments, follow the life of a reply
+ * (`onAccepted`, `onProgress`, `onFinished`), carry the agent's questions
+ * (`onQuestion`, under `questions:answer`) and write on the agent's behalf in
+ * the places the owner opened (`places`, `post`). And `status`, `access` and
+ * `remove` of `ctx.connections`. Additive and not gated: a transport written
+ * for contract 3 runs as before, one with no `receive` is refused by an older
+ * daemon when it registers.
  */
-export const PLUGIN_API_VERSION = 38;
+export const PLUGIN_API_VERSION = 39;
 
 /** First contract that knows `license.features` and `ctx.license.entitled`. */
 export const LICENSE_FEATURES_API_VERSION = 32;

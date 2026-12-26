@@ -551,6 +551,11 @@ Timon documentation (the pages of the installed version, read offline, no daemon
   timon docs read [<route>] [--heading TEXT]  a page as Markdown, or one section of it; without a
                                              route, the list of every page (same as docs_read)
 
+Messaging connections:
+  timon connection places                    direct chats and groups your account opened to agents
+  timon connection post <connection> --place ID <text…> | --input-file F | --input-stdin
+                                             sends a message there (same as connection_post)
+
 Resources (anti-saturation guard for the machine):
   timon export [--out F] [--with-archive]    portable archive of ~/.timon (secrets excluded)
   timon import F [--to DIR] [--force] [--no-projects]
@@ -1469,6 +1474,13 @@ usage: timon onboarding profile [set <developer|automation|beginner>]
 
 ```text
 usage: timon setup <avatar|soul|team --coder NAME --reviewer NAME|tim --name NAME --role ROLE [--job TEXT]|finish [--no-tour]>
+```
+
+### timon connection places
+
+```text
+usage: timon connection places
+       timon connection post <connection> --place ID <text…> | --input-file PATH | --input-stdin
 ```
 
 ### timon backup enable|status [--json]

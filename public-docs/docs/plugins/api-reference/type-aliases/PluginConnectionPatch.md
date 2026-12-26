@@ -27,6 +27,14 @@ Integration contracts and facades, available from apiVersion 3.
 
 ***
 
+### idleMinutes?
+
+> `optional` **idleMinutes?**: `number`
+
+API 39. 0 to 43200 (30 days).
+
+***
+
 ### secretRefs?
 
 > `optional` **secretRefs?**: `Record`\<`string`, `string`\>

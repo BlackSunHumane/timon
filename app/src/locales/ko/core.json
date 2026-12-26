@@ -971,6 +971,11 @@
     "countFailed": "실패 {count}",
     "countRetrying": "재시도 중 {count}",
     "countQueued": "대기 중 {count}",
+    "listener": {
+      "connecting": "연결 중",
+      "online": "온라인",
+      "error": "연결 안 됨"
+    },
     "disabled": "사용 안 함",
     "handledBy": "처리: {agent}",
     "ownedBy": "소유자: {name}",
@@ -1725,6 +1730,7 @@
     "originMissionReturn": "미션 결과",
     "originDispatcher": "작업 지시",
     "originFork": "포크",
+    "originChannel": "메시징",
     "originSystem": "시스템",
     "handover": {
       "titleRecovery": "기본 세션을 사용할 수 없음",

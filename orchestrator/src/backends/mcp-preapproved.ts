@@ -145,6 +145,8 @@ export const PRE_APPROVED_MCP_TOOLS: readonly string[] = Object.freeze([
   // runs `gh` and calls GitHub, and one tool name cannot be allowed for half its
   // arguments), `agent_extra_dirs` (the same tool adds and removes folders),
   // `chrome_tabs` (a tab lent from the side panel, on a turn the person typed).
+  // `connection_post` sends words off the machine, to people: the place is open,
+  // the message is still judged. `connection_places` only serves it.
   // `project_todo_promote` is NOT pre-allowed: promoting CREATES a task
   // immediately eligible for dispatch — exactly the gesture we want to see
   // go through a decision, and the incident of 2026-09-11 in person.

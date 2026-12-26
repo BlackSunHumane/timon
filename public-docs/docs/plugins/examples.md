@@ -3,7 +3,7 @@ title: Example cookbook
 sidebar_position: 18
 ---
 
-57 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
+58 supplied packages demonstrate the public contract. Commentary is written for this guide; code excerpts are copied verbatim from the named files. Some original strings are French. Regenerate excerpts with `node scripts/gen-examples.mjs`.
 
 The packages are in the [`examples`](https://github.com/ai-timon/timon/tree/main/examples) folder of the public repository, [github.com/ai-timon/timon](https://github.com/ai-timon/timon). They are unsigned: turn on developer mode first, as [Testing](testing.md) explains; Free is enough. Read a package before you install it, as you would any third-party code.
 
@@ -3198,6 +3198,79 @@ export function apply(ctx) {
     }
   });
 }
+```
+
+## An agent in a chat service, with no public address {#messaging-listener}
+
+Source: `examples/plugin-messaging-listener`. Manifest ID: `messaging-listener`. Minimum API: **39**.
+
+API 39. The transport opens the connection itself: listen polls the service and hands each message to Timon with its sender, place, conversation and files, and the answer comes back through send. It also shows reactions, /stop, the agent's questions as buttons and the places an agent may write to. The package comes with a small chat server to try it with no account.
+
+Permissions: `transports:register`, `connections:read`, `connections:write`, `missions:spawn`, `missions:read`, `questions:answer`, `secrets:read`, `http:outbound`. Read the [related guide](integrations.md).
+
+`timon plugin add ./examples/plugin-messaging-listener` installs this package on the target instance.
+
+From `examples/plugin-messaging-listener/lib/index.js`, line 44 (excerpt):
+
+```js
+  async function handle(context, sink, event) {
+    const from = object(event.sender);
+    const sender = { id: text(from.id), ...(typeof from.name === 'string' ? { name: from.name } : {}) };
+    const where = place(event.place);
+    if (event.kind === 'button') {
+      const [prompt = '', choice = ''] = text(event.value).split(':');
+      const outcome = await sink.answer(prompt, choice, sender.id);
+      if (outcome !== 'accepted') await service(context, '/messages', { place: where.id, text: outcome === 'forbidden' ? 'This choice is not yours to make.' : 'This question is closed.' });
+      return;
+    }
+    const conversationKey = text(event.conversation);
+    if (event.text === '/stop') { await sink.stop(conversationKey, sender.id); return; }
+    const files = Array.isArray(event.files) ? event.files.map(object) : [];
+    const result = await sink.message({
+      externalId: text(event.id), text: typeof event.text === 'string' ? event.text : '', conversationKey, sender, place: where,
+      replyContext: { place: where.id, message: text(event.id) },
+      attachments: files.map((file) => ({ name: text(file.name), data: Buffer.from(text(file.base64, 25_000_000), 'base64') })),
+    });
+    if (result.status === 'claimed') await service(context, '/messages', { place: where.id, text: 'You are now the owner of this connection.' });
+    // `notify` is true at most once a day for one person.
+    if (result.status === 'refused' && result.notify) await service(context, '/messages', { place: where.id, text: 'Your request was passed on.' });
+  }
+
+  /** One long poll after another, until Timon stops it. @param {Context} context @param {Sink} sink */
+  async function poll(context, sink) {
+    for (let cursor = 0; !context.signal.aborted;) {
+      const { events } = await service(context, `/events?after=${cursor}`);
+      sink.status('online');
+      for (const event of Array.isArray(events) ? events.map(object) : []) {
+        try { await handle(context, sink, event); }
+        catch (error) {
+          // A message Timon refuses for good must not come back for ever. Anything else stops the listener, and the cursor with it.
+          if (!(error instanceof Error && 'code' in error && error.code === 'invalid')) throw error;
+        }
+        cursor = Number(event.cursor);
+      }
+    }
+  }
+
+  const transport = `${ctx.id}:local-chat@1`;
+  ctx.transports.register({
+    name: 'local-chat', version: 1, configSchema,
+
+    listen(context, sink) {
+      sink.status('connecting');
+      const done = poll(context, sink).catch((error) => {
+        // Timon opens the listener again, after a growing delay.
+        if (!context.signal.aborted) sink.status('error', error instanceof Error ? error.message : 'The service cannot be reached');
+      });
+      // Resolved once nothing reads the service any more: a second reader would steal its messages.
+      return () => done;
+    },
+
+    async send(context, reply) {
+      const target = object(reply.replyContext);
+      await service(context, '/messages', { place: text(target.place), text: reply.text, key: reply.idempotencyKey });
+      return { done: true, checkpoint: null };
+    },
 ```
 
 ## Business events, workflows and messaging {#webhook-bridge}

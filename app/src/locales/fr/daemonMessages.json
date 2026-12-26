@@ -171,6 +171,10 @@
       "title": "Plugin `{pluginId}` : son {place, select, ready {motif de démarrage du serveur} other {motif de secret de webhook}} pour `{name}` est ignoré",
       "body": "{failure, select, timeout {Il a dépassé {timeoutMs} ms et a été arrêté.} other {Ce n’est pas une expression régulière valide.}} {place, select, ready {Le serveur est rendu sans attendre sa ligne de démarrage.} other {Les secrets collés sont acceptés sans ce contrôle de format.}} Le contrôle reste coupé jusqu’au redémarrage du daemon ; demandez à l’auteur du plugin un motif plus simple."
     },
+    "integration_access_requested": {
+      "title": "{name} demande à parler à {agent}",
+      "body": "La demande est arrivée par {transport}. Autorisez-la ou refusez-la dans les réglages du plugin."
+    },
     "integration_gave_up": {
       "title": "Une intégration de messagerie a cessé de réessayer un message",
       "body": "Un message de la connexion {transport} n’a pas pu être traité. Rejouez-le depuis {settingsPath}."

@@ -59,6 +59,8 @@ const TITLED = [
   'ui_render', 'ui_document_get',
   // mcp-tools-chrome.mjs
   'chrome_tabs', 'chrome_tab_act',
+  // mcp-tools-connections.mjs
+  'connection_places', 'connection_post',
   // timon-mcp-catalog.mjs
   'agent_list', 'kanban_add', 'kanban_update', 'kanban_mark_as_done', 'kanban_mark_as_failed', 'kanban_list',
   'kanban_delete', 'series_fallback_set', 'series_role_set', 'series_role_list', 'series_fallback_list',

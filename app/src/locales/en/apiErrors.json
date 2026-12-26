@@ -278,6 +278,8 @@
     "landing_target_dirty": "The target branch is checked out with uncommitted changes or untracked files: commit, stash or remove them, then land again.",
     "landing_move_failed": "The target branch could not be moved: {detail}",
     "connection_account_required": "A connection belongs to an account: sign in as a user.",
+    "messaging_connection_refused": "The connection request was refused: {detail}",
+    "messaging_connection_failed": "The connection request failed.",
     "person_required": "Only a signed-in person can do this.",
     "marketplace_not_found": "This plugin or publisher is not in the catalog.",
     "marketplace_offline": "The plugin catalog is offline, and this page was never loaded on this machine.",

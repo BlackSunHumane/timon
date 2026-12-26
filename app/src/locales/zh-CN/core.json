@@ -1000,6 +1000,11 @@
     "countFailed": "{count} 条失败",
     "countRetrying": "{count} 条正在重试",
     "countQueued": "{count} 条等待处理",
+    "listener": {
+      "connecting": "正在连接",
+      "online": "在线",
+      "error": "未连接"
+    },
     "disabled": "已禁用",
     "handledBy": "由 {agent} 处理",
     "ownedBy": "归属：{name}",
@@ -1754,6 +1759,7 @@
     "originMissionReturn": "任务会话结果",
     "originDispatcher": "任务说明",
     "originFork": "分叉",
+    "originChannel": "消息服务",
     "originSystem": "系统",
     "handover": {
       "titleRecovery": "原生会话不可用",

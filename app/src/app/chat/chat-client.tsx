@@ -489,6 +489,7 @@ const ORIGIN_KIND_KEYS: Record<string, string> = {
   mission_return: 'chatPage.originMissionReturn',
   dispatcher: 'chatPage.originDispatcher',
   fork: 'chatPage.originFork',
+  channel: 'chatPage.originChannel',
   system: 'chatPage.originSystem',
 };
 

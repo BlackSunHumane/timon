@@ -1,5 +1,5 @@
 {
-  "apiVersion": 38,
+  "apiVersion": 39,
   "clientContext": {
     "api": {
       "type": "function",
@@ -892,6 +892,10 @@
       "usePluginPro": {
         "type": "export",
         "since": 38
+      },
+      "useMessagingConnections": {
+        "type": "export",
+        "since": 39
       }
     },
     "api.js": {
