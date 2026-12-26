@@ -175,3 +175,12 @@ export function firstRunTarget(state: {
   }
   return FIRST_RUN_PATH;
 }
+
+/** The restart route refuses with steps_pending while the welcome or team is unfinished. */
+export function canOfferSetupRestart(state: {
+  restartOnboarding?: boolean;
+  teamOnboarding?: boolean;
+  mainAgentOnboarding?: boolean;
+} | null | undefined): boolean {
+  return state?.restartOnboarding === true && !state.teamOnboarding && !state.mainAgentOnboarding;
+}
