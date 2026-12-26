@@ -1018,6 +1018,11 @@
     "countFailed": "{count} en échec",
     "countRetrying": "{count} en reprise",
     "countQueued": "{count} en attente",
+    "listener": {
+      "connecting": "Connexion en cours",
+      "online": "En ligne",
+      "error": "Non connectée"
+    },
     "disabled": "Désactivée",
     "handledBy": "Traité par {agent}",
     "ownedBy": "Appartient à {name}",
@@ -1881,6 +1886,7 @@
     "originMissionReturn": "retour de mission",
     "originDispatcher": "brief de task",
     "originFork": "fork",
+    "originChannel": "messagerie",
     "originSystem": "système",
     "handover": {
       "titleRecovery": "Session native indisponible",

@@ -971,6 +971,11 @@
     "countFailed": "{count} fehlgeschlagen",
     "countRetrying": "{count} in Wiederholung",
     "countQueued": "{count} wartend",
+    "listener": {
+      "connecting": "Verbindung wird aufgebaut",
+      "online": "Online",
+      "error": "Nicht verbunden"
+    },
     "disabled": "Deaktiviert",
     "handledBy": "Bearbeitet von {agent}",
     "ownedBy": "Gehört {name}",
@@ -1725,6 +1730,7 @@
     "originMissionReturn": "Missionsrückmeldung",
     "originDispatcher": "Aufgabenbriefing",
     "originFork": "Abzweigung",
+    "originChannel": "Messenger",
     "originSystem": "System",
     "handover": {
       "titleRecovery": "Native Sitzung nicht verfügbar",

@@ -971,6 +971,11 @@
     "countFailed": "失敗 {count}",
     "countRetrying": "再試行中 {count}",
     "countQueued": "待機中 {count}",
+    "listener": {
+      "connecting": "接続中",
+      "online": "オンライン",
+      "error": "未接続"
+    },
     "disabled": "無効",
     "handledBy": "担当: {agent}",
     "ownedBy": "所有者: {name}",
@@ -1725,6 +1730,7 @@
     "originMissionReturn": "ミッションの報告",
     "originDispatcher": "タスクの指示",
     "originFork": "フォーク",
+    "originChannel": "メッセージング",
     "originSystem": "システム",
     "handover": {
       "titleRecovery": "ネイティブセッションを利用できません",

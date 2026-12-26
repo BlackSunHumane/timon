@@ -971,6 +971,11 @@
     "countFailed": "{count} mislukt",
     "countRetrying": "{count} opnieuw bezig",
     "countQueued": "{count} wachtend",
+    "listener": {
+      "connecting": "Verbinden",
+      "online": "Online",
+      "error": "Niet verbonden"
+    },
     "disabled": "Uitgeschakeld",
     "handledBy": "Behandeld door {agent}",
     "ownedBy": "Hoort bij {name}",
@@ -1725,6 +1730,7 @@
     "originMissionReturn": "missieterugkoppeling",
     "originDispatcher": "taakbriefing",
     "originFork": "afsplitsing",
+    "originChannel": "berichtendienst",
     "originSystem": "systeem",
     "handover": {
       "titleRecovery": "Native sessie niet beschikbaar",
