@@ -9,7 +9,8 @@ It shows, in `lib/index.js`:
 - `listen` and its `sink`: one reader per connection, the state shown in
   Settings, a clean stop;
 - a message with its sender, its place, its conversation and its files;
-- the reply, the reactions around it (`onAccepted`, `onFinished`) and `/stop`;
+- the reply, the files the agent shows with it (`sendsAttachments`), the
+  reactions around it (`onAccepted`, `onFinished`) and `/stop`;
 - the agent's questions as buttons (`onQuestion`, `sink.answer`);
 - the places an agent may write to on its own (`places`, `post`).
 
