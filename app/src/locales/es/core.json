@@ -3322,6 +3322,24 @@
     "noAlert": "sin alerta si falla",
     "warning": "Este programa se ejecutará en este equipo con tus permisos, sin volver a preguntar. Aprueba solo lo que ejecutarías tú mismo en un terminal."
   },
+  "routineProposal": {
+    "badge": "rutina",
+    "title": "¿Activar esta rutina?",
+    "agent": "A cargo de {agent}",
+    "inZone": "{when} (hora de {zone})",
+    "project": "Proyecto: {project}",
+    "taskType": "Tipo de tarea: {type}",
+    "tools": "Herramientas añadidas: {names}",
+    "skills": "Skills añadidos: {names}",
+    "mcpServers": "Servidores MCP añadidos: {names}",
+    "strictAgent": "Solo con este agente",
+    "turnOn": "Activar",
+    "notNow": "Ahora no",
+    "applied": "Rutina activada",
+    "stateApplied": "Activada",
+    "stale": "Esta tarjeta ya no está al día: la rutina ha cambiado o se ha eliminado. Vuelve a pedirla o actívala en la página Disparadores.",
+    "forbidden": "Tu cuenta no puede activar una rutina (falta el permiso: {reasons})."
+  },
   "layoutProposal": {
     "alsoProjects": "También aplicado a la misma página de: {names}.",
     "noProject": "sin proyecto (el agente principal)",

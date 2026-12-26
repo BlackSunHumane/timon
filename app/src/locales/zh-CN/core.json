@@ -3388,6 +3388,24 @@
     "noAlert": "失败时不告警",
     "warning": "此程序将以你的权限在这台电脑上运行，之后不再征求确认。仅批准你愿意亲自在终端运行的程序。"
   },
+  "routineProposal": {
+    "badge": "例行任务",
+    "title": "要启用这个例行任务吗？",
+    "agent": "由 {agent} 执行",
+    "inZone": "{when}（{zone} 时间）",
+    "project": "项目：{project}",
+    "taskType": "任务类型：{type}",
+    "tools": "额外工具：{names}",
+    "skills": "额外技能：{names}",
+    "mcpServers": "额外 MCP 服务器：{names}",
+    "strictAgent": "仅由此智能体运行",
+    "turnOn": "启用",
+    "notNow": "暂不",
+    "applied": "例行任务已启用",
+    "stateApplied": "已启用",
+    "stale": "此卡片已过期：例行任务已更改或已删除。请重新提出，或在“触发器”页面启用。",
+    "forbidden": "你的账户无法启用例行任务（缺少权限：{reasons}）。"
+  },
   "layoutProposal": {
     "alsoProjects": "也会应用到以下项目的同一页面：{names}。",
     "noProject": "无项目（主智能体）",

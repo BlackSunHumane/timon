@@ -3322,6 +3322,24 @@
     "noAlert": "bez alertu przy niepowodzeniu",
     "warning": "Ten program będzie działał na tym komputerze z twoimi uprawnieniami, bez ponownego pytania. Zatwierdzaj tylko to, co sam uruchomiłbyś w terminalu."
   },
+  "routineProposal": {
+    "badge": "rutyna",
+    "title": "Włączyć tę rutynę?",
+    "agent": "Wykonuje: {agent}",
+    "inZone": "{when} (czas: {zone})",
+    "project": "Projekt: {project}",
+    "taskType": "Rodzaj zadania: {type}",
+    "tools": "Dodatkowe narzędzia: {names}",
+    "skills": "Dodatkowe umiejętności: {names}",
+    "mcpServers": "Dodatkowe serwery MCP: {names}",
+    "strictAgent": "Tylko z tym agentem",
+    "turnOn": "Włącz",
+    "notNow": "Nie teraz",
+    "applied": "Rutyna włączona",
+    "stateApplied": "Włączona",
+    "stale": "Ta karta jest nieaktualna: rutyna została zmieniona lub usunięta. Poproś o nią ponownie albo włącz ją na stronie Wyzwalacze.",
+    "forbidden": "Twoje konto nie może włączyć rutyny (brak uprawnienia: {reasons})."
+  },
   "layoutProposal": {
     "alsoProjects": "Zastosowano też do tej samej strony dla: {names}.",
     "noProject": "brak projektu (główny agent)",

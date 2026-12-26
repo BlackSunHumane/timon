@@ -3322,6 +3322,24 @@
     "noAlert": "sem alerta em caso de falha",
     "warning": "Este programa será executado neste computador com os seus direitos, sem perguntar de novo. Aprove somente o que você executaria você mesmo em um terminal."
   },
+  "routineProposal": {
+    "badge": "rotina",
+    "title": "Ativar esta rotina?",
+    "agent": "A cargo de {agent}",
+    "inZone": "{when} (horário de {zone})",
+    "project": "Projeto: {project}",
+    "taskType": "Tipo de tarefa: {type}",
+    "tools": "Ferramentas adicionais: {names}",
+    "skills": "Skills adicionais: {names}",
+    "mcpServers": "Servidores MCP adicionais: {names}",
+    "strictAgent": "Somente com este agente",
+    "turnOn": "Ativar",
+    "notNow": "Agora não",
+    "applied": "Rotina ativada",
+    "stateApplied": "Ativada",
+    "stale": "Este cartão está desatualizado: a rotina mudou ou foi excluída. Peça de novo ou ative-a na página Gatilhos.",
+    "forbidden": "Sua conta não pode ativar uma rotina (permissão ausente: {reasons})."
+  },
   "layoutProposal": {
     "alsoProjects": "Aplicado também à mesma página de: {names}.",
     "noProject": "nenhum projeto (o agente principal)",

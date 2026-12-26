@@ -3955,6 +3955,24 @@
     "noAlert": "pas d'alerte en cas d'échec",
     "warning": "Ce programme s'exécutera sur cet ordinateur avec vos droits, sans redemander. N'approuvez que ce que vous lanceriez vous-même dans un terminal."
   },
+  "routineProposal": {
+    "badge": "routine",
+    "title": "Activer cette routine ?",
+    "agent": "Confiée à {agent}",
+    "inZone": "{when} (heure de {zone})",
+    "project": "Projet : {project}",
+    "taskType": "Type de tâche : {type}",
+    "tools": "Outils ajoutés : {names}",
+    "skills": "Skills ajoutés : {names}",
+    "mcpServers": "Serveurs MCP ajoutés : {names}",
+    "strictAgent": "Seulement avec cet agent",
+    "turnOn": "Activer",
+    "notNow": "Pas maintenant",
+    "applied": "Routine activée",
+    "stateApplied": "Activée",
+    "stale": "Cette carte n’est plus à jour : la routine a changé ou a été supprimée. Redemandez-la, ou activez-la depuis la page Triggers.",
+    "forbidden": "Votre compte ne peut pas activer une routine (permission manquante : {reasons})."
+  },
   "layoutProposal": {
     "alsoProjects": "Appliquée aussi à la même page pour : {names}.",
     "noProject": "hors projet (l'agent principal)",

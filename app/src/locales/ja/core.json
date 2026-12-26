@@ -3322,6 +3322,24 @@
     "noAlert": "失敗時のアラートなし",
     "warning": "このプログラムはこのコンピューター上で、あなたの権限で、再確認なしに実行されます。ターミナルで自分でも実行するものだけを承認してください。"
   },
+  "routineProposal": {
+    "badge": "ルーティン",
+    "title": "このルーティンを有効にしますか？",
+    "agent": "担当: {agent}",
+    "inZone": "{when}（{zone} の時刻）",
+    "project": "プロジェクト: {project}",
+    "taskType": "タスクの種類: {type}",
+    "tools": "追加ツール: {names}",
+    "skills": "追加スキル: {names}",
+    "mcpServers": "追加 MCP サーバー: {names}",
+    "strictAgent": "このエージェントのみで実行",
+    "turnOn": "有効にする",
+    "notNow": "今はしない",
+    "applied": "ルーティンを有効にしました",
+    "stateApplied": "有効",
+    "stale": "このカードは古くなっています。ルーティンが変更または削除されました。もう一度依頼するか、トリガーページで有効にしてください。",
+    "forbidden": "このアカウントではルーティンを有効にできません（不足している権限: {reasons}）。"
+  },
   "layoutProposal": {
     "alsoProjects": "同じページで次のプロジェクトにも適用: {names}。",
     "noProject": "プロジェクトなし (メインエージェント)",

@@ -3955,6 +3955,24 @@
     "noAlert": "no alert on failure",
     "warning": "This program will run on this computer with your rights, without asking again. Approve only what you would run yourself in a terminal."
   },
+  "routineProposal": {
+    "badge": "routine",
+    "title": "Turn this routine on?",
+    "agent": "Done by {agent}",
+    "inZone": "{when} ({zone} time)",
+    "project": "Project: {project}",
+    "taskType": "Kind of task: {type}",
+    "tools": "Extra tools: {names}",
+    "skills": "Extra skills: {names}",
+    "mcpServers": "Extra MCP servers: {names}",
+    "strictAgent": "Runs with this agent only",
+    "turnOn": "Turn on",
+    "notNow": "Not now",
+    "applied": "Routine turned on",
+    "stateApplied": "On",
+    "stale": "This card is out of date: the routine changed or was deleted. Ask for it again, or switch it on from the Triggers page.",
+    "forbidden": "Your account is not allowed to turn a routine on (missing permission: {reasons})."
+  },
   "layoutProposal": {
     "alsoProjects": "Also applied to the same page for: {names}.",
     "noProject": "no project (the main agent)",

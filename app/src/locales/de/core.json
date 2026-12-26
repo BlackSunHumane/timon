@@ -3322,6 +3322,24 @@
     "noAlert": "keine Warnung bei Fehler",
     "warning": "Dieses Programm läuft auf diesem Computer mit deinen Rechten, ohne erneut zu fragen. Gib nur frei, was du selbst in einem Terminal ausführen würdest."
   },
+  "routineProposal": {
+    "badge": "Routine",
+    "title": "Diese Routine einschalten?",
+    "agent": "Übernommen von {agent}",
+    "inZone": "{when} (Zeitzone {zone})",
+    "project": "Projekt: {project}",
+    "taskType": "Aufgabentyp: {type}",
+    "tools": "Zusätzliche Tools: {names}",
+    "skills": "Zusätzliche Skills: {names}",
+    "mcpServers": "Zusätzliche MCP-Server: {names}",
+    "strictAgent": "Läuft nur mit diesem Agenten",
+    "turnOn": "Einschalten",
+    "notNow": "Nicht jetzt",
+    "applied": "Routine eingeschaltet",
+    "stateApplied": "Eingeschaltet",
+    "stale": "Diese Karte ist veraltet: Die Routine wurde geändert oder gelöscht. Bitte erneut darum oder schalte sie auf der Seite „Trigger“ ein.",
+    "forbidden": "Dein Konto darf keine Routine einschalten (fehlende Berechtigung: {reasons})."
+  },
   "layoutProposal": {
     "alsoProjects": "Auch auf dieselbe Seite angewendet für: {names}.",
     "noProject": "kein Projekt (der Hauptagent)",
