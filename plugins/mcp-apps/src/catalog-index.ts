@@ -62,7 +62,6 @@ import app_dataforseo from './catalog/dataforseo.json' with { type: 'json' };
 import app_dealroom from './catalog/dealroom.json' with { type: 'json' };
 import app_deepledger from './catalog/deepledger.json' with { type: 'json' };
 import app_deepwiki from './catalog/deepwiki.json' with { type: 'json' };
-import app_dida365 from './catalog/dida365.json' with { type: 'json' };
 import app_digitalocean from './catalog/digitalocean.json' with { type: 'json' };
 import app_eden from './catalog/eden.json' with { type: 'json' };
 import app_era from './catalog/era.json' with { type: 'json' };
@@ -274,7 +273,6 @@ export const CATALOG_FILES: readonly unknown[] = [
   app_dealroom,
   app_deepledger,
   app_deepwiki,
-  app_dida365,
   app_digitalocean,
   app_eden,
   app_era,

@@ -4121,77 +4121,6 @@ var deepwiki_default = {
   }
 };
 
-// src/catalog/dida365.json
-var dida365_default = {
-  slug: "dida365",
-  name: "DIDA",
-  publisher: "DIDA",
-  category: "productivity",
-  tagline: {
-    en: "To-do lists and tasks (dida365.com accounts)",
-    fr: "Listes et tâches (comptes dida365.com)"
-  },
-  description: {
-    en: "Lets your agents read, create, complete and delete the tasks and lists of your DIDA account. DIDA is the China edition of the service, with its own accounts on dida365.com.",
-    fr: "Vos agents lisent, créent, terminent et suppriment les tâches et les listes de votre compte DIDA. DIDA est l’édition chinoise du service, avec ses propres comptes sur dida365.com."
-  },
-  examples: {
-    en: [
-      "What are my tasks for today?",
-      "Create a high priority task: prepare the meeting tomorrow at 3 pm",
-      "Mark the shopping task as done"
-    ],
-    fr: [
-      "Quelles sont mes tâches du jour ?",
-      "Crée une tâche prioritaire : préparer la réunion demain à 15 h",
-      "Marque la tâche des courses comme faite"
-    ]
-  },
-  mcp: {
-    url: "https://mcp.dida365.com",
-    transport: "streamable-http"
-  },
-  auth: {
-    type: "oauth"
-  },
-  links: {
-    website: "https://dida365.com",
-    privacy: "https://dida365.com/privacy",
-    terms: "https://dida365.com/tos"
-  },
-  registry: {
-    proof: "publisher",
-    evidence: "https://help.dida365.com/articles/7438132116019216384"
-  },
-  icon: {
-    monogram: "Di",
-    color: "#FFFFFF",
-    logo: {
-      viewBox: "6.17 6.17 27.66 27.66",
-      paths: [
-        {
-          d: "M15.837 16.635L13.531 19.443L18.994 23.922C19.32 24.191 19.728 24.335 20.147 24.335C20.21 24.335 20.273 24.332 20.335 24.326C20.819 24.275 21.261 24.033 21.565 23.654L31.364 11.419L28.527 9.148L19.879 19.947L15.837 16.635Z",
-          fill: "#FFB000"
-        },
-        {
-          d: "M20 30.717C14.091 30.717 9.283 25.909 9.283 20C9.283 14.091 14.091 9.283 20 9.283L20 6.172C12.375 6.172 6.172 12.375 6.172 20C6.172 27.625 12.375 33.828 20 33.828C27.625 33.828 33.828 27.625 33.828 20L30.717 20C30.717 25.909 25.909 30.717 20 30.717Z",
-          fill: "#4772FA"
-        }
-      ],
-      source: "https://cncdn.dida365.com/sites/res/common/didaLogo.svg"
-    }
-  },
-  palette: [
-    "#4772FA",
-    "#FFB000",
-    "#9DB5FF"
-  ],
-  reviewed: {
-    on: "2026-12-26",
-    probe: "oauth: 401 then metadata; a real dynamic client registration with a local redirect was accepted (201)"
-  }
-};
-
 // src/catalog/digitalocean.json
 var digitalocean_default = {
   slug: "digitalocean",
@@ -14046,7 +13975,6 @@ var CATALOG_FILES = [
   dealroom_default,
   deepledger_default,
   deepwiki_default,
-  dida365_default,
   digitalocean_default,
   eden_default,
   era_default,
