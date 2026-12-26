@@ -9,6 +9,13 @@ type Call = { person: string; pluginId: string; engineId: string; answers: Map<s
 const calls = new Map<string, Call>();
 const speakers = new Map<string, Speaker>();
 const listeners = new Set<{ pluginId: string; listener: Listener }>();
+/** Answers an engine is saying. No deadline: `false` makes the page say it, so a long one would be heard twice. */
+type Waiter = { callId: string; key: string; say: Speaker; release: () => void };
+const waiting = new Set<Waiter>();
+
+function release(concerns: (waiter: Waiter) => boolean) {
+  for (const waiter of [...waiting]) if (concerns(waiter)) waiter.release();
+}
 
 function person(request: unknown) {
   const auth = (request as Request | null)?.auth;
@@ -28,7 +35,11 @@ export function voiceFor(pluginId: string, engines: readonly { id: string }[], u
       if (!declares(engineId) || typeof say !== 'function' || speakers.has(key)) throw new Error('Invalid or occupied voice engine');
       speakers.set(key, say);
       const dispose = () => { if (speakers.get(key) === say) speakers.delete(key); };
-      unload(dispose);
+      // Unregistering lets a running answer finish. Unloading does not: its engine is gone.
+      unload(() => {
+        dispose();
+        release(waiter => waiter.key === key && waiter.say === say);
+      });
       return dispose;
     },
     onCallEnded(listener) {
@@ -49,6 +60,7 @@ export function callControl() {
     if (!owned.delete(callId)) return;
     const call = calls.get(callId);
     calls.delete(callId);
+    release(waiter => waiter.callId === callId);
     for (const entry of [...listeners]) {
       if (entry.pluginId !== call?.pluginId) continue;
       try { outsidePluginRequest(() => Promise.resolve(entry.listener(callId)).catch(() => {})); }
@@ -63,20 +75,23 @@ export function callControl() {
       owned.add(callId);
       return true;
     },
+    /** `false`: the engine did not say it, or the call is over. Lasts as long as the engine speaks. */
     async answer(callId: string, utterance: VoiceUtterance): Promise<boolean> {
       const call = calls.get(callId);
       if (!call || !owned.has(callId)) return false;
       const prior = call.answers.get(utterance.id);
       if (prior) return prior;
-      const say = speakers.get(call.pluginId + ':' + call.engineId);
+      const key = call.pluginId + ':' + call.engineId;
+      const say = speakers.get(key);
       if (!say) return false;
       const result = outsidePluginRequest(async () => {
-        let timer: ReturnType<typeof setTimeout> | undefined;
+        const waiter: Waiter = { callId, key, say, release() {} };
+        const over = new Promise<false>(resolve => { waiter.release = () => resolve(false); });
+        waiting.add(waiter);
         try {
-          const deadline = new Promise<false>(resolve => { timer = setTimeout(() => resolve(false), 20_000); });
-          return await Promise.race([say(callId, { ...utterance }), deadline]) === true;
+          return await Promise.race([say(callId, { ...utterance }), over]) === true;
         } catch { return false; }
-        finally { clearTimeout(timer); }
+        finally { waiting.delete(waiter); }
       });
       call.answers.set(utterance.id, result);
       return result;
