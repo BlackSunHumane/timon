@@ -1,7 +1,6 @@
 import { machineKey, machineLocalStorage } from '@/lib/machines/machine-storage';
 import type { ConsentDecision } from '../dictation/consent';
 
-export const STORAGE_KEY = 'timon.dictation.consent';
 const VERSION = 1;
 /** Way above any real install; a store past it is junk, not consents. */
 const MAX_RECORDS = 200;
@@ -17,7 +16,7 @@ export function consentKey(pluginId: string, engineId: string): string {
   return `${pluginId} ${engineId}`;
 }
 
-export function readRecords(key = STORAGE_KEY): Record<string, ConsentRecord> {
+export function readRecords(key: string): Record<string, ConsentRecord> {
   const local = memory.get(machineKey(key));
   if (local) return local;
   let raw: string | null = null;
@@ -38,7 +37,7 @@ export function readRecords(key = STORAGE_KEY): Record<string, ConsentRecord> {
   }
 }
 
-export function writeRecords(records: Record<string, ConsentRecord>, key = STORAGE_KEY): void {
+export function writeRecords(records: Record<string, ConsentRecord>, key: string): void {
   const stored: Stored = { v: VERSION, engines: records };
   try {
     const storage = machineLocalStorage();

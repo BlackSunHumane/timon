@@ -1,4 +1,4 @@
-import { STORAGE_KEY, listeners, consentKey, readRecords, writeRecords, type ConsentRecord } from '../audio/consent';
+import { listeners, consentKey, readRecords, writeRecords, type ConsentRecord } from '../audio/consent';
 export { consentKey } from '../audio/consent';
 
 import type { EngineAdmission } from './engine-recognition';
@@ -25,6 +25,8 @@ import { destinationFingerprint, engineDestination, subscribeDictationDeclaratio
  * model download has its own card.
  */
 
+const STORAGE_KEY = 'timon.dictation.consent';
+
 export type ConsentDecision = 'granted' | 'refused';
 
 export type EngineConsent =
@@ -39,7 +41,7 @@ export type EngineConsent =
 
 /** What the user said of this engine, for where its plugin says the voice goes today. */
 export function engineConsent(pluginId: string, engineId: string): EngineConsent {
-  return consentFor(engineDestination(pluginId, engineId), readRecords()[consentKey(pluginId, engineId)]);
+  return consentFor(engineDestination(pluginId, engineId), readRecords(STORAGE_KEY)[consentKey(pluginId, engineId)]);
 }
 
 function consentFor(destination: VoiceDestination, record: ConsentRecord | undefined): EngineConsent {
@@ -57,16 +59,16 @@ function consentFor(destination: VoiceDestination, record: ConsentRecord | undef
 export function decideEngineConsent(pluginId: string, engineId: string, decision: ConsentDecision): boolean {
   const fingerprint = destinationFingerprint(engineDestination(pluginId, engineId));
   if (fingerprint === null) return false;
-  writeRecords({ ...readRecords(), [consentKey(pluginId, engineId)]: { decision, egress: fingerprint } });
+  writeRecords({ ...readRecords(STORAGE_KEY), [consentKey(pluginId, engineId)]: { decision, egress: fingerprint } }, STORAGE_KEY);
   return true;
 }
 
 /** Back to "never asked": the next dictation shows the card again. */
 export function forgetEngineConsent(pluginId: string, engineId: string): void {
-  const records = { ...readRecords() };
+  const records = { ...readRecords(STORAGE_KEY) };
   if (!(consentKey(pluginId, engineId) in records)) return;
   delete records[consentKey(pluginId, engineId)];
-  writeRecords(records);
+  writeRecords(records, STORAGE_KEY);
 }
 
 /** A decision here or in another window, or a plugin whose declaration changed. */
