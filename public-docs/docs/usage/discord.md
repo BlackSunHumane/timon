@@ -48,7 +48,7 @@ A server and your direct messages are linked separately.
 ## Talk to the agent
 
 - **In a direct message**, just write.
-- **In a channel or a thread**, mention the bot, or reply to one of its messages and leave the mention on. Discord hides the text of any other message from the bot.
+- **In a channel or a thread**, mention the bot, or reply to one of its messages and leave the mention on. Discord hides the text of any other message from the bot. If the list also offers a role with the bot's name, pick the bot itself: it does not answer a mention of the role.
 - Each direct chat, channel and thread is a conversation of its own. After 30 minutes without a message, the next one starts a new mission.
 - Send `!new` to start again at once, and `!stop` to stop what is running.
 - You can attach up to 10 files, 18 MB in total.
