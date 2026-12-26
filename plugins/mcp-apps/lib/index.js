@@ -13813,7 +13813,7 @@ var wpvibe_default = {
     }
   },
   palette: [
-    "#4486F3",
+    "#0B1633",
     "#2563EB",
     "#60A5FA"
   ],
