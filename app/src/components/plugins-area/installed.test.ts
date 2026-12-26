@@ -97,6 +97,25 @@ test('the groups in their order, each row with its one action', () => {
   assert.doesNotMatch(html, /data-plugin-row="@timon\/memory"/, 'the modules have their own screen');
 });
 
+test('a plugin that does not run offers its update when there is one, the reason still said', () => {
+  resetUpdateAllForTests();
+  const revoked: PluginPublic = { ...outdated('stopped'), state: 'skipped', reason: 'skipped:revoked', error: 'By mistake.' };
+  const html = paint(InstalledScreen, area([revoked]));
+  assert.deepEqual([...html.matchAll(/data-group="(\w+)"/g)].map((match) => match[1]), ['attention']);
+  assert.match(html, /data-plugin-install="update"/);
+  assert.match(html, />1\.0\.0 → 1\.1\.0</);
+
+  const without = [
+    paint(InstalledScreen, area([revoked], { canInstall: false })),
+    paint(InstalledScreen, area([{ ...revoked, reason: 'skipped:unlicensed' }])),
+    paint(InstalledScreen, area([{ ...revoked, update: undefined }])),
+  ];
+  for (const page of without) {
+    assert.doesNotMatch(page, /data-plugin-install="update"/);
+    assert.match(page, /aria-label="View /);
+  }
+});
+
 test('the check for updates is offered with the catalog on, to who may install', () => {
   const installed = [installedPlugin('on-one', '1.0.0')];
   assert.match(paint(InstalledScreen, area(installed)), />Check for updates</);

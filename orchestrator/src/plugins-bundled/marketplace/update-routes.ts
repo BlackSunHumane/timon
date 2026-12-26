@@ -4,8 +4,8 @@
  *  - `GET  /api/marketplace/updates` — the updates offered, their count for
  *    the navigation, the versions this daemon cannot run, and the per-plugin
  *    switches. A signed-in person, or the operator's CLI (`timon plugin outdated`);
- *  - `POST /api/marketplace/updates/check` — fetches the catalog index, then runs a
- *    check; `refresh` in the answer says whether the index could be fetched;
+ *  - `POST /api/marketplace/updates/check` — fetches the revocation list and the
+ *    catalog index, then runs a check; `refresh` in the answer says whether the index could be fetched;
  *  - `POST /api/marketplace/updates/:id/prepare` — downloads and stages an
  *    update: the gallery's preview, plus what the version adds. The person
  *    confirms it on `POST /api/plugins/-/install/confirm`, the gallery's own;

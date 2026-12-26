@@ -33,6 +33,7 @@ import { MarketplaceClient, catalogBaseUrl } from '../../plugins/marketplace/cli
 import type { MarketplaceChannel } from '../../plugins/marketplace/contract.js';
 import { CatalogInstaller } from '../../plugins/marketplace/install.js';
 import { LicensedCatalog, licensedArchive } from '../../plugins/marketplace/licensed.js';
+import { refreshLiveRevocations } from '../../plugins/marketplace/revocation-watch.js';
 import { installedLicence } from '../../plugins/marketplace/pro-download.js';
 import { CatalogMediaCache } from '../../plugins/marketplace/media.js';
 import { MarketplacePageCache } from '../../plugins/marketplace/pages.js';
@@ -164,7 +165,12 @@ export function apply(ctx: Context): void {
   const router = ctx.http.router();
   registerRoutes(router, service, installer);
   const updates = createUpdates(ctx.http.app);
-  registerUpdateRoutes(router, updates, () => service.refresh());
+  registerUpdateRoutes(router, updates, async () => {
+    // The revocations first: a plugin stopped or allowed again shows at once,
+    // and the index is then read against the list just accepted.
+    await refreshLiveRevocations();
+    return service.refresh();
+  });
   setPluginUpdateSource(() => new Map(updates.list().items.map((item) => [item.id, { version: item.version, channel: item.channel, consent: item.consent }])));
   ctx.effect(() => () => { setPluginUpdateSource(null); });
   ctx.effect(() => () => { service.stop(); });

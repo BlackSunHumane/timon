@@ -111,7 +111,7 @@ Timon keeps the version an update replaced, one per plugin. To put it back, open
 
 ## Revoked plugins
 
-Timon can revoke a plugin of the catalog, for example when a version turns out to be malicious. It keeps a signed list of revoked plugins: it reads the last copy it received when it starts, then asks for a newer one every hour.
+Timon can revoke a plugin of the catalog, for example when a version turns out to be malicious. It keeps a signed list of revoked plugins: it reads the last copy it received when it starts, then asks for a newer one every hour, and each time you click **Check for updates**.
 
 As soon as that list names it, a revoked plugin stops, without a restart: its pages, widgets and routes disappear, and the reason Timon gives shows in red. It stays installed and **its data is kept**: if the revocation is lifted, it runs again by itself. You get one notification per batch of revoked plugins, with the command that uninstalls each one (`timon plugin remove <npm name>`). Nothing is uninstalled for you.
 
