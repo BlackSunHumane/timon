@@ -8,8 +8,10 @@ import test from 'node:test';
 import type { ReactElement } from 'react';
 import { searchTerms } from '@/lib/plugin-search';
 import { domainCounts } from '@/lib/plugin-browse';
+import { packagePart } from '@/lib/package-client-test-dom';
 import { CONNECTOR_CATEGORIES } from '@/lib/plugins-routes';
-import { HOME_PER_CATEGORY, type AppView } from '@/plugins-client/mcp-apps/connectors-section';
+import { HOME_PER_CATEGORY } from '../../../../../plugins/mcp-apps/src/order';
+import type { AppView } from './catalogue';
 
 /** 60 in `code`, the other seven categories sharing the rest. */
 const CODE = 60;
@@ -62,7 +64,7 @@ async function mount(path: string) {
   const { PathnameContext, SearchParamsContext } = await import('next/dist/shared/lib/hooks-client-context.shared-runtime');
   const { declareSlot, register, resetSlotsForTests } = await import('@/lib/plugin-host/slots');
   const { MCP_FEATURED_SLOT } = await import('@/lib/mcp-tab-context');
-  const { ConnectorsSection } = await import('@/plugins-client/mcp-apps/connectors-section');
+  const { ConnectorsSection } = await packagePart<{ ConnectorsSection: () => ReactElement | null }>('mcp-apps', ['connectors-section']);
   const { AreaSourcesProvider } = await import('../sources');
   const { ConnectorActionsProvider } = await import('./actions');
   const { connectorEntries } = await import('./source');
@@ -86,7 +88,8 @@ async function mount(path: string) {
               } as never, React.createElement(ConnectorActionsProvider, null, React.createElement(screen)))))),
       );
     });
-    for (let i = 0; i < 100 && !document.querySelector('[data-connectors-section]'); i += 1) {
+    // The cards of the space are loaded on demand, after the section itself.
+    for (let i = 0; i < 100 && !document.querySelector('[data-connectors-section] article'); i += 1) {
       await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)); });
     }
   };

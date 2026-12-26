@@ -13,12 +13,12 @@ import { AppIcon } from '@/components/app-card/app-card';
 import { coverPaintOf, ProductPluginCover } from '@/components/plugins-area/cover';
 import { PluginCoverProvider } from '@/components/plugins-area/cover-context';
 import { connectorCover, connectorTile } from '@/components/plugins-area/connectors/parts';
+import { appCardApp, type AppView } from '@/components/plugins-area/connectors/catalogue';
 import { connectorEntries, type ConnectorEntry } from '@/components/plugins-area/connectors/source';
 import { ItemTile } from '@/components/plugins-area/items/pieces';
-import { appCardApp, type AppView } from '@/plugins-client/mcp-apps/connectors-section';
 import { TIMON_THEME_TOKENS_CSS } from '@/plugins-client/theme-timon-floor';
 
-export const CATALOG_DIR = fileURLToPath(new URL('../../orchestrator/src/plugins-bundled/mcp-apps/catalog/', import.meta.url));
+export const CATALOG_DIR = fileURLToPath(new URL('../../plugins/mcp-apps/src/catalog/', import.meta.url));
 
 /** The catalogue as the daemon would list it on a machine where nothing is connected. */
 export function catalogViews(dir: string = CATALOG_DIR): AppView[] {

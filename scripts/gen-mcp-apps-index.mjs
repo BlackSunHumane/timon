@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Writes `mcp-apps/catalog-index.ts`: one import per file of `catalog/`, so
-// that no list of entries is edited by hand. Imports rather than a read of the
-// folder at run time: `tsc` then ships the JSON next to the module, and the
-// release inventory signs it with it.
+// Writes `plugins/mcp-apps/src/catalog-index.ts`: one import per file of
+// `catalog/`, so that no list of entries is edited by hand. Imports rather than
+// a read of the folder at run time: the build of the package then puts the JSON
+// inside `lib/index.js`, and it is signed with it.
 //
 // Usage:
 //   node scripts/gen-mcp-apps-index.mjs           # write the index
@@ -16,7 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-export const MODULE_DIR = join(ROOT, 'orchestrator', 'src', 'plugins-bundled', 'mcp-apps');
+export const MODULE_DIR = join(ROOT, 'plugins', 'mcp-apps', 'src');
 export const INDEX_FILE = 'catalog-index.ts';
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/;

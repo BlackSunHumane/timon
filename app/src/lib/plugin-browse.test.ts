@@ -5,7 +5,7 @@ import {
   BROWSE_DOMAINS, connectorCategoryOf, CONNECTOR_DOMAINS, domainCounts, inScope, pluginType, PLUGIN_DOMAINS, typeCounts,
 } from './plugin-browse';
 import { CONNECTOR_CATEGORIES } from './plugins-routes';
-import { APP_CATEGORIES } from '../../../orchestrator/src/plugins-bundled/mcp-apps/schema';
+import { APP_CATEGORIES } from '../../../plugins/mcp-apps/src/categories';
 import en from '../locales/en/pluginsArea.json';
 import fr from '../locales/fr/pluginsArea.json';
 
