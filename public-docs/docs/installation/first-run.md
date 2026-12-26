@@ -35,6 +35,8 @@ If its backend fails, Timon tries the next installed one (Claude, then Codex, Gr
 
 **Skip the welcome**, just above the conversation, opens the rest of Timon at once: your main agent keeps the card you made, and its character can be written later from its page. A welcome you skipped is not reopened: the **TIMs** page then opens a new conversation with your main agent. When the conversation runs into trouble — its tools are refused, it is interrupted or stops, or the agent says nothing — a card takes its place, says what happened and puts **Skip the welcome** forward; when the conversation has stopped, it also offers **Restart the conversation**. If the TIMs page is not available on your install, the same welcome opens on the setup's repair screen instead.
 
+The welcome starts automatically on a fresh installation, whether nightly backups are on or off. Once you finish the welcome, restarting Timon won't repeat it.
+
 Watch the mission's activity and final response. For a custom agent, choose a real project directory and the backend/model from the available catalogue; see [Agents](../usage/agents.md).
 
 ## Without an internet connection
