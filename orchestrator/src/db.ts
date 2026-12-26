@@ -12557,11 +12557,11 @@ export const dbApi = {
       `INSERT INTO plugin_kv (plugin_id, key, value, updated_at) VALUES (?, ?, ?, ?)
        ON CONFLICT(plugin_id, key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`,
     ).run(pluginId, key, value, Date.now());
-    if (pluginId === '@timon/browser-embedded' && key.startsWith('@settings/browser-credentials/')) invalidateRedactionCache();
+    if (holdsRedactedValue(pluginId, key)) invalidateRedactionCache();
   },
   pluginKvDelete(pluginId: string, key: string): void {
     db.prepare(`DELETE FROM plugin_kv WHERE plugin_id=? AND key=?`).run(pluginId, key);
-    if (pluginId === '@timon/browser-embedded' && key.startsWith('@settings/browser-credentials/')) invalidateRedactionCache();
+    if (holdsRedactedValue(pluginId, key)) invalidateRedactionCache();
   },
   /** Plugin keys, filtered by prefix. Sorted so two successive calls return the
    *  same order — a plugin that paginates depends on it. */
@@ -13639,12 +13639,13 @@ function vaultValues(): string[] {
       WHERE plugin_id='@timon/browser-embedded' AND key LIKE '@settings/browser-credentials/%'`)
       .all() as typeof browserRows;
   } catch { /* Older databases may not have plugin storage yet. */ }
-  // Opaque provider credentials and secret plugin settings share sealed @settings identities.
+  // Opaque provider credentials and secret plugin settings share sealed @settings identities;
+  // what a plugin seals for itself (`ctx.storage.secrets`) is under @secrets.
   // Reading them here also redacts CLI writes before the corresponding plugin has loaded.
   let providerTokens: { plugin_id: string; key: string; value: string }[] = [];
   try {
     providerTokens = db.prepare(`SELECT plugin_id, key, value FROM plugin_kv
-      WHERE key LIKE '@settings/%' AND plugin_id != '@timon/browser-embedded'`)
+      WHERE (key LIKE '@settings/%' AND plugin_id != '@timon/browser-embedded') OR key LIKE '@secrets/%'`)
       .all() as typeof providerTokens;
   } catch { /* Older databases may not have plugin storage yet. */ }
   if (!rows.length && !browserRows.length && !providerTokens.length) return [];
@@ -13715,6 +13716,12 @@ function vaultValues(): string[] {
     console.warn(`[secrets] ${failed} secret(s) could not be opened for output redaction`);
   }
   return values;
+}
+
+/** A row `vaultValues` reads whose other writers do not renew the cache themselves. */
+function holdsRedactedValue(pluginId: string, key: string): boolean {
+  // `PLUGIN_OWN_SECRET_KV_PREFIX`, whose module imports this one.
+  return key.startsWith('@secrets/') || (pluginId === '@timon/browser-embedded' && key.startsWith('@settings/browser-credentials/'));
 }
 
 /** One warning per process: a damaged row stays damaged, and repeating it on

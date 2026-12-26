@@ -88,6 +88,7 @@ test('no test file of the repo is left out of every npm test', () => {
   const patterns = collectedPatterns();
   const files = [
     ...PACKAGES.flatMap((pkg) => walk(join(ROOT, pkg))),
+    ...walk(join(ROOT, 'packages')),
     ...walk(join(ROOT, 'scripts')),
     ...walk(join(ROOT, 'public-docs', 'scripts')),
     ...(hasInternal ? walk(join(ROOT, INTERNAL)).filter((f) => !PLUGINS.some((p) => f.startsWith(`${p}/`))) : []),
