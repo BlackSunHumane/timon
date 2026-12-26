@@ -62,7 +62,7 @@ const app = express();
 app.use(createDaemonAuthMiddleware({ token: DAEMON_TOKEN, required: false }));
 app.use(express.json());
 registerUserRoutes(app, { setupPolicy: 'free' });
-registerUpdateRoutes(app, new FakeUpdates());
+registerUpdateRoutes(app, new FakeUpdates(), () => { calls.push('refresh'); return Promise.resolve('unchanged'); });
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -161,5 +161,6 @@ test('a superadmin reaches the service; bodies and ids are strict, refusals map 
   assert.equal((await call('POST', '/api/marketplace/updates/acme-notes/rollback', { url: 'x' }, { cookie })).status, 400);
   assert.equal((await call('POST', '/api/marketplace/updates/..%2Fadmin/rollback', {}, { cookie })).status, 404);
   assert.equal((await call('GET', '/api/marketplace/updates?x=1', undefined, { cookie })).status, 400);
-  assert.deepEqual(calls, ['check', 'list', 'auto:acme-notes:true', 'prepare:acme-notes', 'rollback:acme-notes']);
+  // The index first: a version published since the last refresh is found.
+  assert.deepEqual(calls, ['refresh', 'check', 'list', 'auto:acme-notes:true', 'prepare:acme-notes', 'rollback:acme-notes']);
 });

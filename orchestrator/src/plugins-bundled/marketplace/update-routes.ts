@@ -4,7 +4,7 @@
  *  - `GET  /api/marketplace/updates` — the updates offered, their count for
  *    the navigation, the versions this daemon cannot run, and the per-plugin
  *    switches. A signed-in person, or the operator's CLI (`timon plugin outdated`);
- *  - `POST /api/marketplace/updates/check` — runs a check now;
+ *  - `POST /api/marketplace/updates/check` — fetches the catalog index, then runs a check;
  *  - `POST /api/marketplace/updates/:id/prepare` — downloads and stages an
  *    update: the gallery's preview, plus what the version adds. The person
  *    confirms it on `POST /api/plugins/-/install/confirm`, the gallery's own;
@@ -121,7 +121,8 @@ function pluginId(req: Request, res: Response): string | null {
   return null;
 }
 
-export function registerUpdateRoutes(app: Router, updates: MarketplaceUpdates): void {
+/** `refresh` fetches the index and never throws: when it fails, the check runs on the index held. */
+export function registerUpdateRoutes(app: Router, updates: MarketplaceUpdates, refresh: () => Promise<unknown>): void {
   app.get('/api/marketplace/updates', (req, res) => {
     if (!requirePersonOrOperator(req, res)) return;
     if (!NoQuery.safeParse(req.query).success) { res.status(400).json(apiError('invalid_request', 'invalid query')); return; }
@@ -133,7 +134,7 @@ export function registerUpdateRoutes(app: Router, updates: MarketplaceUpdates): 
     if (!requireCatalogOperator(req, res)) return;
     if (!NoBody.safeParse(req.body ?? {}).success) { res.status(400).json(apiError('invalid_request', 'expected an empty body')); return; }
     // Started inside a promise: a throw before the first await still reaches `sendFailure`.
-    Promise.resolve().then(() => updates.check()).then((report) => { res.json({ report, ...updates.list() }); }, (error: unknown) => { sendFailure(res, error, 'check'); });
+    Promise.resolve().then(refresh).then(() => updates.check()).then((report) => { res.json({ report, ...updates.list() }); }, (error: unknown) => { sendFailure(res, error, 'check'); });
   });
 
   app.post('/api/marketplace/updates/:id/prepare', (req, res) => {

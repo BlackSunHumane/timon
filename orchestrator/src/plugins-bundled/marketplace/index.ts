@@ -164,7 +164,7 @@ export function apply(ctx: Context): void {
   const router = ctx.http.router();
   registerRoutes(router, service, installer);
   const updates = createUpdates(ctx.http.app);
-  registerUpdateRoutes(router, updates);
+  registerUpdateRoutes(router, updates, () => service.refresh());
   setPluginUpdateSource(() => new Map(updates.list().items.map((item) => [item.id, { version: item.version, channel: item.channel, consent: item.consent }])));
   ctx.effect(() => () => { setPluginUpdateSource(null); });
   ctx.effect(() => () => { service.stop(); });
