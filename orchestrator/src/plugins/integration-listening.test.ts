@@ -167,16 +167,40 @@ test('text then files survive a restart and stay ahead of the next answer, even 
   await f.service.processReply();
   assert.deepEqual(sent.map((step) => step.text), ['answer']);
   await f.reopen();
-  await until(() => f.listens.length === 2, 'reconnected');
+  const online = () => until(() => f.service.listeners.status(f.connection.id).state === 'online', 'reconnected');
+  await online();
   const next = await f.turn('next');
   f.finish(next.missionId, 'second answer');
   await f.service.processReply();
   await f.reopen();
+  await online();
   for (let i = 0; i < 4; i++) await f.service.processReply();
   assert.equal(f.store.getReceipt(receiptId)?.stage, 'delivered');
   assert.deepEqual(sent.map((step) => step.attachments?.[0]?.data[3] ?? step.text),
     ['answer', 1, 2, 'At least one file stayed in Timon because delivery could not be confirmed.', 'second answer']);
   assert.equal(new Set(sent.map((step) => step.idempotencyKey)).size, sent.length);
+});
+
+test('a file waits for a listener that is not back yet, and an answer without words is its file alone', async () => {
+  const sent: PluginTransportReply[] = [];
+  let opening: Listening | undefined;
+  const f = await fixture({
+    sendsAttachments: true, listen: (context, sink) => { sink.status('connecting'); opening = { context, sink, closed: false }; },
+    send: (_context, reply) => { sent.push(reply); return { done: true, checkpoint: null }; },
+  }, {}, { listening: false });
+  f.start();
+  await until(() => opening !== undefined, 'the listener');
+  f.listens.push(opening!);
+  f.claim();
+  const { missionId, receiptId } = await f.turn('show me');
+  await show(f, missionId, 1);
+  await f.answer(missionId, '');
+  assert.deepEqual([sent.length, f.store.getReceipt(receiptId)?.stage], [0, 'reply']);
+  f.sink.status('online');
+  f.due();
+  await f.service.processReply();
+  assert.deepEqual(sent.map((step) => [step.text, step.attachments?.[0]?.data[3]]), [['', 1]]);
+  assert.equal(f.store.getReceipt(receiptId)?.stage, 'delivered');
 });
 
 test('the count and cumulative byte limits, missing copies and a refusal keep the text and one notice', async () => {

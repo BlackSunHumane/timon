@@ -226,6 +226,9 @@ Resolve with `done: true` only once the upload succeeds. Timon records each
 attempt before calling the transport. If a file exceeds the limits, disappears,
 is refused or has an uncertain outcome after a restart, Timon continues with
 the other files and sends one short notice. It never repeats that upload.
+With `listen`, a file waits for your listener to be `online`, so a restart costs
+no file. An upload has two minutes, or your `timeoutMs` when it is longer. When
+the agent shows a file and writes nothing, the file comes alone.
 Without `sendsAttachments`, the notice accompanies the original text.
 
 #### Who may talk to the agent

@@ -60,6 +60,8 @@ function sinkError(error: unknown): PluginSinkError {
 }
 
 const HOOK_TIMEOUT_MS = 10_000;
+/** 18 MiB over a slow home line. A transport that asks for more gets it. */
+const FILE_TIMEOUT_MS = 120_000;
 const MAX_PROGRESS_TEXT = 4_000;
 const MAX_POST_TEXT = 16_000;
 const POSTS_PER_MINUTE = 20;
@@ -470,6 +472,7 @@ export class IntegrationService {
     if (!row) return false;
     const connection = JSON.parse(row.connection) as PluginMessagingConnection;
     const secrets = new Set<string>();
+    const transport = integrationRegistries.transports.get(connection.transport)?.definition;
     try {
       this.capability(connection, 'missions:read');
       let text = row.reply_text;
@@ -488,16 +491,21 @@ export class IntegrationService {
         const stopped = this.store.getReceipt(row.id)?.outcome === 'stopped';
         text = (stopped && result.empty ? STOPPED_NOTICE : masked(result.text)).slice(0, 64_000);
         files = replyFiles(mission?.events ?? []);
-        if (files && text.length + FILE_NOTICE.length + 2 <= 64_000 && !integrationRegistries.transports.get(connection.transport)?.definition.sendsAttachments) {
-          text += '\n\n' + FILE_NOTICE;
+        // The files are the whole answer: no words stand for the ones the agent did not write.
+        const wordless = files !== null && result.empty && result.status === 'done' && !stopped;
+        if (files && !transport?.sendsAttachments && (wordless || text.length + FILE_NOTICE.length + 2 <= 64_000)) {
+          text = wordless ? FILE_NOTICE : `${text}\n\n${FILE_NOTICE}`;
           files = null;
-        }
+        } else if (files && wordless) { text = ''; files.textDone = true; }
         if (!this.store.saveReplyText(row, text, files, result.status)) return true;
       }
       this.capability(connection, 'missions:read');
       const target = targetOf(row);
       const key = `integration:${row.id}`;
-      const notice = files?.textDone && !files.pending.length;
+      const uploading = !!files?.textDone && files.pending.length > 0;
+      // A file gets one attempt: it is not spent on a listener that is still coming back.
+      if (uploading && transport?.listen && this.listeners.status(connection.id).state !== 'online') throw new Error('A file waits for the connection to be online');
+      const notice = files?.textDone && !uploading;
       const delivery = await this.run(connection, async (definition, context, protect) => {
         if (files?.textDone && files.pending.length) {
           const file = files.pending.shift()!;
@@ -531,7 +539,7 @@ export class IntegrationService {
           return { done: false, checkpoint: null };
         }
         return { done: value.done, checkpoint: value.checkpoint! };
-      }, { secrets });
+      }, { secrets, ...(uploading ? { timeoutMs: Math.max(FILE_TIMEOUT_MS, transport?.timeoutMs ?? 0) } : {}) });
       if (delivery && this.store.saveDelivery(row, delivery.checkpoint, delivery.done, files) && delivery.done) {
         this.finished(connection, row, this.store.getReceipt(row.id)?.outcome ?? 'done');
       }
