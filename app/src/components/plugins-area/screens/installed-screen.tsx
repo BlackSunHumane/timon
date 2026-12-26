@@ -106,7 +106,11 @@ export function attentionHref(view: PluginView): string {
 function RowAction({ view, group, updating }: { view: PluginView; group: InstalledGroup; updating: boolean }): ReactElement | null {
   const router = useRouter();
   const { canInstall } = usePluginsArea();
-  if (group === 'attention') {
+  // A new version is the way out of most troubles (revoked, wrong API): offered
+  // right here. Not for want of a licence or of an approval, which no version gives.
+  const updates = canInstall && (group === 'updates' || (group === 'attention' && Boolean(view.update)
+    && view.installed?.reason !== 'skipped:unlicensed' && view.card.awaitingApproval !== true));
+  if (group === 'attention' && !updates) {
     return (
       <Button type="button" size="sm" variant="secondary" aria-label={t('pluginsInstalled.viewNamed', { name: view.name })} onClick={() => router.push(attentionHref(view))}>
         {t('pluginsInstalled.view')}
@@ -122,7 +126,7 @@ function RowAction({ view, group, updating }: { view: PluginView; group: Install
     );
   }
   // Only a superadmin updates: everyone else keeps the switch.
-  if (group === 'updates' && canInstall) return <InstallAction view={view} />;
+  if (updates) return <InstallAction view={view} />;
   return <EnableSwitch view={view} />;
 }
 
