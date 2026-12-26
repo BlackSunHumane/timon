@@ -1,10 +1,12 @@
 import * as z from 'zod/mini';
 import {
-  discordDialect, DriverError, type Button, type Driver, type DriverSession,
+  discordDialect, DriverError, sleep, type Button, type Driver, type DriverSession,
   type OwnMode, type OutgoingMessage, type ReactionState, type Reply,
 } from '../../../packages/messaging-kit/src/index.js';
 
 const API = 'https://discord.com/api/v10';
+/** In all, for one request. */
+const SHORT_WAIT_MS = 1_000;
 export const snowflake = z.string().check(z.regex(/^[0-9]{1,20}$/));
 const bot = z.object({ id: snowflake, username: z.string(), bot: z.literal(true) });
 const sent = z.object({ id: snowflake });
@@ -44,33 +46,55 @@ export async function acknowledge(session: Network, interaction: string, token: 
 class Rest {
   readonly buckets = new Map<string, string>();
   readonly until = new Map<string, number>();
-  private tail = Promise.resolve();
+  /** By channel, the end of its last request: limits are counted there, and a slow channel holds up no other. */
+  private readonly lines = new Map<string, Promise<void>>();
   constructor(private readonly session: Network) {}
 
-  // Learn the bucket before the next request checks it. An exhausted bucket
-  // returns a retry delay to the kit without holding up other channels.
+  /** In order within a channel: the next request knows the bucket the last one used. */
   request(method: string, path: string, body?: object): Promise<unknown> {
-    // An upload can last nearly as long as Timon gives it: the other conversations must not wait behind it.
-    if (body instanceof FormData) return this.run(method, path, body);
-    const next = this.tail.then(() => this.run(method, path, body));
-    this.tail = next.then(() => undefined, () => undefined);
+    const channel = path.split('/')[2]!;
+    const work = () => this.run(channel, method, path, body);
+    const next = (this.lines.get(channel) ?? Promise.resolve()).then(work);
+    const line = next.then(() => undefined, () => undefined).then(() => { if (this.lines.get(channel) === line) this.lines.delete(channel); });
+    this.lines.set(channel, line);
     return next;
   }
 
-  private async run(method: string, path: string, body?: object): Promise<unknown> {
-    const { secrets, signal } = this.session;
-    const channel = path.split('/')[2]!;
+  /** Out of the line: an upload can last nearly as long as Timon gives it. `signal` aborts when Timon stops waiting. */
+  upload(path: string, body: FormData, signal?: AbortSignal): Promise<unknown> {
+    return this.run(path.split('/')[2]!, 'POST', path, body, signal);
+  }
+
+  /**
+   * Waits out a short limit here: nobody repeats a reaction, and Discord counts
+   * those by the quarter of a second. A longer one goes to the kit, with its delay.
+   */
+  private async run(channel: string, method: string, path: string, body?: object, stop?: AbortSignal): Promise<unknown> {
+    const signal = stop ? AbortSignal.any([this.session.signal, stop]) : this.session.signal;
+    let left = SHORT_WAIT_MS;
+    for (;;) {
+      if (signal.aborted) throw unavailable();
+      const answer = await this.attempt(channel, method, path, body, signal);
+      if (!('wait' in answer)) return answer.data;
+      if (answer.wait > left) throw DriverError.fromStatus('Discord', 429, answer.wait);
+      left -= answer.wait;
+      await sleep(answer.wait, signal);
+    }
+  }
+
+  /** `wait`: nothing was done, Discord or an earlier answer asks for that delay. */
+  private async attempt(channel: string, method: string, path: string, body: object | undefined, signal: AbortSignal): Promise<{ data: unknown } | { wait: number }> {
     const route = method + path.replace(/\/\d+(?=\/|$)/g, '/:id').replace(/reactions\/.+/, 'reactions');
     const key = () => channel + ':' + (this.buckets.get(route) ?? route);
     for (const [bucket, time] of this.until) if (time <= Date.now()) this.until.delete(bucket);
     const delay = Math.max(this.until.get('*') ?? 0, this.until.get(key()) ?? 0) - Date.now();
-    if (delay > 0) throw DriverError.fromStatus('Discord', 429, delay);
+    if (delay > 0) return { wait: delay };
     const form = body instanceof FormData;
     let response: Response;
     try {
       response = await this.session.fetch(API + path, {
         method, redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(form ? 110_000 : 20_000)]),
-        headers: { Authorization: 'Bot ' + secrets.token, ...(form ? {} : { 'Content-Type': 'application/json' }) },
+        headers: { Authorization: 'Bot ' + this.session.secrets.token, ...(form ? {} : { 'Content-Type': 'application/json' }) },
         body: form ? body : JSON.stringify(body),
       });
     } catch { throw unavailable(); }
@@ -84,11 +108,11 @@ class Rest {
       const info = limit.safeParse(data).data;
       const wait = Math.ceil(Math.max(250, Number(headers.get('Retry-After') || 0) * 1000 || 0, (info?.retry_after ?? 0) * 1000, reset || 0));
       this.until.set(info?.global || headers.get('X-RateLimit-Global') === 'true' ? '*' : key(), Date.now() + wait);
-      throw DriverError.fromStatus('Discord', status, wait);
+      return { wait };
     }
     if (status === 401) throw new DriverError('not_allowed', 'Discord rejected the bot token. Replace it in the connection settings.');
     if (!response.ok) throw DriverError.fromStatus('Discord', status);
-    return data;
+    return { data };
   }
 }
 
@@ -142,11 +166,11 @@ export function outgoing(session: DriverSession): Omit<Driver, 'close'> {
       if (offset !== file.size) throw invalid();
       return data;
     },
-    async sendFile(reply, file) {
+    async sendFile(reply, file, signal) {
       const body = new FormData();
       body.set('payload_json', JSON.stringify({ ...reference(reply), allowed_mentions, attachments: [{ id: 0, filename: file.name }] }));
       body.set('files[0]', new Blob([Uint8Array.from(file.data)], { type: file.mime }), file.name);
-      await rest.request('POST', `/channels/${id(reply.channel)}/messages`, body);
+      await rest.upload(`/channels/${id(reply.channel)}/messages`, body, signal);
     },
   };
 }

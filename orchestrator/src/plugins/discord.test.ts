@@ -21,7 +21,8 @@ const author = { id: '20', username: 'Ada' };
 const dm = { id: '1', channel_id: '10', type: 0, author, content: 'hello', attachments: [], mentions: [] };
 const token = 'dummy-credential';
 
-async function gateway(t: TestContext, secret = token) {
+/** A local Gateway in the place of Discord's, until `stop`. */
+async function fakeGateway() {
   const server = new WebSocketServer({ host: '127.0.0.1', port: 0 });
   await once(server, 'listening');
   const address = server.address();
@@ -36,13 +37,8 @@ async function gateway(t: TestContext, secret = token) {
     }
   };
   const packets: { op: number; d: unknown }[] = [];
-  const events: InboundEvent[] = [];
-  const errors: string[] = [];
-  const calls: { url: string; init?: RequestInit }[] = [];
-  let online = 0;
   let peer!: Peer;
   let ack = true;
-  let next: Response | Promise<Response> | undefined;
   const frame = (op: number, d: unknown, name?: string, s?: number) => peer.send(JSON.stringify({ op, d, t: name, s }));
   server.on('connection', (ws) => {
     peer = ws;
@@ -55,31 +51,44 @@ async function gateway(t: TestContext, secret = token) {
     });
     frame(10, { heartbeat_interval: 150 });
   });
+  return {
+    urls, packets, frame,
+    cut: (code: number, reason: string) => peer.close(code, reason),
+    mute: () => { ack = false; },
+    dispatch: (type: string, value: unknown, s = 8) => frame(0, value, type, s),
+    async stop() {
+      globalThis.WebSocket = Native;
+      for (const ws of server.clients) ws.terminate();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    },
+  };
+}
+
+async function gateway(t: TestContext, secret = token) {
+  const { stop, cut, ...server } = await fakeGateway();
+  const events: InboundEvent[] = [];
+  const errors: string[] = [];
+  const calls: { url: string; init?: RequestInit }[] = [];
+  const replies: (Response | Promise<Response>)[] = [];
+  let online = 0;
   const session: DriverSession = {
     signal: new AbortController().signal, config: {}, secrets: { token: secret },
     log: { info() {}, warn() {}, error() {} },
     async fetch(input, init) {
       calls.push({ url: String(input), init });
-      const response = next;
-      next = undefined;
-      return response ?? Response.json({ id: '123' });
+      return replies.shift() ?? Response.json({ id: '123' });
     },
     online() { online++; }, connecting() {}, failed(error) { errors.push(String(error)); },
     async receive(event) { events.push(event); },
   };
   const driver = await own.open(session);
-  t.after(async () => {
-    globalThis.WebSocket = Native;
-    await driver.close();
-    for (const ws of server.clients) ws.terminate();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  });
+  t.after(async () => { await driver.close(); await stop(); });
   await waitUntil(() => online === 1, 'READY', 3_000);
   return {
-    session, driver, urls, packets, frame, events, calls, errors,
-    cut: (code: number) => peer.close(code, secret),
-    mute: () => { ack = false; }, reply: (response: Response | Promise<Response>) => { next = response; },
-    dispatch: (type: string, value: unknown, s = 8) => frame(0, value, type, s),
+    ...server, session, driver, events, calls, errors,
+    cut: (code: number) => cut(code, secret),
+    /** The next answers of Discord, in order. */
+    reply: (...next: (Response | Promise<Response>)[]) => { replies.push(...next); },
   };
 }
 
@@ -212,6 +221,43 @@ test('an upload that lasts holds up no other conversation', async (t) => {
   await upload;
 });
 
+test('an upload Timon stops waiting for is cancelled, not left to arrive after the notice', async (t) => {
+  const g = await gateway(t);
+  const waiting = new AbortController();
+  g.reply(new Promise((_, reject) => { waiting.signal.addEventListener('abort', () => reject(Error('aborted'))); }));
+  const upload = new Voice(g.driver, g.session.signal, 0).file({ reply: { channel: '62', message: '42' }, place: '61' }, { name: 'a.png', mime: 'image/png', data: Uint8Array.of(1) }, waiting.signal);
+  await waitUntil(() => g.calls.length === 1, 'the upload');
+  assert.equal(g.calls[0]!.init!.signal!.aborted, false);
+  waiting.abort();
+  await assert.rejects(upload, { code: 'unavailable' });
+  assert.equal(g.calls[0]!.init!.signal!.aborted, true);
+  assert.equal(g.calls.length, 1);
+});
+
+/** One reaction every quarter of a second, setting and removing counted together. */
+const spent = () => new Response(null, { status: 204, headers: { 'X-RateLimit-Bucket': 'reactions', 'X-RateLimit-Remaining': '0', 'X-RateLimit-Reset-After': '0.25' } });
+const reactionsOf = (calls: { url: string; init?: RequestInit }[]) => calls.filter(({ url }) => url.includes('/reactions/')).map(({ url, init }) => [init?.method, url.split('/').at(-4), decodeURIComponent(url.split('/').at(-2)!)]);
+
+test('no reaction is lost to a short limit, and the wait holds up no other channel', async (t) => {
+  const g = await gateway(t);
+  const on = (message: string) => ({ channel: '62', message });
+  g.reply(spent());
+  await g.driver.react!(on('1'), 'seen');
+  const second = g.driver.react!(on('2'), 'seen');
+  assert.equal(await g.driver.send({ channel: '61', message: '43' }, { text: 'meanwhile', key: 'k' }), '123');
+  assert.equal(reactionsOf(g.calls).length, 1, 'still waiting');
+  g.reply(spent());
+  await second;
+  g.reply(spent(), spent());
+  await g.driver.react!(on('1'), 'done');
+  // Discord may say it with a refusal instead: the same request goes again, in its turn.
+  g.reply(Response.json({ retry_after: 0.3, global: false }, { status: 429 }));
+  await g.driver.react!(on('3'), 'seen');
+  assert.deepEqual(reactionsOf(g.calls), [
+    ['PUT', '1', '👀'], ['PUT', '2', '👀'], ['DELETE', '1', '👀'], ['PUT', '1', '✅'], ['PUT', '3', '👀'], ['PUT', '3', '👀'],
+  ]);
+});
+
 test('remaining, reset-after, bucket scope and global retry-after', async (t) => {
   const g = await gateway(t);
   const post = (id: string) => g.driver.post!(id, { text: 'hey', key: '1' });
@@ -223,6 +269,37 @@ test('remaining, reset-after, bucket scope and global retry-after', async (t) =>
   await assert.rejects(post('11'), { code: 'rate_limited', retryAfterMs: 25000 });
   await assert.rejects(post('12'), { code: 'rate_limited' });
   assert.equal(g.calls.length, 2);
+});
+
+test('own bot, from its token to an answer with a file, through the package the daemon loads', async (t) => {
+  const g = await fakeGateway();
+  const calls: { path: string; init?: RequestInit }[] = [];
+  const network: typeof fetch = async (input, init) => {
+    const path = new URL(String(input)).pathname.replace('/api/v10', '');
+    calls.push({ path, init });
+    if (path.includes('/reactions/') || path.endsWith('/typing')) return new Response(null, { status: 204 });
+    return Response.json(path === '/users/@me' ? bot : { id: '123' });
+  };
+  const daemon = await startMessagingDaemon({ id: 'discord', apply: (ctx) => apply(Object.create(ctx, { fetch: { value: network } })) });
+  t.after(async () => { await daemon.close(); await g.stop(); });
+  const made = await daemon.plugin('POST', '/connections', { mode: 'own', agent: 'witness', secrets: { token: token + 'own' } });
+  assert.equal(made.status, 200, made.text);
+  const { id } = made.body.connection as { id: string };
+  await waitUntil(() => daemon.status(id).state === 'online', 'the listener', 5_000);
+  const { body } = await daemon.connection('POST', id, 'claim', {});
+  const posts = () => calls.filter(({ path, init }) => path === '/channels/10/messages' && init?.method === 'POST');
+  g.dispatch('MESSAGE_CREATE', { ...dm, content: String(body.code) });
+  await waitUntil(() => posts().length === 1, 'the owner is named', 5_000);
+  daemon.agent.shows = [`data:image/jpeg;base64,${Buffer.from([255, 216, 255, 7]).toString('base64')}`];
+  g.dispatch('MESSAGE_CREATE', { ...dm, id: '2', content: 'show me' }, 9);
+  await daemon.until(() => calls.some(({ path }) => decodeURIComponent(path).includes('/2/reactions/✅')), 'the end of the turn');
+  assert.equal(posts().length, 3, 'the welcome, the words, the file, and no notice');
+  assert.equal(JSON.parse(String(posts()[1]!.init!.body)).content, 'the answer');
+  const form = posts()[2]!.init!.body as FormData;
+  const payload = JSON.parse(String(form.get('payload_json')));
+  assert.equal(payload.message_reference.message_id, '2');
+  assert.deepEqual(payload.allowed_mentions, { parse: [], replied_user: false });
+  assert.deepEqual([...new Uint8Array(await (form.get('files[0]') as File).arrayBuffer())], [255, 216, 255, 7]);
 });
 
 test('official Discord needs an active relay, a signed-in user and a separate owner claim', async (t) => {

@@ -880,6 +880,7 @@ function slices(line, limit2) {
 var RELAY_PIECE = 8e3;
 var RELAY_SMALL_PIECE = 2e3;
 var REMEMBERED = 500;
+var FILE_PATIENCE_MS = 3e4;
 var messageKey = (idempotencyKey, index) => createHash("sha256").update(`${idempotencyKey}:${index}`).digest("hex").slice(0, 24);
 var Voice = class {
   constructor(driver, signal2, everyMs = 1e3, maxWaitMs = 8e3) {
@@ -923,6 +924,16 @@ var Voice = class {
     }
     this.#remember(key, id2);
     return id2;
+  }
+  /** Sends one file, in its turn among the messages of the place. */
+  async file(to, file, signal2) {
+    const { driver } = this;
+    if (!driver.sendFile) throw new DriverError("not_allowed", "This platform takes no file");
+    const ending = AbortSignal.any([this.signal, signal2]);
+    await this.#pace.run(to.place, () => patiently(async () => {
+      if (ending.aborted) throw new DriverError("unavailable", "The file took too long");
+      await driver.sendFile(to.reply, file, ending);
+    }, { maxWaitMs: FILE_PATIENCE_MS, signal: ending }), this.signal);
   }
   /** A short notice of the kit. Returns the id of its last message. */
   async say(to, markdown, buttons = []) {
@@ -1098,8 +1109,13 @@ var Live = class {
     return { attachments, skipped };
   }
   // --- From Timon -------------------------------------------------------------
-  /** One piece per step: Timon records it before it asks for the next. */
-  async send(reply) {
+  /** One piece or one file per step: Timon records it before it asks for the next. */
+  async send(reply, signal2) {
+    if (reply.attachments?.length) {
+      await this.#opened;
+      for (const { name, mime, data } of reply.attachments) await this.#speaking.file(turnOf(reply.replyContext), { name, mime, data }, signal2);
+      return { done: true, checkpoint: null };
+    }
     const pieces = this.#speaking.pieces(reply.text);
     const next = isCheckpoint(reply.checkpoint) ? reply.checkpoint.next : 0;
     const piece = pieces[next];
@@ -1255,9 +1271,9 @@ function officialDriver(client, official) {
       const [route = "", id2 = ""] = file.id.split(/ (.*)/s);
       return client.getFile(route, id2, { maxBytes: MAX_FILE_BYTES2, signal: signal2 });
     },
-    async sendFile(to, file) {
+    async sendFile(to, file, signal2) {
       const { route, reply } = target(to);
-      await client.sendFile(route, reply, file);
+      await client.sendFile(route, reply, file, signal2);
     },
     close: () => client.close()
   };
@@ -1544,11 +1560,12 @@ var RelayClient = class {
       if (value.next !== offset || data.length === 0) throw new DriverError("platform_error", "The relay sent a broken file");
     }
   }
-  async sendFile(route, reply, file) {
+  async sendFile(route, reply, file, signal2) {
     const transfer = `f${Date.now().toString(36)}-${this.#nextTransfer++}`;
     const data = Buffer.from(file.data.buffer, file.data.byteOffset, file.data.byteLength);
     let offset = 0;
     do {
+      if (signal2?.aborted) throw new DriverError("unavailable", "The file took too long");
       const end = Math.min(offset + FILE_CHUNK_BYTES, data.length);
       const args = { reply, transfer, name: file.name, mime: file.mime, base64: data.toString("base64", offset, end), offset, last: end === data.length };
       await this.call(route, "file.send", args, this.#timing.fileMs);
@@ -1995,7 +2012,8 @@ function installMessaging(ctx, platform, options = {}) {
     ...TRANSPORT,
     configSchema: { parse: (value) => JSON.parse(JSON.stringify(parseConfig(platform, value))) },
     listen: (context, sink) => listen(messaging, context, sink, promptsOf(context.connection.id)),
-    send: (context, reply) => liveOf(context).send(reply),
+    sendsAttachments: true,
+    send: (context, reply) => liveOf(context).send(reply, context.signal),
     onAccepted: (context, target) => liveOf(context).accepted(target.replyContext),
     onProgress: (context, progress) => liveOf(context).progress(progress),
     onFinished: (context, result) => liveOf(context).finished(result.replyContext, result.status),
@@ -3786,6 +3804,7 @@ function nullish2(innerType) {
 
 // src/rest.ts
 var API = "https://discord.com/api/v10";
+var SHORT_WAIT_MS = 1e3;
 var snowflake = string2().check(_regex(/^[0-9]{1,20}$/));
 var bot = object({ id: snowflake, username: string2(), bot: literal(true) });
 var sent = object({ id: snowflake });
@@ -3824,23 +3843,46 @@ var Rest = class {
   session;
   buckets = /* @__PURE__ */ new Map();
   until = /* @__PURE__ */ new Map();
-  tail = Promise.resolve();
-  // Learn the bucket before the next request checks it. An exhausted bucket
-  // returns a retry delay to the kit without holding up other channels.
+  /** By channel, the end of its last request: limits are counted there, and a slow channel holds up no other. */
+  lines = /* @__PURE__ */ new Map();
+  /** In order within a channel: the next request knows the bucket the last one used. */
   request(method, path, body2) {
-    if (body2 instanceof FormData) return this.run(method, path, body2);
-    const next = this.tail.then(() => this.run(method, path, body2));
-    this.tail = next.then(() => void 0, () => void 0);
+    const channel2 = path.split("/")[2];
+    const work = () => this.run(channel2, method, path, body2);
+    const next = (this.lines.get(channel2) ?? Promise.resolve()).then(work);
+    const line = next.then(() => void 0, () => void 0).then(() => {
+      if (this.lines.get(channel2) === line) this.lines.delete(channel2);
+    });
+    this.lines.set(channel2, line);
     return next;
   }
-  async run(method, path, body2) {
-    const { secrets, signal: signal2 } = this.session;
-    const channel2 = path.split("/")[2];
+  /** Out of the line: an upload can last nearly as long as Timon gives it. `signal` aborts when Timon stops waiting. */
+  upload(path, body2, signal2) {
+    return this.run(path.split("/")[2], "POST", path, body2, signal2);
+  }
+  /**
+   * Waits out a short limit here: nobody repeats a reaction, and Discord counts
+   * those by the quarter of a second. A longer one goes to the kit, with its delay.
+   */
+  async run(channel2, method, path, body2, stop) {
+    const signal2 = stop ? AbortSignal.any([this.session.signal, stop]) : this.session.signal;
+    let left = SHORT_WAIT_MS;
+    for (; ; ) {
+      if (signal2.aborted) throw unavailable();
+      const answer = await this.attempt(channel2, method, path, body2, signal2);
+      if (!("wait" in answer)) return answer.data;
+      if (answer.wait > left) throw DriverError.fromStatus("Discord", 429, answer.wait);
+      left -= answer.wait;
+      await sleep(answer.wait, signal2);
+    }
+  }
+  /** `wait`: nothing was done, Discord or an earlier answer asks for that delay. */
+  async attempt(channel2, method, path, body2, signal2) {
     const route = method + path.replace(/\/\d+(?=\/|$)/g, "/:id").replace(/reactions\/.+/, "reactions");
     const key = () => channel2 + ":" + (this.buckets.get(route) ?? route);
     for (const [bucket2, time2] of this.until) if (time2 <= Date.now()) this.until.delete(bucket2);
     const delay = Math.max(this.until.get("*") ?? 0, this.until.get(key()) ?? 0) - Date.now();
-    if (delay > 0) throw DriverError.fromStatus("Discord", 429, delay);
+    if (delay > 0) return { wait: delay };
     const form = body2 instanceof FormData;
     let response;
     try {
@@ -3848,7 +3890,7 @@ var Rest = class {
         method,
         redirect: "error",
         signal: AbortSignal.any([signal2, AbortSignal.timeout(form ? 11e4 : 2e4)]),
-        headers: { Authorization: "Bot " + secrets.token, ...form ? {} : { "Content-Type": "application/json" } },
+        headers: { Authorization: "Bot " + this.session.secrets.token, ...form ? {} : { "Content-Type": "application/json" } },
         body: form ? body2 : JSON.stringify(body2)
       });
     } catch {
@@ -3864,11 +3906,11 @@ var Rest = class {
       const info = limit.safeParse(data).data;
       const wait = Math.ceil(Math.max(250, Number(headers.get("Retry-After") || 0) * 1e3 || 0, (info?.retry_after ?? 0) * 1e3, reset || 0));
       this.until.set(info?.global || headers.get("X-RateLimit-Global") === "true" ? "*" : key(), Date.now() + wait);
-      throw DriverError.fromStatus("Discord", status, wait);
+      return { wait };
     }
     if (status === 401) throw new DriverError("not_allowed", "Discord rejected the bot token. Replace it in the connection settings.");
     if (!response.ok) throw DriverError.fromStatus("Discord", status);
-    return data;
+    return { data };
   }
 };
 function components(buttons = []) {
@@ -3936,11 +3978,11 @@ function outgoing(session) {
       if (offset !== file.size) throw invalid();
       return data;
     },
-    async sendFile(reply, file) {
+    async sendFile(reply, file, signal2) {
       const body2 = new FormData();
       body2.set("payload_json", JSON.stringify({ ...reference(reply), allowed_mentions, attachments: [{ id: 0, filename: file.name }] }));
       body2.set("files[0]", new Blob([Uint8Array.from(file.data)], { type: file.mime }), file.name);
-      await rest.request("POST", `/channels/${id(reply.channel)}/messages`, body2);
+      await rest.upload(`/channels/${id(reply.channel)}/messages`, body2, signal2);
     }
   };
 }
