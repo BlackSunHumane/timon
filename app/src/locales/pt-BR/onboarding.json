@@ -59,213 +59,28 @@
       }
     },
     "agent": {
+      "title": "O que ele vai fazer?",
+      "presets": {
+        "assist": "Assistente pessoal",
+        "code": "Parceiro de programação",
+        "watch": "Monitoramento e pesquisa",
+        "write": "Redator",
+        "custom": "Sob medida"
+      },
       "names": "Nova, Pixel, Ziggy, Misty, Oslo, Kiwi, Lumen, Sasha, Tempo, Pico",
-      "random": "Aleatório",
-      "customise": "Personalizar",
       "nameLabel": "O nome dele",
       "namePlaceholder": "Dê um nome a ele",
-      "nameRoll": "Nome aleatório",
       "create": "Dar vida a {name}",
       "createNoName": "Dar vida ao seu agente",
       "creating": "Dando vida a {name}…",
       "configFailed": "{name} já tem nome, mas não foi possível salvar as configurações dele. Tente novamente.",
-      "will": "Ele vai",
-      "loading": "Carregando seu perfil…",
-      "profileError": "Não foi possível ler seu perfil, então aqui está a visão mais simples.",
-      "retry": "Tentar novamente",
-      "cap": {
-        "base": "Conversar com você no Timon",
-        "mail": "Ler e organizar seus e-mails",
-        "agenda": "Consultar e preencher sua agenda",
-        "code": "Trabalhar nos seus repositórios Git",
-        "watch": "Acompanhar as notícias toda manhã",
-        "write": "Escrever documentos e mensagens",
-        "research": "Pesquisar e comparar na web"
-      },
-      "mission": {
-        "mail": "E-mail",
-        "agenda": "Agenda",
-        "code": "Código",
-        "watch": "Monitoramento de notícias",
-        "write": "Redação",
-        "research": "Pesquisa"
-      },
-      "views": {
-        "label": "Visualização",
-        "recommended": "Recomendada para o seu perfil",
-        "templates": "Iniciante · Modelos",
-        "interview": "Automação · Entrevista",
-        "sheet": "Desenvolvedor · Ficha"
-      },
-      "templates": {
-        "title": "Escolha o perfil dele",
-        "subtitle": "Um ponto de partida pronto. Você pode mudar tudo depois.",
-        "none": "Nenhum perfil ainda",
-        "empty": "Escolha um perfil à direita: o cartão dele aparece aqui.",
-        "hint": "Escolha um perfil primeiro.",
-        "assist": {
-          "title": "Assistente pessoal",
-          "description": "E-mail, agenda, lembretes."
-        },
-        "dev": {
-          "title": "Parceiro de código",
-          "description": "Corrige, revisa e entrega nos seus repositórios."
-        },
-        "watch": {
-          "title": "Batedor",
-          "description": "Um resumo de notícias toda manhã."
-        },
-        "write": {
-          "title": "Redator",
-          "description": "Artigos, posts e respostas."
-        },
-        "research": {
-          "title": "Investigador",
-          "description": "Pesquisa, compara e resume."
-        },
-        "blank": {
-          "title": "Começar do zero",
-          "description": "Um generalista que você molda pelo caminho."
-        }
-      },
-      "interview": {
-        "title": "Vamos configurar sua automação",
-        "subtitle": "Cinco perguntas, e seu agente sabe o que fazer, com o quê e quando.",
-        "role": "Automatizador",
-        "count": "{current}/{total}",
-        "edit": "Editar",
-        "finish": "Concluir",
-        "hint": "Responda às perguntas ({current}/{total}).",
-        "q1": "O que eu automatizo para você?",
-        "q2": "Quais ferramentas posso usar?",
-        "q3": "Quando eu começo?",
-        "q4": "Antes de uma ação importante, o que eu faço?",
-        "q5": "Onde eu aviso você?",
-        "other": "Outra coisa? Descreva…",
-        "toolsHint": "As que ainda não estão conectadas serão oferecidas logo em seguida.",
-        "always": "sempre",
-        "dailyAt": "Todo dia às",
-        "urlProvided": "URL informada",
-        "tool": {
-          "gmail": "Gmail",
-          "gcal": "Google Agenda",
-          "gdrive": "Google Drive",
-          "slack": "Slack",
-          "notion": "Notion",
-          "telegram": "Telegram",
-          "github": "GitHub",
-          "browser": "Navegador integrado",
-          "files": "Arquivos locais",
-          "webhook": "Webhooks"
-        },
-        "trigger": {
-          "chat": "Quando você fala comigo",
-          "daily": "Todo dia às {at}",
-          "mail": "A cada novo e-mail",
-          "hook": "Em um evento (webhook)"
-        },
-        "autonomy": {
-          "ask": {
-            "title": "Me pergunte antes",
-            "description": "Recomendado para começar: você aprova cada envio ou alteração."
-          },
-          "report": {
-            "title": "Aja e me conte depois",
-            "description": "Para o trabalho de rotina: ele age e depois presta contas."
-          },
-          "silent": {
-            "title": "Aja em silêncio",
-            "description": "Só para rotinas seguras e bem testadas."
-          }
-        },
-        "notify": {
-          "timon": "No Timon",
-          "telegram": "Telegram",
-          "email": "Por e-mail"
-        },
-        "sum": {
-          "tools": "Ferramentas",
-          "starts": "Início",
-          "autonomy": "Autonomia",
-          "notifies": "Avisa"
-        }
-      },
-      "sheet": {
-        "title": "Configure seu agente",
-        "subtitle": "Toda configuração continua editável no perfil dele.",
-        "tab": {
-          "base": "Função e projeto",
-          "engine": "Motor",
-          "perms": "Permissões",
-          "tools": "Ferramentas"
-        },
-        "roleTitle": "Linha de trabalho principal",
-        "roleHint": "Ele continua sendo seu agente principal, o piloto: isto só define no que ele se concentra.",
-        "role": {
-          "orchestrator": {
-            "title": "Orquestrador / piloto",
-            "description": "Divide o trabalho em tarefas e delega."
-          },
-          "code": {
-            "title": "Programador",
-            "description": "Escreve e altera o código do seu projeto."
-          },
-          "review": {
-            "title": "Revisor",
-            "description": "Revisa as alterações antes de serem publicadas."
-          },
-          "research": {
-            "title": "Pesquisador",
-            "description": "Explora, lê documentação, compara abordagens."
-          },
-          "chore": {
-            "title": "Operações",
-            "description": "Builds, deploys, manutenção."
-          }
-        },
-        "project": "Projeto",
-        "noFolder": "Nenhuma pasta escolhida",
-        "choose": "Escolher…",
-        "worktree": "Um worktree git isolado por tarefa de código",
-        "worktreeDetail": "Ele trabalha ao lado da sua branch, nunca dentro dela.",
-        "engine": "Motor",
-        "effort": "Esforço de raciocínio",
-        "effortDefault": "Padrão do modelo",
-        "effortHint": "Quanto ele pensa antes de responder. Quanto mais alto, mais lento e mais consome da sua assinatura.",
-        "permissions": "Permissões",
-        "perm": {
-          "default": "Perguntar a cada ferramenta sensível",
-          "acceptEdits": "Aceitar edições de arquivos, perguntar o resto",
-          "plan": "Somente leitura: planeja, não altera nada",
-          "auto": "Auto: o classificador do Timon decide, um cartão só em caso de dúvida",
-          "bypassPermissions": "Permitir tudo, sem nenhuma verificação"
-        },
-        "bypassWarning": "Nenhum cartão de aprovação: ele pode fazer qualquer coisa nesta máquina.",
-        "skills": "Skills",
-        "noSkills": "Nenhuma skill instalada ainda.",
-        "mcp": "Servidores MCP",
-        "noMcp": "Nenhum servidor MCP declarado ainda.",
-        "rules": "Instruções",
-        "rulesPlaceholder": "Ex.: responder em português, nunca fazer push sem perguntar.",
-        "sum": {
-          "project": "Projeto",
-          "toChoose": "a escolher",
-          "permissions": "Permissões",
-          "skills": "Skills",
-          "mcp": "MCP"
-        }
-      },
       "style": {
-        "titleNoName": "O visual do seu agente",
-        "title": "O visual de {name}",
         "skull": "Crânio",
         "fur": "Pelagem",
         "eyes": "Olhos",
         "accessory": "Acessório",
         "try": "Testar um estado",
-        "random": "Me surpreenda",
-        "done": "Pronto",
-        "close": "Fechar"
+        "random": "Me surpreenda"
       }
     },
     "signin": {

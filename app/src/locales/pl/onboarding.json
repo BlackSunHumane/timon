@@ -59,213 +59,28 @@
       }
     },
     "agent": {
+      "title": "Czym się zajmie?",
+      "presets": {
+        "assist": "Osobisty asystent",
+        "code": "Partner w programowaniu",
+        "watch": "Monitorowanie i badania",
+        "write": "Autor tekstów",
+        "custom": "Na miarę"
+      },
       "names": "Nova, Pixel, Ziggy, Misty, Oslo, Kiwi, Lumen, Sasha, Tempo, Pico",
-      "random": "Losowo",
-      "customise": "Dostosuj",
       "nameLabel": "Jego imię",
       "namePlaceholder": "Nadaj mu imię",
-      "nameRoll": "Losowe imię",
       "create": "Ożyw agenta {name}",
       "createNoName": "Ożyw swojego agenta",
       "creating": "Ożywiamy agenta {name}…",
       "configFailed": "Agent {name} ma już imię, ale nie udało się zapisać jego ustawień. Spróbuj ponownie.",
-      "will": "Będzie",
-      "loading": "Wczytywanie twojego profilu…",
-      "profileError": "Nie udało się odczytać twojego profilu, więc pokazujemy najprostszy widok.",
-      "retry": "Ponów",
-      "cap": {
-        "base": "Rozmawiać z tobą w Timonie",
-        "mail": "Czytać i porządkować twoją pocztę",
-        "agenda": "Sprawdzać i uzupełniać twój kalendarz",
-        "code": "Pracować w twoich repozytoriach Git",
-        "watch": "Co rano przeglądać wiadomości",
-        "write": "Pisać dokumenty i wiadomości",
-        "research": "Szukać i porównywać w sieci"
-      },
-      "mission": {
-        "mail": "Poczta",
-        "agenda": "Kalendarz",
-        "code": "Kod",
-        "watch": "Przegląd wiadomości",
-        "write": "Pisanie",
-        "research": "Badania"
-      },
-      "views": {
-        "label": "Widok",
-        "recommended": "Zalecany dla twojego profilu",
-        "templates": "Początkujący · Szablony",
-        "interview": "Automatyzacja · Wywiad",
-        "sheet": "Programista · Karta"
-      },
-      "templates": {
-        "title": "Wybierz jego profil",
-        "subtitle": "Gotowy punkt wyjścia. Później możesz wszystko zmienić.",
-        "none": "Jeszcze bez profilu",
-        "empty": "Wybierz profil po prawej: jego karta pojawi się tutaj.",
-        "hint": "Najpierw wybierz profil.",
-        "assist": {
-          "title": "Osobisty asystent",
-          "description": "Poczta, kalendarz, przypomnienia."
-        },
-        "dev": {
-          "title": "Partner do kodu",
-          "description": "Poprawia, sprawdza i wdraża w twoich repozytoriach."
-        },
-        "watch": {
-          "title": "Zwiadowca",
-          "description": "Co rano przegląd wiadomości."
-        },
-        "write": {
-          "title": "Autor",
-          "description": "Artykuły, posty i odpowiedzi."
-        },
-        "research": {
-          "title": "Detektyw",
-          "description": "Szuka, porównuje i podsumowuje."
-        },
-        "blank": {
-          "title": "Zacznij od zera",
-          "description": "Agent ogólny, którego kształtujesz po drodze."
-        }
-      },
-      "interview": {
-        "title": "Skonfigurujmy twoją automatyzację",
-        "subtitle": "Pięć pytań i twój agent wie, co robić, czym i kiedy.",
-        "role": "Automatyzator",
-        "count": "{current}/{total}",
-        "edit": "Edytuj",
-        "finish": "Zakończ",
-        "hint": "Odpowiedz na pytania ({current}/{total}).",
-        "q1": "Co mam dla ciebie zautomatyzować?",
-        "q2": "Z jakich narzędzi mogę korzystać?",
-        "q3": "Kiedy zaczynam?",
-        "q4": "Co robię przed ważną akcją?",
-        "q5": "Gdzie mam cię powiadomić?",
-        "other": "Coś innego? Opisz to…",
-        "toolsHint": "Te, które nie są jeszcze połączone, zaproponujemy zaraz potem.",
-        "always": "zawsze",
-        "dailyAt": "Codziennie o",
-        "urlProvided": "URL podany",
-        "tool": {
-          "gmail": "Gmail",
-          "gcal": "Kalendarz Google",
-          "gdrive": "Dysk Google",
-          "slack": "Slack",
-          "notion": "Notion",
-          "telegram": "Telegram",
-          "github": "GitHub",
-          "browser": "Wbudowana przeglądarka",
-          "files": "Pliki lokalne",
-          "webhook": "Webhooki"
-        },
-        "trigger": {
-          "chat": "Gdy do mnie piszesz",
-          "daily": "Codziennie o {at}",
-          "mail": "Przy każdym nowym e-mailu",
-          "hook": "Przy zdarzeniu (webhook)"
-        },
-        "autonomy": {
-          "ask": {
-            "title": "Najpierw mnie zapytaj",
-            "description": "Zalecane na początek: zatwierdzasz każdą wysyłkę i każdą zmianę."
-          },
-          "report": {
-            "title": "Działaj, powiedz mi potem",
-            "description": "Do rutynowej pracy: działa, a potem zdaje relację."
-          },
-          "silent": {
-            "title": "Działaj po cichu",
-            "description": "Tylko dla bezpiecznych, dobrze sprawdzonych rutyn."
-          }
-        },
-        "notify": {
-          "timon": "W Timonie",
-          "telegram": "Telegram",
-          "email": "E-mailem"
-        },
-        "sum": {
-          "tools": "Narzędzia",
-          "starts": "Start",
-          "autonomy": "Autonomia",
-          "notifies": "Powiadomienia"
-        }
-      },
-      "sheet": {
-        "title": "Skonfiguruj agenta",
-        "subtitle": "Każde ustawienie można później zmienić w jego profilu.",
-        "tab": {
-          "base": "Rola i projekt",
-          "engine": "Silnik",
-          "perms": "Uprawnienia",
-          "tools": "Narzędzia"
-        },
-        "roleTitle": "Główny obszar pracy",
-        "roleHint": "Pozostaje twoim głównym agentem, pilotem: to ustawia tylko, na czym się skupia.",
-        "role": {
-          "orchestrator": {
-            "title": "Orkiestrator / pilot",
-            "description": "Dzieli pracę na zadania i deleguje."
-          },
-          "code": {
-            "title": "Koder",
-            "description": "Pisze i zmienia kod twojego projektu."
-          },
-          "review": {
-            "title": "Recenzent",
-            "description": "Sprawdza zmiany przed wdrożeniem."
-          },
-          "research": {
-            "title": "Badacz",
-            "description": "Bada, czyta dokumentację, porównuje podejścia."
-          },
-          "chore": {
-            "title": "Utrzymanie",
-            "description": "Buildy, wdrożenia, konserwacja."
-          }
-        },
-        "project": "Projekt",
-        "noFolder": "Nie wybrano folderu",
-        "choose": "Wybierz…",
-        "worktree": "Osobny, izolowany worktree git dla każdego zadania z kodem",
-        "worktreeDetail": "Pracuje obok twojej gałęzi, nigdy w niej.",
-        "engine": "Silnik",
-        "effort": "Wysiłek rozumowania",
-        "effortDefault": "Domyślne dla modelu",
-        "effortHint": "Jak intensywnie myśli przed odpowiedzią. Wyżej znaczy wolniej i większe zużycie subskrypcji.",
-        "permissions": "Uprawnienia",
-        "perm": {
-          "default": "Pytaj przy każdym wrażliwym narzędziu",
-          "acceptEdits": "Akceptuj edycję plików, o resztę pytaj",
-          "plan": "Tylko odczyt: planuje, niczego nie zmienia",
-          "auto": "Auto: decyduje klasyfikator Timona, karta tylko w razie wątpliwości",
-          "bypassPermissions": "Zezwalaj na wszystko, bez żadnej kontroli"
-        },
-        "bypassWarning": "Żadnej karty zatwierdzenia: może zrobić na tym komputerze wszystko.",
-        "skills": "Umiejętności",
-        "noSkills": "Nie zainstalowano jeszcze żadnej umiejętności.",
-        "mcp": "Serwery MCP",
-        "noMcp": "Nie zadeklarowano jeszcze żadnego serwera MCP.",
-        "rules": "Instrukcje",
-        "rulesPlaceholder": "Np. odpowiadaj po polsku, nigdy nie rób push bez pytania.",
-        "sum": {
-          "project": "Projekt",
-          "toChoose": "do wyboru",
-          "permissions": "Uprawnienia",
-          "skills": "Umiejętności",
-          "mcp": "MCP"
-        }
-      },
       "style": {
-        "titleNoName": "Wygląd agenta",
-        "title": "Wygląd agenta {name}",
         "skull": "Czaszka",
         "fur": "Futro",
         "eyes": "Oczy",
         "accessory": "Dodatek",
         "try": "Wypróbuj stan",
-        "random": "Zaskocz mnie",
-        "done": "Gotowe",
-        "close": "Zamknij"
+        "random": "Zaskocz mnie"
       }
     },
     "signin": {

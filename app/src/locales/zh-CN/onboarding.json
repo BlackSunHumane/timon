@@ -59,213 +59,28 @@
       }
     },
     "agent": {
+      "title": "它将做什么？",
+      "presets": {
+        "assist": "个人助理",
+        "code": "编程伙伴",
+        "watch": "追踪与研究",
+        "write": "写作助手",
+        "custom": "自定义"
+      },
       "names": "Nova, Pixel, Ziggy, Misty, Oslo, Kiwi, Lumen, Sasha, Tempo, Pico",
-      "random": "随机",
-      "customise": "自定义",
       "nameLabel": "智能体名称",
       "namePlaceholder": "给它起个名字",
-      "nameRoll": "随机取名",
       "create": "启动 {name}",
       "createNoName": "启动你的智能体",
       "creating": "正在启动 {name}…",
       "configFailed": "已为 {name} 命名，但无法保存其设置。请重试。",
-      "will": "它会",
-      "loading": "正在加载你的个人资料…",
-      "profileError": "无法读取你的个人资料，现为你显示最简视图。",
-      "retry": "重试",
-      "cap": {
-        "base": "在 Timon 中与你聊天",
-        "mail": "阅读和整理邮件",
-        "agenda": "查看日历和添加日程",
-        "code": "在你的 Git 仓库中工作",
-        "watch": "每天早晨追踪新闻",
-        "write": "撰写文档和消息",
-        "research": "在网上搜索并比较信息"
-      },
-      "mission": {
-        "mail": "邮件",
-        "agenda": "日历",
-        "code": "编程",
-        "watch": "新闻追踪",
-        "write": "写作",
-        "research": "调研"
-      },
-      "views": {
-        "label": "视图",
-        "recommended": "根据你的用途推荐",
-        "templates": "入门 · 模板",
-        "interview": "自动化 · 问答",
-        "sheet": "开发者 · 配置表"
-      },
-      "templates": {
-        "title": "选择智能体的角色模板",
-        "subtitle": "从现成的模板开始。所有设置都可以稍后修改。",
-        "none": "尚未选择角色模板",
-        "empty": "在右侧选择角色模板，此处会显示对应卡片。",
-        "hint": "请先选择角色模板。",
-        "assist": {
-          "title": "个人助理",
-          "description": "处理邮件、日程和提醒。"
-        },
-        "dev": {
-          "title": "编程搭档",
-          "description": "在你的仓库中修复、审查和交付代码。"
-        },
-        "watch": {
-          "title": "资讯观察员",
-          "description": "每天早晨提供新闻摘要。"
-        },
-        "write": {
-          "title": "写作助手",
-          "description": "撰写文章、帖子和回复。"
-        },
-        "research": {
-          "title": "调研助手",
-          "description": "搜索、比较和总结信息。"
-        },
-        "blank": {
-          "title": "从零开始",
-          "description": "从通用智能体开始，按需调整。"
-        }
-      },
-      "interview": {
-        "title": "设置你的自动化",
-        "subtitle": "回答五个问题，让智能体知道何时用什么工具做什么。",
-        "role": "自动化助手",
-        "count": "{current}/{total}",
-        "edit": "编辑",
-        "finish": "完成",
-        "hint": "请回答问题（{current}/{total}）。",
-        "q1": "你想让我自动处理什么？",
-        "q2": "我可以用哪些工具？",
-        "q3": "我什么时候开始？",
-        "q4": "执行重要操作前，我该怎么做？",
-        "q5": "我该在哪里通知你？",
-        "other": "还有别的吗？请描述…",
-        "toolsHint": "接下来可以连接尚未连接的工具。",
-        "always": "始终",
-        "dailyAt": "每天的执行时间",
-        "urlProvided": "已提供 URL",
-        "tool": {
-          "gmail": "Gmail",
-          "gcal": "Google 日历",
-          "gdrive": "Google 云端硬盘",
-          "slack": "Slack",
-          "notion": "Notion",
-          "telegram": "Telegram",
-          "github": "GitHub",
-          "browser": "内置浏览器",
-          "files": "本地文件",
-          "webhook": "Webhook"
-        },
-        "trigger": {
-          "chat": "当你和我聊天时",
-          "daily": "每天 {at}",
-          "mail": "每次收到新邮件时",
-          "hook": "事件发生时（Webhook）"
-        },
-        "autonomy": {
-          "ask": {
-            "title": "先征求我的同意",
-            "description": "建议初次使用时选择：每次发送消息或执行变更前都要你批准。"
-          },
-          "report": {
-            "title": "先执行，再通知我",
-            "description": "适合日常工作：执行后向你汇报。"
-          },
-          "silent": {
-            "title": "执行但不通知",
-            "description": "仅适用于安全且经过充分验证的例行任务。"
-          }
-        },
-        "notify": {
-          "timon": "在 Timon 中",
-          "telegram": "Telegram",
-          "email": "通过邮件"
-        },
-        "sum": {
-          "tools": "工具",
-          "starts": "启动条件",
-          "autonomy": "自主程度",
-          "notifies": "通知方式"
-        }
-      },
-      "sheet": {
-        "title": "配置你的智能体",
-        "subtitle": "所有设置都可以在智能体资料中修改。",
-        "tab": {
-          "base": "角色与项目",
-          "engine": "引擎",
-          "perms": "权限",
-          "tools": "工具"
-        },
-        "roleTitle": "主要职责",
-        "roleHint": "它仍是统筹工作的主智能体；此选项只决定它主要负责什么。",
-        "role": {
-          "orchestrator": {
-            "title": "协调器 / 主控",
-            "description": "将工作拆分为任务并分派。"
-          },
-          "code": {
-            "title": "开发者",
-            "description": "编写和修改项目代码。"
-          },
-          "review": {
-            "title": "审查员",
-            "description": "在发布前审查变更。"
-          },
-          "research": {
-            "title": "调研员",
-            "description": "探索问题、查阅文档、比较方案。"
-          },
-          "chore": {
-            "title": "运维",
-            "description": "负责构建、部署和维护。"
-          }
-        },
-        "project": "项目",
-        "noFolder": "未选择文件夹",
-        "choose": "选择…",
-        "worktree": "为每个编程任务创建独立的 Git 工作树",
-        "worktreeDetail": "智能体在独立工作树中操作，不会直接修改你的分支。",
-        "engine": "引擎",
-        "effort": "推理强度",
-        "effortDefault": "模型默认",
-        "effortHint": "回答前思考的深度。越高越慢，订阅用量也越多。",
-        "permissions": "权限",
-        "perm": {
-          "default": "每次使用敏感工具前都询问",
-          "acceptEdits": "允许编辑文件，其他操作先询问",
-          "plan": "只读：仅制定计划，不做任何修改",
-          "auto": "自动：由 Timon 的分类器判断，仅在无法确定时显示审批卡片",
-          "bypassPermissions": "允许所有操作，不做任何检查"
-        },
-        "bypassWarning": "不会显示任何审批卡片：智能体可以在此设备上执行任意操作。",
-        "skills": "技能",
-        "noSkills": "尚未安装任何技能。",
-        "mcp": "MCP 服务器",
-        "noMcp": "尚未声明任何 MCP 服务器。",
-        "rules": "指令",
-        "rulesPlaceholder": "例如：用英语回答，未经确认不得推送。",
-        "sum": {
-          "project": "项目",
-          "toChoose": "待选择",
-          "permissions": "权限",
-          "skills": "技能",
-          "mcp": "MCP"
-        }
-      },
       "style": {
-        "titleNoName": "智能体外观",
-        "title": "{name} 的外观",
         "skull": "头骨",
         "fur": "毛发",
         "eyes": "眼睛",
         "accessory": "配饰",
         "try": "预览状态",
-        "random": "随机搭配",
-        "done": "完成",
-        "close": "关闭"
+        "random": "随机搭配"
       }
     },
     "signin": {
