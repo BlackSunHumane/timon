@@ -205,7 +205,7 @@ export function ClaimDialog({ screens, timon, connection, known, onClose }: {
     <Window title={t('claim.title')} onClose={onClose} footer={done || !claim
       ? <Button type="button" onClick={onClose}>{t('action.close')}</Button>
       : expired ? <Button type="button" onClick={() => { waited.current = false; setClaim(undefined); start(); }}>{t('action.again')}</Button>
-        : url ? <OpenLink href={url.replace('{code}', encodeURIComponent(claim.code))}>{t('action.open', { name: screens.name })}</OpenLink> : null}>
+        : url ? <OpenLink href={url.replace('{code}', encodeURIComponent(claim.code))}>{screens.botLink ?? t('action.open', { name: screens.name })}</OpenLink> : null}>
       {done ? <p role="status" className="m-0 text-[13px]">{t('claim.done', { name: owner?.name ?? owner?.id ?? '' })}</p>
         : expired ? <p role="status" className="m-0 text-[13px]">{t('claim.expired')}</p>
           : claim ? (

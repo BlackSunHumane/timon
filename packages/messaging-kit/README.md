@@ -100,6 +100,8 @@ export function apply(ctx: ClientContext): void {
 ```
 
 The plugin translates only those labels. The names are those of `own.secrets`.
+When the `url` of `identify` does not open a chat with the bot, `botLink` says what
+it does, on the button beside the owner's code.
 
 ## Tests
 
