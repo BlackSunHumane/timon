@@ -6,8 +6,9 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { existsSync, readFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { PassThrough } from 'node:stream';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { z } from 'zod';
@@ -68,6 +69,7 @@ before(() => {
   const scope = new PluginIntegrationScope(pluginId);
   scope.register(integrationRegistries.transports, {
     name: 'chat', version: 1, configSchema: z.object({}) as unknown as PluginTransportDefinition['configSchema'],
+    sendsAttachments: true,
     listen: (context, sink) => { sinks.set(context.connection.id, sink); },
     onQuestion: (_context, prompt) => { prompts.push(prompt); },
     send: (_context, reply) => { sends.push(reply); return { done: true, checkpoint: null }; },
@@ -162,6 +164,39 @@ test('a stranger\'s words and files reach the agent as data, under names the hos
   assert.ok(paths[0]!.startsWith(process.env.TIMON_HOME!)); assert.ok(paths[0]!.includes(missionId));
   assert.equal(readFileSync(paths[0]!, 'utf8'), 'payload'); assert.ok(existsSync(paths[1]!));
   finish('noted'); await settled(id);
+});
+
+test('only media shown by the agent for the allowed guest reaches that conversation', { timeout: 60_000 }, async () => {
+  const { showMissionMedia } = await import('../plugins-bundled/missions/routes.js');
+  const { say } = await connected();
+  const outside = join(mkdtempSync(join(tmpdir(), 'outside-chat-')), 'private.jpg');
+  const path = join(process.env.TIMON_HOME!, 'shown.jpg');
+  const bytes = Buffer.from([255, 216, 255, 5]);
+  writeFileSync(outside, bytes);
+  writeFileSync(path, bytes);
+  const first = await say({ sender: bob, place: room, conversationKey: 'room', replyContext: 'room' });
+  const mission = dbApi.getMission(await started(first))!;
+  const guest = children.at(-1)!;
+  const other = await say({ conversationKey: 'direct', replyContext: 'direct' });
+  const directMission = dbApi.getMission(await started(other))!;
+  const before = sends.length;
+  assert.equal((await showMissionMedia(mission, { src: outside }, { byAgent: true })).status, 403);
+  assert.equal((await showMissionMedia(mission, { src: path }, { byAgent: true })).status, 201);
+  writeFileSync(path, Buffer.from([255, 216, 255, 6]));
+  assert.equal((await showMissionMedia(mission, { src: path })).status, 201, 'the owner can show it in Timon');
+  assert.equal((await showMissionMedia(directMission, { src: path }, { byAgent: true })).status, 201);
+  finish('direct answer');
+  finish(`text mentioning ${outside}`, guest);
+  await settled(first); await settled(other);
+  const delivered = sends.slice(before);
+  for (const [target, marker] of [['room', 5], ['direct', 6]] as const) {
+    const steps = delivered.filter((reply) => reply.replyContext === target);
+    assert.equal(steps.length, 2);
+    assert.ok(steps[0]!.text && !steps[0]!.attachments);
+    const file = steps[1]!.attachments![0]!;
+    assert.match(file.name, /^[a-f0-9-]+\.jpg$/);
+    assert.deepEqual([file.mime, file.size, ...file.data], ['image/jpeg', 4, 255, 216, 255, marker]);
+  }
 });
 
 test('a real permission card is settled by the owner, and by nobody else', { timeout: 60_000 }, async () => {

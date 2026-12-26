@@ -177,6 +177,8 @@ test('files go both ways in pieces, whole, and within a limit', async () => {
   for (const call of sent) assert.ok(data.equals(call.args.data as Buffer), 'the pieces of two files never mix');
   await client.sendFile(route.id, event.reply, { name: 'empty.txt', mime: 'text/plain', data: new Uint8Array() });
   assert.equal(fake.of('file.send').length, 3);
+  await assert.rejects(client.sendFile(route.id, event.reply, { name: 'late.bin', mime: 'application/octet-stream', data }, AbortSignal.abort()), refusedWith('unavailable'));
+  assert.equal(fake.of('file.send').length, 3);
 });
 
 test('notices a relay that went silent', async () => {

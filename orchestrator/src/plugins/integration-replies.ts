@@ -1,3 +1,8 @@
+import { closeSync } from 'node:fs';
+import { buffer } from 'node:stream/consumers';
+import { isStoredMediaFile, mediaStream, openGeneratedMedia } from '../chat-media.js';
+import { MAX_INBOUND_ATTACHMENTS, MAX_INBOUND_ATTACHMENT_BYTES } from './integration-inbound.js';
+
 /** Same turn-result contract as app channels, kept local because each ships independently. */
 export type MissionReplySource = {
   status: string;
@@ -45,3 +50,31 @@ export function turnResult(mission: MissionReplySource): TurnResult | undefined 
 }
 
 export function completedReply(mission: MissionReplySource): string | undefined { return turnResult(mission)?.text; }
+
+/** Host-only progress, independent of the transport's text checkpoint. */
+export type ReplyFiles = { pending: string[]; remaining: number; missed: boolean; textDone: boolean };
+export const FILE_NOTICE = 'At least one file stayed in Timon because delivery could not be confirmed.';
+
+export function replyFiles(events: MissionReplySource['events']): ReplyFiles | null {
+  const pending: string[] = [];
+  let missed = false;
+  for (const { type, payload } of events) {
+    if (type === 'result') break;
+    if (type !== 'media') continue;
+    const file = (payload as { file?: unknown } | null)?.file;
+    if (!isStoredMediaFile(file) || pending.length >= MAX_INBOUND_ATTACHMENTS) missed = true;
+    else pending.push(file);
+  }
+  return pending.length || missed ? { pending, remaining: MAX_INBOUND_ATTACHMENT_BYTES, missed, textDone: false } : null;
+}
+
+/** Read the chat's own descriptor, bounded even if the file grows during the read. */
+export async function readReplyFile(missionId: string, file: string, remaining: number) {
+  try {
+    const opened = openGeneratedMedia(missionId, file);
+    const { size, media, name } = opened;
+    if (size > remaining) { closeSync(opened.fd); return; }
+    const data = await buffer(mediaStream(opened, { start: 0, end: size - 1 }));
+    if (data.length === size) return { name, mime: media.mime, size, data };
+  } catch { /* a missing or unreadable copy gets the same notice as a refusal */ }
+}
