@@ -143,11 +143,13 @@ export class RelayClient {
     }
   }
 
-  async sendFile(route: string, reply: Reply, file: OutgoingFile): Promise<void> {
+  async sendFile(route: string, reply: Reply, file: OutgoingFile, signal?: AbortSignal): Promise<void> {
     const transfer = `f${Date.now().toString(36)}-${this.#nextTransfer++}`;
     const data = Buffer.from(file.data.buffer, file.data.byteOffset, file.data.byteLength);
     let offset = 0;
     do {
+      // Without its last piece, the relay sends nothing to the chat.
+      if (signal?.aborted) throw new DriverError('unavailable', 'The file took too long');
       const end = Math.min(offset + FILE_CHUNK_BYTES, data.length);
       const args = { reply, transfer, name: file.name, mime: file.mime, base64: data.toString('base64', offset, end), offset, last: end === data.length };
       // A refused piece ends the whole transfer at the relay, so it is not offered again.

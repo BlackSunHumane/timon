@@ -8021,6 +8021,8 @@ function selfOpenedTurn(agent: RunningAgent, type: string): boolean {
 
 function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   const { type, payload } = ev;
+  // Only the host's checked media route can put a file in a messaging reply.
+  if (type === 'media') return;
   // The session driver's `onActivity` already stamped the raw line; this covers a
   // protocol driver, which emits events and has no raw line to report.
   agent.lastOutputAt = Date.now();
