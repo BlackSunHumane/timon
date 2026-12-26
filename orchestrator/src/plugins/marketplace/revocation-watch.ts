@@ -237,3 +237,15 @@ export class RevocationWatch {
     return wave;
   }
 }
+
+let live: RevocationWatch | null = null;
+
+/** The watch of this daemon, so that a check asked by a person reads the list too. `null` clears it. */
+export function setLiveRevocationWatch(watch: RevocationWatch | null): void {
+  live = watch;
+}
+
+/** One fetch by the daemon's own watch, now rather than at its next tick. Never rejects; `null` without a watch. */
+export function refreshLiveRevocations(): Promise<RefreshOutcome | null> {
+  return live === null ? Promise.resolve(null) : live.refresh();
+}

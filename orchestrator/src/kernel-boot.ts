@@ -104,7 +104,7 @@ import { sharedMarketplaceStore } from './plugins/marketplace/shared.js';
 import { MarketplaceClient, catalogBaseUrl } from './plugins/marketplace/client.js';
 import { LicensedCatalog } from './plugins/marketplace/licensed.js';
 import { installedLicence } from './plugins/marketplace/pro-download.js';
-import { ALERTS_FILE, RevocationWatch } from './plugins/marketplace/revocation-watch.js';
+import { ALERTS_FILE, RevocationWatch, setLiveRevocationWatch } from './plugins/marketplace/revocation-watch.js';
 import { closePluginSpawnCards, narrowLivePluginGrants } from './plugins/policy.js';
 import { expectPluginTree, pluginTreeSettled, settlePluginTree } from './plugins/plugin-activity.js';
 import { resumePluginWork, suspendPluginWork } from './plugins/plugin-standby.js';
@@ -400,6 +400,7 @@ export async function boot(opts: { listen?: boolean; catalog?: readonly ModuleDe
     loader.watch();
     // After the first pass, never before: the fetch never holds the boot back.
     revocationWatch.start();
+    setLiveRevocationWatch(revocationWatch);
   } catch (err) {
     console.warn('[plugins] cannot load plugins:', (err as Error).message);
   }
