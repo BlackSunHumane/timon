@@ -4,7 +4,7 @@
  * with the daemon. A prompt is good for one answer, for one card of one mission.
  */
 import { randomBytes } from 'node:crypto';
-import { visibleText } from '../third-party-text.js';
+import { visibleLabel, visibleText } from '../third-party-text.js';
 import type { PluginPromptChoice, PluginPromptOutcome, PluginTransportPrompt } from './integration-types.js';
 
 export const MAX_ANSWER = 8_000;
@@ -31,14 +31,27 @@ export type PromptStep =
   | { outcome: 'accepted'; next: PluginTransportPrompt }
   | { outcome: 'accepted'; card: PromptCard; decision: { answers: Record<string, AnswerValue> } | { allow: boolean } };
 
-/** The request in words, or null when it cannot be shown whole. */
+/** The fields of a shell call that change nothing of what runs. */
+const SHELL_NOTES = new Set(['command', 'description', 'timeout']);
+const MAX_TOOL_NAME = 120;
+
+/**
+ * The request in words, or null when it cannot be shown whole. "Allow" covers
+ * the entire input, so the command stands alone only for a shell call that
+ * holds nothing else of weight; any other input is shown field by field.
+ */
 export function permissionText(toolName: string, input: unknown, redact: (text: string) => string): string | null {
   const record = input && typeof input === 'object' && !Array.isArray(input) ? input as Record<string, unknown> : null;
-  const detail = record && typeof record.command === 'string' ? record.command : JSON.stringify(input ?? {}, null, 2);
+  // Leaving the sandbox is decided in Timon, never from a button in a chat.
+  if (record?.dangerouslyDisableSandbox !== undefined && record.dangerouslyDisableSandbox !== false) return null;
+  const plainShell = toolName === 'Bash' && record !== null && Object.keys(record).every((key) => SHELL_NOTES.has(key));
+  const detail = plainShell && typeof record.command === 'string' ? record.command : JSON.stringify(input ?? {}, null, 2);
   // What a chat would hide (a direction mark, a control) is a reason to look at it in Timon.
   if (visibleText(detail) !== detail.replace(/\r\n/g, '\n').trim()) return null;
+  // Some agents put the call itself in the tool's name: it is not cut either.
+  if (visibleLabel(toolName, MAX_TOOL_NAME) !== toolName) return null;
   const fence = '`'.repeat(Math.max(3, ...[...detail.matchAll(/`+/g)].map((run) => run[0].length + 1)));
-  const text = `The agent asks to use **${visibleText(toolName).slice(0, 120)}**:\n${fence}\n${redact(detail)}\n${fence}`;
+  const text = `The agent asks to use **${redact(toolName)}**:\n${fence}\n${redact(detail)}\n${fence}`;
   return text.length > MAX_PERMISSION_TEXT ? null : text;
 }
 

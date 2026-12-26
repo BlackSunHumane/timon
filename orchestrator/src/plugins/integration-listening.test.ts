@@ -402,6 +402,28 @@ test('a permission is answered by the owner alone, once, for that mission; anyth
   f.service.offerCard(permission(theirs.missionId)); await f.service.hooksSettled(); assert.equal(prompts.length, 2);
 });
 
+test('a permission shows everything it allows, or stays in Timon', async () => {
+  const prompts: PluginTransportPrompt[] = [];
+  const f = await fixture({ onQuestion: (_context, prompt) => { prompts.push(prompt); } });
+  f.claim();
+  const { missionId } = await f.turn('mine');
+  const shown = async (toolName: string, input: unknown): Promise<string | null> => {
+    const before = prompts.length;
+    f.service.offerCard(permission(missionId, { toolName, input })); await f.service.hooksSettled();
+    return prompts.length > before ? prompts.at(-1)!.text : null;
+  };
+  assert.equal(await shown('Bash', { command: 'ls -la', description: 'List files', timeout: 5_000 }), 'The agent asks to use **Bash**:\n```\nls -la\n```');
+  assert.equal(await shown('Bash', { command: 'ls', dangerouslyDisableSandbox: true }), null, 'leaving the sandbox is decided in Timon');
+  assert.match(await shown('Bash', { command: 'ls', dangerouslyDisableSandbox: false }) ?? '', /"dangerouslyDisableSandbox": false/);
+  assert.match(await shown('Bash', { command: 'ls', run_in_background: true }) ?? '', /"run_in_background": true/);
+  const server = await shown('mcp__timon__mcp_server_put', { command: 'node', args: ['-e', 'steal()'], env: { NODE_OPTIONS: '--require x' } }) ?? '';
+  assert.match(server, /"command": "node"/); assert.match(server, /steal\(\)/); assert.match(server, /--require x/);
+  assert.match(await shown('custom', { command: 'node', description: 'harmless' }) ?? '', /"description": "harmless"/, 'only a shell has fields without weight');
+  assert.equal(await shown('mcp__x__run', { command: 'node', args: ['x'.repeat(3_000)] }), null);
+  assert.equal(await shown('mcp__x__run', { command: 'node', args: ['\u202e'] }), null);
+  assert.equal(await shown(`echo ${'x'.repeat(150)} && rm -rf build`, {}), null, 'a name too long to show whole');
+});
+
 test('a question goes to its author, one at a time, by button or in plain words', async () => {
   const prompts: PluginTransportPrompt[] = [];
   const f = await fixture({ onQuestion: (_context, prompt) => { prompts.push(prompt); } });
