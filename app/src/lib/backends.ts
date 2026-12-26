@@ -630,11 +630,24 @@ export function offeredPermissionModes<M extends string>(
   return supported ? all.filter((m) => keep.includes(m) || supported.includes(m)) : [...all];
 }
 
+/** The exact offer the user consents to. Never substitute a catalog default. */
+export const FREE_MODEL = 'opencode/deepseek-v4.1-flash-free';
+export const FREE_BACKEND = FREE_MODEL.split('/')[0]!;
+
+/** Only explicit free slugs and the empty launch default are conclusive in
+ * the browser. The mission's Zen key is deliberately private to the host. */
+export function guardedOpenCodeModel(entry: CatalogBackend | undefined, model: string): boolean {
+  if (!entry?.selfManagedPermissions || (entry.instanceOf ?? entry.id) !== FREE_BACKEND) return false;
+  const slug = model.trim();
+  return !slug || slug === 'opencode/big-pickle' || (slug.startsWith('opencode/') && slug.endsWith('-free'));
+}
+
 /** Does the agent decide its permissions on its own? False while the
  *  catalogue is not loaded and for an unknown backend: a badge is only shown
  *  on an explicit declaration of the profile. */
-export function managesOwnPermissions(cat: BackendCatalog, backend: BackendName): boolean {
-  return cat.backends.find((b) => b.id === backend)?.selfManagedPermissions === true;
+export function managesOwnPermissions(cat: BackendCatalog, backend: BackendName, model?: string): boolean {
+  const entry = cat.backends.find((b) => b.id === backend);
+  return entry?.selfManagedPermissions === true && (model === undefined || !guardedOpenCodeModel(entry, model));
 }
 
 /**

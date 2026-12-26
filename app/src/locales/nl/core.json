@@ -2007,6 +2007,7 @@
     "permissionsSelfBadge": "Beheert zijn eigen toestemmingen",
     "permissionsSelfBadgeHint": "Deze agent beslist zelf over toolgebruik: de sandbox van zijn eigen configuratie geldt, en TIMON toont voor hem geen Toestaan/Weigeren-kaart.",
     "permissionModeLabel": "Toestemmingsmodus",
+    "permissionHintFree": "Bij een gratis OpenCode-model vraagt Timon toestemming voor opdrachten. In de bypassmodus worden ze zonder toestemming uitgevoerd.",
     "permissionModeIgnored": "Deze modus wordt genegeerd: de backend past zijn eigen toestemmingsconfiguratie toe. Voor opencode bewerk je de sleutel permission van zijn bestand opencode.json.",
     "identifier": "Technische identificatie",
     "identifierHint": "mapnaam, gebruikt door berichten en taken",

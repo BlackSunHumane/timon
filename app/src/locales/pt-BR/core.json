@@ -2007,6 +2007,7 @@
     "permissionsSelfBadge": "Gerencia as próprias permissões",
     "permissionsSelfBadgeHint": "Este agente decide os usos de ferramentas por conta própria: vale o sandbox definido na configuração dele, e o TIMON não mostra cartão Permitir/Negar para ele.",
     "permissionModeLabel": "Modo de permissão",
+    "permissionHintFree": "Com um modelo gratuito do OpenCode, o Timon pede permissão antes de executar comandos. O modo sem restrições permite comandos sem confirmação.",
     "permissionModeIgnored": "Este modo é ignorado: o backend aplica a própria configuração de permissões. Para o opencode, edite a chave permission do arquivo opencode.json dele.",
     "identifier": "Identificador técnico",
     "identifierHint": "nome da pasta, usado por mensagens e tarefas",

@@ -2216,6 +2216,7 @@
     "permissionsSelfBadge": "Manages its own permissions",
     "permissionsSelfBadgeHint": "This agent decides tool uses itself: the sandbox its own configuration sets applies, and TIMON shows no Allow/Deny card for it.",
     "permissionModeLabel": "Permission mode",
+    "permissionHintFree": "On a free OpenCode model, Timon asks before running commands. Bypass allows commands without approval.",
     "permissionModeIgnored": "This mode is ignored: the backend applies its own permission configuration. For opencode, edit the permission key of its opencode.json file.",
     "permissionModeRunsAsPlan": "This backend cannot run {mode}: the agent runs as plan (read-only). Choose one of the modes it supports.",
     "permissionModeRunsAsAcceptEdits": "This backend has no judge of its own: the agent runs in Accept edits.",

@@ -2007,6 +2007,7 @@
     "permissionsSelfBadge": "Sam zarządza uprawnieniami",
     "permissionsSelfBadgeHint": "Ten agent sam decyduje o użyciu narzędzi: obowiązuje piaskownica ustawiona w jego konfiguracji, a TIMON nie pokazuje dla niego karty Zezwól/Odmów.",
     "permissionModeLabel": "Tryb uprawnień",
+    "permissionHintFree": "W bezpłatnym modelu OpenCode Timon pyta o zgodę przed wykonaniem poleceń. Tryb bez ograniczeń pozwala na nie bez potwierdzenia.",
     "permissionModeIgnored": "Ten tryb jest ignorowany: backend stosuje własną konfigurację uprawnień. Dla opencode edytuj klucz permission w jego pliku opencode.json.",
     "identifier": "Identyfikator techniczny",
     "identifierHint": "nazwa folderu, używana przez wiadomości i zadania",

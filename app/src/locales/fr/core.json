@@ -2216,6 +2216,7 @@
     "permissionsSelfBadge": "Gère ses permissions lui-même",
     "permissionsSelfBadgeHint": "Cet agent décide seul de ses tool uses : c'est le bac à sable de sa propre configuration qui s'applique, et TIMON n'affiche aucune carte Allow/Deny pour lui.",
     "permissionModeLabel": "Mode de permission",
+    "permissionHintFree": "Avec un modèle gratuit d’OpenCode, Timon demande votre accord avant chaque commande. Le mode sans garde-fous les autorise sans confirmation.",
     "permissionModeIgnored": "Ce mode est ignoré : le backend applique sa propre configuration de permissions. Pour opencode, modifiez la clé permission de son fichier opencode.json.",
     "permissionModeRunsAsPlan": "Ce backend ne sait pas exécuter {mode} : l'agent tourne en plan (lecture seule). Choisissez l'un des modes qu'il prend en charge.",
     "permissionModeRunsAsAcceptEdits": "Ce backend n'a pas de juge à lui : l'agent tourne en Accepter les modifs.",

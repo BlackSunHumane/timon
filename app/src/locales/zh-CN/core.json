@@ -2068,6 +2068,7 @@
     "permissionsSelfBadge": "自行管理权限",
     "permissionsSelfBadgeHint": "此智能体自行决定是否调用工具，并使用自身配置指定的沙箱。TIMON 不会为它显示「允许／拒绝」卡片。",
     "permissionModeLabel": "权限模式",
+    "permissionHintFree": "使用 OpenCode 免费模型时，Timon 会在执行命令前请求批准。绕过模式允许直接执行命令。",
     "permissionModeIgnored": "此模式不会生效，后端使用自己的权限配置。对于 opencode，请编辑其 opencode.json 文件中的 permission 键。",
     "identifier": "技术标识符",
     "identifierHint": "文件夹名称，消息和任务通过它找到智能体",

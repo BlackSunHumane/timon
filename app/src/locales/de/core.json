@@ -2007,6 +2007,7 @@
     "permissionsSelfBadge": "Verwaltet seine Berechtigungen selbst",
     "permissionsSelfBadgeHint": "Dieser Agent entscheidet selbst über Tool-Nutzungen: Es gilt die Sandbox seiner eigenen Konfiguration, und TIMON zeigt für ihn keine Erlauben/Ablehnen-Karte.",
     "permissionModeLabel": "Berechtigungsmodus",
+    "permissionHintFree": "Bei einem kostenlosen OpenCode-Modell fragt Timon vor jedem Befehl nach. Im Bypass-Modus laufen Befehle ohne Zustimmung.",
     "permissionModeIgnored": "Dieser Modus wird ignoriert: Das Backend wendet seine eigene Berechtigungskonfiguration an. Für opencode bearbeite den Schlüssel permission seiner Datei opencode.json.",
     "identifier": "Technische Kennung",
     "identifierHint": "Ordnername, von Nachrichten und Aufgaben verwendet",

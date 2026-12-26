@@ -2007,6 +2007,7 @@
     "permissionsSelfBadge": "独自に権限を管理",
     "permissionsSelfBadgeHint": "このエージェントはツール使用を自分で判断します: 自身の設定によるサンドボックスが適用され、TIMON は許可/拒否カードを表示しません。",
     "permissionModeLabel": "権限モード",
+    "permissionHintFree": "OpenCode の無料モデルでは、Timon はコマンドの実行前に確認します。バイパスモードでは確認なしで実行します。",
     "permissionModeIgnored": "このモードは無視されます: バックエンドは独自の権限設定を適用します。opencode の場合は、opencode.json ファイルの permission キーを編集してください。",
     "identifier": "技術的な識別子",
     "identifierHint": "フォルダー名。メッセージとタスクで使われます",

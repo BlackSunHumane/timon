@@ -2007,6 +2007,7 @@
     "permissionsSelfBadge": "자체 권한 관리",
     "permissionsSelfBadgeHint": "이 에이전트는 도구 사용을 스스로 결정합니다: 자체 설정이 정한 샌드박스가 적용되며, TIMON은 허용/거부 카드를 표시하지 않습니다.",
     "permissionModeLabel": "권한 모드",
+    "permissionHintFree": "OpenCode 무료 모델에서는 Timon이 명령 실행 전에 승인을 요청합니다. 우회 모드에서는 승인 없이 실행합니다.",
     "permissionModeIgnored": "이 모드는 무시됩니다: 백엔드가 자체 권한 설정을 적용합니다. opencode라면 opencode.json 파일의 permission 키를 편집하세요.",
     "identifier": "기술 식별자",
     "identifierHint": "폴더 이름이며 메시지와 작업에서 사용됩니다",
