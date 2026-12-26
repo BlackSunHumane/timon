@@ -128,7 +128,7 @@ test('a category paints all of its connectors', async () => {
     await m.render(ConnectorsCategoryScreen);
     assert.equal(m.sections().length, 1);
     assert.equal(m.cards(m.sections()[0]!), CODE);
-    assert.equal(document.querySelector('a[href="/plugins/connectors/category/code"]'), null);
+    assert.ok(!document.querySelector('a[href="/plugins/connectors/category/code"]'));
   } finally {
     await m.unmount();
   }
