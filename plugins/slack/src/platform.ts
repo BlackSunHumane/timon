@@ -58,7 +58,7 @@ function driver(api: SlackApi, events: SlackEvents, close: () => void): Driver {
       };
     },
     getFile: (file, signal) => api.download(file.id, file.size, signal),
-    sendFile: (reply, file) => api.upload(file.name, file.data, reply.channel!, reply.thread),
+    sendFile: (reply, file, signal?: AbortSignal) => api.upload(file.name, file.data, reply.channel!, reply.thread, signal),
     close,
   };
 }

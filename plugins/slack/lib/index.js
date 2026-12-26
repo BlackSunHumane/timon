@@ -3599,6 +3599,8 @@ function read(schema, data) {
 }
 var READS = /* @__PURE__ */ new Set(["bots.info", "files.info", "users.conversations", "users.info", "conversations.info", "conversations.replies"]);
 var LOOKUP_MS = 2e3;
+var REQUEST_MS = 3e4;
+var TRANSFER_MS = 11e4;
 var REMEMBERED_NAMES = 1e3;
 var named = optional(nullable(string2()));
 var SlackApi = class {
@@ -3608,10 +3610,10 @@ var SlackApi = class {
   session;
   #paused = /* @__PURE__ */ new Map();
   #names = /* @__PURE__ */ new Map();
-  async #fetch(url, init, method) {
+  async #fetch(url, init, method, limitMs = REQUEST_MS) {
     const wait = (this.#paused.get(method) ?? 0) - Date.now();
     if (wait > 0) throw DriverError.fromStatus("Slack", 429, wait);
-    const signal2 = AbortSignal.any([this.session.signal, init.signal ?? this.session.signal, AbortSignal.timeout(3e4)]);
+    const signal2 = AbortSignal.any([this.session.signal, init.signal ?? this.session.signal, AbortSignal.timeout(limitMs)]);
     const result = await this.session.fetch(url, { ...init, signal: signal2, redirect: "error" }).catch(() => {
       throw new DriverError("unavailable", "Could not reach Slack");
     });
@@ -3707,7 +3709,7 @@ var SlackApi = class {
     const info = await this.call("files.info", { file: file2 }, object({ file: object({ url_private_download: string2() }) }), signal2);
     const url = info.file.url_private_download;
     if (URL.parse(url)?.origin !== "https://files.slack.com") throw invalid();
-    const result = await this.#fetch(url, { signal: signal2, headers: { authorization: `Bearer ${this.session.secrets.botToken}` } }, "download");
+    const result = await this.#fetch(url, { signal: signal2, headers: { authorization: `Bearer ${this.session.secrets.botToken}` } }, "download", TRANSFER_MS);
     const reader = result.body?.getReader();
     if (!reader) throw invalid();
     const bytes = new Uint8Array(size);
@@ -3727,12 +3729,17 @@ var SlackApi = class {
     if (at !== size) throw invalid();
     return bytes;
   }
-  async upload(name, data, channel, thread) {
-    const slot = await this.call("files.getUploadURLExternal", { filename: name, length: String(data.length) }, object({ upload_url: string2(), file_id: id }));
+  async upload(name, data, channel, thread, signal2) {
+    const slot = await this.call("files.getUploadURLExternal", { filename: name, length: String(data.length) }, object({ upload_url: string2(), file_id: id }), signal2);
     if (URL.parse(slot.upload_url)?.origin !== "https://files.slack.com") throw invalid();
-    const result = await this.#fetch(slot.upload_url, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: Uint8Array.from(data) }, "upload");
+    const result = await this.#fetch(slot.upload_url, {
+      method: "POST",
+      signal: signal2,
+      headers: { "content-type": "application/octet-stream" },
+      body: Uint8Array.from(data)
+    }, "upload", TRANSFER_MS);
     await result.body?.cancel().catch(() => void 0);
-    await this.call("files.completeUploadExternal", { files: [{ id: slot.file_id, title: name }], channel_id: channel, thread_ts: thread }, object({}));
+    await this.call("files.completeUploadExternal", { files: [{ id: slot.file_id, title: name }], channel_id: channel, thread_ts: thread }, object({}), signal2);
   }
 };
 
@@ -4091,7 +4098,7 @@ function driver(api, events, close) {
       };
     },
     getFile: (file2, signal2) => api.download(file2.id, file2.size, signal2),
-    sendFile: (reply, file2) => api.upload(file2.name, file2.data, reply.channel, reply.thread),
+    sendFile: (reply, file2, signal2) => api.upload(file2.name, file2.data, reply.channel, reply.thread, signal2),
     close
   };
 }

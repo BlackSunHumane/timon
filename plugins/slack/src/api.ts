@@ -18,6 +18,9 @@ export function read<T>(schema: z.ZodMiniType<T>, data: unknown): T {
 const READS = new Set(['bots.info', 'files.info', 'users.conversations', 'users.info', 'conversations.info', 'conversations.replies']);
 /** What only makes an event clearer must not hold it. */
 const LOOKUP_MS = 2_000;
+const REQUEST_MS = 30_000;
+/** 18 MB on a slow line. */
+const TRANSFER_MS = 110_000;
 const REMEMBERED_NAMES = 1_000;
 const named = z.optional(z.nullable(z.string()));
 
@@ -29,10 +32,10 @@ export class SlackApi {
   readonly #names = new Map<string, Promise<string | undefined>>();
   constructor(private readonly session: Access) {}
 
-  async #fetch(url: string, init: RequestInit, method: string): Promise<Response> {
+  async #fetch(url: string, init: RequestInit, method: string, limitMs = REQUEST_MS): Promise<Response> {
     const wait = (this.#paused.get(method) ?? 0) - Date.now();
     if (wait > 0) throw DriverError.fromStatus('Slack', 429, wait);
-    const signal = AbortSignal.any([this.session.signal, init.signal ?? this.session.signal, AbortSignal.timeout(30_000)]);
+    const signal = AbortSignal.any([this.session.signal, init.signal ?? this.session.signal, AbortSignal.timeout(limitMs)]);
     const result = await this.session.fetch(url, { ...init, signal, redirect: 'error' }).catch(() => {
       // The socket and upload URLs themselves contain credentials.
       throw new DriverError('unavailable', 'Could not reach Slack');
@@ -132,7 +135,7 @@ export class SlackApi {
     const info = await this.call('files.info', { file }, z.object({ file: z.object({ url_private_download: z.string() }) }), signal);
     const url = info.file.url_private_download;
     if (URL.parse(url)?.origin !== 'https://files.slack.com') throw invalid();
-    const result = await this.#fetch(url, { signal, headers: { authorization: `Bearer ${this.session.secrets.botToken}` } }, 'download');
+    const result = await this.#fetch(url, { signal, headers: { authorization: `Bearer ${this.session.secrets.botToken}` } }, 'download', TRANSFER_MS);
     const reader = result.body?.getReader();
     if (!reader) throw invalid();
     const bytes = new Uint8Array(size);
@@ -150,11 +153,13 @@ export class SlackApi {
     return bytes;
   }
 
-  async upload(name: string, data: Uint8Array, channel: string, thread?: string): Promise<void> {
-    const slot = await this.call('files.getUploadURLExternal', { filename: name, length: String(data.length) }, z.object({ upload_url: z.string(), file_id: id }));
+  async upload(name: string, data: Uint8Array, channel: string, thread?: string, signal?: AbortSignal): Promise<void> {
+    const slot = await this.call('files.getUploadURLExternal', { filename: name, length: String(data.length) }, z.object({ upload_url: z.string(), file_id: id }), signal);
     if (URL.parse(slot.upload_url)?.origin !== 'https://files.slack.com') throw invalid();
-    const result = await this.#fetch(slot.upload_url, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: Uint8Array.from(data) }, 'upload');
+    const result = await this.#fetch(slot.upload_url, {
+      method: 'POST', signal, headers: { 'content-type': 'application/octet-stream' }, body: Uint8Array.from(data),
+    }, 'upload', TRANSFER_MS);
     await result.body?.cancel().catch(() => undefined);
-    await this.call('files.completeUploadExternal', { files: [{ id: slot.file_id, title: name }], channel_id: channel, thread_ts: thread }, z.object({}));
+    await this.call('files.completeUploadExternal', { files: [{ id: slot.file_id, title: name }], channel_id: channel, thread_ts: thread }, z.object({}), signal);
   }
 }
