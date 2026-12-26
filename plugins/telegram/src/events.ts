@@ -1,6 +1,7 @@
 /** What an update of the Bot API says, in the words of the kit. */
 import type { InboundEvent, RemoteFile } from '../../../packages/messaging-kit/src/index.js';
 import type { PluginMessagePlace } from '../../../packages/sdk/src/index.js';
+import { TAP_MARK } from './cards.js';
 import { timon } from './timon.js';
 
 export type Bot = { id: string; username: string };
@@ -14,6 +15,32 @@ export function membership(input: unknown): { place: PluginMessagePlace; present
   if (!change) return undefined;
   const { chat, new_chat_member: { status } } = change;
   return { place: { id: String(chat.id), kind: 'group', ...(chat.title ? { name: chat.title } : {}) }, present: status !== 'left' && status !== 'kicked' };
+}
+
+/** What a person tapped, but for the card: a query names only its message. */
+export type WidgetTap = { message: number; data: string; event: Omit<InboundEvent, 'card'> };
+
+/**
+ * A request of a widget. Without `tap`, nothing but an answer is owed: a request
+ * no tap made, or one from anywhere but the sender's private chat.
+ */
+export function widgetQuery(input: unknown): { query: string; tap?: WidgetTap } | undefined {
+  const { z } = timon.kit;
+  const found = z.object({ widget_query: z.object({
+    id: z.string().min(1).max(200),
+    from: z.object({ id: z.int().positive(), is_bot: z.boolean(), first_name: z.string().optional(), username: z.string().optional() }),
+    chat: z.object({ id: z.int(), type: z.string() }).optional(), message_id: z.int().optional(), data: z.string().max(64).optional(),
+  }) }).safeParse(input).data?.widget_query;
+  if (!found) return undefined;
+  const { id: query, from, chat, message_id: message, data = '' } = found;
+  if (from.is_bot || chat?.type !== 'private' || chat.id !== from.id || message === undefined || !data.startsWith(TAP_MARK)) return { query };
+  const chatId = String(chat.id);
+  const name = from.first_name || from.username;
+  return { query, tap: { message, data: data.slice(TAP_MARK.length), event: {
+    externalId: `widget:${query}`, kind: 'card', conversation: chatId, addressed: true, text: '', at: Date.now(),
+    place: { id: chatId, kind: 'direct', name }, sender: { id: String(from.id), name, isBot: false },
+    reply: { chat: chatId, message: String(message) },
+  } } };
 }
 
 /** `open`: groups where every message the bot is given is for it, as before this package read them. */

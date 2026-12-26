@@ -12,6 +12,9 @@ questions, who may talk, the relay and the settings.
   alone: insisting would take messages away from whoever reads the bot now.
 - `src/events.ts`: what an update means. A topic is a conversation, its group is
   the place people are allowed in.
+- `src/cards.ts`: an agent's HTML card as a Telegram widget, with the bridge
+  that gives it `timon.submit`, the limits, and what the agent is told about
+  them. A tap comes back as a `widget_query`, answered at once.
 - `src/legacy.ts`: the bots the app read before, one file per channel in
   `~/.timon/channels/`. Each becomes a connection, once; the files and the place
   in the queue stay as an older version expects them.

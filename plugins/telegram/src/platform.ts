@@ -4,7 +4,8 @@ import {
   type OutgoingMessage, type Reply,
 } from '../../../packages/messaging-kit/src/index.js';
 import type { PluginContext, PluginMessagePlace } from '../../../packages/sdk/src/index.js';
-import { membership, updates, type Bot } from './events.js';
+import { CARD_LIMITS, sentCards, widgetOf } from './cards.js';
+import { membership, updates, widgetQuery, type Bot, type WidgetTap } from './events.js';
 import { legacyOf } from './legacy.js';
 import { timon } from './timon.js';
 import { botId } from './token.js';
@@ -125,7 +126,28 @@ export function openTelegram(session: DriverSession, kv: Storage, { conflictMs }
   const { id, call, me, download } = api({ ...session, signal });
   const offsetKey = `offset/${id}`;
   const places = placesKept(kv, `places/${id}`);
+  const cards = sentCards(kv, `cards/${id}`);
   const batch = z.array(z.looseObject({ update_id: z.int().nonnegative() })).max(100);
+
+  /** What the page of a card is told of its tap. */
+  async function took(tap: WidgetTap): Promise<{ status: string } | { error: string }> {
+    const card = await cards.of(tap.event.reply.chat!, tap.message);
+    const status = card ? await session.receive({ ...tap.event, card: { id: card, data: tap.data } }) : 'gone';
+    if (status === 'accepted' || status === 'duplicate') return { status: 'answered' };
+    return { error: status === 'forbidden' ? 'You may not answer this card' : 'This card is no longer active' };
+  }
+
+  /**
+   * Answered within the 15 seconds Telegram gives, whatever happens: a query
+   * cannot be taken up later, so one Timon could not keep asks for another tap.
+   */
+  async function query({ query: queryId, tap }: { query: string; tap?: WidgetTap }): Promise<void> {
+    const told = tap
+      ? await took(tap).catch(() => ({ error: 'Timon could not take this. Tap again.' }))
+      : { error: 'Only timon.submit on a tap is taken' };
+    await call('answerWidgetQuery', { widget_query_id: queryId, data: JSON.stringify(told) })
+      .catch(() => { if (!signal.aborted) session.log.warn('Telegram did not take the answer to a card'); });
+  }
 
   async function listen(): Promise<void> {
     await places.load();
@@ -140,6 +162,8 @@ export function openTelegram(session: DriverSession, kv: Storage, { conflictMs }
     const handle = async (update: { update_id: number }): Promise<void> => {
       const moved = membership(update);
       if (moved) { await (moved.present ? places.add(moved.place) : places.remove(moved.place.id)); return; }
+      const asked = widgetQuery(update);
+      if (asked) { await query(asked); return; }
       const read = parse(update, bot);
       if (!read) return;
       if (read.callback) void call('answerCallbackQuery', { callback_query_id: read.callback }).catch(() => undefined);
@@ -151,7 +175,7 @@ export function openTelegram(session: DriverSession, kv: Storage, { conflictMs }
     // The first call does not wait: it says at once whether the bot is free.
     for (let timeout = 0; !signal.aborted;) {
       let received;
-      try { received = batch.parse(await call('getUpdates', { timeout, offset, allowed_updates: ['message', 'callback_query', 'my_chat_member'] })); }
+      try { received = batch.parse(await call('getUpdates', { timeout, offset, allowed_updates: ['message', 'callback_query', 'my_chat_member', 'widget_query'] })); }
       catch (error) {
         // The wait of a daemon that just died can still be open at Telegram. It ends by itself: one more try, never two in a row.
         if (!(error instanceof Conflict) || Date.now() - conflictAt < HOUR_MS) throw error;
@@ -213,12 +237,24 @@ export function openTelegram(session: DriverSession, kv: Storage, { conflictMs }
       }
       await upload('sendDocument', 'document');
     },
+    sendCard: async (reply, card, stop: AbortSignal = signal) => {
+      // A chat with a positive id is a private one, the only place Telegram takes a widget.
+      if (!/^[1-9]\d*$/.test(reply.chat ?? '')) throw new DriverError('not_allowed', 'Telegram shows cards in private chats only');
+      const widget = widgetOf(card.html);
+      if (!widget) throw new DriverError('too_large', 'This card is too large for Telegram');
+      // The caption is what a chat list, a notification and an app too old for widgets show.
+      const sent = z.object({ message_id: z.int() }).parse(await call('sendWidget', { ...answerTo(reply), ...widget, caption: card.title.slice(0, 1024) || 'Card' }, stop));
+      // It left: only its taps would be lost, and Timon must not say it stayed.
+      await cards.add(reply.chat!, sent.message_id, card.id).catch(() => { session.log.warn('a card sent could not be remembered: its taps will not be taken'); });
+    },
     close: async () => { controller.abort(); await done; },
   };
 }
 
 export function telegram(kv: Storage, timing: TelegramTiming = { conflictMs: 35_000 }): MessagingPlatform {
   return {
+    // The relay has no card to carry yet: through the Timon app, each one stays in Timon, its title told.
+    cards: CARD_LIMITS,
     own: {
       secrets: ['token'],
       identify: async (session) => identityOf(await api(session).me()),
