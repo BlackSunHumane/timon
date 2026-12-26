@@ -1,6 +1,7 @@
 /** The host's side of the relay protocol, against a relay of this machine that checks what the real one checks. */
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
 import { FakeRelay } from '../../testing/fake-relay.js';
 import { until } from '../../testing/until.js';
 import { DriverError, type InboundEvent } from '../driver.js';
@@ -95,7 +96,10 @@ test('an event is acknowledged once it is kept: sent again while it is handled o
     onEvent: async () => {
       attempts += 1;
       if (attempts === 1) throw new Error('The disk is full');
-      await new Promise((resolve) => { setTimeout(resolve, 200); });
+      await delay(200);
+      // The copy sent next is waited for: on a busy machine the answer could cross the one after it.
+      fake.ackMs = 5_000;
+      await delay(100);
     },
   });
   await until(() => client.online);
