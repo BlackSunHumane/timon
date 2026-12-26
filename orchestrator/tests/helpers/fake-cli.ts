@@ -18,7 +18,9 @@ await import('./claude-provider.js');
 const { witnessCli } = await import('./witness-cli.js');
 const WITNESS_CLI = witnessCli(tmpdir());
 
-const { isRunning, oneShotStillExiting } = await import('../../src/agent.js');
+const { MISSION_MARK } = await import('../../src/host/mission-leftovers.js');
+const { isRunning, oneShotStillExiting, setProcessTableReaderForTest } = await import('../../src/agent.js');
+setProcessTableReaderForTest(async () => []);
 const { dbApi } = await import('../../src/db.js');
 const { registerDialect, registerProfile } = await import('../../src/backends/registry.js');
 
@@ -56,6 +58,8 @@ host.spawn = ((_cmd, _args, options) => {
   child.pid = 4244;
   child.kill = () => { child.emit('exit', 0); child.emit('close', 0); return true; };
   children.set(String(options?.env?.TIMON_MISSION_ID), child);
+  // Nothing real was started: no process of the machine to look for at each exit.
+  delete options?.env?.[MISSION_MARK];
   return child;
 }) as typeof host.spawn;
 after(() => {
