@@ -127,7 +127,8 @@ test('claim, talk, follow the conversation, ask, post and restart, with nothing 
   assert.deepEqual(prompts, ['hello', 'and now?']);
   const missions = runtime.service.store.db.prepare('SELECT DISTINCT mission_id FROM receipts').all() as { mission_id: string }[];
   assert.equal(missions.length, 1, 'one conversation, one mission');
-  await runtime.service.hooksSettled();
+  // The chat shows the reply before the host learns it was sent, which is when it ends the reaction.
+  await waitUntil(() => chat.reactions.length >= 4, 'the end of both replies', 10_000);
   assert.deepEqual(chat.reactions.map(({ state }) => state), ['seen', 'done', 'seen', 'done']);
 
   answer = null; chat.say({ text: 'choose' });
