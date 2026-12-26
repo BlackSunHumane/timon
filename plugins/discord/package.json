@@ -1,0 +1,33 @@
+{
+  "name": "@timon-ai/plugin-discord",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": { ".": "./lib/index.js" },
+  "files": ["lib", "README.md"],
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs .",
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
+  },
+  "timon": {
+    "id": "discord",
+    "apiVersion": 39,
+    "categories": ["communication"],
+    "kind": ["behavior"],
+    "label": "Discord",
+    "description": "Talk to a Timon agent in Discord direct messages, channels and threads.",
+    "author": "Timon",
+    "permissions": [
+      "transports:register", "connections:read", "connections:write", "missions:spawn", "missions:read", "questions:answer",
+      "storage", "settings", "http:outbound"
+    ],
+    "settings": [{ "key": "relayUrl", "type": "string", "label": "Relay address", "default": "" }],
+    "http": { "hosts": [
+      { "host": "discord.com", "why": "Check the bot token, reply and acknowledge buttons." },
+      { "host": "cdn.discordapp.com", "why": "Download files from allowed senders." }
+    ] },
+    "license": { "required": false }
+  }
+}
