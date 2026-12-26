@@ -97,6 +97,13 @@ test('the groups in their order, each row with its one action', () => {
   assert.doesNotMatch(html, /data-plugin-row="@timon\/memory"/, 'the modules have their own screen');
 });
 
+test('the check for updates is offered with the catalog on, to who may install', () => {
+  const installed = [installedPlugin('on-one', '1.0.0')];
+  assert.match(paint(InstalledScreen, area(installed)), />Check for updates</);
+  assert.doesNotMatch(paint(InstalledScreen, area(installed, { canInstall: false })), />Check for updates</);
+  assert.doesNotMatch(paint(InstalledScreen, area(installed, { catalogOn: false })), />Check for updates</);
+});
+
 test('no "Update all" for one update, for agreements only, or without the right to install', () => {
   resetUpdateAllForTests();
   assert.doesNotMatch(paint(InstalledScreen, area([outdated('old-one')])), />Update all</);
