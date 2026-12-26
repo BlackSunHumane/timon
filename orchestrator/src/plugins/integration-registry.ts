@@ -250,6 +250,7 @@ export function createIntegrationRegistries() {
         name: definition.name, version: definition.version, configSchema: schemaSnapshot(definition.configSchema),
         timeoutMs: integrationTimeout(definition.timeoutMs),
         send: definition.send.bind(definition), ...optional,
+        sendsAttachments: definition.sendsAttachments === true,
         access: definition.access ?? (definition.listen ? 'host' : 'transport'),
       };
     }),

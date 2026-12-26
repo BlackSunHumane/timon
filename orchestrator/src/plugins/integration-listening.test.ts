@@ -4,13 +4,16 @@ import '../test-home.js';
 import '../../tests/helpers/paid-license.js';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, truncateSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import { dbApi } from '../db.js';
+import { addMissionMedia } from '../chat-media-block.js';
+import { generatedMediaDir } from '../chat-media.js';
+import { MAX_INBOUND_ATTACHMENT_BYTES } from './integration-inbound.js';
 import { IntegrationStore } from './integration-store.js';
 import { IntegrationService, NEW_CONVERSATION_NOTICE, startIntegrationWorker, type InboundTurn, type IntegrationHost } from './integration-service.js';
 import { integrationRegistries } from './integration-host.js';
@@ -126,6 +129,109 @@ async function fixture(overrides: Partial<PluginTransportDefinition> = {}, hostO
     async answer(missionId: string, result?: string) { this.finish(missionId, result); this.due(); await service.processReply(); },
   };
 }
+
+async function show(f: Awaited<ReturnType<typeof fixture>>, missionId: string, marker: number) {
+  const bytes = Buffer.from([255, 216, 255, marker]);
+  const payload = await addMissionMedia(missionId, { src: `data:image/jpeg;base64,${bytes.toString('base64')}` }, { roots: [] });
+  f.missions.get(missionId)!.source.events.push({ type: 'media', payload });
+  return join(generatedMediaDir(missionId), payload.file);
+}
+
+test('a text-only transport keeps its one send and reports media left in Timon', async () => {
+  const f = await fixture();
+  f.claim();
+  const { missionId } = await f.turn('show me');
+  await show(f, missionId, 1);
+  await f.answer(missionId);
+  assert.equal(f.sends.length, 1);
+  assert.match(f.sends[0]!.text, /^answer\n\n.*file stayed in Timon/);
+  assert.equal(f.sends[0]!.attachments, undefined);
+});
+
+test('text then files survive a restart and stay ahead of the next answer, even after an uncertain upload', async () => {
+  const sent: PluginTransportReply[] = [];
+  const f = await fixture({ sendsAttachments: true, send: (_context, reply) => {
+    sent.push(reply);
+    if (reply.attachments?.[0]?.data[3] === 1) {
+      // Simulate process death after the upload, before the final checkpoint.
+      f.store.db.prepare('UPDATE receipts SET lease_until=0').run();
+    }
+    return { done: true, checkpoint: null };
+  } });
+  f.claim();
+  const { missionId, receiptId } = await f.turn('show me');
+  await show(f, missionId, 1);
+  await show(f, missionId, 2);
+  f.finish(missionId);
+  await show(f, missionId, 3);
+  await f.service.processReply();
+  assert.deepEqual(sent.map((step) => step.text), ['answer']);
+  await f.reopen();
+  const online = () => until(() => f.service.listeners.status(f.connection.id).state === 'online', 'reconnected');
+  await online();
+  const next = await f.turn('next');
+  f.finish(next.missionId, 'second answer');
+  await f.service.processReply();
+  await f.reopen();
+  await online();
+  for (let i = 0; i < 4; i++) await f.service.processReply();
+  assert.equal(f.store.getReceipt(receiptId)?.stage, 'delivered');
+  assert.deepEqual(sent.map((step) => step.attachments?.[0]?.data[3] ?? step.text),
+    ['answer', 1, 2, 'At least one file stayed in Timon because delivery could not be confirmed.', 'second answer']);
+  assert.equal(new Set(sent.map((step) => step.idempotencyKey)).size, sent.length);
+});
+
+test('a file waits for a listener that is not back yet, and an answer without words is its file alone', async () => {
+  const sent: PluginTransportReply[] = [];
+  let opening: Listening | undefined;
+  const f = await fixture({
+    sendsAttachments: true, listen: (context, sink) => { sink.status('connecting'); opening = { context, sink, closed: false }; },
+    send: (_context, reply) => { sent.push(reply); return { done: true, checkpoint: null }; },
+  }, {}, { listening: false });
+  f.start();
+  await until(() => opening !== undefined, 'the listener');
+  f.listens.push(opening!);
+  f.claim();
+  const { missionId, receiptId } = await f.turn('show me');
+  await show(f, missionId, 1);
+  await f.answer(missionId, '');
+  assert.deepEqual([sent.length, f.store.getReceipt(receiptId)?.stage], [0, 'reply']);
+  f.sink.status('online');
+  f.due();
+  await f.service.processReply();
+  assert.deepEqual(sent.map((step) => [step.text, step.attachments?.[0]?.data[3]]), [['', 1]]);
+  assert.equal(f.store.getReceipt(receiptId)?.stage, 'delivered');
+});
+
+test('the count and cumulative byte limits, missing copies and a refusal keep the text and one notice', async () => {
+  const sent: string[] = [];
+  const f = await fixture({ sendsAttachments: true, send: (_context, reply) => {
+    const file = reply.attachments?.[0];
+    if (file) {
+      sent.push(String(file.data[3]));
+      assert.equal(file.data.byteLength, file.size);
+      if (file.data[3] === 2) throw new Error('private service detail');
+    } else sent.push(reply.text);
+    return { done: true, checkpoint: null };
+  } });
+  f.claim();
+  const { missionId, receiptId } = await f.turn('show me');
+  truncateSync(await show(f, missionId, 1), MAX_INBOUND_ATTACHMENT_BYTES + 1);
+  for (let n = 2; n <= 11; n++) await show(f, missionId, n);
+  await f.answer(missionId);
+  for (let i = 0; i < 12; i++) await f.service.processReply();
+  assert.deepEqual(sent.slice(0, -1), ['answer', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
+  assert.match(sent.at(-1)!, /file stayed in Timon/);
+  assert.ok(!JSON.stringify(f.store.getReceipt(receiptId)).includes('private service detail'));
+  const next = await f.turn('more');
+  truncateSync(await show(f, next.missionId, 12), MAX_INBOUND_ATTACHMENT_BYTES - 1);
+  await show(f, next.missionId, 13);
+  f.missions.get(next.missionId)!.source.events.push({ type: 'media', payload: { file: randomUUID() + '.png' } });
+  await f.answer(next.missionId, 'more');
+  for (let i = 0; i < 5; i++) await f.service.processReply();
+  assert.deepEqual(sent.slice(-3, -1), ['more', '12']);
+  assert.match(sent.at(-1)!, /file stayed in Timon/);
+});
 
 test('one listener per enabled connection, replaced when the connection changes, closed with it', async () => {
   const f = await fixture();

@@ -1,6 +1,6 @@
 /** Speaking through a driver: rendering, cutting, pacing, and no copy of a message already sent. */
 import { createHash, randomUUID } from 'node:crypto';
-import { DriverError, isDriverError, type Button, type Driver, type Reply } from './driver.js';
+import { DriverError, isDriverError, type Button, type Driver, type OutgoingFile, type Reply } from './driver.js';
 import { Pace, patiently } from './pace.js';
 import { renderMarkdown, splitMarkdown } from './render.js';
 
@@ -8,6 +8,8 @@ import { renderMarkdown, splitMarkdown } from './render.js';
 const RELAY_PIECE = 8_000;
 const RELAY_SMALL_PIECE = 2_000;
 const REMEMBERED = 500;
+/** A file has one attempt with Timon: a platform that asks for a pause gets a longer one than for words. */
+const FILE_PATIENCE_MS = 30_000;
 
 export const messageKey = (idempotencyKey: string, index: number): string => createHash('sha256').update(`${idempotencyKey}:${index}`).digest('hex').slice(0, 24);
 
@@ -49,6 +51,18 @@ export class Voice {
     }
     this.#remember(key, id);
     return id;
+  }
+
+  /** Sends one file, in its turn among the messages of the place. */
+  async file(to: { reply: Reply; place: string }, file: OutgoingFile, signal: AbortSignal): Promise<void> {
+    const { driver } = this;
+    if (!driver.sendFile) throw new DriverError('not_allowed', 'This platform takes no file');
+    const ending = AbortSignal.any([this.signal, signal]);
+    await this.#pace.run(to.place, () => patiently(async () => {
+      // Its turn came after Timon had given up: nothing may leave any more.
+      if (ending.aborted) throw new DriverError('unavailable', 'The file took too long');
+      await driver.sendFile!(to.reply, file, ending);
+    }, { maxWaitMs: FILE_PATIENCE_MS, signal: ending }), this.signal);
   }
 
   /** A short notice of the kit. Returns the id of its last message. */
