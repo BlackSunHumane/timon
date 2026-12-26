@@ -87,7 +87,7 @@ function entryOf(
         : (holders ?? []).map((agent) => ({ id: agent.name, name: agentLabel(agent) })),
     },
     href: connectorHref(id),
-    logo: app ? { color: app.icon.color, monogram: app.icon.monogram, mark: app.icon.logo ?? null } : null,
+    logo: app ? { color: app.icon.color, monogram: app.icon.monogram, mark: app.icon.logo ?? null, image: app.icon.image } : null,
     category: app?.category ?? null,
     examples: app?.examples ?? [],
     view,

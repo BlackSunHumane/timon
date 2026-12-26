@@ -9,7 +9,7 @@ The catalog is the **Plugin catalog** plugin (`@timon/marketplace`), on by defau
 
 ## Discover plugins
 
-Open **Marketplace**: it starts on **Discover**. The area holds plugins, MCP connectors (see [Official connectors](connectors.md)) and skills, what your agents know how to do (see [Agents](agents.md)). The **types** at the top filter what you see: **All**, **Applications**, **MCP connectors**, **Skills**, **AI providers** and **Appearance**, each with its count. The side column has one search, then **Discover**, **Installed**, and **What for**: the subjects that hold something, such as **Communication**, **Development** or **Payments**, plugins and MCP connectors together. A type and a subject combine, except **Skills**, which says no subject. You see only what your account may open. On a narrow window the column becomes a band at the top. Press `/` to start a search.
+Open **Marketplace**: it starts on **Discover**. The area holds plugins, MCP connectors (see [Official connectors](connectors.md)) and skills, what your agents know how to do (see [Agents](agents.md)). The **types** at the top filter what you see: **All**, **Applications**, **MCP connectors**, **Skills**, **AI providers** and **Appearance**, each with its count. The side column has one search, then **Discover**, **Installed**, and **What for**: the subjects that hold something, such as **Communication**, **Development** or **Finance**, plugins and MCP connectors together. A type and a subject combine, except **Skills**, which says no subject. You see only what your account may open. On a narrow window the column becomes a band at the top. Press `/` to start a search.
 
 **Discover** opens on a mosaic of large cards:
 

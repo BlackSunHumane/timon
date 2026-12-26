@@ -22,6 +22,7 @@ import { MCP_DIR, deleteMcp, getMcp, mcpRelayUpstream, resolveLaunchServers, set
 import { getSecret } from '../secrets/store.js';
 import { resolveMasterKey } from '../secrets/key.js';
 import { systemApi } from '../../tests/helpers/system-api.js';
+import { appCatalog } from '../../../plugins/mcp-apps/src/catalog.js';
 import { registerMcpAppsRoutes } from '../../../plugins/mcp-apps/src/routes.js';
 import { useTimon } from '../../../plugins/mcp-apps/src/timon.js';
 
@@ -176,4 +177,30 @@ test('a server the user added under the same id is left alone', async () => {
 
 test('an unknown app is a 404', async () => {
   assert.equal((await call('admin', 'POST', '/api/mcp-apps/nope/connect', {})).status, 404);
+});
+
+test('the list stays light with 250 entries', async () => {
+  const shipped = appCatalog();
+  const many = Array.from({ length: 250 }, (_, i) => {
+    const model = shipped[i % shipped.length]!;
+    return { ...model, slug: `synthetic-${i}`, name: `Synthetic ${i}`, mcp: { ...model.mcp, url: `https://mcp.synthetic-${i}.example/mcp` } };
+  });
+  const big = express();
+  big.use(createDaemonAuthMiddleware({ required: true, token: 'apps-daemon' }));
+  registerMcpAppsRoutes(big, many);
+  const listening = big.listen(0, '127.0.0.1');
+  await once(listening, 'listening');
+  try {
+    const url = `http://127.0.0.1:${(listening.address() as AddressInfo).port}/api/mcp-apps`;
+    assert.equal((await fetch(url)).status, 401);
+    const answer = await fetch(url, { headers: { cookie: `${SESSION_COOKIE}=${cookies.admin}` } });
+    const body = await answer.text();
+    const apps = (JSON.parse(body) as { apps: Array<{ slug: string; state: { connected: boolean } }> }).apps;
+    assert.equal(apps.length, 250);
+    assert.ok(apps.every((app) => app.state.connected === false));
+    // The screens read this list again and again: a logo that bloats it is seen here.
+    assert.ok(body.length < 1_500_000, `${body.length} bytes`);
+  } finally {
+    listening.close();
+  }
 });

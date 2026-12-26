@@ -1,6 +1,9 @@
 /** Which connectors a view of the space shows, and in what order. */
 import type { AppView } from '@timon/system';
 
+/** How many cards of a category the home paints; the category's own view has the rest. */
+export const HOME_PER_CATEGORY = 6;
+
 /** Connected connectors first, then the catalogue's order (by name), inside each category. */
 export function connectorsInOrder(views: readonly AppView[]): AppView[] {
   return [...views].sort((a, b) => Number(b.state.connected) - Number(a.state.connected));

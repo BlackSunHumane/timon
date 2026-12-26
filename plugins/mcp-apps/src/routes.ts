@@ -46,9 +46,10 @@ function viewOf(entry: AppEntry, servers: ReadonlyMap<string, McpSummary>): AppV
   };
 }
 
-export function listAppViews(): AppView[] {
+export function listAppViews(catalog: readonly AppEntry[] = appCatalog()): AppView[] {
+  // One read of the servers for the whole catalogue, whatever its size.
   const servers = new Map(timon.mcp.listMcp().map((s) => [s.id, s]));
-  return appCatalog().map((entry) => viewOf(entry, servers));
+  return catalog.map((entry) => viewOf(entry, servers));
 }
 
 // A header value: no line break (header injection), a bound that no real key reaches.
@@ -74,18 +75,21 @@ function rejectAppWrite(req: Request, res: Response): boolean {
   return rejectIfDenied(req, res, 'mcp:manage');
 }
 
-export function registerMcpAppsRoutes(router: Router): void {
+/**
+ * `catalog`: what the list shows, the shipped one but for a test of its size.
+ * The default loads it here: a reviewed entry that no longer validates stops
+ * the package now, not a request later.
+ */
+export function registerMcpAppsRoutes(router: Router, catalog: readonly AppEntry[] = appCatalog()): void {
   const { apiError } = timon.kit;
   const { auditRequest, rejectOverride, requireAuth } = timon.identity;
   const { deleteMcp, getMcp, globalRefusal, upsertMcp } = timon.mcp;
   const { createSecret, deleteSecret, vaultEnabled } = timon.secrets;
   const connect = connectBody();
-  // A reviewed entry that no longer validates stops the package here, not a request later.
-  appCatalog();
 
   router.get('/api/mcp-apps', (req, res) => {
     if (!requireAuth(req, res)) return;
-    res.json({ apps: listAppViews(), vault: vaultEnabled() });
+    res.json({ apps: listAppViews(catalog), vault: vaultEnabled() });
   });
 
   router.post('/api/mcp-apps/:slug/connect', (req, res) => {

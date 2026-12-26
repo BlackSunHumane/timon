@@ -1087,7 +1087,7 @@ export function apply(ctx) {
 
 Source: `examples/plugin-app-card`. Manifest ID: `example-app-card`. Minimum API: **15**.
 
-API 15. One registration in the single apps.card slot replaces every card of the official connectors (MCP connectors in Marketplace) with one compact row per connector, drawing the publisher's logo from its path data. The component reads its app from useAppCard(): the texts already in the user's language, the sign-in type, the links, the state (available, connecting, consent, connected, blocked), and two actions, connect and disconnect. Timon creates the MCP server on the reviewed address, opens the publisher's sign-in page and keeps a key in the vault; the card never calls the daemon and never chooses an address. An app that needs a key gets a masked field, whose value goes to connect(key). Remove the plugin and Timon's own cards come back.
+API 15. One registration in the single apps.card slot replaces every card of the official connectors (MCP connectors in Marketplace) with one compact row per connector, drawing the publisher's logo from its path data, or its icon. The component reads its app from useAppCard(): the texts already in the user's language, the sign-in type, the links, the state (available, connecting, consent, connected, blocked), and two actions, connect and disconnect. Timon creates the MCP server on the reviewed address, opens the publisher's sign-in page and keeps a key in the vault; the card never calls the daemon and never chooses an address. An app that needs a key gets a masked field, whose value goes to connect(key). Remove the plugin and Timon's own cards come back.
 
 Permissions: none. Read the [related guide](slots.md).
 
@@ -1123,7 +1123,10 @@ function CompactAppCard() {
         // The publisher's mark is path data: draw it, never inject markup.
         ? React.createElement('svg', { viewBox: app.icon.logo.viewBox, className: 'size-4' },
           ...app.icon.logo.paths.map((p, i) => React.createElement('path', { key: i, d: p.d, fill: p.fill || 'currentColor' })))
-        : app.icon.monogram),
+        // Else their icon, a `data:` address that fills the tile.
+        : app.icon.image
+          ? React.createElement('img', { src: app.icon.image, alt: '', className: 'size-full rounded-md' })
+          : app.icon.monogram),
       React.createElement('div', { className: 'min-w-0 flex-1' },
         React.createElement('div', { className: 'truncate text-sm font-medium' }, app.name),
         React.createElement('div', { className: 'truncate text-xs text-muted-foreground' }, status === 'connected' ? t('connected') : app.tagline)),

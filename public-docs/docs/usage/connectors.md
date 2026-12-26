@@ -5,11 +5,38 @@ sidebar_position: 2.6
 
 The **official connectors** are the MCP servers of services your agents can work with, such as GitHub, Linear, Notion, Sentry, Stripe or Supabase. Each one is hosted by the service's own publisher. Connecting it takes one click and a sign-in on the publisher's site: you never copy an address or edit a configuration file.
 
-Open **Marketplace**, then the **MCP connectors** type at the top of the page. MCP is the standard that links these services to AI. The page opens on a few examples of what connectors are for, then **Connected**, the servers your agents can already be given, then the official connectors grouped by subject, under the same names as in the side column (**Development**, **Productivity**, **Data**, **Design**, **Payments**). Connectors also appear with plugins in the lists, in the search and under their subject in the side column, and the ones you connected are listed under **Installed**.
+Open **Marketplace**, then the **MCP connectors** type at the top of the page. MCP is the standard that links these services to AI. The page opens on a few examples of what connectors are for, then **Connected**, the servers your agents can already be given, then the official connectors grouped by subject, under the same names as in the side column (**Development**, **Productivity**, **Data**, **Design**, **Finance**, **Marketing and sales**, **Research**, **Automation**). A subject shows its first few connectors there: **See all** opens all of them. A subject with no connector is not listed. Connectors also appear with plugins in the lists, in the search and under their subject in the side column, and the ones you connected are listed under **Installed**.
 
 Click a connector to open its page. **Overview** shows examples of requests, how it connects, what it does, and links to the publisher's website, privacy policy and terms of use. **Agents** says who can use it. **Tools** lists the tool names Timon read the last time an agent started with the server, and says so when it has none yet.
 
 The official connectors are provided by the **Official connectors** plugin, on by default (**Settings → Plugins**). It can be uninstalled and reinstalled later: the connectors you connected stay, as ordinary MCP servers. When your Timon offers Google accounts for agents, they come from the **Google for agents** plugin: uninstalling it keeps the accounts, unused, so disconnect an account first if you want to end its access.
+
+## What you will find
+
+There are more than 200 official connectors. Each one is filed under one subject, chosen by what its tools do:
+
+| Subject | What its connectors reach |
+|---|---|
+| **Development** | Code hosting, deployment, logs and monitoring, feature flags, documentation for developers. |
+| **Productivity** | Tasks, documents, notes, meetings, mail, calendars, recruiting. |
+| **Data** | Databases, data catalogs, product and web analytics. |
+| **Design** | Interface design, images, video, audio and websites. |
+| **Finance** | Banking, payments, spending, accounting and market data. |
+| **Marketing and sales** | CRM, prospecting, campaigns, social networks and customer support. |
+| **Research** | Web search, page reading, SEO and company data, knowledge bases and agent memory. |
+| **Automation** | Workflows and tools that act across many services. |
+
+Search by the service's name to know whether it is there. Some services host accounts in separate regions: where Timon offers more than one, the region is part of the connector's name, as in **Datadog EU**. Where it offers only one, the connector's page says which accounts it serves. Some publishers also ask for a paid plan, or for an administrator of your organisation to switch the access on first; the connector's page says so when Timon knows.
+
+## What makes a connector official
+
+A connector is a server run by the service's own publisher, never a relay someone else built for it. Timon accepts one of these proofs, and keeps a connector out when it has none:
+
+- the official MCP registry has verified the publisher's domain, and the server is hosted on it;
+- the registry lists the server, and a page of the publisher gives its address;
+- the server is not in the registry, and a page on the publisher's own site gives its full address.
+
+Official does not mean reviewed by the publisher for Timon, and Timon has no partnership with them: it says whose server you are connecting to. What the server can do with your account is decided by the publisher and by the access you approve.
 
 ## Connect a connector
 
@@ -140,6 +167,6 @@ Which agents pass these requests on to you depends on their backend: Claude Code
 
 ## What a connector receives
 
-A connector receives what your agents send it: the requests they make and the data they include. The publisher processes that data under its own privacy policy and terms, linked from each connector's page. Timon only lists servers whose publisher is verified by the official MCP registry. Each one is reviewed before it ships, and its address and sign-in are checked. The publishers' logos ship with Timon, so nothing is loaded from a publisher's site to display them.
+A connector receives what your agents send it: the requests they make and the data they include. The publisher processes that data under its own privacy policy and terms, linked from each connector's page. Timon only lists [a publisher's own server](#what-makes-a-connector-official). Each one is reviewed before it ships, and its address and sign-in are checked; a full sign-in with an account at each publisher has not been tried for all of them. The publishers' logos ship with Timon, so nothing is loaded from a publisher's site to display them.
 
 Who can connect connectors: an account that holds the `mcp:manage` permission (administrators by default). Other accounts see the connectors and their state, without the buttons that change them. Agents cannot connect or disconnect one, because a connector acts with your own account at the publisher.
