@@ -1,5 +1,5 @@
 {
-  "apiVersion": 39,
+  "apiVersion": 40,
   "clientContext": {
     "api": {
       "type": "function",
@@ -895,7 +895,7 @@
       },
       "useMessagingConnections": {
         "type": "export",
-        "since": 39
+        "since": 40
       }
     },
     "api.js": {

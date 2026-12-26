@@ -13,7 +13,7 @@
   },
   "timon": {
     "id": "slack",
-    "apiVersion": 39,
+    "apiVersion": 40,
     "categories": ["communication"],
     "kind": ["behavior"],
     "label": "Slack",

@@ -282,7 +282,7 @@ export const UI_KIT = {
   useSkillRecipients, useSkillHolders,
   // "Who can use it?" of an MCP server (client API 38): `connectors.access`.
   useConnectorAccess,
-  // The messaging connections of the person, for the settings of a transport's plugin (client API 39).
+  // The messaging connections of the person, for the settings of a transport's plugin (client API 40).
   useMessagingConnections,
   // What a widget hands its tab in a stack (client API 19): a count, a dot while something waits
   // for the person, its header actions moved to the widget's menu, and whether it is in view.

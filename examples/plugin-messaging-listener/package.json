@@ -7,11 +7,11 @@
   "main": "lib/index.js",
   "files": ["lib", "README.md", "SIGNATURE"],
   "devDependencies": {
-    "@timon-ai/sdk": "^0.39.0"
+    "@timon-ai/sdk": "^0.40.0"
   },
   "timon": {
     "id": "messaging-listener",
-    "apiVersion": 39,
+    "apiVersion": 40,
     "kind": "behavior",
     "label": "Listening messaging transport",
     "description": "SDK example: an agent in a chat service, with no public address.",

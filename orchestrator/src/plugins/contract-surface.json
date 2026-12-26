@@ -1,5 +1,5 @@
 {
-  "apiVersion": 39,
+  "apiVersion": 40,
   "members": {
     "accountLinks": {
       "type": "object",
@@ -402,7 +402,7 @@
     "connections.access": {
       "type": "function",
       "arity": 1,
-      "since": 39
+      "since": 40
     },
     "connections.create": {
       "type": "function",
@@ -447,7 +447,7 @@
     "connections.remove": {
       "type": "function",
       "arity": 1,
-      "since": 39
+      "since": 40
     },
     "connections.removeOwn": {
       "type": "function",
@@ -457,7 +457,7 @@
     "connections.status": {
       "type": "function",
       "arity": 1,
-      "since": 39
+      "since": 40
     },
     "connections.update": {
       "type": "function",
@@ -473,6 +473,35 @@
       "type": "function",
       "arity": 3,
       "since": 7
+    },
+    "contracts": {
+      "type": "object",
+      "since": 39
+    },
+    "contracts.call": {
+      "type": "function",
+      "arity": 5,
+      "since": 39
+    },
+    "contracts.define": {
+      "type": "function",
+      "arity": 1,
+      "since": 39
+    },
+    "contracts.implement": {
+      "type": "function",
+      "arity": 2,
+      "since": 39
+    },
+    "contracts.implementers": {
+      "type": "function",
+      "arity": 2,
+      "since": 39
+    },
+    "contracts.onImplementersChange": {
+      "type": "function",
+      "arity": 2,
+      "since": 39
     },
     "docs": {
       "type": "object",
@@ -4626,6 +4655,7 @@
         "mcpServers?": "PluginMcpServerDecl[] | undefined",
         "migrations?": "string | undefined",
         "listens?": "string[] | undefined",
+        "implements?": "string[] | undefined",
         "google?": "PluginGoogleDecl | undefined",
         "routes?": "PluginRoutesDecl | undefined",
         "license": "{ required: boolean; features?: string[] | undefined; }"

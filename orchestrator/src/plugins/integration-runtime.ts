@@ -118,7 +118,7 @@ export function daemonIntegrationHost(): IntegrationHost {
         const source = { channel: sourceOf(connection), meta: { channel_receipt_id: receipt.id, integration_connection_id: connection.id } };
         const base = { ownerUserId: connection.identity.ownerUserId, explicitResume: null };
         const { message, attachments } = turn;
-        // A message with none of what contract 39 adds is the transport's own prompt.
+        // A message with none of what contract 40 adds is the transport's own prompt.
         if (!message.sender && message.conversationKey === undefined && !attachments.length) {
           missionId = await spawnAgent(connection.agent, message.text, source, {
             ...base, origin: { kind: 'channel', from: connection.transport, receipt_id: receipt.id },
