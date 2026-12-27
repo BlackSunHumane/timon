@@ -21,7 +21,7 @@ On a new installation, **Start for free** on the **Choose your AI** screen does 
    opencode auth login
    ```
 
-3. Restart Timon. **opencode** then appears in the model selectors.
+3. If you installed the CLI yourself, choose **Check again** in the provider's **Program** section. Timon refreshes the model selectors after an install or removal without a restart.
 
 Timon looks for `opencode` on the service's PATH, in the npm and Homebrew folders, and in `~/.opencode/bin`, where opencode's own install script puts it; on Windows it also looks in the Scoop (`%USERPROFILE%\scoop\shims`) and Chocolatey (`%ProgramData%\chocolatey\bin`) folders.
 

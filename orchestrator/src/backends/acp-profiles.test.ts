@@ -8,7 +8,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { removeHomeOnExit } from '../../tests/helpers/test-home.js';
@@ -32,6 +32,7 @@ const forgetAcpModels = providerRuntime.acp.forgetModels;
 // The three agents are the release's own plugin: mounted the way the daemon loads it.
 await mountOfficialProviders();
 const { installCommandFor } = await import('../host/machine.js');
+const { recheckBinaries } = await import('./binary-pins.js');
 
 const profile = (id: string) => installedProfiles().find((p) => p.id === id);
 
@@ -130,6 +131,25 @@ test('binaries absent: the ACP profiles are inactive, and the reason names the b
     assert.equal(catalogBackend('opencode'), undefined);
   } finally {
     restoreMachine();
+  }
+});
+
+test('checking again picks up an install and a removal on the same PATH without restarting', { skip: !POSIX }, async () => {
+  machineWith({});
+  try {
+    recompute();
+    assert.equal(catalogBackend('opencode'), undefined);
+    const file = join(process.env.PATH!, 'opencode');
+    writeFileSync(file, `#!${process.execPath}\n${OPENCODE_STUB}`, { mode: 0o755 });
+    await recheckBinaries();
+    assert.equal(catalogBackend('opencode')?.id, 'opencode');
+    unlinkSync(file);
+    await recheckBinaries();
+    assert.equal(catalogBackend('opencode'), undefined);
+    assert.ok(inactiveProfiles().some((row) => row.id === 'opencode' && row.reason.includes('not found')));
+  } finally {
+    restoreMachine();
+    recompute();
   }
 });
 
