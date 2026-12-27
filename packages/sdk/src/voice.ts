@@ -166,8 +166,8 @@ export type CallActivity = 'listening' | 'hearing' | 'working' | 'speaking';
 /** What a `call.bubble` registration says of itself. */
 export type CallBubbleOptions = {
   /**
-   * `window` (default): outside the call's conversation, Timon gives the
-   * component a small window with its own bar on top.
+   * `window` (default): Timon gives the component a small window with its own
+   * bar on top.
    * `none`: the component draws a round figure alone, in a square Timon moves
    * and resizes. The pointer, the name and the buttons are Timon's, and the
    * component is not mounted once the call is over.
@@ -203,8 +203,6 @@ export type CallCommands = {
 export type CallBubbleContext = {
   readonly call: CallView;
   readonly commands: CallCommands;
-  /** In the chat page of the call's own conversation. */
-  readonly docked: boolean;
   /** 0 to 1, read in an animation frame: never React state. */
   levels(): { readonly person: number; readonly voice: number };
 };

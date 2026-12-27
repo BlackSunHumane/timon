@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-type Form = 'docked pill' | 'window bar' | 'sphere';
+type Form = 'window bar' | 'sphere';
 
 async function mount(t: { after(fn: () => void): void }, form: Form) {
   const { JSDOM } = await import('jsdom');
@@ -48,7 +48,7 @@ async function mount(t: { after(fn: () => void): void }, form: Form) {
       ...common, name: 'Ada', line: null, problem: false, shown: true, arrange: nothing, onMute: nothing, onOpen: nothing, onRestart: null,
       grab: nothing, onPress: nothing, stay: { onPointerOver: nothing, onPointerOut: nothing, onFocus: nothing, onBlur: nothing },
     })
-    : h(CallGuardStrip, { ...common, docked: form === 'docked pill', width: 320, move: null });
+    : h(CallGuardStrip, { ...common, move: { onPointerDown: nothing, onKeyDown: nothing } });
   const App = ({ dialog }: { dialog: boolean }) => h(React.Fragment, null,
     h('button', { id: 'page' }, 'Page'),
     h(CallGuard, { box: { left: 0, top: 0, width: 320, height: 36 }, through: form !== 'window bar', hostRef, children: guard }),
@@ -68,7 +68,7 @@ function hidden(node: Element | null): boolean {
   return false;
 }
 
-for (const form of ['docked pill', 'window bar', 'sphere'] as const) test(`under a modal dialog the ${form} stays exposed, clickable, and does not close the dialog`, async (t) => {
+for (const form of ['window bar', 'sphere'] as const) test(`under a modal dialog the ${form} stays exposed, clickable, and does not close the dialog`, async (t) => {
   const page = await mount(t, form);
   await page.show(true);
   const host = document.querySelector<HTMLElement>('[data-timon-call-guard]')!;
@@ -77,9 +77,8 @@ for (const form of ['docked pill', 'window bar', 'sphere'] as const) test(`under
   assert.equal(hidden(document.getElementById('page')), true);
 
   assert.equal(hidden(host), false);
-  // Around the pill or the sphere, the pointer is the page's: what is drawn there takes it for itself.
+  // Around the sphere, the pointer is the page's: what is drawn there takes it for itself.
   assert.equal(host.style.pointerEvents, form === 'window bar' ? 'auto' : 'none');
-  if (form === 'docked pill') assert.equal(page.shadow.querySelector<HTMLElement>('[role="group"]')!.style.pointerEvents, 'auto');
   assert.equal(host.shadowRoot, null);
   assert.match(page.shadow.textContent ?? '', /Microphone on/);
   assert.match(form === 'sphere' ? page.shadow.querySelector('.mic')!.getAttribute('aria-label')! : page.shadow.textContent ?? '', /Acme Voice/);

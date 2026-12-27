@@ -1,6 +1,6 @@
 import { machineLocalStorage } from '../machines/machine-storage';
 
-/** Where the call sits outside its own conversation, and how big. Pure geometry, in CSS pixels of the window. */
+/** Where the call sits on the page, and how big. Pure geometry, in CSS pixels of the window. */
 
 export type Bounds = { left: number; top: number; width: number; height: number };
 export type Box = Bounds;
@@ -12,7 +12,10 @@ export type Place = { x: number; y: number };
 export type Spot = { place: Place; size: number | null };
 
 export const FRAME_MARGIN = 8;
-export const DEFAULT_PLACE: Place = { x: 1, y: 1 };
+const DEFAULT_PLACE: Place = { x: 1, y: 1 };
+/** The air kept around what a call that opens must not cover, and how finely a free spot is looked for. */
+const CLEAR_GAP = 4;
+const OPENING_STEP = 4;
 
 /** The window of a bubble that keeps one, without its bar. */
 const WINDOW: Size = { width: 320, height: 220 };
@@ -97,22 +100,52 @@ export function controlsPoint(sphere: Box, controls: Size, bounds: Bounds): Poin
   return keepInside({ left: sphere.left + (sphere.width - controls.width) / 2, top }, bounds, controls);
 }
 
-/** Whole on screen. A pixel of slack: a page's own rectangles fall on fractions. */
-export function isInside(box: Box, bounds: Bounds): boolean {
-  return box.left >= bounds.left - 1 && box.top >= bounds.top - 1
-    && box.left + box.width <= bounds.left + bounds.width + 1 && box.top + box.height <= bounds.top + bounds.height + 1;
+/** How much of `box` lies on `other`, the air around it included. */
+function covered(box: Box, other: Box): number {
+  const wide = Math.min(box.left + box.width, other.left + other.width + CLEAR_GAP) - Math.max(box.left, other.left - CLEAR_GAP);
+  const high = Math.min(box.top + box.height, other.top + other.height + CLEAR_GAP) - Math.max(box.top, other.top - CLEAR_GAP);
+  return Math.max(0, wide) * Math.max(0, high);
 }
 
-export function readSpot(): Spot {
+/** The sizes a sphere may open at: its own, then smaller for a page that leaves it no room. */
+export function openingSizes(bounds: Bounds): Size[] {
+  const whole = sphereSize(null, bounds);
+  return [1, 0.75, 0.5].map((share) => Math.max(SPHERE_MIN, whole * share)).map((width) => ({ width, height: width }));
+}
+
+/**
+ * Where a call opens while the person has put none anywhere: off everything in
+ * `clear`, or as little on it as can be. The bottom right corner when it is
+ * free, which is beside a chat; otherwise from the top, what is new in a chat
+ * comes at its foot.
+ */
+export function openingSpot(bounds: Bounds, sizes: readonly Size[], clear: readonly Box[]): { place: Place; size: Size } {
+  let best = { place: DEFAULT_PLACE, size: sizes[0]!, over: Infinity };
+  for (const size of sizes) {
+    const steps = Math.ceil(free(bounds, size).y / OPENING_STEP);
+    const places = [DEFAULT_PLACE];
+    for (const x of [1, 0, 0.5]) for (let i = 0; i <= steps; i += 1) places.push({ x, y: steps ? i / steps : 0 });
+    for (const place of places) {
+      const box = { ...toPoint(place, bounds, size), ...size };
+      const over = clear.reduce((sum, other) => sum + covered(box, other), 0);
+      if (over === 0) return { place, size };
+      // Taken, the corner is where a phone has its composer: anywhere else that is no worse comes first.
+      if (over < best.over && place !== DEFAULT_PLACE) best = { place, size, over };
+    }
+  }
+  return { place: best.place, size: best.size };
+}
+
+export function readSpot(): Spot | null {
   try {
     const stored = JSON.parse(machineLocalStorage()?.getItem(STORAGE_KEY) ?? 'null') as { v?: unknown; x?: unknown; y?: unknown; size?: unknown } | null;
-    if (stored?.v !== 1 || !Number.isFinite(stored.x) || !Number.isFinite(stored.y)) return { place: DEFAULT_PLACE, size: null };
+    if (stored?.v !== 1 || !Number.isFinite(stored.x) || !Number.isFinite(stored.y)) return null;
     return {
       place: { x: clamp(stored.x as number, 0, 1), y: clamp(stored.y as number, 0, 1) },
       size: Number.isFinite(stored.size) ? clamp(stored.size as number, SPHERE_MIN, SPHERE_MAX) : null,
     };
   } catch {
-    return { place: DEFAULT_PLACE, size: null };
+    return null;
   }
 }
 

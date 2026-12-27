@@ -44,18 +44,20 @@ To refuse an account, report a fatal `error` event, then reject `start()`. With 
 
 ## Call bubble
 
-The bubble can read recent turns and control the call. Use `levels()` for animation and the supplied commands for user actions. If the component throws during rendering, the product bubble takes over for the rest of the call. The call session lives outside the component, and the component stays mounted while the person goes from page to page. `docked` is true while the frame sits in the page of its conversation.
+The bubble can read recent turns and control the call. Use `levels()` for animation and the supplied commands for user actions. If the component throws during rendering, the product bubble takes over for the rest of the call. The call session lives outside the component, and the component stays mounted while the person goes from page to page.
 
-Choose the frame your bubble gets on every other page with [bubble.frame](api-reference/type-aliases/CallBubbleOptions.md) when you register:
+The bubble floats over Timon from the start of the call, in its own conversation as on any other page. The first time, Timon opens it clear of the message box, the open question and the buttons of the last message, where the screen has room for that. After that it opens where the person last left it.
+
+Choose the frame your bubble gets with [bubble.frame](api-reference/type-aliases/CallBubbleOptions.md) when you register:
 
 ```js
 ctx.slots.register({ slot: 'call.bubble', bubble: { frame: 'none' } }, Ring);
 ```
 
-- `window`, the default, gives the component a small window with Timon's bar on top. The person moves it by that bar. It is docked only where the page leaves room for the bar and a line of text.
+- `window`, the default, gives the component a small window with Timon's bar on top. The person moves it by that bar.
 - `none` is what the product bubble uses. The component fills a square with a round figure and nothing around it. The person drags it, resizes it with the wheel or two fingers, and points at it to see the controls. Draw at any size and keep to the disc: Timon takes the pointer there and lets clicks in the corners reach the page. Once the call is over, the component is unmounted and Timon says why it ended.
 
-Timon draws the call controls itself, above dialogs: the microphone state and a hang-up button, with the service from your manifest. Docked, they are a small pill at the right end of the row above the bubble. In a window, they are its bar. With `none`, a small microphone mark stays on the edge of the disc, and the name, the mute button, the way back to the conversation and the hang-up button appear beside it on hover, focus or tap. They stay in view when the sound is blocked, on a problem, once the call is over, and while a dialog covers the bubble. The bubble cannot replace them. If your plugin opens a native modal `<dialog>`, Timon puts its controls inside it while it is open, so they stay clickable: leave the `[data-timon-call-guard]` element there. While the person is muted, the engine receives silence from both `stream` and `onPcm`. When they hang up, Timon cuts the microphone and the sound first, then aborts the engine's signal.
+Timon draws the call controls itself, above dialogs: the microphone state and a hang-up button, with the service from your manifest. In a window, they are its bar. With `none`, a small microphone mark stays on the edge of the disc, and the name, the mute button, the way back to the conversation and the hang-up button appear beside it on hover, focus or tap. The way back is hidden while that conversation is on screen. The controls stay in view when the sound is blocked, on a problem, once the call is over, and while a dialog covers the bubble. The bubble cannot replace them. If your plugin opens a native modal `<dialog>`, Timon puts its controls inside it while it is open, so they stay clickable: leave the `[data-timon-call-guard]` element there. While the person is muted, the engine receives silence from both `stream` and `onPcm`. When they hang up, Timon cuts the microphone and the sound first, then aborts the engine's signal.
 
 ## Sounds during a call
 

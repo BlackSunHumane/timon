@@ -207,7 +207,6 @@ export { registerCallControl, type CallControl, type CallControlEvent, type Call
 export type { CallTurn } from '@/lib/voice/thread';
 export type { PlaybackReport } from '@/lib/voice/call-device';
 export { CallOpenError } from '@/lib/voice/errors';
-export { useCallDock, type DockConversation } from '@/lib/voice/dock';
 export type { EngineRef } from '@/lib/voice/declaration';
 export type {
   CallActivity, CallCommands, CallView, VoiceAccount, VoiceEngine, VoiceEngineEvent, VoiceEngineSession, VoiceErrorCode, VoiceStartOptions, VoiceUtterance,

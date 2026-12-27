@@ -17,14 +17,6 @@
 
 > `readonly` **commands**: [`CallCommands`](CallCommands.md)
 
-***
-
-### docked
-
-> `readonly` **docked**: `boolean`
-
-In the chat page of the call's own conversation.
-
 ## Methods
 
 ### levels()
