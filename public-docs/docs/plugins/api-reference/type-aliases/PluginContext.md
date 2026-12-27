@@ -868,7 +868,9 @@ The mission kinds (API 10) are filtered by the mission's owner the same
 way: `mission_started` (with its `origin`), `turn_complete` and
 `mission_title_changed` (title, its `source` rank, the `origin` of the
 write) need `missions:read`, and so do `mission_outcome` and `mission_quiet`
-(API 40: a delegated job says how it stands, or stops without a word);
+(API 40: a delegated job says how it stands, or stops without a word).
+`job_settled` (API 40: a job a mission started, its chain included, is over
+or stuck) names a task too, so it needs `missions:read` and `kanban:read`;
 the transcript stream `event` (a complete row) and
 `event_delta` (a live fragment) need `missions:transcript`.
 Their handlers run one at a time per plugin, awaited, in event order.

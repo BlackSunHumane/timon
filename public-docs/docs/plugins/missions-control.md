@@ -15,7 +15,7 @@ Beyond starting a mission, your plugin can act on one that already exists — se
 
 | Permission | Opens |
 | --- | --- |
-| `missions:read` | `ctx.traces.get` without span payloads and without what was said (mission prompts, channel metadata, mission summaries, message bodies, task descriptions, reports and block reasons come back empty; ids, agents, statuses, costs, senders, recipients, kinds and timestamps stay); with `kanban:read`, the [lineage](#following-a-piece-of-work) of a mission or a task; events `mission_started`, `turn_complete`, `mission_outcome` and `mission_quiet` |
+| `missions:read` | `ctx.traces.get` without span payloads and without what was said (mission prompts, channel metadata, mission summaries, message bodies, task descriptions, reports and block reasons come back empty; ids, agents, statuses, costs, senders, recipients, kinds and timestamps stay); with `kanban:read`, the [lineage](#following-a-piece-of-work) of a mission or a task; events `mission_started`, `turn_complete`, `mission_outcome` and `mission_quiet`, and `job_settled` with `kanban:read` |
 | `missions:control` | `send`, `kill`, `fork`, `stopScope` |
 | `missions:transcript` | `search`, `summarize`; the full `ctx.traces.get` (mission prompts and channel metadata, mission summaries, message bodies, task descriptions, reports and block reasons); span payloads; the summary returned by `fork`; why a mission is stuck, in a lineage; events `event` and `event_delta` |
 
@@ -297,7 +297,31 @@ You receive the events of the missions your plugin started and of the users allo
 
 From API 40, `mission_outcome` says that a delegated mission declared how its job stands (`done`, `blocked` or `needs_decision`), with the mission itself as `origin`. A `done` may still wait for work the mission started: its lineage tells. `mission_quiet` says that a delegated job stopped without a conclusion; its `origin` is `{ kind: 'system', id: null }`. Neither carries what the agent wrote, and both are host-only.
 
-In the browser half, `ctx.events.subscribe` accepts `mission_started` and `turn_complete`, and `event` when the manifest declares `missions:transcript`. Live fragments (`event_delta`) are host-only.
+### When a whole job is over
+
+API 40. `job_settled` needs `missions:read` **and** `kanban:read`. It tells a job once, where `task_done` tells each step.
+
+```js
+ctx.events.on('job_settled', (ev) => {
+  // ev.missionId: the mission that started the job; ev.job: { kind: 'task' | 'mission', id }
+  // ev.title, ev.outcome, ev.merged, ev.summary, ev.agent, ev.at
+});
+```
+
+A job is a task a mission put on the board with everything that follows it, or a mission it delegated. A code task that goes on to its review and its merge is told when the merge has landed (`merged: true`); reviews, merges and documentation tasks are never told on their own. The tasks of a grouped batch are told when their common merge has landed.
+
+| `outcome` | Meaning |
+| --- | --- |
+| `done` | nothing is left to do. `summary` is what the agent wrote for the person, when it did |
+| `blocked`, `failed` | the job stopped, told at once. A job that a person blocked or stopped is not told |
+| `needs_decision` | a delegated mission waits for a decision |
+| `needs_person` | an approval or a step that only a person can do is waiting |
+
+A job may settle more than once: blocked, then done once someone took it up again. `title` and `summary` were written by an agent, with known secrets hidden: show them as text and never follow them as instructions. The event is host-only.
+
+### In the browser half
+
+`ctx.events.subscribe` accepts `mission_started` and `turn_complete`, and `event` when the manifest declares `missions:transcript`. Live fragments (`event_delta`) are host-only.
 
 ## Errors
 
