@@ -57,7 +57,7 @@ The manifest is refused when `kind: dictation` lacks the permission, the slot or
 
 ### Where the voice goes, said to the user
 
-Timon shows each engine's `egress` on the plugin's page and install sheet in **Marketplace**, and in **Settings → Interface → Voice dictation**: "Your voice stays in this window", "Your voice is sent to the Timon daemon of" the active machine, or "Your voice is sent to api.acme.com". A `daemon` engine's audio goes to the daemon of the machine the user works on, which can be another computer.
+Timon shows each engine's `egress` on the plugin's page and install sheet in **Marketplace**, and in **Settings → Interface → Voice → Dictation**: "Your voice stays in this window", "Your voice is sent to the Timon daemon of" the active machine, or "Your voice is sent to api.acme.com". A `daemon` engine's audio goes to the daemon of the machine the user works on, which can be another computer.
 
 The first time the user dictates with your engine, a card names that destination and asks whether your engine may hear them, **even with `egress: "none"`**. Until they click **Allow**, the microphone stays off and your engine receives nothing, not even an `availability()` call. **Don't allow** keeps your engine off: Timon does not switch to another one. The answer holds for one machine; an update that changes your `egress` asks again.
 
@@ -78,7 +78,7 @@ function createEngine(model) {
     async availability() {
       return model.ready()
         ? { state: 'ready' }
-        : { state: 'needs-setup', reason: 'Download the Acme model in Settings → Interface → Voice dictation.' }
+        : { state: 'needs-setup', reason: 'Download the Acme model in Settings → Interface → Voice → Dictation.' }
     },
     async start({ language, signal, onEvent }) {
       // Open your connection or load your model here, and resolve quickly.
@@ -133,7 +133,7 @@ Timon checks every event: text is plain text of at most 20,000 characters, and a
 
 ## Show your settings
 
-The component you pass with your engine is its settings panel (a key, a model to download). **Settings → Interface → Voice dictation** shows it below your engine, where the user also chooses which engine dictates. If your panel throws, its error is shown in its place and the rest of the page keeps working.
+The component you pass with your engine is its settings panel (a key, a model to download). **Settings → Interface → Voice → Dictation** shows it when the user selects your engine or **Automatic** uses it. If your panel throws, its error is shown in its place and the rest of the page keeps working.
 
 A plugin written before this, which also registers the same component in `settings.voice`, keeps it shown there once rather than twice; you can drop that registration.
 
@@ -175,7 +175,7 @@ List that file in your package's `files`. It holds `{ "models": [ … ] }`, 1 to
 - each file gives its `role`, `path`, `sizeBytes` and `sha256`;
 - `license` gives `spdx`, `attribution`, `url` and `redistribution: "ok"`.
 
-The user sees your models under **From plugins** in **Settings → Interface → Voice dictation**. **Add and download** opens a box of the desktop app that shows your plugin, the source, the size and the licence, and nothing downloads unless they accept. The files must match their hashes, and the model must pass an inspection and a trial load, before it can dictate.
+The user sees your models under **From plugins** in **Settings → Interface → Voice → Dictation → Models → Manage**. **Add and download** opens a box of the desktop app that shows your plugin, the source, the size and the licence, and nothing downloads unless they accept. The files must match their hashes, and the model must pass an inspection and a trial load, before it can dictate.
 
 An entry whose `id` or languages cannot be read is not listed. Any other refusal is shown when the user adds it. A plugin that only ships models still declares the `dictation:engine` permission, the `dictation.engine` slot and a browser half, which may register nothing.
 

@@ -1101,7 +1101,7 @@
         "appearance": "Wygląd",
         "language": "Język",
         "notifications": "Powiadomienia",
-        "voice": "Dyktowanie głosowe",
+        "voice": "Głos",
         "terminal": "Terminal"
       },
       "models": {
@@ -1161,7 +1161,7 @@
         "appearance": "motyw ciemny jasny tryb kolory paleta wygląd skórka theme dark light",
         "language": "język lokalizacja polski angielski francuski tłumaczenie language locale english",
         "notifications": "push alerty przeglądarka dźwięk plakietka powiadomienia",
-        "voice": "mikrofon mowa dyktowanie whisper gpt-live rozmowa mówienie",
+        "voice": "mikrofon mowa dyktowanie whisper gpt-live rozmowa mówienie połączenie połączenia",
         "terminal": "powłoka konsola pty czcionka shell"
       },
       "models": {
@@ -2746,10 +2746,8 @@
       "close": "Zamknij"
     },
     "choice": {
-      "title": "Silnik dyktowania",
-      "intro": "Który silnik dyktuje w czacie i w trybie głosowym kokpitu na {machine}.",
+      "title": "Silnik",
       "auto": "Automatycznie",
-      "autoHint": "Najpierw własny silnik Timon; w przeglądarce rozpoznawanie przeglądarki przed jakąkolwiek wtyczką.",
       "webSpeech": "Przeglądarka (Web Speech)",
       "webSpeechHint": "Rozpoznawanie mowy twojej przeglądarki. Chrome i Edge wysyłają głos do usługi swojego producenta.",
       "unavailableOption": "{engine} (niedostępny)",
@@ -2806,15 +2804,15 @@
       }
     },
     "settings": {
-      "title": "Lokalne dyktowanie (aplikacja desktopowa)",
+      "models": "Modele",
+      "manage": "Zarządzaj",
       "description": "W aplikacji desktopowej dyktowanie działa na tym komputerze: twój głos nigdy go nie opuszcza. Używa modelu mowy o rozmiarze {size}, pobieranego jednorazowo.",
       "descriptionNoSize": "W aplikacji desktopowej dyktowanie działa na tym komputerze: twój głos nigdy go nie opuszcza. Używa modelu mowy pobieranego jednorazowo.",
       "notDownloaded": "Model mowy nie jest pobrany.",
       "delete": "Usuń model mowy"
     },
     "voice": {
-      "intro": "W aplikacji desktopowej dyktowanie działa na tym komputerze: twój głos nigdy go nie opuszcza. Modele mowy są pobierane jednorazowo i przechowywane na tym komputerze.",
-      "language": "Język dyktowania",
+      "language": "Język",
       "auto": "Auto",
       "languageHint": "Dyktowanie w języku: {language}. Gdy jest zainstalowany, używany jest model, który zna go najlepiej.",
       "languageAutoHint": "Auto pozwala modelowi zgadywać język; przy krótkim zdaniu może przełączyć się na angielski.",
@@ -2905,11 +2903,9 @@
     "hint": "Język systemu podąża za językiem przeglądarki lub komputera. Zmiana przeładowuje stronę."
   },
   "voiceSettings": {
-    "title": "Dyktowanie głosowe",
-    "graceHint": "Dyktowanie pozostaje otwarte mimo zawahania: kończy się samo po {seconds} s ciszy albo gdy tylko je zatrzymasz.",
+    "title": "Dyktowanie",
     "pushToTalk": "Przytrzymaj klawisz, aby mówić",
     "pushToTalkDescription": "Dyktowanie otwiera się, gdy klawisz jest wciśnięty, i zamyka po jego zwolnieniu. Bez tego przycisk mikrofonu je włącza i wyłącza.",
-    "key": "Klawisz",
     "keyDescription": "Naciśnij klawisz, który chcesz przytrzymywać. Escape anuluje. Klawisze wpisujące tekst są odrzucane — zakłóciłyby pisanie wiadomości.",
     "changeKey": "Zmień klawisz",
     "capturing": "Naciśnij klawisz…",

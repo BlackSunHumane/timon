@@ -1101,7 +1101,7 @@
         "appearance": "外観",
         "language": "言語",
         "notifications": "通知",
-        "voice": "音声入力",
+        "voice": "音声",
         "terminal": "ターミナル"
       },
       "models": {
@@ -1161,7 +1161,7 @@
         "appearance": "テーマ ダーク ライト モード 色 配色 パレット 外観 見た目 スキン theme dark light colors",
         "language": "言語 ロケール 日本語 英語 翻訳 language locale english translation",
         "notifications": "プッシュ 通知 アラート ブラウザー サウンド 音 バッジ push alerts sound",
-        "voice": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live",
+        "voice": "マイク 音声 音声入力 ディクテーション 会話 話す microphone speech dictation whisper gpt-live 通話",
         "terminal": "シェル コンソール ターミナル フォント shell console pty font"
       },
       "models": {
@@ -2746,10 +2746,8 @@
       "close": "閉じる"
     },
     "choice": {
-      "title": "音声入力エンジン",
-      "intro": "{machine} で、チャットとコックピットの音声モードで音声入力を行うエンジン。",
+      "title": "エンジン",
       "auto": "自動",
-      "autoHint": "Timon 独自のエンジンを優先。ブラウザーでは、プラグインよりも先にブラウザーの認識機能を使います。",
       "webSpeech": "ブラウザー (Web Speech)",
       "webSpeechHint": "ブラウザーの音声認識機能。Chrome と Edge は音声をそれぞれのベンダーのサービスに送信します。",
       "unavailableOption": "{engine} (利用不可)",
@@ -2806,15 +2804,15 @@
       }
     },
     "settings": {
-      "title": "ローカルの音声入力 (デスクトップアプリ)",
+      "models": "モデル",
+      "manage": "管理",
       "description": "デスクトップアプリでは、音声入力はこのコンピューター上で実行され、音声が外部に出ることはありません。一度だけダウンロードする {size} の音声モデルを使います。",
       "descriptionNoSize": "デスクトップアプリでは、音声入力はこのコンピューター上で実行され、音声が外部に出ることはありません。一度だけダウンロードする音声モデルを使います。",
       "notDownloaded": "音声モデルはダウンロードされていません。",
       "delete": "音声モデルを削除"
     },
     "voice": {
-      "intro": "デスクトップアプリでは、音声入力はこのコンピューター上で実行され、音声が外部に出ることはありません。音声モデルは一度だけダウンロードされ、このコンピューターに保存されます。",
-      "language": "音声入力の言語",
+      "language": "言語",
       "auto": "自動",
       "languageHint": "音声入力の言語は {language} です。インストールされていれば、その言語に最も強いモデルを使います。",
       "languageAutoHint": "「自動」ではモデルが言語を推測します。短い文では英語に切り替わることがあります。",
@@ -2906,10 +2904,8 @@
   },
   "voiceSettings": {
     "title": "音声入力",
-    "graceHint": "言いよどんでも音声入力は続きます: {seconds} 秒間無音が続くか、停止するとすぐに終了します。",
     "pushToTalk": "キーを押している間だけ話す",
     "pushToTalkDescription": "キーを押している間は音声入力が開き、離すとすぐに閉じます。オフの場合は、マイクボタンで切り替えます。",
-    "key": "キー",
     "keyDescription": "押し続けたいキーを押してください。Escape でキャンセル。文字を入力するキーは使えません — メッセージの入力を妨げるためです。",
     "changeKey": "キーを変更",
     "capturing": "キーを押してください…",
