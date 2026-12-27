@@ -209,7 +209,9 @@ export type { PlaybackReport } from '@/lib/voice/call-device';
 export { CallOpenError } from '@/lib/voice/errors';
 export { useCallDock, type DockConversation } from '@/lib/voice/dock';
 export type { EngineRef } from '@/lib/voice/declaration';
-export type { BubbleSize, CallActivity, CallCommands, CallView, VoiceEngineEvent, VoiceEngineSession, VoiceErrorCode, VoiceUtterance } from '@/lib/voice/contract';
+export type {
+  BubbleSize, CallActivity, CallCommands, CallView, VoiceEngine, VoiceEngineEvent, VoiceEngineSession, VoiceErrorCode, VoiceStartOptions, VoiceUtterance,
+} from '@/lib/voice/contract';
 
 // Loaded on demand: every page of the app loads this kit.
 /** A conversation, as the chat page shows it, inside a screen of the package. */
