@@ -11,7 +11,7 @@ import type { EventRow } from '../db.js';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-voice-answer-'));
 
-const { followTurnEnds, spokenMarkdown, turnAnswer, writtenSince } = await import('../../../plugins/call/src/answer.js');
+const { followCards, followTurnEnds,spokenMarkdown, turnAnswer, writtenSince } = await import('../../../plugins/call/src/answer.js');
 const { bus } = await import('../bus.js');
 const { useTimon } = await import('../../../plugins/call/src/timon.js');
 const { systemApi } = await import('../../tests/helpers/system-api.js');
@@ -71,6 +71,14 @@ test('words the mission does not hold yet, or held long before, answer nothing',
   assert.equal(turnAnswer(events, 'continue', 2_000), null);
   events.push(user('continue', 3_000));
   assert.deepEqual(turnAnswer(events, 'continue', 2_000), { text: '', over: false, last: events.at(-1)!.id });
+});
+
+test('a card asked, settled or expired is told to the calls, and whether it is one the page can list', () => {
+  const told: string[] = [];
+  followCards({ cardsChanged: (missionId, screen) => { told.push(`${missionId}${screen ? ' screen' : ''}`); } });
+  const publish = (type: string) => bus.publish({ kind: 'event', missionId: type, type, timestamp: 1, payload: {} });
+  for (const type of ['permission_request', 'assistant', 'permission_resolved', 'command_request', 'permission_expired', 'secret_request', 'result']) publish(type);
+  assert.deepEqual(told, ['permission_request', 'permission_resolved', 'command_request screen', 'permission_expired', 'secret_request screen']);
 });
 
 test('a turn that ends is told to the calls until the package unloads, a cancelled one is not', async () => {

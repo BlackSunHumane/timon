@@ -20,6 +20,18 @@ function followTurnEnds(voice) {
   };
   timon.events.on(onEvent);
 }
+var LISTED_CARDS = /* @__PURE__ */ new Set(["permission_request", "permission_resolved", "permission_expired"]);
+var SCREEN_CARDS = /* @__PURE__ */ new Set(["command_request", "secret_request", "elicitation_request"]);
+function followCards(voice) {
+  timon.events.on((event) => {
+    if (event.kind !== "event" || !(LISTED_CARDS.has(event.type) || SCREEN_CARDS.has(event.type))) return;
+    try {
+      voice.cardsChanged(event.missionId, SCREEN_CARDS.has(event.type));
+    } catch {
+      console.warn("[call] a waiting card could not be told to the voice");
+    }
+  });
+}
 var MAX_SPOKEN_CHARS = 1400;
 var CODE = " (code shown in the chat) ";
 var ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'", nbsp: " " };
@@ -199,10 +211,17 @@ function createCalls(deps) {
   }
   async function tell(call, utterance) {
     const said = await deps.voice.answer(call.id, utterance);
-    if (call.ended) return said;
-    call.events.push({ seq: call.events.length + 1, type: "utterance", utterance, said });
-    wake(call);
+    if (!call.ended) push(call, { type: "utterance", utterance, said });
     return said;
+  }
+  function push(call, event) {
+    call.events.push({ seq: call.events.length + 1, ...event });
+    wake(call);
+  }
+  function cardsChanged(missionId, screen) {
+    for (const call of byUser.values()) {
+      if (call.conversation?.missionId === missionId && call.conversation.events() !== null) push(call, { type: "cards", screen });
+    }
   }
   function deliver(call, requestId, asked, text) {
     call.pending.delete(requestId);
@@ -242,12 +261,19 @@ function createCalls(deps) {
   function turnEnded(missionId) {
     for (const call of [...byUser.values()]) {
       const waiting = [...call.pending].filter(([, asked]) => asked.conversation.missionId === missionId);
+      let last = null;
       for (const [requestId, asked] of waiting) {
         const answer = read(asked);
         if (!answer) continue;
-        heard(call, asked, answer.last);
-        deliver(call, requestId, asked, answer.text);
-        break;
+        if (last === null) {
+          last = answer.last;
+          heard(call, asked, last);
+          deliver(call, requestId, asked, answer.text);
+        } else if (answer.over && answer.last === last) {
+          call.pending.delete(requestId);
+          call.answered.set(requestId, "answer");
+          push(call, { type: "utterance", utterance: { id: requestId, kind: "answer", text: answer.text || asked.fallback }, said: true });
+        }
       }
       if (waiting.length === 0 && call.conversation?.missionId === missionId) note(call, call.conversation);
     }
@@ -300,7 +326,7 @@ function createCalls(deps) {
     clearInterval(sweep);
     for (const call of [...byUser.values()]) end(call, "stopped");
   }
-  return { start, join, expect, turnEnded, poll, setHidden, stop, dispose };
+  return { start, join, expect, turnEnded, cardsChanged, poll, setHidden, stop, dispose };
 }
 
 // src/playback.ts
@@ -527,6 +553,7 @@ function apply(ctx) {
   registerRoutes(ctx.timon.http.router(), calls);
   ctx.effect(() => () => calls.dispose());
   followTurnEnds(calls);
+  followCards(calls);
 }
 export {
   apply
