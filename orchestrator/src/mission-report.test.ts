@@ -344,6 +344,39 @@ for (const cut of [false, true]) {
   });
 }
 
+/** A stuck job creates a task for a person, whose result it then handles. */
+function stuckThenPrivateResult(): string {
+  const id = delegated();
+  declareOutcome(id, declared('blocked'));
+  ends(id);
+  opens(id, 'person');
+  const work = task(id);
+  ends(id, 'Private answer.');
+  dbApi.updateTaskStatus(work, 'DONE');
+  reads(id, [closed(work)]);
+  ends(id, 'Private result.');
+  return id;
+}
+
+test('the result of what a person asked a stuck job stays private, the net reports the job once', () => {
+  const id = stuckThenPrivateResult();
+  nothingMore(id);
+  quiet(id);
+  reconcileMissionReturns();
+  assert.deepEqual(told(id).slice(1), [['completed', 'no_conclusion', null, null]]);
+  nothingMore(id, 2);
+  assert.doesNotMatch(formatInboxDigest(messagesOf(id)), /Private/);
+});
+
+test('nor does it leave with a later instruction the agent answers without a word', () => {
+  const id = stuckThenPrivateResult();
+  opens(id, 'pilot');
+  dbApi.insertEvent(id, 'result', { type: 'result', subtype: 'success' });
+  handleMissionTurnComplete(id);
+  assert.deepEqual(told(id).slice(1), [['completed', 'no_conclusion', null, null]]);
+  nothingMore(id, 2);
+});
+
 test('a stuck job is not reported again while its pilot thinks, nor while work runs', () => {
   const id = delegated();
   declareOutcome(id, declared('blocked'));

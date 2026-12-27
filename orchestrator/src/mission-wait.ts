@@ -17,8 +17,9 @@
  * - DECLARED (`missions.outcome`). What the agent says of its job leaves at the
  *   end of the turn, even one a person opened, in place of the text. `done` waits
  *   for the work still awaited, `blocked` and `needs_decision` do not: the job is
- *   then STUCK, and the results still to come open a new debt. The last
- *   declaration wins, and a new instruction of the pilot cancels it.
+ *   then STUCK, and the results still to come open a new debt, unless a person
+ *   took the conversation over since. The last declaration wins, and a new
+ *   instruction of the pilot cancels it, even one read among other messages.
  * - NO CONCLUSION. Two silences would last for ever, so `QUIET_MS` bounds them. A
  *   request somebody took out of the inbox without a turn to answer it in is no
  *   longer awaited. A stuck job that a person took further, and that went quiet
@@ -146,19 +147,19 @@ export function turnOpener(missionId: string, end?: number): TurnOpener {
   return lastOpener(missionId, end, () => true);
 }
 
-/** Whose work is the last turn? Results continue the conversation that asked for them. */
-function worksForPilot(missionId: string): boolean {
-  return lastOpener(missionId, undefined, (opener) => opener !== 'results') === 'job';
+/** Whose work is the last turn, or the one that ended at `end`? Results continue
+ *  the conversation that asked for them. */
+export function worksForPilot(missionId: string, end?: number): boolean {
+  return lastOpener(missionId, end, (opener) => opener !== 'results') === 'job';
 }
 
 /** Does the last turn open a debt? After a crash report the results of what the
  *  job left behind do not. After a normal return nothing was awaited: a result
  *  then comes from work somebody resumed, and the pilot has yet to hear of it.
- *  The results of a stuck job are news to the pilot, whoever spoke last. */
+ *  The results of a stuck job are news to the pilot, but once a person has
+ *  written they may be that person's: `leftWithoutConclusion` then speaks. */
 export function turnOpensDebt(m: Pick<MissionRow, 'id' | 'return_owed'>): boolean {
-  if ((m.return_owed === RETURN_BROKEN || m.return_owed === RETURN_STUCK) && turnOpener(m.id) === 'results') {
-    return m.return_owed === RETURN_STUCK;
-  }
+  if (m.return_owed === RETURN_BROKEN && turnOpener(m.id) === 'results') return false;
   return worksForPilot(m.id);
 }
 
@@ -242,13 +243,13 @@ const ownResults = db.prepare(`
   SELECT COUNT(*) FROM agent_messages WHERE id IN (SELECT value FROM json_each(?)) AND ${OWN_RESULT}
 `).pluck();
 
-function bringsOwnResults(messageIds: readonly unknown[]): boolean {
 // A notification in plain text makes OWN_RESULT null, hence `IS NOT TRUE`.
 const pilotInstructions = db.prepare(`
   SELECT 1 FROM agent_messages WHERE id IN (SELECT value FROM json_each(?))
     AND from_agent = ? COLLATE NOCASE AND ${OWN_RESULT} IS NOT TRUE LIMIT 1
 `).pluck();
 
+function bringsOwnResults(messageIds: readonly unknown[]): boolean {
   return messageIds.length > 0 && ownResults.get(JSON.stringify(messageIds), WAKE_SENDER) === messageIds.length;
 }
 

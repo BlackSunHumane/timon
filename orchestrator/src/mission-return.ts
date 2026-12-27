@@ -33,7 +33,7 @@ import { toInterruptionReason, triggersBackendFallback } from './interruption.js
 import { truncateFinalReport } from './wake-digest.js';
 import {
   hasAbandonedRequest, instructedByPilot, leftWithoutConclusion, missionInTurn, missionWaitingFor, owesReturn, returnVerdict,
-  RETURN_BROKEN, RETURN_OWED, RETURN_STUCK, turnOpener, turnOpensDebt,
+  RETURN_BROKEN, RETURN_OWED, RETURN_STUCK, turnOpener, turnOpensDebt, worksForPilot,
 } from './mission-wait.js';
 import type { ReportedOutcome } from './prompt-presentation.js';
 import { isPluginOwner } from './users/api-tokens.js';
@@ -167,13 +167,14 @@ function jobBroken(m: MissionRow, status: MissionReturnStatus, cause: ReturnCaus
   return cause === 'exit' && reason !== 'stopped' && status !== 'completed';
 }
 
-/** The last text of the job. It can predate the last turn, but never comes from a person's turn. */
+/** The last text of the job. It can predate the last turn, but never comes from
+ *  a person's turn, nor from the results that came in after it. */
 function reportText(missionId: string): string | null {
   let { after } = dbApi.turnInputBounds(missionId);
   for (;;) {
     const text = dbApi.getMissionFinalText(missionId, 40, after);
     if (text || after < 0) return text;
-    if (turnOpener(missionId, after) === 'person') return null;
+    if (!worksForPilot(missionId, after)) return null;
     ({ after } = dbApi.turnInputBounds(missionId, after));
   }
 }
@@ -194,9 +195,10 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
   let settled: 0 | typeof RETURN_BROKEN | typeof RETURN_STUCK = 0;
   let inconclusive = false;
   if (owesByJob(m)) {
-    personal = turnOpener(missionId) === 'person';
     const broken = jobBroken(m, status, cause);
     const left = cause === 'sweep' && leftWithoutConclusion(m);
+    // The results a stuck job got after a person wrote opened no debt: they may be private.
+    personal = left ? !worksForPilot(missionId) : turnOpener(missionId) === 'person';
     const owed = left || owesReturn(m);
     const verdict = returnVerdict({
       owed,
