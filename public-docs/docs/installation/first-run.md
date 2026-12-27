@@ -11,11 +11,11 @@ sidebar_position: 8
 
 On a server without a display, create the account from the terminal with `timon init` instead, then open the web interface to continue from the next step: see [Run Timon on a headless server](headless-server.md#2-create-your-account-first).
 
-Right after your account, the **Choose your AI** screen lists the AIs your agent can run on, in one list: the ones already connected first, then the ones installed on this computer, and the rest under **See more**. What you pick becomes your main agent's AI and model.
+After you create your account, **Choose your AI** lists connected AIs first, followed by those installed on this computer. Select **See more** for other options. If you have no AI installed, the full list opens automatically. Your choice sets your main agent’s AI and model.
 
 - **An AI is connected**: it is already selected. Click **Continue**, or select another one first.
 - **An AI is installed but not connected**: click **Sign in** on its row, or **Start for free**.
-- **No AI yet**: click **Start for free**, or open **See more** to install one you have an account for.
+- **No AI yet** — Click **Start for free** or install an AI you have an account for from the list.
 
 **Start for free** needs no account. Timon installs [opencode](../usage/opencode.md), a third-party tool, if it is missing, and your agent runs on its free DeepSeek model: your messages go to an outside provider, so do not give it confidential files. Nothing is installed before you click. Timon then checks that the model is still offered. If it is not, the screen says so and never picks another free model for you. If Timon cannot check, it says so and lets you continue: if the model turns out to be gone, nothing is sent, and the welcome says so and lets you [choose another AI](#if-your-ai-does-not-answer). Your agent starts in **Accept edits**, and [asks before it runs a command](../usage/opencode.md#on-a-free-model).
 
@@ -49,7 +49,9 @@ After that first result the rest of Timon opens, and your main agent stays in th
 
 Timon never replaces the AI you chose with another one. If it does not answer, the TIMs page says which AI failed, and why when Timon knows it: not signed in, usage limit reached, model no longer offered, service not responding, or program not found. **Try again** starts the same AI on the same model. **Choose another AI** opens the **Choose your AI** screen again, and its **Continue** brings you back to the welcome with the AI you picked there: your agent keeps its name, its look and its instructions. On that screen, the AI that failed says so and is not selected for you, and **Start for free** is offered even when another AI is connected.
 
-If the AI reaches its usage limit in the middle of the welcome, a card says so, with the time it is available again when the provider gives one. **Choose another AI** starts the welcome over with the AI you pick, and your agent keeps its name, its look and its instructions. **Try again**, or coming back without changing the AI, goes on in the same conversation.
+If the AI reaches its usage limit, even before its first reply, the card shows when you can try again if the provider gave a time. Timon may wait until then. Otherwise, **Try again** makes one new attempt immediately. Choosing **Start for free** again also makes one attempt. If the limit still applies, the card comes back. Automatic work keeps its usual waiting period.
+
+If the welcome was already underway, trying the same AI again continues that conversation. Simply returning to the page does not retry a blocked turn. Picking a different AI starts the welcome over and keeps your agent’s name, look and instructions.
 
 Only if you chose no AI (**Continue without AI**) does Timon try the other AI tools installed on this computer by itself.
 

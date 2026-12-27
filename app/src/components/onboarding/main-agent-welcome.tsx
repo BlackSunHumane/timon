@@ -26,7 +26,7 @@ import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ProviderCliCards } from '@/components/provider-cli/provider-cli-cards';
 import { stepHref } from '@/components/onboarding/onboarding-flow';
-import { chooseAnotherAi, repairedByCards, useSetupChat, type SetupChat } from '@/components/onboarding/setup-chat';
+import { chooseAnotherAi, repairedByCards, startFailureMessage, useSetupChat, type SetupChat } from '@/components/onboarding/setup-chat';
 import { SetupLimitNotice } from '@/components/onboarding/setup-limit';
 import type { EndedWelcome } from './ended-welcome';
 import type { SetupChatSignal } from '@/components/onboarding/setup-trouble';
@@ -102,12 +102,12 @@ function Loader({ label }: { label: string }): ReactElement {
 }
 
 function Unavailable({ chat, onChooseAi }: { chat: SetupChat; onChooseAi: () => void }): ReactElement {
-  const { agent, failure } = chat.stage.kind === 'unavailable' ? chat.stage : { agent: '', failure: undefined };
+  const failure = chat.stage.kind === 'unavailable' ? chat.stage.failure : undefined;
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-5 overflow-auto p-8" data-chat-unavailable={failure?.reason ?? ''}>
       <h1 className="text-2xl font-semibold tracking-tight">{t('setupChat.unavailable.title')}</h1>
       <p role="alert" className="leading-relaxed text-muted-foreground">
-        {failure ? t(`setupChat.failed.${failure.reason}`, { name: failure.ai }) : t('setupChat.unavailable.body', { settingsPath: settingsPath('models') })}
+        {failure ? startFailureMessage(failure) : t('setupChat.unavailable.body', { settingsPath: settingsPath('models') })}
       </p>
       {repairedByCards(failure) && (
         <div className="space-y-3">
@@ -116,7 +116,7 @@ function Unavailable({ chat, onChooseAi }: { chat: SetupChat; onChooseAi: () => 
         </div>
       )}
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="button" disabled={chat.busy} onClick={() => void chat.start(agent || null)}>{t('setupChat.unavailable.retry')}</Button>
+        <Button type="button" disabled={chat.busy} onClick={() => void chat.retry()}>{t('setupChat.unavailable.retry')}</Button>
         <button
           type="button"
           className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"

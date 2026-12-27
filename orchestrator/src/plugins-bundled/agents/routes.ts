@@ -874,6 +874,7 @@ export function registerRoutes(app: express.IRouter): void {
     type Entry = {
       name: string;
       state: ActiveState;
+      failed?: boolean;
       mission_id: string;
       /** Latest mission start, for tie-break / "since" rendering. */
       at: number;
@@ -953,6 +954,7 @@ export function registerRoutes(app: express.IRouter): void {
         bump(m.agent_name, {
           name: m.agent_name,
           state: 'done',
+          ...(m.status === 'failed' ? { failed: true } : {}),
           mission_id: m.id,
           at: m.ended_at,
           started_at: m.started_at,

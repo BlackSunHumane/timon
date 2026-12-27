@@ -158,6 +158,7 @@ test('an AI that just failed is never preselected, connected or not, and the fre
 });
 
 type Server = { list: ProviderCli[]; requests: number; job: InstallJob | null;
+  noOllama?: boolean;
   /** The signed-in account; none (nothing is remembered) unless a test says so. */
   user?: string;
   /** The AI the main agent runs on. */
@@ -184,6 +185,7 @@ async function mountStep(server: Server, run: (ui: {
   }
   if (server.offline) Object.defineProperty(dom.window.navigator, 'onLine', { value: false });
   install('getComputedStyle', dom.window.getComputedStyle.bind(dom.window));
+  install('sessionStorage', dom.window.sessionStorage);
   // The header's mascots are live: their shared frame runs on the window's clock.
   install('requestAnimationFrame', dom.window.requestAnimationFrame.bind(dom.window));
   install('cancelAnimationFrame', dom.window.cancelAnimationFrame.bind(dom.window));
@@ -198,7 +200,7 @@ async function mountStep(server: Server, run: (ui: {
     if (url === '/api/ui/backends/catalog') return Response.json({ backends: [
       backend('claude', ['sonnet']), backend('grok'), backend('codex', ['chat']),
       backend('opencode', server.models ?? [FREE_MODEL, 'another']),
-      { ...backend('ollama-local'), brand: 'ollama' },
+      ...(server.noOllama ? [] : [{ ...backend('ollama-local'), brand: 'ollama' }]),
     ] });
     if (url === '/api/ui/backends/binaries') return Response.json({ binaries: [] });
     if (url === '/api/ui/backends/custom/test') return Response.json({ outcome: 'ok', models: [] });
@@ -271,6 +273,15 @@ async function mountStep(server: Server, run: (ui: {
 
 const backButton = (): Element | null =>
   Array.from(document.querySelectorAll('button')).find((b) => b.textContent === t('onboarding.back')) ?? null;
+
+test('without an installed CLI the rows are visible alongside Start for free', async () => {
+  await mountStep({ list: [cli('pi'), offer], noOllama: true, requests: 0, job: null }, async (ui) => {
+    await ui.until(() => !!ui.$('[data-free]'), 'free choice');
+    assert.ok(ui.$('[data-provider-row="pi"]'));
+    assert.ok(ui.$('[data-ollama]'));
+    assert.equal(ui.$('[data-more]'), null);
+  });
+});
 
 test('one list selects the connected AI, folds missing tools and keeps Ollama without a model unselected', async () => {
   const server: Server = { list: [grok, connected, cli('pi'), offer], requests: 0, job: null };
@@ -384,6 +395,7 @@ test('reopened after a failure, the AI that failed is not selected and says so, 
     assert.equal(ui.$('[data-free]')?.textContent, 'Start for free');
     await ui.click(ui.$('[data-free]'));
     await ui.until(() => !!server.patch, 'the free choice is saved');
+    assert.equal(sessionStorage.getItem('timon.setup.chat.free'), '1');
     assert.deepEqual(server.patch, { backend: 'opencode', model: FREE_MODEL, permission_mode: 'acceptEdits' });
   }, from);
 });
