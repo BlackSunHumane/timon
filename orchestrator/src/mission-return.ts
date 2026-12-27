@@ -273,8 +273,10 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
   return true;
 }
 
-// The terms of `idx_missions_return_open`, word for word, or SQLite scans every mission.
-const open = db.prepare('SELECT id FROM missions WHERE return_owed > 0 OR outcome IS NOT NULL').pluck();
+// The first terms are those of `idx_missions_return_open`, word for word, or SQLite scans
+// every mission. A stuck job nobody took further since its return has nothing to add.
+const open = db.prepare(`SELECT id FROM missions WHERE (return_owed > 0 OR outcome IS NOT NULL)
+  AND (return_owed <> ${RETURN_STUCK} OR return_notified = 0 OR outcome IS NOT NULL)`).pluck();
 const publishReturn = db.transaction(queueReturn);
 
 /** Some settlements start no turn, a restart ends one without a word, and a job

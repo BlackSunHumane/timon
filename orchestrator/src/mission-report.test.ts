@@ -257,7 +257,8 @@ test('a declaration survives a restart: the first sweep reports it', () => {
 });
 
 test('the sweep finds declared outcomes through its index', () => {
-  const plan = db.prepare('EXPLAIN QUERY PLAN SELECT id FROM missions WHERE return_owed > 0 OR outcome IS NOT NULL').all() as { detail: string }[];
+  const plan = db.prepare(`EXPLAIN QUERY PLAN SELECT id FROM missions WHERE (return_owed > 0 OR outcome IS NOT NULL)
+    AND (return_owed <> 2 OR return_notified = 0 OR outcome IS NOT NULL)`).all() as { detail: string }[];
   assert.ok(plan.some((step) => step.detail.includes('idx_missions_return_open')), JSON.stringify(plan));
 });
 
