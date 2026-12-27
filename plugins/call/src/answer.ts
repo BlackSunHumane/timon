@@ -23,6 +23,23 @@ export function followTurnEnds(voice: { turnEnded: (missionId: string) => void }
   timon.events.on(onEvent);
 }
 
+/** The cards of `GET /api/permissions`: forms and permissions, asked, settled or expired. */
+const LISTED_CARDS: ReadonlySet<string> = new Set(['permission_request', 'permission_resolved', 'permission_expired']);
+/** What waits on the screen and is in no such list: a terminal command, a secret, a tool's own form. */
+const SCREEN_CARDS: ReadonlySet<string> = new Set(['command_request', 'secret_request', 'elicitation_request']);
+
+/** Tells the voice calls what their agent waits on changed, until the package unloads. */
+export function followCards(voice: { cardsChanged: (missionId: string, screen: boolean) => void }): void {
+  timon.events.on((event: BusEvent): void => {
+    if (event.kind !== 'event' || !(LISTED_CARDS.has(event.type) || SCREEN_CARDS.has(event.type))) return;
+    try {
+      voice.cardsChanged(event.missionId, SCREEN_CARDS.has(event.type));
+    } catch {
+      console.warn('[call] a waiting card could not be told to the voice');
+    }
+  });
+}
+
 /** Both as the page has them (`client/bridge.ts`, `spokenAnswer`). */
 const MAX_SPOKEN_CHARS = 1400;
 const CODE = ' (code shown in the chat) ';

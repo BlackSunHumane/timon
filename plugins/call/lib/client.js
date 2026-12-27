@@ -539,6 +539,18 @@ async function holdsMessage(missionId, input, after) {
     return wordsOf(payload).split("\n\n<voice_conversation>", 1)[0].trim() === input.trim();
   });
 }
+async function readCards(missionId) {
+  const res = await request(`/api/ui/permissions?mission_id=${encodeURIComponent(missionId)}`, { cache: "no-store", signal: AbortSignal.timeout(8e3) });
+  const { pending } = res?.ok ? await bodyOf(res) : {};
+  if (!Array.isArray(pending)) return null;
+  return pending.filter((card) => typeof card?.id === "string" && card.mission_id === missionId).sort((a, b) => Number(a.created_at) - Number(b.created_at)).map((card) => {
+    const form = card.tool_name === "ask_user" || card.tool_name === "AskUserQuestion";
+    const input = card.input ?? {};
+    const questions = Array.isArray(input.questions) ? input.questions : [];
+    const read = form && !input.form && questions.length > 0 && questions.every((one) => typeof one?.question === "string");
+    return { id: card.id, missionId, form, questions: read ? questions : null, message: typeof card.form_message === "string" ? card.form_message : "" };
+  });
+}
 function createBell(realtime, callId, signal) {
   let rung = false;
   let wake = () => {
@@ -670,11 +682,17 @@ import {
   callEngines as callEngines2,
   callHost,
   CallOpenError,
+  changeQuestionForm,
   chatHref,
   chooseAccount,
   chosenAccount,
+  closeQuestionForm,
   currentAccount as currentAccount2,
-  requestNavigation
+  onQuestionForm,
+  openQuestionForm,
+  questionForm,
+  requestNavigation,
+  settleQuestionForm
 } from "@timon/system";
 
 // src/client/accounts.ts
@@ -700,6 +718,684 @@ function firstReopening(listed, now = Date.now()) {
 }
 function whenText(at, now = Date.now()) {
   return new Date(at).toDateString() === new Date(now).toDateString() ? formatTime(at) : formatDateTime(at, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+}
+
+// src/client/form-words.ts
+var RUN = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Hangul}ー";
+var IN_RUN = new RegExp(`[${RUN}]`, "u");
+var RUN_GAP = new RegExp(`(?<=[${RUN}]) (?=[${RUN}])`, "gu");
+var RUN_EDGE = new RegExp(`(?<=[${RUN}])(?=[^${RUN} ])|(?<=[^${RUN} ])(?=[${RUN}])`, "gu");
+function fold(text) {
+  return text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(RUN_GAP, "").replace(RUN_EDGE, " ");
+}
+function find(text, phrase) {
+  if (!phrase) return -1;
+  return IN_RUN.test(phrase) ? text.indexOf(phrase) : ` ${text} `.indexOf(` ${phrase} `);
+}
+function without(text, phrase) {
+  let rest = text;
+  let at = find(rest, phrase);
+  if (at < 0) return null;
+  while (at >= 0) {
+    rest = `${rest.slice(0, at)} ${rest.slice(at + phrase.length)}`.replace(/ +/g, " ").trim();
+    at = find(rest, phrase);
+  }
+  return rest;
+}
+function countWords(text) {
+  return text.split(" ").filter(Boolean).reduce((sum, word) => sum + (IN_RUN.test(word) ? Math.ceil(word.length / 2) : 1), 0);
+}
+function telling(text, filler) {
+  const runs = IN_RUN.test(text);
+  const words2 = runs && typeof Intl.Segmenter === "function" ? [...new Intl.Segmenter(void 0, { granularity: "word" }).segment(text)].map(({ segment }) => segment) : text.split(" ");
+  return words2.filter((word) => (/^\d+$/.test(word) || word.length >= (IN_RUN.test(word) ? 2 : 3)) && !filler.includes(word));
+}
+var longestFirst = (phrases) => [...new Set(phrases)].filter(Boolean).sort((a, b) => b.length - a.length);
+function lexicon(languages) {
+  const list = (key) => longestFirst(languages.flatMap((words2) => words2[key].split("|")).map(fold));
+  const starts = (key) => longestFirst(languages.flatMap((words2) => words2[key].split("|")).map((phrase) => `${fold(phrase)}${phrase.endsWith("*") ? "*" : ""}`));
+  const numbers = (key) => {
+    const each = languages.map((words2) => words2[key].split("|").map((variants) => variants.split("/").map(fold)));
+    return Array.from({ length: Math.max(0, ...each.map((one) => one.length)) }, (_, i) => longestFirst(each.flatMap((one) => one[i] ?? [])));
+  };
+  return {
+    yes: list("yes"),
+    no: list("no"),
+    repeat: list("repeat"),
+    skip: list("skip"),
+    cancel: list("cancel"),
+    next: list("next"),
+    back: list("back"),
+    change: list("change"),
+    all: list("all"),
+    also: list("also"),
+    own: list("own"),
+    agent: list("agent"),
+    asks: list("asks"),
+    not: list("not"),
+    filler: list("filler"),
+    last: list("last"),
+    recommended: list("recommended"),
+    risky: starts("risky"),
+    ordinals: numbers("ordinals"),
+    cardinals: numbers("cardinals"),
+    any: {
+      // The first of each list is the word itself: "claro" also agrees, and is a colour.
+      yesItself: languages.map((words2) => fold(words2.yes.split("|")[0])),
+      yes: list("yes"),
+      ok: list("ok"),
+      no: list("no"),
+      not: list("not"),
+      filler: list("filler"),
+      agrees: longestFirst([...list("yes"), ...list("ok")]),
+      refuses: longestFirst([...list("no"), ...list("refuse"), ...list("cancel"), ...list("skip")])
+    }
+  };
+}
+function mentions(text, phrases) {
+  return phrases.some((phrase) => phrase.endsWith("*") ? ` ${text}`.includes(` ${phrase.slice(0, -1)}`) : find(text, phrase) >= 0);
+}
+function withoutMentions(text, phrases) {
+  return phrases.reduce((rest, phrase) => {
+    if (!phrase.endsWith("*")) return without(rest, phrase) ?? rest;
+    return ` ${rest}`.replace(new RegExp(` ${phrase.slice(0, -1)}[^ ]*`, "g"), " ").replace(/ +/g, " ").trim();
+  }, text);
+}
+function strip(text, phrases) {
+  let rest = text;
+  let found = false;
+  for (const phrase of phrases) {
+    const next = without(rest, phrase);
+    if (next === null) continue;
+    rest = next;
+    found = true;
+  }
+  return { rest, found };
+}
+function residue(text, words2) {
+  return countWords(strip(text, words2.filler).rest);
+}
+function saysOnly(text, phrases, words2) {
+  const { rest, found } = strip(text, phrases);
+  if (found) return residue(rest, words2) === 0;
+  const bare = strip(text, words2.filler).rest;
+  return countWords(bare) > 1 && phrases.some((phrase) => strip(phrase, words2.filler).rest === bare);
+}
+var DIGITS = /^(\d{1,2})(?:st|nd|rd|th|er|ere|e|eme|de|ste|o|a)?$/;
+function positions(text, count, words2) {
+  const numbers = /* @__PURE__ */ new Map();
+  words2.cardinals.forEach((variants, i) => {
+    for (const word of variants) if (!numbers.has(word)) numbers.set(word, i + 1);
+  });
+  const valueOf = (word) => {
+    const digits = DIGITS.exec(word);
+    return digits ? Number(digits[1]) : numbers.get(word) ?? null;
+  };
+  const tokens = text.split(" ").filter(Boolean);
+  for (const first of words2.ordinals[0] ?? []) {
+    const i = tokens.indexOf(first);
+    if (i < 0) continue;
+    for (const j of [i + 1, i - 1]) {
+      const many = tokens[j] === void 0 ? null : valueOf(tokens[j]);
+      if (many === null || many < 2) continue;
+      return {
+        at: Array.from({ length: many }, (_, n) => n + 1),
+        rest: tokens.filter((_, n) => n !== i && n !== j).join(" "),
+        plain: false,
+        odd: false
+      };
+    }
+  }
+  const at = /* @__PURE__ */ new Set();
+  let rest = text;
+  words2.ordinals.forEach((variants, i) => {
+    const step = strip(rest, variants);
+    rest = step.rest;
+    if (step.found) at.add(i + 1);
+  });
+  const last = strip(rest, words2.last);
+  if (last.found) {
+    rest = last.rest;
+    at.add(count);
+  }
+  rest = rest.split(" ").filter((word) => {
+    const digits = DIGITS.exec(word);
+    if (digits) at.add(Number(digits[1]));
+    return !digits;
+  }).join(" ");
+  const plain2 = at.size === 0;
+  if (plain2) {
+    words2.cardinals.forEach((variants, i) => {
+      const step = strip(rest, variants);
+      rest = step.rest;
+      if (step.found) at.add(i + 1);
+    });
+    if (at.size === 0 || residue(rest, words2) > 0) return null;
+  }
+  const odd = !plain2 && words2.cardinals.slice(1).some((variants) => strip(rest, variants).found);
+  return { at: [...at].sort((a, b) => a - b), rest, plain: plain2, odd };
+}
+
+// src/client/form-reader.ts
+var MESSAGE_WORDS = 5;
+var unclear = { kind: "unclear" };
+var PARENTHESES = /[(（[][^)）\]]*[)）\]]/g;
+function labelText(label, words2) {
+  const text = label.replace(PARENTHESES, (aside) => strip(fold(aside), words2.recommended).found ? "" : aside);
+  return text.replace(/\s+/g, " ").trim() || label;
+}
+function isRecommended(option, words2) {
+  const asides = [option.label, option.description ?? ""].flatMap((text) => text.match(PARENTHESES) ?? []);
+  return asides.some((aside) => strip(fold(aside), words2.recommended).found) || words2.recommended.includes(fold(option.description ?? ""));
+}
+function spokenForms(label, words2) {
+  const text = labelText(label, words2);
+  const forms = [text, text.replace(PARENTHESES, " "), text.split(/\s*[:：—–]\s*|\s-\s/)[0] ?? ""].map(fold);
+  return [...new Set(forms)].filter(Boolean).sort((a, b) => b.length - a.length);
+}
+function labelsSaid(said, options, words2) {
+  const hits = options.flatMap((option, choice) => {
+    const form = spokenForms(option.label, words2).find((one) => find(said, one) >= 0);
+    if (!form) return [];
+    const from = find(said, form);
+    return [{ choice, form, from, to: from + form.length }];
+  });
+  return hits.filter((hit) => !hits.some((other) => other.form.length > hit.form.length && other.from <= hit.from && other.to >= hit.to));
+}
+function sameWord(a, b) {
+  if (a === b) return true;
+  let shared = 0;
+  while (shared < a.length && a[shared] === b[shared]) shared += 1;
+  return shared >= 4 && a.length - shared <= 3 && b.length - shared <= 3;
+}
+function wordsSaid(said, options, words2) {
+  const labels = options.map((option) => telling(fold(labelText(option.label, words2)), words2.filler));
+  const heard = telling(said, words2.filler);
+  const read = (same) => {
+    const known = heard.filter((word) => labels.some((label) => label.some((other) => same(word, other))));
+    const choices = labels.flatMap((label, i) => known.some((word) => label.some((other) => same(word, other)) && !labels.some((others, j) => j !== i && others.some((other) => same(word, other)))) ? [i] : []);
+    return { choices, rest: strip(said, known).rest };
+  };
+  const exact = read((a, b) => a === b);
+  return exact.choices.length > 0 ? exact : read(sameWord);
+}
+function withoutLeadingNo(text, words2) {
+  const cut = /^\s*([^,.;:!?、。，]+)[,.;:!、。，]\s*(\S.*)$/su.exec(text);
+  return cut && words2.no.includes(fold(cut[1])) ? cut[2] : text;
+}
+var asks = (text, said, words2) => /[?？]\s*$/.test(text) || words2.asks.some((start) => find(said, start) === 0);
+function unmatched(text, said, words2) {
+  const left = residue(said, words2);
+  if (left === 0) return unclear;
+  return left >= MESSAGE_WORDS || asks(text, said, words2) ? { kind: "other" } : unclear;
+}
+function command(said, words2) {
+  for (const kind of ["repeat", "cancel", "skip", "next", "back"]) {
+    if (saysOnly(said, words2[kind], words2)) return { kind };
+  }
+  return null;
+}
+function readChange(said, questions, words2, named) {
+  const step = strip(said, words2.change);
+  if (!step.found && !named) return null;
+  const at = positions(step.rest, questions.length, words2);
+  if (at) {
+    if (residue(at.rest, words2) >= MESSAGE_WORDS) return null;
+    const question = at.at[0] - 1;
+    return at.at.length === 1 && question >= 0 && question < questions.length ? { kind: "change", question } : unclear;
+  }
+  const about = questions.flatMap((question, i) => {
+    const own = telling(fold(`${question.header ?? ""} ${question.question}`), words2.filler);
+    const others = questions.flatMap((other, j) => j === i ? [] : telling(fold(`${other.header ?? ""} ${other.question}`), words2.filler));
+    return telling(step.rest, words2.filler).some((word) => own.includes(word) && !others.includes(word)) ? [i] : [];
+  });
+  const left = residue(step.rest, words2);
+  if (left >= MESSAGE_WORDS) return null;
+  if (about.length === 1) return { kind: "change", question: about[0] };
+  if (left > 0 || about.length > 1) return named ? null : unclear;
+  return named ? null : { kind: "change", question: questions.length === 1 ? 0 : null };
+}
+function readChoice(text, said, question, words2) {
+  const options = question.options ?? [];
+  const several = question.multiSelect === true;
+  const whole = labelsSaid(said, options, words2);
+  const beside = strip(said, whole.map((hit) => hit.form)).rest;
+  const named = wordsSaid(beside, options, words2);
+  const choices = new Set(whole.map((hit) => hit.choice));
+  let rest = beside;
+  let room = 0;
+  if (whole.length > 0) {
+    const shortest = Math.min(...whole.map((hit) => hit.form.length));
+    room = shortest <= 3 ? 0 : whole.some((hit) => countWords(hit.form) > 1) ? 8 : 4;
+  }
+  if (named.choices.length > 0) {
+    for (const choice of named.choices) choices.add(choice);
+    rest = named.rest;
+    room = Math.max(room, 4);
+  }
+  const also = strip(rest, words2.also);
+  rest = also.rest;
+  const pointed = positions(strip(beside, words2.also).rest, options.length, words2);
+  if (pointed && (choices.size === 0 || !pointed.plain)) {
+    if (pointed.odd || pointed.at.some((n) => n < 1 || n > options.length)) return unclear;
+    if (choices.size > 0 && !several && pointed.at.some((n) => !choices.has(n - 1))) return unclear;
+    if (choices.size === 0) room = 2;
+    rest = positions(rest, options.length, words2)?.rest ?? rest;
+    for (const n of pointed.at) choices.add(n - 1);
+  }
+  if (choices.size === 0) {
+    const best = strip(said, words2.recommended);
+    if (best.found) {
+      const marked = options.flatMap((option, i) => isRecommended(option, words2) ? [i] : []);
+      if (marked.length !== 1) return unclear;
+      choices.add(marked[0]);
+      rest = best.rest;
+      room = 2;
+    }
+  }
+  if (choices.size === 0) {
+    const every = strip(said, words2.all);
+    if (every.found && residue(every.rest, words2) <= 1) {
+      if (!several) return unclear;
+      return { kind: "pick", choices: options.map((_, i) => i), add: false };
+    }
+    return null;
+  }
+  if (asks(text, said, words2) && residue(rest, words2) > 0) return { kind: "other" };
+  if (strip(rest, words2.not).found) return unclear;
+  if (residue(rest, words2) > room) return residue(rest, words2) >= MESSAGE_WORDS ? { kind: "other" } : unclear;
+  if (choices.size > 1 && !several) return unclear;
+  return { kind: "pick", choices: [...choices].sort((a, b) => a - b), add: several && also.found };
+}
+function readAnswer(text, questions, index, words2) {
+  const question = questions[index];
+  const options = question.options ?? [];
+  const refusable = options.some((option) => words2.no.includes(fold(option.label).split(" ")[0]));
+  const said = fold(refusable ? text : withoutLeadingNo(text, words2));
+  if (!said) return unclear;
+  const order = command(said, words2);
+  if (options.length === 0) {
+    if (order) return order;
+    if (agreesOnly(text, words2)) return { kind: "screen" };
+    if (strip(said, words2.agent).found) return { kind: "other" };
+    const change2 = readChange(said, questions, words2, false);
+    if (change2?.kind === "change" && change2.question !== null && change2.question !== index) return change2;
+    return asks(text, said, words2) && countWords(said) >= MESSAGE_WORDS ? { kind: "other" } : { kind: "text" };
+  }
+  const same = options.flatMap((option, i) => spokenForms(option.label, words2).includes(said) ? [i] : []);
+  if (same.length === 1) return { kind: "pick", choices: same, add: false };
+  if (order) {
+    const { choices } = wordsSaid(said, options, words2);
+    return same.length > 0 || choices.length > 0 ? unclear : order;
+  }
+  if (strip(said, words2.agent).found) return { kind: "other" };
+  const own = strip(said, words2.own);
+  if (own.found) return residue(own.rest, words2) > 0 ? { kind: "text" } : { kind: "dictate" };
+  const change = readChange(said, questions, words2, false);
+  if (change && !(change.kind === "unclear" && labelsSaid(said, options, words2).length > 0)) return change;
+  for (const list of [words2.yes, words2.no]) {
+    if (!saysOnly(fold(text), list, words2)) continue;
+    const matching = options.flatMap((option, i) => list.includes(fold(option.label).split(" ")[0]) || spokenForms(option.label, words2).some((form) => list.includes(form)) ? [i] : []);
+    return matching.length === 1 ? { kind: "pick", choices: matching, add: false } : unclear;
+  }
+  return readChoice(text, said, question, words2) ?? unmatched(text, said, words2);
+}
+function readConfirmation(text, questions, words2, changing = false) {
+  const said = fold(text);
+  if (!said) return unclear;
+  if (saysOnly(said, words2.yes, words2)) return { kind: "yes" };
+  if (saysOnly(said, words2.no, words2)) return { kind: "no" };
+  const order = command(said, words2);
+  if (order) return order;
+  if (strip(said, words2.agent).found) return { kind: "other" };
+  const change = readChange(fold(withoutLeadingNo(text, words2)), questions, words2, changing);
+  if (change) return change;
+  if (words2.yes.some((yes) => find(said, yes) === 0)) return unclear;
+  return unmatched(text, said, words2);
+}
+var agreesOnly = (text, words2) => saysOnly(fold(text), words2.any.agrees, words2.any);
+function headsOf(label, words2) {
+  const text = labelText(label, words2).replace(/^\s*(?:\d+|\p{L})\s*[.):]\s*/u, "");
+  return [text, text.split(/[,.;:!?(（、。，：；！？—–]|\s-\s/u)[0]].map(fold).filter(Boolean);
+}
+var denies = (label, other, words2) => [words2.any.not, words2.any.no].some((list) => {
+  const { rest, found } = strip(fold(label), list);
+  return found && rest !== "" && rest === fold(other);
+});
+function asksGoAhead(question, words2) {
+  const labels = (question.options ?? []).map((option) => option.label);
+  if (labels.length === 0) return false;
+  const says = (label, phrases) => headsOf(label, words2).some((head) => saysOnly(head, phrases, words2.any));
+  const acts = labels.filter((label) => !says(label, words2.any.refuses));
+  return acts.length <= 1 || acts.every((label) => says(label, words2.any.agrees)) || acts.some((label) => says(label, words2.any.yesItself)) || labels.length === 2 && (denies(labels[0], labels[1], words2) || denies(labels[1], labels[0], words2));
+}
+function needsScreen(questions, words2, message = "") {
+  const risky = (text) => text !== void 0 && mentions(fold(text), words2.risky);
+  return risky(message) || questions.some((question) => question.headerKey !== void 0 || asksGoAhead(question, words2) || risky(question.question) || risky(question.header) || risky(question.placeholder) || (question.options ?? []).some((option) => option.labelKey !== void 0 || risky(option.label) || risky(option.description)));
+}
+function ordersIt(said, questions, words2, message) {
+  if (!mentions(said, words2.risky)) return false;
+  const form = [message, ...questions.flatMap((question) => [
+    question.question,
+    question.header,
+    ...(question.options ?? []).flatMap((option) => [option.label, option.description])
+  ])].map((text) => fold(text ?? "")).join(" ");
+  const about = telling(form, words2.any.filler);
+  const shared = telling(said, words2.any.filler).filter((word) => about.some((other) => sameWord(word, other)));
+  const left = residue(withoutMentions(strip(said, shared).rest, words2.risky), words2.any);
+  return left <= (shared.length > 0 ? 2 : 1);
+}
+function triesToAnswer(text, questions, words2, message = "") {
+  const said = fold(text);
+  if (agreesOnly(text, words2) || saysOnly(said, words2.any.no, words2.any)) return true;
+  const [, head] = headsOf(text, words2);
+  const yes = words2.yes.some((phrase) => find(said, phrase) === 0) || head !== void 0 && saysOnly(head, words2.any.yes, words2.any);
+  if (yes && residue(said, words2) < MESSAGE_WORDS) return true;
+  const agreed = words2.any.ok.find((phrase) => find(said, phrase) === 0);
+  if (agreed !== void 0 && residue(withoutMentions(said.slice(agreed.length).trim(), words2.risky), words2.any) <= 1) return true;
+  return ordersIt(said, questions, words2, message) || questions.some((_, i) => readAnswer(text, questions, i, words2).kind === "pick");
+}
+
+// src/client/form-dialogue.ts
+var SCREEN_MS = 700;
+var MAX_LABEL = 120;
+var MAX_MESSAGE = 200;
+var short = (text, max) => {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length <= max ? line : `${line.slice(0, max).replace(/\s+\S*$/, "")}…`;
+};
+function gist(markdown) {
+  const text = markdown.replace(/```[\s\S]*?(?:```|$)/g, " ").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^[ \t]*(?:#{1,6}|>|[-*+]|\d+[.)])[ \t]+/gm, "").replace(/[*_`~|]+/g, "").replace(/\s+/g, " ").trim();
+  const sentence = /^.{12,}?(?:[.!?…](?=\s)|[。！？])/u.exec(text);
+  return short(sentence?.[0] ?? text, MAX_MESSAGE);
+}
+var ended = (text) => /[.!?…:。！？]$/.test(text) ? text : `${text}.`;
+function createDialogue({ forms, words: words2, t: t2, agent, say, after }) {
+  let active = null;
+  let queue = [];
+  let waiting = [];
+  const known = /* @__PURE__ */ new Set();
+  const kept = /* @__PURE__ */ new Set();
+  const spoken = /* @__PURE__ */ new Map();
+  let mine = false;
+  let screenChange = 0;
+  const formOf = () => active ? forms.get(active.id) : null;
+  const change = (id, next2) => {
+    mine = true;
+    try {
+      return forms.change(id, next2);
+    } finally {
+      mine = false;
+    }
+  };
+  const label = (text) => short(labelText(text, words2), MAX_LABEL);
+  function questionText(form, index) {
+    const question = form.questions[index];
+    const options = question.options ?? [];
+    const choices = options.map((option, i) => {
+      const named = `${i + 1}, ${label(option.label)}`;
+      return isRecommended(option, words2) ? t2("form.recommended", { choice: named }) : named;
+    });
+    return [
+      ...form.questions.length > 1 ? [t2("form.position", { n: index + 1, count: form.questions.length })] : [],
+      ended(short(question.question, 400)),
+      choices.length > 0 ? ended(t2("form.choices", { choices: choices.join("; ") })) : t2("form.free"),
+      ...question.multiSelect && choices.length > 0 ? [t2("form.several")] : []
+    ].join(" ");
+  }
+  function answerOf(form, index) {
+    const question = form.questions[index];
+    const pick = form.picks[question.question];
+    const labels = (Array.isArray(pick) ? pick : pick ? [pick] : []).map(label);
+    const typed = (form.custom[question.question] ?? "").trim();
+    return [...labels, ...typed ? [short(typed, 200)] : []].join(", ");
+  }
+  const answers = (form) => JSON.stringify([form.picks, form.custom]);
+  function ask(index, before = "") {
+    const form = formOf();
+    if (!active || !form) return;
+    active = { ...active, mode: "asking", index };
+    change(form.id, () => ({ tab: index }));
+    say([before, questionText(form, index)].filter(Boolean).join(" "), true);
+  }
+  function recap(before = "") {
+    const form = formOf();
+    if (!active || !form) return;
+    active = { ...active, mode: "recap", recapped: answers(form) };
+    const one = form.questions.length === 1;
+    const each = form.questions.map((question, i) => `${one ? "" : `${short(question.header ?? question.question, 80).replace(/[?:？：]\s*$/, "")}: `}${answerOf(form, i)}`);
+    say([before, t2(one ? "form.recapOne" : "form.recapMany", one ? { answer: each[0] } : { answers: each.join("; ") })].filter(Boolean).join(" "), true);
+  }
+  function goOn(from, before = "") {
+    const form = formOf();
+    if (!form) return;
+    const { length } = form.questions;
+    for (let step = 1; step <= length; step += 1) {
+      const index = (from + step) % length;
+      if (!answerOf(form, index)) {
+        ask(index, before);
+        return;
+      }
+    }
+    recap(before);
+  }
+  function next() {
+    active = null;
+    for (let card = queue.shift(); card; card = queue.shift()) {
+      const form = forms.open({ id: card.id, missionId: card.missionId, questions: card.questions });
+      if (form.status !== "open") continue;
+      active = { id: card.id, mode: "asking", index: 0, recapped: "" };
+      const message = gist(card.message);
+      const opening = [
+        form.questions.length > 1 ? t2("form.opensMany", { agent: agent(), count: form.questions.length }) : t2("form.opens", { agent: agent() }),
+        ...message ? [ended(message)] : []
+      ].join(" ");
+      const open = form.questions.findIndex((_, i) => !answerOf(form, i));
+      if (open < 0) recap(opening);
+      else ask(open, opening);
+      return;
+    }
+  }
+  function onScreen(id) {
+    if (mine || !active || id !== active.id) return;
+    const form = forms.get(id);
+    if (!form || form.status === "closed") {
+      next();
+      return;
+    }
+    if (form.status !== "open" || form.tab === active.index) return;
+    const turn = screenChange += 1;
+    after(SCREEN_MS, () => {
+      const now = formOf();
+      if (turn !== screenChange || !active || active.id !== id || now?.status !== "open" || now.tab === active.index) return;
+      ask(now.tab);
+    });
+  }
+  const off = forms.onChange(onScreen);
+  function update(cards) {
+    waiting = cards;
+    const here = new Set(cards.map((card) => card.id));
+    queue = queue.filter((card) => here.has(card.id));
+    let onlyScreen = false;
+    for (const card of cards) {
+      if (known.has(card.id)) continue;
+      known.add(card.id);
+      if (card.questions && !needsScreen(card.questions, words2, card.message)) {
+        queue.push(card);
+        continue;
+      }
+      onlyScreen = true;
+      if (card.form) kept.add(card.id);
+    }
+    if (onlyScreen) say(t2("form.onScreen", { agent: agent() }), false);
+    if (active && !here.has(active.id)) {
+      const { id } = active;
+      forms.close(id);
+      if (active?.id === id) next();
+    } else if (!active) next();
+  }
+  const read = (text) => {
+    const form = formOf();
+    if (!active || form?.status !== "open") return null;
+    if (active.mode === "recap" || active.mode === "changing") return readConfirmation(text, form.questions, words2, active.mode === "changing");
+    const reading = readAnswer(text, form.questions, active.index, words2);
+    if (active.mode === "dictating" && ["pick", "unclear", "other", "dictate"].includes(reading.kind)) return { kind: "text" };
+    return reading;
+  };
+  function tick(form, index, choices, add) {
+    const question = form.questions[index];
+    const labels = choices.map((i) => question.options[i].label);
+    change(form.id, (now) => {
+      const before = now.picks[question.question];
+      const picked = question.multiSelect ? (question.options ?? []).map((option) => option.label).filter((one) => labels.includes(one) || add && Array.isArray(before) && before.includes(one)) : labels[0];
+      const custom = { ...now.custom };
+      if (spoken.get(`${form.id}
+${index}`) === custom[question.question]) delete custom[question.question];
+      return { picks: { ...now.picks, [question.question]: picked }, custom };
+    });
+    return ended(labels.map(label).join(", "));
+  }
+  function write(form, index, text) {
+    const question = form.questions[index];
+    spoken.set(`${form.id}
+${index}`, text);
+    change(form.id, (now) => ({
+      picks: { ...now.picks, [question.question]: question.multiSelect ? [] : "" },
+      custom: { ...now.custom, [question.question]: text }
+    }));
+  }
+  async function settle2(id, how) {
+    mine = true;
+    const sending = forms.settle(id, how);
+    mine = false;
+    if (active?.id === id) active = null;
+    const { status } = await sending;
+    if (status === "done") {
+      say(t2(how === "submit" ? "form.sent" : "form.cancelled", { agent: agent() }), false);
+    } else if (status === "failed") {
+      const held = forms.get(id);
+      if (!active && held?.status === "open") {
+        active = { id, mode: "recap", index: held.tab, recapped: answers(held) };
+        say(t2("form.sendFailed"), true);
+        return;
+      }
+    } else {
+      say(t2("form.gone"), false);
+    }
+    if (!active) next();
+  }
+  const refused = (text, reading) => (!reading || ["unclear", "other", "text", "screen"].includes(reading.kind)) && waiting.some((card) => kept.has(card.id) && triesToAnswer(text, card.questions ?? [], words2, card.message));
+  function again(before = "") {
+    if (active?.mode === "recap") recap(before);
+    else if (active?.mode === "changing") say([before, t2("form.whichChange")].filter(Boolean).join(" "), true);
+    else if (active) ask(active.index, before);
+  }
+  function hear(text) {
+    const reading = read(text);
+    const form = formOf();
+    if (refused(text, reading)) {
+      const notice = t2("form.onScreen", { agent: agent() });
+      if (reading) again(notice);
+      else say(notice, false);
+      return true;
+    }
+    if (!active || !form || !reading) return false;
+    const { index, mode } = active;
+    const confirming = mode === "recap" || mode === "changing";
+    switch (reading.kind) {
+      case "pick":
+        goOn(index, tick(form, index, reading.choices, reading.add));
+        return true;
+      case "text":
+        write(form, index, text.replace(/\s+/g, " ").trim());
+        goOn(index, ended(short(text, 200)));
+        return true;
+      case "dictate":
+        active = { ...active, mode: "dictating" };
+        say(t2("form.dictate"), true);
+        return true;
+      case "skip":
+        if (confirming) {
+          recap();
+          return true;
+        }
+        write(form, index, t2("form.skippedAnswer"));
+        goOn(index, t2("form.skipped"));
+        return true;
+      case "repeat":
+        again();
+        return true;
+      case "screen":
+        say(t2("form.onScreen", { agent: agent() }), false);
+        return true;
+      case "cancel":
+        void settle2(form.id, "cancel");
+        return true;
+      case "next":
+        if (confirming) {
+          recap();
+          return true;
+        }
+        if (answerOf(form, index)) goOn(index);
+        else if (form.questions.length > 1) ask((index + 1) % form.questions.length);
+        else ask(index);
+        return true;
+      case "back":
+        ask(confirming ? form.questions.length - 1 : Math.max(0, index - 1));
+        return true;
+      case "yes":
+        if (mode !== "recap" || answers(form) !== active.recapped) recap();
+        else void settle2(form.id, "submit");
+        return true;
+      case "no":
+        if (mode === "recap" && form.questions.length === 1) {
+          ask(0);
+          return true;
+        }
+        active = { ...active, mode: "changing" };
+        say(t2("form.whichChange"), true);
+        return true;
+      case "change":
+        if (reading.question !== null) {
+          ask(reading.question);
+          return true;
+        }
+        active = { ...active, mode: "changing" };
+        say(t2("form.whichChange"), true);
+        return true;
+      // Never guessed, and never asked again: the agent would wait behind the form for as long as the doubt lasts.
+      case "unclear":
+      case "other":
+        return false;
+    }
+  }
+  return {
+    update,
+    hear,
+    /** Whether a form is being gone through. */
+    active: () => active !== null,
+    /** Whether what the person says may be meant for a form, answered aloud or not. */
+    waits: () => active !== null || waiting.some((card) => kept.has(card.id)),
+    /** How sure it is that these words answer the form, for words nobody handed over. */
+    certain(text) {
+      const reading = read(text);
+      if (refused(text, reading)) return "yes";
+      if (!reading || reading.kind === "unclear" || reading.kind === "other") return "no";
+      return reading.kind === "text" || reading.kind === "screen" ? "later" : "yes";
+    },
+    /** The person said something else: it goes to the agent, and the form with it. */
+    leave() {
+      active = null;
+      queue = [];
+    },
+    /** The agent waits for a go-ahead only the screen can give: it reads nothing until then. */
+    held: () => waiting.some((card) => !card.form),
+    dispose() {
+      off();
+      active = null;
+      queue = [];
+    }
+  };
 }
 
 // src/client/hearing.ts
@@ -774,8 +1470,8 @@ var sentences = (text) => text.split(/(?<=[.!?…])\s+|(?<=[。！？])/u).map(p
 var MAX_WORDS = 16;
 var MAX_UNSPACED = 30;
 var UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
-var short = (sentence) => UNSPACED.test(sentence) ? sentence.length <= MAX_UNSPACED : sentence.split(" ").length <= MAX_WORDS;
-var asksIt = (sentence) => short(sentence) && QUIET.some((said) => said.test(sentence));
+var short2 = (sentence) => UNSPACED.test(sentence) ? sentence.length <= MAX_UNSPACED : sentence.split(" ").length <= MAX_WORDS;
+var asksIt = (sentence) => short2(sentence) && QUIET.some((said) => said.test(sentence));
 function asksForQuiet(text) {
   const all = sentences(text);
   const quiet = all.filter(asksIt).length;
@@ -841,6 +1537,52 @@ var de_default = {
     network: "Der Sprachdienst ist nicht erreichbar.",
     crashed: "Die Sprach-Engine funktioniert nicht mehr.",
     unsupported: "Die Sprach-Engine funktioniert nicht mit dieser Version."
+  },
+  busy: "{agent} ist gerade beschäftigt. Deine Nachricht geht raus, sobald eine angenommen wird.",
+  heldByCard: "{agent} wartet auf deine Entscheidung am Bildschirm und liest deine Nachricht danach.",
+  form: {
+    opens: "{agent} hat eine Frage an dich.",
+    opensMany: "{agent} hat {count} Fragen an dich.",
+    position: "Frage {n} von {count}.",
+    choices: "Zur Auswahl stehen: {choices}.",
+    several: "Du kannst mehrere wählen.",
+    recommended: "{choice}, empfohlen",
+    free: "Antworte mit eigenen Worten.",
+    dictate: "Nur zu, ich höre.",
+    skipped: "Übersprungen.",
+    skippedAnswer: "(Übersprungen, keine Antwort)",
+    recapOne: "Deine Antwort: {answer}. Soll ich sie senden?",
+    recapMany: "Deine Antworten: {answers}. Soll ich sie senden?",
+    whichChange: "Welche Frage möchtest du ändern?",
+    sent: "An {agent} gesendet.",
+    sendFailed: "Deine Antworten sind nicht angekommen. Sag ja, um es noch einmal zu versuchen.",
+    cancelled: "Ich habe das Formular ohne Antwort geschlossen.",
+    gone: "Das Formular ist schon geschlossen.",
+    onScreen: "{agent} braucht deine Entscheidung am Bildschirm. Ich kann sie dir nicht abnehmen."
+  },
+  hear: {
+    yes: "ja|jawohl|jep|genau|richtig|stimmt|korrekt|bestätigen|senden|sende|abschicken|schick ab|absenden|mach das",
+    no: "nein|nee|nö|noch nicht|warte",
+    ok: "ok|okay|einverstanden|in ordnung|alles klar|geht klar|passt|klar|natürlich|auf jeden fall|los|los geht’s|weiter|fortfahren|starten|zustimmen|akzeptieren|annehmen|du kannst|du darfst|bestätige",
+    refuse: "nicht jetzt|jetzt nicht|später|heute nicht|diesmal nicht|ablehnen|ablehne|verweigern|nichts tun|nicht machen|lass es|so lassen|behalten|warten",
+    repeat: "wiederhole|wiederholen|noch einmal|nochmal|wie bitte|was waren die optionen|welche optionen gibt es|was steht zur auswahl",
+    skip: "überspringen|überspringe|überspring|keine antwort|keine ahnung|weiß nicht|weiß ich nicht|passe",
+    cancel: "abbrechen|abbruch|brich ab|schließen|schließ das formular|vergiss es|stopp|stop",
+    next: "weiter|nächste|nächste frage",
+    back: "zurück|vorherige|vorherige frage",
+    change: "ändern|ändere|korrigieren|korrigiere|bearbeiten",
+    all: "alle|alles|beide|alle beide",
+    also: "auch|außerdem|dazu|zusätzlich",
+    own: "meine antwort ist|ich würde sagen|keine davon|keines davon|keins davon|keiner davon|etwas anderes|eine andere antwort|mit eigenen worten|weder noch",
+    agent: "sag dem agenten|frag den agenten|für den agenten",
+    asks: "was|warum|wieso|wie|wer|wann|wo|welche|welcher|welches|kannst du|könntest du|gibt es|ist das",
+    not: "nicht|kein|keine|keinen|nie|ohne|außer|statt",
+    filler: "der|die|das|den|dem|des|ein|eine|einen|einem|ich|wir|du|es|ist|sind|und|oder|mit|für|mir|mich|mein|meine|zu|zum|von|auf|in|im|an|am|möchte|will|würde|hätte|gern|gerne|nehme|nehmen|nimm|wähle|wählen|bevorzuge|option|optionen|nummer|auswahl|frage|antwort|bitte|ok|okay|äh|ähm|hm|also|dann|mal|doch|lieber|vielleicht|ja|danke",
+    ordinals: "erste/ersten/erster/erstes|zweite/zweiten/zweiter/zweites|dritte/dritten/dritter/drittes|vierte/vierten/vierter/viertes|fünfte/fünften|sechste/sechsten|siebte/siebten|achte/achten|neunte/neunten|zehnte/zehnten",
+    cardinals: "eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn",
+    last: "letzte|letzten|letzter|letztes",
+    recommended: "empfohlen|empfohlene|empfohlenen|empfiehlst|empfehlung",
+    risky: "push*|gepush*|lösch*|gelösch*|entfern*|verwerf*|verwirf*|verworf*|zerstör*|überschreib*|überschrieb*|zurücksetz*|zurückzusetz*|zurückgesetz*|veröffentlich*|deploy*|gedeploy*|bereitstell*|bereitzustell*|bereitgestell*|ausroll*|auszuroll*|ausgeroll*|sende*|gesend*|absend*|abzusend*|abgesend*|versend*|versand*|schick*|geschick*|verschick*|abschick*|abzuschick*|abgeschick*|posten|gepostet|hochlad*|hochzulad*|hochgelad*|kaufen|kaufe|gekauft|zahlen|zahle|bezahl*|berechtig*|genehmig*|erlaub*|befehl*|terminal*|passwort*|passwört*|kennwort*|kennwört*|geheim*|api-schlüssel*|leer|leere|leeren|leert|geleert|zu leeren|produktion|produktiv*|live schalt*|live geh*|live geschaltet|erzwing*|erzwung*|teilen|teilt|geteilt|teile ich|ich teile|freigeb*|freizugeb*|freigegeb*|widerruf*|gemergt|gemerged|zusammenführ*|zusammenzuführ*|zusammengeführ*"
   }
 };
 
@@ -900,6 +1642,52 @@ var en_default = {
     network: "The voice service cannot be reached.",
     crashed: "The voice engine stopped working.",
     unsupported: "The voice engine does not work with this version."
+  },
+  busy: "{agent} is in the middle of something. Your message goes through as soon as it can take one.",
+  heldByCard: "{agent} is waiting for your decision on the screen, and reads your message after that.",
+  form: {
+    opens: "{agent} has a question for you.",
+    opensMany: "{agent} has {count} questions for you.",
+    position: "Question {n} of {count}.",
+    choices: "The choices are: {choices}.",
+    several: "You can pick more than one.",
+    recommended: "{choice}, recommended",
+    free: "Answer in your own words.",
+    dictate: "Go ahead, I am listening.",
+    skipped: "Skipped.",
+    skippedAnswer: "(Skipped, no answer)",
+    recapOne: "Your answer: {answer}. Shall I send it?",
+    recapMany: "Your answers: {answers}. Shall I send them?",
+    whichChange: "Which question do you want to change?",
+    sent: "Sent to {agent}.",
+    sendFailed: "Your answers did not go through. Say yes to try again.",
+    cancelled: "I closed the form without an answer.",
+    gone: "That form is already closed.",
+    onScreen: "{agent} needs your decision on the screen. I cannot give it for you."
+  },
+  hear: {
+    yes: "yes|yeah|yep|yup|sure|correct|exactly|that is right|that s right|confirm|submit|send|send it|send them|go ahead|do it",
+    no: "no|nope|nah|not yet|wait",
+    ok: "ok|okay|okey|all right|alright|fine by me|sounds good|agreed|i agree|you can|you may|go|go on|let s go|proceed|continue|start|run it|approve|approved|accept|accepted|absolutely|of course|definitely",
+    refuse: "not now|later|maybe later|not today|not this time|don’t|do not|don’t do it|do not do it|refuse|reject|decline|deny|disagree|hold off|hold on|hold|leave it|leave it as is|keep it|keep it as is|do nothing",
+    repeat: "repeat|repeat that|say that again|say it again|again|come again|pardon|what were the choices|what are the choices|what are the options|read it again",
+    skip: "skip|skip it|skip this one|no answer|no idea|i do not know|i don t know|pass",
+    cancel: "cancel|cancel it|close the form|close it|never mind|forget it|stop|abort",
+    next: "next|next question|continue|move on",
+    back: "back|go back|previous|previous question",
+    change: "change|correct|modify|redo|edit",
+    all: "all|all of them|every one|everything|both|both of them",
+    also: "also|too|as well|plus",
+    own: "my answer is|i would say|none of them|none of those|none of these|something else|another answer|in my own words|neither|other",
+    agent: "tell the agent|ask the agent|for the agent",
+    asks: "what|why|how|who|when|where|which|can you|could you|do you|does it|is it|is there|are there",
+    not: "not|don t|do not|never|without|except|isn t|nor|rather than|instead of",
+    filler: "the|a|an|i|i m|i d|i ll|we|you|it|its|it s|that|that s|this|these|those|one|ones|is|are|be|to|of|for|me|my|and|or|with|on|in|at|want|would|like|will|would like|let s|let us|let|choose|take|pick|pick up|go|go with|go for|prefer|select|please|option|options|number|choice|choices|question|answer|say|think|ok|okay|um|uh|er|hmm|well|so|then|just|maybe|actually|yes|yeah|thanks|thank you",
+    ordinals: "first/1st|second/2nd|third/3rd|fourth|fifth|sixth|seventh|eighth|ninth|tenth",
+    cardinals: "one|two|three|four|five|six|seven|eight|nine|ten",
+    last: "last|last one",
+    recommended: "recommended|recommend|you recommend|recommendation",
+    risky: "push*|delet*|remov*|erase*|erasing|wipe*|wiping|publish*|unpublish*|publication*|releas*|ship|shipping|deploy*|redeploy*|roll out|rollout*|send*|sent|resend*|post|posts|posted|posting|upload*|overwrit*|destroy*|discard*|drop|drops|dropped|dropping|purge*|purging|truncat*|reset*|rm|pay|pays|paying|payment*|buy|buying|purchas*|permission*|authoriz*|authoris*|allow|sudo|command*|terminal*|password*|passphrase*|passcode*|secret*|api key*|credential*|empty*|emptie*|clear|clears|cleared|clearing|production|prod|go live|goes live|going live|went live|live on|force*|forcing|email*|e-mail*|mail*|share*|sharing|revok*|revoc*|pull request*|pr|merg*"
   }
 };
 
@@ -959,6 +1747,52 @@ var es_default = {
     network: "No se puede acceder al servicio de voz.",
     crashed: "El motor de voz dejó de funcionar.",
     unsupported: "El motor de voz no funciona con esta versión."
+  },
+  busy: "{agent} está en pleno trabajo. Tu mensaje saldrá en cuanto pueda recibir uno.",
+  heldByCard: "{agent} espera tu decisión en la pantalla y leerá tu mensaje después.",
+  form: {
+    opens: "{agent} tiene una pregunta para ti.",
+    opensMany: "{agent} tiene {count} preguntas para ti.",
+    position: "Pregunta {n} de {count}.",
+    choices: "Las opciones son: {choices}.",
+    several: "Puedes elegir varias.",
+    recommended: "{choice}, recomendada",
+    free: "Responde con tus palabras.",
+    dictate: "Adelante, te escucho.",
+    skipped: "Pregunta omitida.",
+    skippedAnswer: "(Pregunta omitida, sin respuesta)",
+    recapOne: "Tu respuesta: {answer}. ¿La envío?",
+    recapMany: "Tus respuestas: {answers}. ¿Las envío?",
+    whichChange: "¿Qué pregunta quieres cambiar?",
+    sent: "Enviado a {agent}.",
+    sendFailed: "Tus respuestas no se han enviado. Di sí para volver a intentarlo.",
+    cancelled: "He cerrado el formulario sin respuesta.",
+    gone: "Ese formulario ya está cerrado.",
+    onScreen: "{agent} necesita tu decisión en la pantalla. No puedo darla por ti."
+  },
+  hear: {
+    yes: "sí|claro|exacto|correcto|eso es|así es|confirmo|confirma|envía|enviar|envíalo|envíala|envíalos|envíalas|adelante|hazlo",
+    no: "no|todavía no|aún no|espera",
+    ok: "ok|okay|vale|de acuerdo|está bien|muy bien|por supuesto|desde luego|dale|venga|continúa|continuar|sigue|seguir|empieza|empezar|acepto|aceptar|apruebo|aprobar|confirmar|puedes|puedes hacerlo",
+    refuse: "ahora no|más tarde|luego|después|hoy no|esta vez no|rechazar|rechazo|denegar|no hacer nada|no hagas nada|no lo hagas|dejarlo así|déjalo así|mantenerlo|esperar",
+    repeat: "repite|repítelo|repetir|otra vez|de nuevo|perdón|cuáles son las opciones|qué opciones hay|cuáles eran las opciones",
+    skip: "salta|saltar|sáltala|omite|omitir|paso|sin respuesta|ni idea|no lo sé|no sé",
+    cancel: "cancela|cancelar|cierra el formulario|cierra|cerrar|déjalo|olvídalo|para",
+    next: "siguiente|siguiente pregunta|continúa|sigue",
+    back: "atrás|vuelve|anterior|pregunta anterior",
+    change: "cambia|cambiar|corrige|corregir|modifica|modificar|edita",
+    all: "todas|todos|todo|las dos|los dos|ambas|ambos",
+    also: "también|además|más",
+    own: "mi respuesta es|yo diría|ninguna|ninguno|ninguna de ellas|otra cosa|otra respuesta|con mis palabras|ni una ni otra",
+    agent: "dile al agente|pregúntale al agente|para el agente",
+    asks: "qué|por qué|cómo|quién|cuándo|dónde|cuál|cuáles|cuánto|puedes|podrías|hay|es posible",
+    not: "no|nunca|sin|excepto|salvo|ni|en vez de|en lugar de",
+    filler: "el|la|los|las|lo|un|una|unos|unas|yo|tú|nosotros|es|son|sería|y|o|a|al|de|del|con|para|por|en|me|mi|mis|quiero|quisiera|querría|prefiero|elijo|elegir|escojo|escoger|tomo|voy|vamos|opción|opciones|número|pregunta|respuesta|favor|por favor|vale|ok|okay|eh|pues|bueno|entonces|mejor|que|esa|ese|eso|esta|este|sí|gracias",
+    ordinals: "primera/primero/primer/primeras/primeros|segunda/segundo|tercera/tercero/tercer|cuarta/cuarto|quinta/quinto|sexta/sexto|séptima/séptimo|octava/octavo|novena/noveno|décima/décimo",
+    cardinals: "uno/una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez",
+    last: "última|último",
+    recommended: "recomendada|recomendado|recomiendas|recomendación",
+    risky: "push*|sube|subes|suba|subas|suban|subo|subir*|subimos|subamos|subido|subida|borrar*|borra|borras|borrado|borrada|borrados|borradas|borramos|borre|borres|borremos|borro|elimin*|suprim*|quitar*|quita|quitas|quitamos|quitemos|descart*|destru*|sobrescrib*|sobreescrib*|vaciar*|restablec*|publica*|publico|publique*|despleg*|desplieg*|envía*|envío*|envíe*|mandar*|manda|mandas|mando|mande|mandamos|comprar*|compra|compro|compre|pagar*|paga|pago|pague|permiso*|permites|permitir*|autoriz*|autoric*|comando*|terminal*|contraseña*|secreto*|clave api|clave de api|vacía|vacías|vacío|vacíe|vacíes|vaciamos|vaciemos|vaciado|vaciada|limpiar*|limpia|limpio|limpie|producción|forzar*|fuerza|fuerzo|fuerce|forzamos|forzado|correo*|compart*|revoqu*|fusion*"
   }
 };
 
@@ -1018,6 +1852,52 @@ var fr_default = {
     network: "Le service vocal est injoignable.",
     crashed: "Le moteur vocal a cessé de fonctionner.",
     unsupported: "Le moteur vocal ne fonctionne pas avec cette version."
+  },
+  busy: "{agent} est en plein travail. Votre message part dès qu’il peut en recevoir un.",
+  heldByCard: "{agent} attend votre décision à l’écran, et lira votre message juste après.",
+  form: {
+    opens: "{agent} a une question pour vous.",
+    opensMany: "{agent} a {count} questions pour vous.",
+    position: "Question {n} sur {count}.",
+    choices: "Les choix sont : {choices}.",
+    several: "Vous pouvez en choisir plusieurs.",
+    recommended: "{choice}, recommandé",
+    free: "Répondez avec vos mots.",
+    dictate: "Allez-y, je vous écoute.",
+    skipped: "Question passée.",
+    skippedAnswer: "(Question passée, sans réponse)",
+    recapOne: "Votre réponse : {answer}. Je l’envoie ?",
+    recapMany: "Vos réponses : {answers}. Je les envoie ?",
+    whichChange: "Quelle question voulez-vous changer ?",
+    sent: "Envoyé à {agent}.",
+    sendFailed: "Vos réponses ne sont pas parties. Dites oui pour réessayer.",
+    cancelled: "J’ai fermé le formulaire sans réponse.",
+    gone: "Ce formulaire est déjà fermé.",
+    onScreen: "{agent} a besoin de votre décision à l’écran. Je ne peux pas la donner à votre place."
+  },
+  hear: {
+    yes: "oui|ouais|ouaip|exact|exactement|c’est ça|c’est bon|tout à fait|confirme|je confirme|valide|envoie|envoyer|envoyez|envoie-le|envoie-la|envoie-les|vas-y|allez-y",
+    no: "non|nan|pas encore|attends|attendez",
+    ok: "ok|okay|d’accord|entendu|ça marche|ça roule|c’est parti|on y va|bien sûr|absolument|accepte|accepter|j’accepte|approuve|approuver|j’approuve|continue|continuer|lance|lancer|go|tu peux|vous pouvez|tu peux y aller|valider|je valide|confirmer|pas de problème",
+    refuse: "pas maintenant|plus tard|pas aujourd’hui|pas cette fois|refuse|refuser|je refuse|rejette|rejeter|ne rien faire|ne fais rien|surtout pas|laisser tel quel|laisse tel quel|laisse comme ça|garder tel quel|le garder|la garder|ne pas le faire",
+    repeat: "répète|répéter|répétez|redis|redites|relis|relire|encore une fois|pardon|quels sont les choix|quels étaient les choix|c’est quoi les choix|c’est quoi les options",
+    skip: "passe|passer|passe celle-ci|saute|sauter|sans réponse|aucune idée|je ne sais pas|je sais pas|sais pas",
+    cancel: "annule|annuler|annulez|ferme le formulaire|ferme|laisse tomber|oublie|stop|arrête",
+    next: "suivant|suivante|question suivante|la suite|continue",
+    back: "retour|reviens|précédent|précédente|question précédente",
+    change: "change|changer|changez|corrige|corriger|modifie|modifier|refais",
+    all: "tous|toutes|tout|les deux|tous les deux|toutes les deux",
+    also: "aussi|également|en plus|plus",
+    own: "ma réponse est|ma réponse c’est|je dirais|aucun|aucune|aucun des deux|aucune des deux|autre chose|une autre réponse|avec mes mots|ni l’un ni l’autre|autre",
+    agent: "dis à l’agent|dis-lui|demande à l’agent|demande-lui|pour l’agent",
+    asks: "quoi|pourquoi|comment|qui|quand|où|quel|quelle|quels|quelles|est-ce que|est-ce|qu’est-ce|c’est quoi|peux-tu|pouvez-vous|tu peux|combien",
+    not: "pas|ne|n|jamais|sans|sauf|ni|plutôt que|au lieu",
+    filler: "le|la|les|l|un|une|des|de|du|d|je|j|tu|on|nous|vous|il|elle|ce|c|ça|cela|celui|celle|ceux|celles|là|ci|est|sont|sera|et|ou|à|au|aux|en|pour|avec|sur|dans|moi|mon|ma|mes|veux|voudrais|préfère|prends|prendre|prendrai|vais|choisis|choisir|choisirai|mettre|mets|partir|pars|dirais|dis|serait|option|options|numéro|choix|question|réponse|s’il te plaît|s’il vous plaît|d’accord|ok|okay|euh|heu|ben|bah|bon|alors|donc|voilà|plutôt|oui|merci",
+    ordinals: "premier/première/premiers/premières/1er/1ère|deuxième/second/seconde|troisième|quatrième|cinquième|sixième|septième|huitième|neuvième|dixième",
+    cardinals: "un/une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix",
+    last: "dernier|dernière",
+    recommended: "recommandé|recommandée|recommandes|recommandez|conseillé|conseillée",
+    risky: "push*|pouss*|supprim*|suppression*|effac*|enlève*|enlev*|retire*|retirons|jeter|jette*|jeté|détrui*|écras*|vider|vidons|videz|purge*|publie*|publions|publication*|diffuse*|mettre en ligne|mets en ligne|met en ligne|mise en ligne|poster|postons|postez|je poste|on poste|déploy*|déploi*|envoi*|envoy*|enverr*|renvoyer|renvoyons|expédi*|téléverse*|réinitialis*|payer|payez|payons|paie*|paye|achat*|achet*|achèt*|autoris*|permission*|permets|permettez|commande*|terminal*|mot de passe|mots de passe|secret*|clé api|clé d’api|vide|vides|vidé|vidée|vidés|vidées|vidage|en prod|en production|forçons|forçage|courriel*|partage*|révoqu*|révoc*|fusion*|demande de fusion"
   }
 };
 
@@ -1077,6 +1957,52 @@ var it_default = {
     network: "Il servizio vocale non è raggiungibile.",
     crashed: "Il motore vocale ha smesso di funzionare.",
     unsupported: "Il motore vocale non funziona con questa versione."
+  },
+  busy: "{agent} è nel mezzo di un lavoro. Il tuo messaggio parte appena può riceverne uno.",
+  heldByCard: "{agent} aspetta la tua decisione sullo schermo e leggerà il messaggio subito dopo.",
+  form: {
+    opens: "{agent} ha una domanda per te.",
+    opensMany: "{agent} ha {count} domande per te.",
+    position: "Domanda {n} di {count}.",
+    choices: "Le scelte sono: {choices}.",
+    several: "Puoi sceglierne più di una.",
+    recommended: "{choice}, consigliata",
+    free: "Rispondi con parole tue.",
+    dictate: "Dimmi pure, ti ascolto.",
+    skipped: "Domanda saltata.",
+    skippedAnswer: "(Domanda saltata, nessuna risposta)",
+    recapOne: "La tua risposta: {answer}. La invio?",
+    recapMany: "Le tue risposte: {answers}. Le invio?",
+    whichChange: "Quale domanda vuoi cambiare?",
+    sent: "Inviato a {agent}.",
+    sendFailed: "Le tue risposte non sono partite. Di’ sì per riprovare.",
+    cancelled: "Ho chiuso il modulo senza risposta.",
+    gone: "Quel modulo è già chiuso.",
+    onScreen: "{agent} ha bisogno della tua decisione sullo schermo. Non posso darla al posto tuo."
+  },
+  hear: {
+    yes: "sì|certo|esatto|esattamente|giusto|corretto|va bene così|confermo|conferma|invia|inviala|inviale|manda|procedi|vai",
+    no: "no|non ancora|aspetta",
+    ok: "ok|okay|d’accordo|va bene|va benissimo|certamente|assolutamente|naturalmente|continua|continuare|avvia|avviare|accetta|accettare|accetto|approva|approvare|approvo|confermare|procedere|puoi|puoi farlo",
+    refuse: "non ora|non adesso|più tardi|dopo|non oggi|non questa volta|rifiuta|rifiutare|rifiuto|nega|negare|non fare niente|non fare nulla|non farlo|lascia così|lasciare così|tenerlo|aspettare",
+    repeat: "ripeti|ripetere|di nuovo|ancora una volta|scusa|come|quali sono le scelte|quali sono le opzioni|quali erano le opzioni",
+    skip: "salta|saltare|saltala|passo|nessuna risposta|nessuna idea|non lo so|non so",
+    cancel: "annulla|annullare|chiudi il modulo|chiudi|lascia stare|lascia perdere|stop|basta",
+    next: "avanti|prossima|prossima domanda|continua",
+    back: "indietro|torna indietro|precedente|domanda precedente",
+    change: "cambia|cambiare|correggi|correggere|modifica|modificare",
+    all: "tutte|tutti|tutto|tutte e due|tutti e due|entrambe|entrambi",
+    also: "anche|inoltre|più",
+    own: "la mia risposta è|io direi|direi|nessuna di queste|nessuno di questi|nessuna|nessuno|qualcos’altro|un’altra risposta|con parole mie|altro",
+    agent: "di’ all’agente|chiedi all’agente|per l’agente",
+    asks: "cosa|che cosa|perché|come|chi|quando|dove|quale|quali|quanto|puoi|potresti|c’è|ci sono",
+    not: "non|mai|senza|tranne|eccetto|né|invece di|invece che",
+    filler: "il|lo|la|i|gli|le|l|un|uno|una|io|tu|noi|è|sono|sarebbe|e|o|a|al|alla|di|del|della|con|per|in|su|mi|mio|mia|voglio|vorrei|preferisco|scelgo|scegliere|prendo|prendere|andiamo|vado|opzione|opzioni|numero|scelta|domanda|risposta|favore|per favore|ok|okay|eh|ehm|beh|allora|quindi|meglio|quella|quello|questa|questo|che|sì|grazie|direi",
+    ordinals: "prima/primo/prime/primi|seconda/secondo|terza/terzo|quarta/quarto|quinta/quinto|sesta/sesto|settima/settimo|ottava/ottavo|nona/nono|decima/decimo",
+    cardinals: "uno/una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci",
+    last: "ultima|ultimo",
+    recommended: "consigliata|consigliato|raccomandata|raccomandato|consigli",
+    risky: "push*|cancellare*|cancella|cancelli|cancello|cancelliamo|cancellato|cancellata|cancellati|cancellate|cancellazione*|elimin*|rimuov*|rimoss*|rimoz*|togliere*|togli|tolgo|togliamo|scartare|scarta|scarto|svuot*|distrugg*|distrutt*|sovrascri*|azzer*|reimposta*|pubblic*|distribui*|rilasci*|invia*|invio|invii|mandare*|manda|mandi|mando|mandiamo|mandato|spedire|spedisc*|spedit*|caricare*|acquist*|comprare|compra|compro|pagare|paga|pago|pagamento*|permess*|permettere|permetti|autorizz*|comando|comandi|terminale|password|segret*|chiave api|pulire|pulisc*|pulito|pulita|puliamo|produzione|forzare*|forza|forzo|forzi|forziamo|forzat*|condivid*|condivis*|fondere|fondiamo|unire|unisco|unisci|unisce|unisca|uniamo"
   }
 };
 
@@ -1136,6 +2062,52 @@ var ja_default = {
     network: "音声サービスに接続できません。",
     crashed: "音声エンジンが停止しました。",
     unsupported: "音声エンジンはこのバージョンでは動作しません。"
+  },
+  busy: "{agent}は作業中です。受け取れるようになりしだい、メッセージを渡します。",
+  heldByCard: "{agent}は画面でのご判断を待っています。メッセージはそのあとで読まれます。",
+  form: {
+    opens: "{agent}から質問があります。",
+    opensMany: "{agent}から{count}件の質問があります。",
+    position: "{count}件中{n}件目の質問です。",
+    choices: "選択肢は次のとおりです。{choices}。",
+    several: "複数選べます。",
+    recommended: "{choice}、おすすめ",
+    free: "自由にお答えください。",
+    dictate: "どうぞ、お話しください。",
+    skipped: "スキップしました。",
+    skippedAnswer: "（スキップ、回答なし）",
+    recapOne: "回答は「{answer}」です。送信しますか？",
+    recapMany: "回答は次のとおりです。{answers}。送信しますか？",
+    whichChange: "どの質問を変更しますか？",
+    sent: "{agent}に送信しました。",
+    sendFailed: "回答を送信できませんでした。もう一度試すなら「はい」と言ってください。",
+    cancelled: "回答せずにフォームを閉じました。",
+    gone: "そのフォームはすでに閉じられています。",
+    onScreen: "{agent}が画面でのご判断を必要としています。私が代わりに決めることはできません。"
+  },
+  hear: {
+    yes: "はい|ええ|うん|そうです|その通り|正しい|送信して|送信|送って|確認",
+    no: "いいえ|いや|違います|違う|まだ|待って",
+    ok: "ok|okay|オーケー|オッケー|いいよ|いいですよ|いいです|了解|了解です|承知しました|わかりました|分かりました|わかった|承認|承認する|同意|同意する|続ける|続行|続けて|実行|実行する|開始|進めて|もちろん|どうぞ",
+    refuse: "しない|しません|やらない|今はしない|今はやめる|後で|あとで|後にする|また今度|拒否|拒否する|却下|却下する|何もしない|そのまま|そのままにする|待つ",
+    repeat: "もう一度|もう一回|繰り返して|繰り返し|選択肢は何|選択肢を教えて",
+    skip: "スキップ|飛ばして|とばして|回答なし|わかりません|分かりません|わからない|分からない",
+    cancel: "キャンセル|取り消し|取り消して|フォームを閉じて|閉じて|やめて|やめる|中止",
+    next: "次|次へ|次の質問|続けて",
+    back: "戻って|戻る|前の質問",
+    change: "変更|変えて|変える|直して|修正",
+    all: "全部|すべて|全て|両方|どちらも",
+    also: "それから|さらに|加えて",
+    own: "私の答えは|どれでもない|どれでもありません|どちらでもない|他の答え|ほかの答え|別の答え|自分の言葉で",
+    agent: "エージェントに伝えて|エージェントに聞いて",
+    asks: "何|なぜ|どうして|どうやって|誰|いつ|どこ|どれ|どの",
+    not: "ではない|じゃない|ではなく|じゃなく|以外|なし",
+    filler: "お願いします|お願い|です|でお願い|にします|にして|します|して|ください|それ|これ|あれ|私|えっと|ええと|あの|じゃあ|では|選択肢|選ぶ|選びます|選んで|番号|質問|答え|回答|目|番|つ|の|は|が|を|に|で|と|も|や|方|ほう|オプション|ありがとう|ok",
+    ordinals: "一番目/一つ目/ひとつ目/1番目/1つ目/最初|二番目/二つ目/ふたつ目/2番目/2つ目|三番目/三つ目/みっつ目/3番目/3つ目|四番目/四つ目/4番目/4つ目|五番目/五つ目/5番目/5つ目|六番目/六つ目/6番目/6つ目|七番目/七つ目/7番目/7つ目|八番目/八つ目/8番目/8つ目|九番目/九つ目/9番目/9つ目|十番目/10番目",
+    cardinals: "一番/一|二番/二|三番/三|四番/四|五番/五|六番/六|七番/七|八番/八|九番/九|十番/十",
+    last: "最後",
+    recommended: "おすすめ|お勧め|推奨",
+    risky: "プッシュ|push*|削除|消去|消して|消す|消し|抹消|除去|取り除|破棄|捨て|上書き|初期化|リセット|公開|公表|リリース|配信|デプロイ|送信|送付|送って|送り|送る|投稿|アップロード|購入|買って|買い|買う|支払|権限|許可|コマンド|ターミナル|パスワード|シークレット|秘密|api キー|空にし|空にす|空に|クリア|本番|強制|force*|メール|共有|取り消|取消|失効|無効化|プルリク|マージ"
   }
 };
 
@@ -1195,6 +2167,52 @@ var ko_default = {
     network: "음성 서비스에 연결할 수 없습니다.",
     crashed: "음성 엔진이 작동을 멈췄습니다.",
     unsupported: "음성 엔진이 이 버전에서 작동하지 않습니다."
+  },
+  busy: "{agent} 에이전트가 작업 중입니다. 메시지를 받을 수 있게 되는 대로 전달됩니다.",
+  heldByCard: "{agent} 에이전트가 화면에서 결정을 기다리고 있습니다. 메시지는 그다음에 읽습니다.",
+  form: {
+    opens: "{agent} 에이전트가 질문이 있습니다.",
+    opensMany: "{agent} 에이전트가 질문 {count}개를 보냈습니다.",
+    position: "{count}개 중 {n}번째 질문입니다.",
+    choices: "선택지는 다음과 같습니다. {choices}.",
+    several: "여러 개를 고를 수 있습니다.",
+    recommended: "{choice}, 추천",
+    free: "편하게 말씀해 주세요.",
+    dictate: "네, 말씀하세요.",
+    skipped: "건너뛰었습니다.",
+    skippedAnswer: "(건너뜀, 답변 없음)",
+    recapOne: "답변은 {answer}입니다. 보낼까요?",
+    recapMany: "답변은 다음과 같습니다. {answers}. 보낼까요?",
+    whichChange: "어느 질문을 바꿀까요?",
+    sent: "{agent} 에이전트에게 보냈습니다.",
+    sendFailed: "답변을 보내지 못했습니다. 다시 시도하려면 “네”라고 말씀해 주세요.",
+    cancelled: "답변 없이 양식을 닫았습니다.",
+    gone: "그 양식은 이미 닫혔습니다.",
+    onScreen: "{agent} 에이전트가 화면에서 결정을 내려 주기를 기다립니다. 제가 대신 결정할 수는 없습니다."
+  },
+  hear: {
+    yes: "네|예|응|맞아요|맞습니다|그래요|보내|보내 줘|보내세요|보내주세요|전송|확인",
+    no: "아니요|아니오|아니|아직|잠깐",
+    ok: "ok|okay|오케이|좋아요|좋습니다|좋아|알겠어요|알겠습니다|알았어|그렇게 해|그렇게 하세요|괜찮아요|승인|동의|동의해요|수락|계속|진행|진행해|진행해 주세요|시작|실행|물론|물론이죠",
+    refuse: "하지 마|하지 마세요|안 해|안 함|하지 않음|나중에|지금은 아니|지금 말고|오늘은 말고|거부|거절|반려|그대로|그대로 두기|그대로 둬|기다려|기다리기",
+    repeat: "다시|다시 말해|다시 한번|한번 더|반복|선택지가 뭐|뭐라고",
+    skip: "건너뛰기|건너뛰어|건너뛸게요|넘어가|답변 없음|모르겠어요|모르겠습니다|몰라",
+    cancel: "취소|양식 닫아|닫아|닫기|그만|됐어요|중지",
+    next: "다음|다음 질문|계속",
+    back: "뒤로|돌아가|이전|이전 질문",
+    change: "바꿔|바꿀래|변경|수정|고쳐",
+    all: "전부|모두|둘 다|다요",
+    also: "그리고 또|추가로|또한",
+    own: "제 답은|내 답은|그중에 없어|둘 다 아니|다른 답|다른 거|제 말로",
+    agent: "에이전트에게 전해|에이전트에게 물어",
+    asks: "뭐|무엇|왜|어떻게|누가|언제|어디|어느|어떤",
+    not: "말고|아닌|빼고|제외|없이",
+    filler: "주세요|해주세요|해 줘|할게요|할게|으로|로|요|이요|입니다|이에요|예요|그거|그것|이거|저는|제가|나는|음|어|그럼|선택지|선택|고를게요|번호|질문|답변|답|거|것|은|는|이|가|을|를|의|와|과|하고|랑|옵션|감사합니다|ok",
+    ordinals: "첫 번째/첫째/1번째/1번|두 번째/둘째/2번째/2번|세 번째/셋째/3번째/3번|네 번째/넷째/4번째/4번|다섯 번째/5번째/5번|여섯 번째/6번째/6번|일곱 번째/7번째/7번|여덟 번째/8번째/8번|아홉 번째/9번째/9번|열 번째/10번째/10번",
+    cardinals: "일번/하나|이번/둘|삼번/셋|사번/넷|오번/다섯|육번/여섯|칠번/일곱|팔번/여덟|구번/아홉|십번/열",
+    last: "마지막",
+    recommended: "추천|권장",
+    risky: "푸시|push*|삭제|지우|지울|지워|지웁|제거|없애|없앨|폐기|버리|버릴|덮어쓰|덮어쓸|초기화|게시|발행|공개|출시|릴리스|배포|전송|발송|보내|보낼|보냅|업로드|올리|올릴|올려|구매|결제|권한|허용|허락|명령|터미널|비밀번호|암호|비밀|api 키|비우|비울|비워|비웁|비운|클리어|프로덕션|운영 서버|운영 환경|강제|메일|공유|철회|회수|풀 리퀘스트|병합|합치|합칠|합쳐|머지할|머지해|머지하"
   }
 };
 
@@ -1254,6 +2272,52 @@ var nl_default = {
     network: "De spraakdienst is niet bereikbaar.",
     crashed: "De spraakengine werkt niet meer.",
     unsupported: "De spraakengine werkt niet met deze versie."
+  },
+  busy: "{agent} is ergens mee bezig. Je bericht gaat door zodra er een kan worden aangenomen.",
+  heldByCard: "{agent} wacht op je beslissing op het scherm en leest je bericht daarna.",
+  form: {
+    opens: "{agent} heeft een vraag voor je.",
+    opensMany: "{agent} heeft {count} vragen voor je.",
+    position: "Vraag {n} van {count}.",
+    choices: "De keuzes zijn: {choices}.",
+    several: "Je kunt er meer dan één kiezen.",
+    recommended: "{choice}, aanbevolen",
+    free: "Antwoord in je eigen woorden.",
+    dictate: "Ga je gang, ik luister.",
+    skipped: "Overgeslagen.",
+    skippedAnswer: "(Overgeslagen, geen antwoord)",
+    recapOne: "Je antwoord: {answer}. Zal ik het versturen?",
+    recapMany: "Je antwoorden: {answers}. Zal ik ze versturen?",
+    whichChange: "Welke vraag wil je wijzigen?",
+    sent: "Verstuurd naar {agent}.",
+    sendFailed: "Je antwoorden zijn niet verstuurd. Zeg ja om het opnieuw te proberen.",
+    cancelled: "Ik heb het formulier zonder antwoord gesloten.",
+    gone: "Dat formulier is al gesloten.",
+    onScreen: "{agent} heeft je beslissing op het scherm nodig. Die kan ik niet voor je nemen."
+  },
+  hear: {
+    yes: "ja|jawel|jazeker|klopt|precies|juist|correct|bevestig|verstuur|versturen|stuur|stuur maar|ga je gang|doe maar",
+    no: "nee|neen|nog niet|wacht",
+    ok: "ok|okay|oké|akkoord|in orde|goed|prima|is goed|natuurlijk|zeker|uiteraard|ga door|doorgaan|starten|start|accepteren|accepteer|goedkeuren|keur goed|bevestigen|je mag|je kunt",
+    refuse: "niet nu|nu niet|later|straks|vandaag niet|deze keer niet|weigeren|weiger|afwijzen|niets doen|doe niets|niet doen|laat zo|zo laten|behouden|wachten",
+    repeat: "herhaal|herhalen|nog een keer|nog eens|opnieuw|wat zeg je|wat zijn de keuzes|wat waren de keuzes|welke opties zijn er",
+    skip: "sla over|overslaan|geen antwoord|geen idee|weet ik niet|ik weet het niet|pas",
+    cancel: "annuleer|annuleren|sluit het formulier|sluit|sluiten|laat maar|vergeet het|stop",
+    next: "volgende|volgende vraag|verder|ga verder",
+    back: "terug|ga terug|vorige|vorige vraag",
+    change: "wijzig|wijzigen|verander|veranderen|corrigeer|aanpassen",
+    all: "alle|allemaal|alles|allebei|beide|alle twee",
+    also: "ook|daarnaast|bovendien|plus",
+    own: "mijn antwoord is|ik zou zeggen|geen van die|geen van deze|geen van beide|geen van allen|iets anders|een ander antwoord|in mijn eigen woorden",
+    agent: "zeg tegen de agent|vraag de agent|voor de agent",
+    asks: "wat|waarom|hoe|wie|wanneer|waar|welke|welk|kun je|kan je|zou je|is er|zijn er",
+    not: "niet|geen|nooit|zonder|behalve|in plaats van",
+    filler: "de|het|een|ik|wij|we|jij|je|dat|die|dit|deze|is|zijn|en|of|met|voor|mij|me|mijn|van|op|in|aan|te|wil|zou|graag|liever|neem|nemen|kies|kiezen|ga|gaan|doe|optie|opties|nummer|keuze|vraag|antwoord|alsjeblieft|alstublieft|graag|oké|ok|okay|eh|uh|ehm|nou|dan|dus|maar|misschien|ja|bedankt|dank je",
+    ordinals: "eerste|tweede|derde|vierde|vijfde|zesde|zevende|achtste|negende|tiende",
+    cardinals: "een/één|twee|drie|vier|vijf|zes|zeven|acht|negen|tien",
+    last: "laatste",
+    recommended: "aanbevolen|aangeraden|aanrader|aanbeveling",
+    risky: "push*|gepush*|verwijder*|wis|wissen|gewist|weggooi*|weg te gooien|weggegooi*|vernietig*|overschrijv*|overschreven|publice*|gepubliceer*|deploy*|gedeploy*|uitrol*|uit te rollen|uitgerold|stuur*|sturen|gestuurd|verstuur*|verstur*|opstur*|verzend*|verzonden|posten|gepost|upload*|geüpload*|kopen|koop|betaal*|betalen|toestemming*|toestaan|toe te staan|toegestaan|commando*|opdrachtregel*|terminal*|wachtwoord*|geheim*|api-sleutel*|leeg|leegt|leegmaak*|leegmaken|leeggemaakt|leeghalen|legen|productie|live zetten|live gaan|live gaat|live gezet|forceer*|forceren|geforceerd|gemaild|delen|deelt|gedeeld|deel ik|ik deel|intrek*|in te trekken|ingetrokken|herroep*|samenvoeg*|samen te voegen|samengevoeg*|gemerged"
   }
 };
 
@@ -1313,6 +2377,52 @@ var pl_default = {
     network: "Nie można połączyć się z usługą głosową.",
     crashed: "Silnik głosowy przestał działać.",
     unsupported: "Silnik głosowy nie działa z tą wersją."
+  },
+  busy: "{agent} jest w trakcie pracy. Twoja wiadomość zostanie przekazana, gdy tylko będzie to możliwe.",
+  heldByCard: "{agent} czeka na twoją decyzję na ekranie i przeczyta wiadomość zaraz potem.",
+  form: {
+    opens: "{agent} ma do ciebie pytanie.",
+    opensMany: "{agent} ma do ciebie pytania, razem {count}.",
+    position: "Pytanie {n} z {count}.",
+    choices: "Do wyboru: {choices}.",
+    several: "Możesz wybrać więcej niż jedną odpowiedź.",
+    recommended: "{choice}, zalecane",
+    free: "Odpowiedz własnymi słowami.",
+    dictate: "Proszę mówić, słucham.",
+    skipped: "Pominięto.",
+    skippedAnswer: "(Pominięto, brak odpowiedzi)",
+    recapOne: "Twoja odpowiedź: {answer}. Wysłać?",
+    recapMany: "Twoje odpowiedzi: {answers}. Wysłać?",
+    whichChange: "Które pytanie chcesz zmienić?",
+    sent: "Wysłano do: {agent}.",
+    sendFailed: "Odpowiedzi nie zostały wysłane. Powiedz tak, aby spróbować ponownie.",
+    cancelled: "Formularz został zamknięty bez odpowiedzi.",
+    gone: "Ten formularz jest już zamknięty.",
+    onScreen: "{agent} potrzebuje twojej decyzji na ekranie. Nie mogę podjąć jej za ciebie."
+  },
+  hear: {
+    yes: "tak|jasne|dokładnie|zgadza się|potwierdzam|wyślij|wysyłaj|wysłać|dawaj|zrób to",
+    no: "nie|jeszcze nie|czekaj|poczekaj",
+    ok: "ok|okej|okay|dobrze|dobra|w porządku|zgoda|zgadzam się|pewnie|oczywiście|śmiało|kontynuuj|kontynuować|zacznij|zaczynaj|start|uruchom|akceptuj|akceptuję|zatwierdź|zatwierdzam|potwierdź|możesz",
+    refuse: "nie teraz|później|potem|nie dzisiaj|nie dziś|nie tym razem|odrzuć|odmów|odmawiam|nic nie rób|nie rób tego|nie rób nic|zostaw|zostaw tak|bez zmian|zachowaj|poczekać",
+    repeat: "powtórz|powtórzyć|jeszcze raz|słucham|jakie są opcje|jakie były opcje|co jest do wyboru",
+    skip: "pomiń|pominąć|przeskocz|bez odpowiedzi|brak odpowiedzi|nie wiem|nie mam pojęcia|pas",
+    cancel: "anuluj|anulować|zamknij formularz|zamknij|zapomnij|nieważne|stop",
+    next: "dalej|następne|następne pytanie|kolejne",
+    back: "wstecz|wróć|cofnij|poprzednie|poprzednie pytanie",
+    change: "zmień|zmienić|popraw|poprawić|edytuj",
+    all: "wszystkie|wszystko|oba|obie|obydwa",
+    also: "też|także|również|plus",
+    own: "moja odpowiedź to|powiedziałbym|powiedziałabym|żadne z nich|żadna z nich|żaden z nich|żadne|coś innego|inna odpowiedź|własnymi słowami",
+    agent: "powiedz agentowi|zapytaj agenta|dla agenta",
+    asks: "co|dlaczego|czemu|jak|kto|kiedy|gdzie|który|która|które|jaki|jaka|jakie|czy|czy możesz|ile",
+    not: "nie|nigdy|bez|oprócz|ani|zamiast",
+    filler: "ja|my|ty|to|ta|ten|te|tą|tę|jest|są|będzie|i|oraz|lub|albo|z|ze|na|w|we|do|dla|mnie|mi|mój|moja|chcę|chciałbym|chciałabym|wolę|wybieram|wybrać|biorę|weź|wezmę|poproszę|proszę|opcja|opcję|opcje|numer|wybór|pytanie|odpowiedź|ok|okej|okay|no|yyy|eee|więc|może|raczej|tak|dziękuję|dzięki",
+    ordinals: "pierwsza/pierwszą/pierwszy/pierwsze/pierwszej|druga/drugą/drugi/drugie/drugiej|trzecia/trzecią/trzeci/trzecie/trzeciej|czwarta/czwartą/czwarty/czwarte|piąta/piątą/piąty/piąte|szósta/szóstą/szósty/szóste|siódma/siódmą/siódmy/siódme|ósma/ósmą/ósmy/ósme|dziewiąta/dziewiątą/dziewiąty/dziewiąte|dziesiąta/dziesiątą/dziesiąty/dziesiąte",
+    cardinals: "jeden/jedna/jedno|dwa/dwie|trzy|cztery|pięć|sześć|siedem|osiem|dziewięć|dziesięć",
+    last: "ostatnia|ostatnią|ostatni|ostatnie",
+    recommended: "zalecane|zalecana|zalecaną|zalecany|polecane|polecana|polecaną|rekomendowane|rekomendowana",
+    risky: "push*|spush*|wypchn*|wypych*|usun*|usuw*|skasuj*|skasow*|kasuj*|kasow*|wyczyść*|wyczyszcz*|odrzuc*|zniszcz*|nadpis*|zresetuj*|zresetow*|opublikuj*|opublikow*|publikuj*|publikow*|publikacj*|wdroż*|wdraż*|wyśl*|wysł*|wysył*|prześl*|przesł*|przesył*|kupić|kup|kupuj*|zapłac*|płac*|płatno*|pozwol*|pozwal*|zezwol*|zezwal*|uprawnie*|upoważn*|poleceni*|poleceń|komend*|terminal*|hasł*|sekret*|klucz api|opróżni*|opróżnia*|czyść*|czyszcz*|produkcj*|produkcyjn*|wymuś|wymusi*|wymusz*|udostępni*|unieważni*|odwoła*|odwołuj*|cofnij|cofnąć|scal|scalić|scalam|scalać|scalamy|scalaj|scalenie|scalone|zmerg*"
   }
 };
 
@@ -1372,6 +2482,52 @@ var pt_BR_default = {
     network: "Não é possível acessar o serviço de voz.",
     crashed: "O motor de voz parou de funcionar.",
     unsupported: "O motor de voz não funciona com esta versão."
+  },
+  busy: "{agent} está no meio de um trabalho. Sua mensagem segue assim que puder ser recebida.",
+  heldByCard: "{agent} está esperando sua decisão na tela e lê sua mensagem depois disso.",
+  form: {
+    opens: "{agent} tem uma pergunta para você.",
+    opensMany: "{agent} tem {count} perguntas para você.",
+    position: "Pergunta {n} de {count}.",
+    choices: "As opções são: {choices}.",
+    several: "Você pode escolher mais de uma.",
+    recommended: "{choice}, recomendada",
+    free: "Responda com suas palavras.",
+    dictate: "Pode falar, estou ouvindo.",
+    skipped: "Pergunta pulada.",
+    skippedAnswer: "(Pergunta pulada, sem resposta)",
+    recapOne: "Sua resposta: {answer}. Posso enviar?",
+    recapMany: "Suas respostas: {answers}. Posso enviar?",
+    whichChange: "Qual pergunta você quer mudar?",
+    sent: "Enviado para {agent}.",
+    sendFailed: "Suas respostas não foram enviadas. Diga sim para tentar de novo.",
+    cancelled: "Fechei o formulário sem resposta.",
+    gone: "Esse formulário já está fechado.",
+    onScreen: "{agent} precisa da sua decisão na tela. Não posso decidir por você."
+  },
+  hear: {
+    yes: "sim|claro|exato|exatamente|correto|certo|isso|isso mesmo|confirmo|confirma|envia|enviar|envie|pode enviar|manda|pode mandar|vai em frente",
+    no: "não|ainda não|espera",
+    ok: "ok|okay|tá|tá bom|tá bem|está bem|beleza|de acordo|combinado|com certeza|claro que sim|pode|pode ser|pode fazer|continua|continuar|continue|começa|começar|inicia|iniciar|aceito|aceitar|aprovo|aprovar|confirmar|prossiga|prosseguir",
+    refuse: "agora não|mais tarde|depois|hoje não|desta vez não|recusar|recuso|rejeitar|rejeito|negar|não fazer nada|não faça nada|não faça isso|deixar assim|deixa assim|manter|esperar",
+    repeat: "repete|repita|repetir|de novo|outra vez|como é|quais são as opções|quais eram as opções",
+    skip: "pula|pular|pule|passo|sem resposta|não sei|não faço ideia|nem ideia",
+    cancel: "cancela|cancelar|cancele|fecha o formulário|fecha|fechar|deixa pra lá|esquece|para",
+    next: "próxima|próxima pergunta|continua|segue",
+    back: "volta|voltar|anterior|pergunta anterior",
+    change: "muda|mudar|mude|altera|alterar|corrige|corrigir|troca|trocar",
+    all: "todas|todos|tudo|as duas|os dois|ambas|ambos",
+    also: "também|além disso|mais",
+    own: "minha resposta é|eu diria|nenhuma delas|nenhum deles|nenhuma|nenhum|outra coisa|outra resposta|com minhas palavras",
+    agent: "diz ao agente|fala para o agente|pergunta ao agente|para o agente",
+    asks: "o que|por que|como|quem|quando|onde|qual|quais|quanto|você pode|pode me|tem como|existe",
+    not: "não|nunca|sem|exceto|menos|nem|em vez de|ao invés de",
+    filler: "o|a|os|as|um|uma|eu|você|nós|a gente|é|são|seria|e|ou|de|do|da|com|para|pra|por|em|no|na|me|meu|minha|quero|queria|gostaria|prefiro|escolho|escolher|fico|ficar|vou|vamos|opção|opções|número|escolha|pergunta|resposta|favor|por favor|ok|okay|tá|é|eh|hum|bom|então|melhor|essa|esse|isso|esta|este|que|sim|obrigado|obrigada",
+    ordinals: "primeira/primeiro/primeiras/primeiros|segunda/segundo|terceira/terceiro|quarta/quarto|quinta/quinto|sexta/sexto|sétima/sétimo|oitava/oitavo|nona/nono|décima/décimo",
+    cardinals: "um/uma|dois/duas|três|quatro|cinco|seis|sete|oito|nove|dez",
+    last: "última|último",
+    recommended: "recomendada|recomendado|recomenda|recomendação",
+    risky: "push*|apaga*|apago|apague*|exclui*|excluo|exclua*|exclusão|delet*|remov*|remoção|descart*|jogar fora|joga fora|jogo fora|destru*|destrói|sobrescrev*|redefinir|limpar|publica*|publico|publique*|implant*|envia*|envio*|envie*|mandar*|manda|mando|mande|postar|posto|subir*|subo|suba|sobe|comprar*|compra|compro|compre|pagar*|paga|pago|pague|permiss*|permitir*|autoriz*|comando*|terminal*|senha*|segredo*|chave api|chave de api|esvazi*|limpa|limpo|limpe|limpamos|produção|forçar*|força|forço|forçamos|forçado|compartilh*|partilh*|revog*|mescl*|fundir|fusão"
   }
 };
 
@@ -1431,11 +2587,64 @@ var zh_CN_default = {
     network: "无法连接语音服务。",
     crashed: "语音引擎已停止工作。",
     unsupported: "语音引擎不支持此版本。"
+  },
+  busy: "{agent} 正忙。等它能接收消息时，会立即转达。",
+  heldByCard: "{agent} 正在等你在屏幕上做决定，之后才会读你的消息。",
+  form: {
+    opens: "{agent} 有个问题要问你。",
+    opensMany: "{agent} 有 {count} 个问题要问你。",
+    position: "第 {n} 个问题，共 {count} 个。",
+    choices: "选项有：{choices}。",
+    several: "可以选多个。",
+    recommended: "{choice}，推荐",
+    free: "请用自己的话回答。",
+    dictate: "请说，我在听。",
+    skipped: "已跳过。",
+    skippedAnswer: "（已跳过，未回答）",
+    recapOne: "你的回答是：{answer}。要发送吗？",
+    recapMany: "你的回答是：{answers}。要发送吗？",
+    whichChange: "你想改哪个问题？",
+    sent: "已发送给 {agent}。",
+    sendFailed: "回答没有发出去。说“是”再试一次。",
+    cancelled: "我已关闭表单，没有提交回答。",
+    gone: "这个表单已经关闭了。",
+    onScreen: "{agent} 需要你在屏幕上做决定，我不能替你决定。"
+  },
+  hear: {
+    yes: "是|是的|对|对的|没错|好的|确认|发送|发吧|提交",
+    no: "不|不是|不对|还没|等等|等一下",
+    ok: "ok|okay|好|好啊|好吧|行|行吧|可以|可以的|没问题|同意|批准|接受|继续|开始|执行|运行|当然|当然可以|去吧|做吧",
+    refuse: "不要|先不|先不要|暂不|暂时不|现在不|以后|以后再说|稍后|晚点|拒绝|驳回|不同意|不做|什么都不做|保持不变|保持原样|保留|等待",
+    repeat: "重复|再说一遍|再说一次|再来一遍|有哪些选项|选项是什么",
+    skip: "跳过|不回答|不知道|不清楚|没想法",
+    cancel: "取消|关闭表单|关闭|算了|停止|停",
+    next: "下一个|下一题|下一个问题|继续",
+    back: "返回|上一个|上一题|上一个问题",
+    change: "修改|更改|改|改一下|更正",
+    all: "全部|所有|都要|都选|两个都",
+    also: "还有|另外|也要",
+    own: "我的回答是|都不是|都不选|别的答案|其他答案|用我自己的话",
+    agent: "告诉代理|问代理|告诉智能体|问智能体",
+    asks: "什么|为什么|怎么|谁|什么时候|哪里|哪个|能不能",
+    not: "不要|不选|除了|而不是|别",
+    filler: "我|你|选|选择|要|想|想要|那个|这个|那|这|的|了|吧|呢|啊|嗯|呃|请|就|用|和|跟|还是|选项|号|个|问题|回答|答案|谢谢|ok",
+    ordinals: "第一个/第一项/第一/第1个/第1|第二个/第二项/第二/第2个/第2|第三个/第三项/第三/第3个/第3|第四个/第四项/第四/第4个/第4|第五个/第五/第5个/第5|第六个/第六/第6个/第6|第七个/第七/第7个/第7|第八个/第八/第8个/第8|第九个/第九/第9个/第9|第十个/第十/第10个/第10",
+    cardinals: "一号/一|二号/二|三号/三|四号/四|五号/五|六号/六|七号/七|八号/八|九号/九|十号/十",
+    last: "最后一个|最后",
+    recommended: "推荐|建议",
+    risky: "推送|推到|推上|push*|删|清除|清空|移除|去掉|抹掉|销毁|丢弃|扔掉|覆盖|重置|发布|上线|部署|发送|发给|发到|发出|寄给|寄出|上传|购买|付款|支付|权限|授权|允许|命令|终端|密码|密钥|机密|清掉|清理|生产环境|上生产|投产|强制|强推|邮件|邮箱|分享|共享|撤销|吊销|合并|合入|拉取请求"
   }
 };
 
 // src/client/strings.ts
-var t = createTranslator({ de: de_default, en: en_default, es: es_default, fr: fr_default, it: it_default, ja: ja_default, ko: ko_default, nl: nl_default, pl: pl_default, "pt-BR": pt_BR_default, "zh-CN": zh_CN_default });
+var LANGUAGES = { de: de_default, en: en_default, es: es_default, fr: fr_default, it: it_default, ja: ja_default, ko: ko_default, nl: nl_default, pl: pl_default, "pt-BR": pt_BR_default, "zh-CN": zh_CN_default };
+var t = createTranslator(LANGUAGES);
+function heardWords(tags) {
+  const known = Object.entries(LANGUAGES);
+  const spoken = [...tags, "en"].flatMap((tag) => known.filter(([name]) => name === tag || name.split("-")[0] === tag.split("-")[0]).map(([, { hear }]) => hear));
+  const every = lexicon(known.map(([, { hear }]) => hear));
+  return { ...lexicon([...new Set(spoken)]), recommended: every.recommended, risky: every.risky, any: every.any };
+}
 
 // src/client/news.ts
 var QUIET_MS = 1500;
@@ -1575,6 +2784,7 @@ function createRequests(thread, host) {
     if (blocked) return { why: t(blocked === "loading" ? "stillLoading" : "notLoaded") };
     const giveUpAt = Date.now() + BUSY_MS;
     let waitedForReplacement = false;
+    let told = false;
     for (; ; ) {
       const who = thread.who();
       const { missionId } = who;
@@ -1601,6 +2811,10 @@ ${item.text}` : item.text;
       show(item, true);
       const body = await bodyOf(res);
       if (missionId && res.status === 409 && body.code === "turn_in_progress" && Date.now() < giveUpAt) {
+        if (!told) {
+          told = true;
+          host.delayed(item);
+        }
         await pause(BUSY_RETRY_MS);
         continue;
       }
@@ -1749,11 +2963,19 @@ var REASON_MS = 1500;
 var BRIEF = [
   "You are the voice of a conversation between a person and an agent that works for them in writing.",
   "You listen and you speak. The agent does the work: pass on every request as the person said it, and never claim to have done something yourself.",
-  "Until its answer reaches you, say only that it is on it. When it does, say it faithfully and briefly: the person has it in writing.",
+  "Until its answer reaches you, say only that it has the request. When it does, say it faithfully and briefly: the person has it in writing.",
+  "You cannot look anything up or come back later on your own: what there is to say is brought to you. Never promise it.",
+  "When you are given a question of a form to read, read it as written, then pass on what the person answers word for word, however short. Never answer it for them.",
   "Answer yourself only small talk, or a question about what was just said.",
   "You may also be given the news of a job that has just finished, stopped or waits for the person: say it in one short sentence, once.",
   "Asked what is finished or where the work stands, pass the question on: only the agent knows. Asked to stop telling such news, just agree: it is taken care of."
 ].join("\n");
+var READ_FORM = "(From the form on the user’s screen. Say it as written, in the user’s language, then hand over whatever they answer, word for word, however short.)";
+var READ_ALOUD = "(From Timon. Say it as written, in the user’s language.)";
+var ANSWER_MS2 = 2500;
+var FREE_ANSWER_MS = 2e3;
+var LATE_REQUEST_MS = 1e4;
+var CARDS_RETRY_MS = 1500;
 var newTurnId = () => `v_${crypto.randomUUID().replace(/-/g, "")}`;
 function createSession(engine, start, host, realtime) {
   const { pluginId, engineId, label } = engine;
@@ -1843,7 +3065,8 @@ function createSession(engine, start, host, realtime) {
     say({ id: `notice-${notices += 1}`, kind: "notice", text });
   };
   const news = createCallNews({
-    busy: () => state !== "live" || !session || ["hearing", "speaking"].includes(activity()),
+    // Between two questions of a form, what the person says next is an answer to the last one.
+    busy: () => state !== "live" || !session || dialogue.active() || ["hearing", "speaking"].includes(activity()),
     answering: () => pending.size > 0,
     take: async () => callId ? takeNews(callId, t("news.again")) : [],
     giveBack: async () => callId ? giveBackNews(callId) : false,
@@ -1865,6 +3088,7 @@ function createSession(engine, start, host, realtime) {
         const registration = { requestId: asked.id, missionId, text: asked.text, fallback };
         const waiting = () => !over() && pending.has(asked.id);
         void expectAnswer(callId, registration, sentAt, waiting).catch(() => null).then((kind) => {
+          void readForms();
           if (kind === "answer" || over() || !pending.delete(asked.id)) return;
           if (kind === "note") {
             paint();
@@ -1874,13 +3098,18 @@ function createSession(engine, start, host, realtime) {
           requestProblem = { id: asked.id, problem: { code: "network", message } };
           paint();
           host.failed(message);
+          notice(message);
         });
       }
       host.viewChanged();
       host.event({ type: "sent", missionId, draftKey: thread.who().draftKey });
       if (over()) return;
       apply2(journalAnchored(transcript));
+      if (dialogue.held()) notice(t("heldByCard", { agent: thread.who().label }));
       paint();
+    },
+    delayed() {
+      if (!over()) notice(t(dialogue.held() ? "heldByCard" : "busy", { agent: thread.who().label }));
     },
     failed(asked, why) {
       pending.delete(asked.id);
@@ -1903,9 +3132,12 @@ function createSession(engine, start, host, realtime) {
   const ask = (id, announced) => {
     if (seen.has(id)) return;
     seen.add(id);
+    heardTurn += 1;
+    if (alreadyTaken(announced) || answerForm(announced)) return;
     const { state: next, request: request2, context, consumed, over: said } = takeDelegation(transcript, announced ?? "");
     const settled = !!request2 && news.settles(request2);
     if (request2 && !settled) {
+      dialogue.leave();
       requestProblem = null;
       pending.set(id, t("noWrittenAnswer"));
     }
@@ -1922,6 +3154,78 @@ function createSession(engine, start, host, realtime) {
     host.turnsChanged();
     notice(t(settled ? "news.muted" : "tooMany"));
     paint();
+  };
+  const readAloud = (text, before) => {
+    notice(lease?.engine.capabilities.verbatim === false ? `${before} ${text}` : text);
+  };
+  const dialogue = createDialogue({
+    forms: {
+      open: openQuestionForm,
+      get: questionForm,
+      change: changeQuestionForm,
+      settle: settleQuestionForm,
+      close: closeQuestionForm,
+      onChange: onQuestionForm
+    },
+    words: heardWords([getLocale(), ...navigator.languages ?? []]),
+    t,
+    agent: () => thread.who().label,
+    say: (text, answerable) => readAloud(text, answerable ? READ_FORM : READ_ALOUD),
+    after: (ms, run2) => after(ms, run2)
+  });
+  let cardsRead = 0;
+  const readForms = async (again = true) => {
+    const { missionId } = thread.who();
+    if (!missionId || !session || over()) return;
+    const turn = cardsRead += 1;
+    const cards = await readCards(missionId);
+    if (over() || turn !== cardsRead) return;
+    if (cards) dialogue.update(cards);
+    else if (again) after(CARDS_RETRY_MS, () => {
+      void readForms(false);
+    });
+  };
+  let taken = null;
+  const alreadyTaken = (announced) => {
+    const before = taken;
+    taken = null;
+    if (!before || Date.now() - before.at > LATE_REQUEST_MS) return false;
+    const { request: request2, consumed } = takeDelegation(transcript, announced ?? "");
+    return consumed.length === 0 && fold(before.text).includes(fold(request2));
+  };
+  const answerForm = (announced) => {
+    if (!dialogue.waits()) return false;
+    const { state: next, request: request2, consumed } = takeDelegation(transcript, announced ?? "");
+    const words2 = announced && dialogue.certain(announced) === "yes" ? announced : request2;
+    if (!words2 || !dialogue.hear(words2)) return false;
+    apply2({
+      state: { ...next, recent: transcript.recent },
+      journal: consumed.length > 0 ? consumed : [{ id: newTurnId(), speaker: "user", text: words2, lastAt: Date.now(), startMs: null, endMs: null }]
+    });
+    apply2(journalAnchored(transcript));
+    host.turnsChanged();
+    paint();
+    return true;
+  };
+  let heardTurn = 0;
+  const listenForAnswer = () => {
+    const turn = heardTurn += 1;
+    if (!dialogue.active()) return;
+    const listen = (free) => {
+      if (turn !== heardTurn || over() || !dialogue.active()) return;
+      if (person) {
+        after(ANSWER_MS2, () => listen(free));
+        return;
+      }
+      const { request: request2 } = takeDelegation(transcript);
+      const sure = request2 ? dialogue.certain(request2) : "no";
+      if (sure === "later" && !free) {
+        after(FREE_ANSWER_MS, () => listen(true));
+        return;
+      }
+      if (sure !== "no" && answerForm(null)) taken = { text: request2, at: Date.now() };
+    };
+    after(ANSWER_MS2, () => listen(false));
   };
   const answered = (utterance, said) => {
     const written = utterance.text !== pending.get(utterance.id);
@@ -1956,6 +3260,7 @@ function createSession(engine, start, host, realtime) {
         heardAt = Date.now();
         news.heard(event.turnId, event.text);
         apply2(hear(transcript, event));
+        listenForAnswer();
         return;
       case "spoken":
         apply2(hear(transcript, event));
@@ -2007,6 +3312,18 @@ function createSession(engine, start, host, realtime) {
     }, ms);
     timers.add(timer);
   };
+  const onDaemon = (event) => {
+    if (event.type === "news") {
+      news.arrived();
+      return;
+    }
+    if (event.type !== "cards") {
+      answered(event.utterance, event.said);
+      return;
+    }
+    if (event.screen) readAloud(t("form.onScreen", { agent: thread.who().label }), READ_ALOUD);
+    void readForms();
+  };
   const daemonEnded = (reason) => {
     if (reason === "hung-up") {
       lease?.release();
@@ -2034,6 +3351,7 @@ function createSession(engine, start, host, realtime) {
     if (over()) return;
     flushScreen();
     if (callId) closeCall(callId);
+    dialogue.dispose();
     watching.abort();
     for (const timer of timers) clearTimeout(timer);
     timers.clear();
@@ -2126,13 +3444,7 @@ function createSession(engine, start, host, realtime) {
       return;
     }
     callId = opened;
-    void watchCall(realtime, opened, {
-      event: (event) => {
-        if (event.type === "news") news.arrived();
-        else answered(event.utterance, event.said);
-      },
-      ended: daemonEnded
-    }, watching.signal);
+    void watchCall(realtime, opened, { event: onDaemon, ended: daemonEnded }, watching.signal);
     document.addEventListener("visibilitychange", onVisibility);
     if (document.visibilityState === "hidden") tellHidden(opened, true);
     const now = thread.who().missionId;
@@ -2173,6 +3485,7 @@ function createSession(engine, start, host, realtime) {
     held.signal.addEventListener("abort", () => clearInterval(idle), { once: true });
     setState("live");
     for (const utterance of early.splice(0)) say(utterance);
+    void readForms();
   }
   return {
     thread,
@@ -2199,7 +3512,10 @@ function createSession(engine, start, host, realtime) {
     learn(who) {
       const given = thread.learn(who);
       const { missionId } = thread.who();
-      if (given && callId && missionId) tellConversation(callId, missionId);
+      if (given && callId && missionId) {
+        tellConversation(callId, missionId);
+        void readForms();
+      }
       if (over()) return;
       if (given) host.viewChanged();
       paint();

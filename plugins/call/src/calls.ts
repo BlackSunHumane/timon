@@ -60,11 +60,14 @@ export type StartCall = {
 };
 
 export type CallEndReason = 'hung-up' | 'replaced' | 'expired' | 'stopped';
-/** `said: false`: the engine's daemon half did not say it, the page does. */
-export type CallEvent =
-  | { seq: number; type: 'utterance'; utterance: Utterance; said: boolean }
+type Happened =
+  /** `said: false`: the engine's daemon half did not say it, the page does. */
+  | { type: 'utterance'; utterance: Utterance; said: boolean }
+  /** What the agent waits on changed: the page reads it with the person's own rights. `screen`: a card outside that list appeared. */
+  | { type: 'cards'; screen: boolean }
   /** A job settled: the page takes the news once nobody speaks. */
-  | { seq: number; type: 'news' };
+  | { type: 'news' };
+export type CallEvent = { seq: number } & Happened;
 export type CallPoll = { events: CallEvent[]; ended: CallEndReason | null };
 
 type Call = {
@@ -166,10 +169,20 @@ export function createCalls(deps: CallsDeps) {
   /** Whether the engine said it. The page is told either way, once that is known. */
   async function tell(call: Call, utterance: Utterance): Promise<boolean> {
     const said = await deps.voice.answer(call.id, utterance);
-    if (call.ended) return said;
-    call.events.push({ seq: call.events.length + 1, type: 'utterance', utterance, said });
-    deps.changed(call.userId, call.id);
+    if (!call.ended) push(call, { type: 'utterance', utterance, said });
     return said;
+  }
+
+  function push(call: Call, event: Happened): void {
+    call.events.push({ seq: call.events.length + 1, ...event });
+    deps.changed(call.userId, call.id);
+  }
+
+  /** The agent of `missionId` waits on something new, or no longer does. */
+  function cardsChanged(missionId: string, screen: boolean): void {
+    for (const call of byUser.values()) {
+      if (call.conversation?.missionId === missionId && call.conversation.events() !== null) push(call, { type: 'cards', screen });
+    }
   }
 
   function deliver(call: Call, requestId: string, asked: Asked, lines: readonly string[]): void {
@@ -216,16 +229,27 @@ export function createCalls(deps: CallsDeps) {
     if (call.conversation?.missionId === asked.conversation.missionId) call.heard = Math.max(call.heard, last);
   }
 
-  /** A turn of `missionId` ended: it answers the oldest request it holds, one per turn, else it is a note. */
+  /**
+   * A turn of `missionId` ended: it answers the oldest request it holds, else it
+   * is a note. Requests that joined that same turn have the same answer, said
+   * once: left waiting, no later turn would ever answer them.
+   */
   function turnEnded(missionId: string): void {
     for (const call of [...byUser.values()]) {
       const waiting = [...call.pending].filter(([, asked]) => asked.conversation.missionId === missionId);
+      let last: number | null = null;
       for (const [requestId, asked] of waiting) {
         const answer = read(asked);
         if (!answer) continue;
-        heard(call, asked, answer.last);
-        deliver(call, requestId, asked, answer.lines);
-        break;
+        if (last === null) {
+          last = answer.last;
+          heard(call, asked, last);
+          deliver(call, requestId, asked, answer.lines);
+        } else if (answer.over && answer.last === last) {
+          call.pending.delete(requestId);
+          call.answered.set(requestId, 'answer');
+          push(call, { type: 'utterance', utterance: { id: requestId, kind: 'answer', text: answer.lines.join(' ') || asked.fallback }, said: true });
+        }
       }
       // While a request waits, a turn that ends may be the start of its answer.
       if (waiting.length === 0 && call.conversation?.missionId === missionId) note(call, call.conversation);
@@ -253,8 +277,7 @@ export function createCalls(deps: CallsDeps) {
       if (conversation?.missionId !== job.missionId || conversation.ownerId !== call.userId) continue;
       // Access may have been withdrawn since the call opened.
       if (!conversation.events() || !call.news.hear(job)) continue;
-      call.events.push({ seq: call.events.length + 1, type: 'news' });
-      deps.changed(call.userId, call.id);
+      push(call, { type: 'news' });
     }
   }
 
@@ -307,5 +330,5 @@ export function createCalls(deps: CallsDeps) {
     for (const call of [...byUser.values()]) end(call, 'stopped');
   }
 
-  return { start, join, expect, turnEnded, jobSettled, takeNews, giveBackNews, muteNews, poll, setHidden, stop, dispose };
+  return { start, join, expect, turnEnded, cardsChanged, jobSettled, takeNews, giveBackNews, muteNews, poll, setHidden, stop, dispose };
 }

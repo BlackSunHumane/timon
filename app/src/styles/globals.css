@@ -186,6 +186,22 @@
     }
   }
 
+  /* The card the agent waits on, above the composer (`waiting-card-dock.tsx`).
+   * Its actions stay in view while its content scrolls, on its own surface.
+   * The thread keeps a few lines whatever the height left (a phone with its
+   * keyboard up), so the card gives way first; less once the person is inside it. */
+  [data-waiting-body] [data-card-actions] {
+    position: sticky;
+    bottom: -0.75rem;
+    z-index: 1;
+    margin-bottom: -0.75rem;
+    padding-block: 0.5rem 0.75rem;
+    background: hsl(var(--card));
+  }
+  .dark [data-waiting-body] [data-card-actions] { background: hsl(var(--surface-2)); }
+  [data-chat-shell]:has(> [data-waiting-dock]) > [data-chat-thread] { min-height: min(7rem, 30%); }
+  [data-chat-shell]:has(> [data-waiting-dock]:focus-within) > [data-chat-thread] { min-height: min(3rem, 15%); }
+
   /* The last strip above the composer docks onto its header tab
    * (`composer-trays.tsx`): square bottom, no outline on the edge it shares. */
   .composer-trays-docked > .composer-tray:last-child {

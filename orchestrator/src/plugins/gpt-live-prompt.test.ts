@@ -20,6 +20,13 @@ test('the voice prompt carries the three delegation labels OpenAI trains on', ()
   assert.ok(DEFAULT_INSTRUCTIONS.includes('Do not guess the result while waiting.'));
 });
 
+test('the voice promises nothing it cannot do, and never answers a form for the person', () => {
+  assert.match(DEFAULT_INSTRUCTIONS, /Never promise to come back/);
+  assert.match(DEFAULT_INSTRUCTIONS, /Never answer, choose or confirm for them/);
+  assert.match(DEFAULT_INSTRUCTIONS, /Told that a request was not delivered.*say exactly that/);
+  assert.doesNotMatch(DEFAULT_INSTRUCTIONS, /you are on it/);
+});
+
 test('the pace setting words the prompt the next call opens with, answers read out included', () => {
   assert.doesNotMatch(DEFAULT_INSTRUCTIONS, /unhurried|pace/);
   assert.equal(voicePace(), 'normal');
