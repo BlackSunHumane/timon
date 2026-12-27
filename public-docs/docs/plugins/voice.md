@@ -48,14 +48,21 @@ Timon draws the call controls itself: the microphone state, the service from you
 
 ## Sounds during a call
 
-Timon plays no notification sound while a call is connecting or on. If your plugin makes sounds, do the same with `callInProgress()` from `@timon/ui`. It needs no permission and covers every tab and window of the same browser:
+Timon plays no notification sound while a call is connecting or on, and cuts the one that is playing when a call begins. If your plugin makes sounds, do the same with `callInProgress()` and `onCallStart()` from `@timon/ui`. They need no permission and cover every tab and window of the same browser:
 
 ```js
-import { callInProgress } from '@timon/ui'
+import { callInProgress, onCallStart } from '@timon/ui'
 
 async function ding() {
   if (await callInProgress()) return
-  chime.play()
+  await chime.play()
+  // The call may have begun while the sound was starting.
+  if (await callInProgress()) chime.pause()
+}
+
+export function apply(ctx) {
+  // Returns the unsubscribe, which Timon calls when your plugin stops.
+  ctx.effect(() => onCallStart(() => chime.pause()))
 }
 ```
 

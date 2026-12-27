@@ -14,14 +14,73 @@ let here = 0;
 const lockManager = (): LockManager | undefined =>
   typeof navigator === 'undefined' ? undefined : navigator.locks as LockManager | undefined;
 
+/**
+ * Tells the other tabs that a call begins, so that they cut a sound already
+ * playing. A passing message and never a state: whether a call is on is read
+ * from the lock alone, so a lost message cannot leave a tab silent.
+ */
+const CALL_START_CHANNEL = 'timon.call.start';
+
+const listeners = new Set<() => void>();
+/** Open while this window listens. A channel does not hear itself, so this window posts through it. */
+let channel: BroadcastChannel | null = null;
+
+function openChannel(): BroadcastChannel | null {
+  try {
+    return typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CALL_START_CHANNEL);
+  } catch {
+    return null;
+  }
+}
+
+function callStarted(): void {
+  for (const listener of [...listeners]) {
+    // A plugin's listener must not keep the call from opening.
+    try { listener(); } catch (error) { console.error('[voice] a call start listener failed', error); }
+  }
+}
+
+function tellOtherTabs(): void {
+  const through = channel ?? openChannel();
+  if (!through) return;
+  try { through.postMessage(null); } catch { /* the lock still holds the sounds to come */ }
+  if (through !== channel) through.close();
+}
+
+/**
+ * Calls `listener` when a voice call begins to connect, in any tab or window of
+ * this browser: the moment to stop a sound already playing. Returns the unsubscribe.
+ */
+export function onCallStart(listener: () => void): () => void {
+  // One entry per subscription, even for a function given twice.
+  const entry = () => listener();
+  listeners.add(entry);
+  if (!channel) {
+    channel = openChannel();
+    channel?.addEventListener('message', callStarted);
+  }
+  return () => {
+    if (!listeners.delete(entry) || listeners.size > 0) return;
+    channel?.close();
+    channel = null;
+  };
+}
+
 /** From here a call is connecting. The returned function says it is over; calling it twice is harmless. */
 export function beginCallQuiet(): () => void {
   let free = () => {};
-  const over = new Promise<void>((resolve) => { free = resolve; });
-  // Shared: a call that replaces another one begins before the first is over.
-  void lockManager()?.request(CALL_QUIET_LOCK, { mode: 'shared' }, () => over).catch(() => { /* this window keeps its own count */ });
-  here += 1;
   let ended = false;
+  const over = new Promise<void>((resolve) => { free = resolve; });
+  here += 1;
+  callStarted();
+  const locks = lockManager();
+  if (!locks) tellOtherTabs();
+  // Shared: a call that replaces another one begins before the first is over.
+  // The others are told once the lock is held: a tab that starts a sound just after the message reads it.
+  else void locks.request(CALL_QUIET_LOCK, { mode: 'shared' }, () => {
+    if (!ended) tellOtherTabs();
+    return over;
+  }).catch(() => { if (!ended) tellOtherTabs(); }); // Refused: this window keeps its own count.
   return () => {
     if (ended) return;
     ended = true;
