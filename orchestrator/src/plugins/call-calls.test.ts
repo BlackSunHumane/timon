@@ -109,36 +109,22 @@ test('the answer goes to the engine at the end of the turn, and the page is told
   assert.deepEqual(said, ['answer: All green.', 'answer: Nothing written.']);
 });
 
-test('an answer is said once while the page and the daemon race', async (t) => {
+test('the page is told of an answer once the engine is done with it, not before', async (t) => {
   let release!: (value: boolean) => void;
   const { calls, said, start } = rig(t, () => new Promise<boolean>((resolve) => { release = resolve; }));
   const m = mission();
   const id = start('ada');
-  const page: string[] = [];
-  const bring = (requestId: string, words: string) => calls.bring('ada', id, requestId, async () => { page.push(words); });
-
   calls.expect('ada', id, 'r1', request(m, 'first'));
   m.asked('first');
   m.turn('One.');
   calls.turnEnded('m1');
-  // The engine is still speaking: the page keeps quiet.
-  await bring('r1', 'One, from the page.');
-  assert.deepEqual([said, page], [['answer: One.'], []]);
+  // Named again while the engine still speaks: not said twice.
+  calls.expect('ada', id, 'r1', request(m, 'first'));
+  assert.deepEqual((await calls.poll('ada', id, 0)).events, []);
   release(true);
   await settle();
-  await bring('r1', 'One, from the page.');
-  assert.deepEqual(page, []);
-
-  // The page first: the daemon keeps quiet.
-  calls.expect('ada', id, 'r2', request(m, 'second'));
-  await bring('r2', 'Two, from the page.');
-  m.asked('second');
-  m.turn('Two.');
-  calls.turnEnded('m1');
-  calls.expect('ada', id, 'r2', request(m, 'second'));
-  await settle();
-  assert.deepEqual(page, ['Two, from the page.']);
-  assert.ok(!said.includes('answer: Two.'));
+  assert.deepEqual((await calls.poll('ada', id, 0)).events.map((event) => event.said), [true]);
+  assert.deepEqual(said, ['answer: One.']);
 });
 
 test('an answer the engine did not say is left to the page, once', async (t) => {
@@ -150,12 +136,10 @@ test('an answer the engine did not say is left to the page, once', async (t) => 
   calls.expect('ada', id, 'r1', request(m, 'first'));
   const { events } = await calls.poll('ada', id, 0);
   assert.deepEqual(events.map((event) => [event.utterance.text, event.said]), [['One.', false]]);
-  const page: string[] = [];
-  await assert.rejects(calls.bring('ada', id, 'r1', async () => { throw new Error('no'); }));
-  await calls.bring('ada', id, 'r1', async () => { page.push('One.'); });
-  await calls.bring('ada', id, 'r1', async () => { page.push('One.'); });
+  calls.expect('ada', id, 'r1', request(m, 'first'));
   calls.turnEnded('m1');
-  assert.deepEqual([said, page], [['answer: One.'], ['One.']]);
+  assert.deepEqual(said, ['answer: One.']);
+  assert.deepEqual((await calls.poll('ada', id, 1)).events, []);
 });
 
 test('a turn nobody asked for by voice is a note; what was there before the call is not', async (t) => {

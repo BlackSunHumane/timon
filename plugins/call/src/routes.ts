@@ -34,8 +34,8 @@ const VoiceTranscriptBody = schema((z) => z.object({
   /** The voice reading out an answer the agent already wrote in the thread:
    *  kept for the record, hidden from the thread so it is not shown twice. */
   relay: z.boolean().optional(),
-  /** The name shown for the voice. Absent: GPT-Live, from a page that only knows it. */
-  engine: z.string().trim().min(1).max(80).optional(),
+  /** The name shown for the voice. */
+  engine: z.string().trim().min(1).max(80),
 }));
 
 const CallId = schema((z) => z.string().uuid());
@@ -173,9 +173,8 @@ export function registerRoutes(router: Router, calls: Calls): void {
     // Someone else's mission and a missing one get the same answer.
     if (!mission) { res.status(404).json(apiError('mission_not_found', 'mission not found')); return; }
     const parsed = VoiceTranscriptBody().safeParse(req.body ?? {});
-    if (!parsed.success) { res.status(400).json(apiError('gpt_live_transcript_invalid', 'a role and a non-empty text (4000 characters max) are required')); return; }
+    if (!parsed.success) { res.status(400).json(apiError('gpt_live_transcript_invalid', 'a role, a non-empty text (4000 characters max) and the name of the engine are required')); return; }
     const { role, text, startMs, endMs, clientId, relay, engine } = parsed.data;
-    if (engine === undefined && !settingBool(GPT_LIVE_SETTING)) { res.status(409).json(apiError('gpt_live_disabled', 'GPT-Live is disabled')); return; }
     const payload = {
       type: VOICE_TRANSCRIPT_EVENT,
       role,
@@ -184,7 +183,7 @@ export function registerRoutes(router: Router, calls: Calls): void {
       end_ms: endMs ?? null,
       client_id: clientId ?? null,
       ...(relay && role === 'voice' ? { relay: true } : {}),
-      ...(engine === undefined ? {} : { engine }),
+      engine,
     };
     res.status(201).json(timon.missions.record(mission.id, VOICE_TRANSCRIPT_EVENT, payload));
   });

@@ -223,13 +223,12 @@ test('a spoken turn is written into the mission history, without waking its agen
   const me = dbApi.getUserByEmail('admin@example.com')!;
   const missionId = 'mission-voice-1';
   dbApi.createMission(missionId, 'demo.agent', 'voice mission', undefined, me.id);
-  const body = { role: 'user', text: '  Où en est le build ?  ', startMs: 1000, endMs: 2400, clientId: 'v_1' }; // french-ok: a spoken sample
+  const body = { role: 'user', text: '  Où en est le build ?  ', startMs: 1000, endMs: 2400, clientId: 'v_1', engine: 'Acme Voice' }; // french-ok: a spoken sample
 
-  assert.deepEqual(setSetting('TIMON_GPT_LIVE_ENABLED', '1'), { ok: true });
   assert.equal((await call('POST', `/api/missions/${missionId}/voice-transcript`, { body })).status, 401);
   assert.equal((await call('POST', '/api/missions/nope/voice-transcript', { cookie: admin, body })).status, 404);
-  assert.equal((await call('POST', `/api/missions/${missionId}/voice-transcript`, { cookie: admin, body: { role: 'user', text: '   ' } })).status, 400);
-  assert.equal((await call('POST', `/api/missions/${missionId}/voice-transcript`, { cookie: admin, body: { role: 'agent', text: 'x' } })).status, 400);
+  assert.equal((await call('POST', `/api/missions/${missionId}/voice-transcript`, { cookie: admin, body: { ...body, text: '   ' } })).status, 400);
+  assert.equal((await call('POST', `/api/missions/${missionId}/voice-transcript`, { cookie: admin, body: { ...body, role: 'agent' } })).status, 400);
   assert.equal(dbApi.listEvents(missionId).length, 0);
 
   const ok = await call('POST', `/api/missions/${missionId}/voice-transcript`, { cookie: admin, body });
@@ -238,7 +237,7 @@ test('a spoken turn is written into the mission history, without waking its agen
   assert.equal(events.length, 1);
   assert.equal(events[0]!.type, 'voice_transcript');
   assert.deepEqual(JSON.parse(events[0]!.payload), {
-    type: 'voice_transcript', role: 'user', text: 'Où en est le build ?', start_ms: 1000, end_ms: 2400, client_id: 'v_1', // french-ok: a spoken sample
+    type: 'voice_transcript', role: 'user', text: 'Où en est le build ?', start_ms: 1000, end_ms: 2400, client_id: 'v_1', engine: 'Acme Voice', // french-ok: a spoken sample
   });
 });
 
@@ -248,23 +247,23 @@ test('a voice turn reading out the agent answer is journaled with its relay mark
   dbApi.createMission(missionId, 'demo.agent', 'voice mission', undefined, me.id);
   const url = `/api/missions/${missionId}/voice-transcript`;
 
-  assert.equal((await call('POST', url, { body: { role: 'voice', text: 'Done.', relay: true } })).status, 401);
-  assert.equal((await call('POST', url, { cookie: admin, body: { role: 'voice', text: 'Done.', relay: 'yes' } })).status, 400);
+  const body = { role: 'voice', text: 'Done.', relay: true, engine: 'Acme Voice' };
+  assert.equal((await call('POST', url, { body })).status, 401);
+  assert.equal((await call('POST', url, { cookie: admin, body: { ...body, relay: 'yes' } })).status, 400);
   assert.equal(dbApi.listEvents(missionId).length, 0);
 
-  assert.equal((await call('POST', url, { cookie: admin, body: { role: 'voice', text: 'Done.', relay: true } })).status, 201);
+  assert.equal((await call('POST', url, { cookie: admin, body })).status, 201);
   // Only the voice can read an answer out: a user turn never carries the mark.
-  assert.equal((await call('POST', url, { cookie: admin, body: { role: 'user', text: 'Thanks', relay: true } })).status, 201);
+  assert.equal((await call('POST', url, { cookie: admin, body: { ...body, role: 'user', text: 'Thanks' } })).status, 201);
   const [voice, user] = dbApi.listEvents(missionId).map((event) => JSON.parse(event.payload) as { relay?: unknown });
   assert.equal(voice!.relay, true);
   assert.equal(user!.relay, undefined);
 });
 
-test('a turn names the engine that spoke it; without a name, GPT-Live must be on', async () => {
+test('a turn names the engine that spoke it', async () => {
   const url = '/api/missions/eve-mission/voice-transcript';
   const write = (body: Record<string, unknown>) => call('POST', url, { cookie: eve.cookie, body: { role: 'voice', text: 'Hello.', ...body } });
-  assert.deepEqual(setSetting('TIMON_GPT_LIVE_ENABLED', '0'), { ok: true });
-  assert.equal((await write({})).json?.code, 'gpt_live_disabled');
+  assert.equal((await write({})).status, 400);
   assert.equal((await write({ engine: ' ' })).status, 400);
   assert.equal((await write({ engine: 'Acme Voice' })).status, 201);
   assert.equal((JSON.parse(dbApi.listEvents('eve-mission').at(-1)!.payload) as { engine?: string }).engine, 'Acme Voice');
@@ -277,7 +276,7 @@ test('a signed-in user without the right to talk to missions is refused and writ
   const login = await call('POST', '/api/auth/login', { body: { email: 'ada@example.com', password: 'ada-secret' } });
   assert.equal(login.status, 200);
   const ada = sessionCookie(login.res);
-  const res = await call('POST', `/api/missions/${missionId}/voice-transcript`, { cookie: ada, body: { role: 'voice', text: 'hello' } });
+  const res = await call('POST', `/api/missions/${missionId}/voice-transcript`, { cookie: ada, body: { role: 'voice', text: 'hello', engine: 'Acme Voice' } });
   assert.ok(res.status === 403 || res.status === 404, `got ${res.status}`);
   assert.equal(dbApi.listEvents(missionId).length, 0);
 });

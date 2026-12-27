@@ -130,7 +130,6 @@ async function startSession(api: Api, options: VoiceStartOptions): Promise<Voice
   const end = (code: string | null) => {
     if (over) return;
     if (code === 'gpt_live_codex_max_duration') emit({ type: 'ended', reason: 'limit' });
-    else if (code === 'gpt_live_codex_expired') emit({ type: 'ended', reason: 'idle' });
     else if (code === null) emit({ type: 'ended', reason: 'service' });
     else {
       emit({ type: 'error', code: errorOf(code), message: code || 'the session ended', fatal: true });

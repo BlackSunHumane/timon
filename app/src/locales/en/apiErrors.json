@@ -745,7 +745,6 @@
     "gpt_live_codex_incompatible": "This version of the Codex CLI does not work with the voice conversation.",
     "gpt_live_codex_failed": "The Codex voice conversation did not work.",
     "gpt_live_codex_call_not_found": "This voice conversation has already ended.",
-    "gpt_live_codex_expired": "The voice conversation ended because this page stopped responding.",
     "gpt_live_codex_max_duration": "The voice conversation reached its maximum length. Start a new one.",
     "gpt_live_codex_stopped": "The voice conversation was interrupted.",
     "call_not_found": "This voice conversation has already ended.",

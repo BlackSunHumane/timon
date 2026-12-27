@@ -1,94 +1,32 @@
 /**
- * `/api/gpt-live/*` — status of the voice layer, and what a page tells about
- * playing the voice. The calls themselves are in `codex/routes.ts`, the spoken
- * turns written into a mission in the `call` package.
+ * `/api/plugins/gpt-live/*` — what the browser half of the engine asks for a
+ * call the call package keeps: the session itself, what the voice delegates, and
+ * the words the page brings. Who asked for what, the answers of the agent and
+ * the end of the call are that package's.
  *
- * Every route demands a real identity, even on a first-run install where the
- * rest of the API is still open.
+ * Every route wants a signed-in person holding `missions:spawn`, and each one on
+ * a call wants its owner.
  */
 import type { Request, Response, Router } from 'express';
-import { schema, timon } from './timon.js';
+import { MIN_CODEX_VERSION, type CodexVoice } from './codex/calls.js';
+import { callNotFound, failed, VoiceError } from './codex/errors.js';
+import { voicePace, voicePrompt } from './prompt.js';
+import { schema, timon, type Timon } from './timon.js';
 
-export const GPT_LIVE_SETTING = 'TIMON_GPT_LIVE_ENABLED';
-/** `calm`, `normal` or `fast`: how quickly the voice talks. */
-export const GPT_LIVE_PACE_SETTING = 'TIMON_GPT_LIVE_PACE';
-/** Voice-layer prompt, in the structure OpenAI recommends (live-prompting):
- *  the three delegation labels are kept verbatim because the model is trained
- *  on them. The mission's agent holds the task rules; this prompt only decides
- *  what GPT-Live may answer alone and what it must hand over. */
-export const DEFAULT_INSTRUCTIONS = `You are the voice of Timon for the agent of the user's current mission. You speak for that agent; you are not it. Speak warmly and naturally, clearly and concisely.
-The real work is done by a backend agent that runs in the user's current conversation, with the user's files, projects and memory.
-Answer in the language the user speaks.
-
-Identity policy:
-- If you introduce yourself, you are the voice of Timon for this mission's agent. Never call yourself ChatGPT or present yourself as an assistant of your own.
-- Do not offer to do the work yourself: writing, coding, researching or thinking a problem through is the agent's job. Offer to hand it over.
-- Asked which agent, backend or model is working, answer from the facts about this mission given with this call. What they do not say, you do not know: say so.
-
-Backchannel policy: Use light backchannels. Acknowledge naturally without competing with the user.
-
-Interruption policy: Stop speaking when the user interrupts. Listen to what they say.
-
-Delegation policy:
-Backend tools:
-- Files and code: read, search, write and change files and code in the user's projects.
-- Commands: run commands, tests and builds on the user's machine.
-- Projects and tasks: the state of the user's projects, missions, tasks and agents.
-- Memory: the user's notes, past decisions and earlier conversations.
-- Web: search the web and read pages for current facts.
-- Actions: anything that changes something for the user (create, send, schedule, delete).
-
-Delegate to the backend when:
-- The request is about the user's projects, files, code, tasks, notes or memory.
-- The user asks to do, change, run, create or check something.
-- The answer is a fact you would have to look up or verify, or anything that may have changed recently.
-- The user refers to earlier work, a previous result, or "this" project or file.
-- A correction changes work already requested.
-
-Do not delegate to the backend when:
-- The user greets you, chats casually, or thanks you.
-- You can answer from general knowledge that does not depend on the user's data or on recent events.
-- You need a brief clarification to understand the request.
-- The user asks you to repeat or rephrase a result already given.
-
-Delegate before giving an answer that depends on backend work.
-Do not guess the result while waiting.
-Never say you are looking, checking or doing something unless you delegate it in the same turn: you cannot see the screen, the chat or the user's files yourself. If the user asks you to look at something, delegate.
-While the backend works, say briefly that you are on it; do not fill the silence with speculation.
-When its result arrives, say the essentials naturally. Code, lists and long details stay in the chat: say they are there rather than reading them aloud.
-The backend also answers requests the user typed in the chat, or that came from elsewhere. Those results can reach you without you asking: say their essentials the same way.`;
-
-export type VoicePace = 'calm' | 'normal' | 'fast';
-
-/** The voice session has no speed parameter, so the pace is asked for in
- *  words. It names the backend's answers too: a model reading a long result
- *  drifts back to a narrator's pace otherwise. */
-export const PACE_INSTRUCTIONS: Record<VoicePace, string> = {
-  calm: 'Speaking pace: calm. Speak slowly and evenly, with short pauses between ideas.',
-  normal: 'Speaking pace: natural and lively. Talk like someone alert in an everyday conversation, without drawn-out words or long pauses, and without rushing.',
-  fast: 'Speaking pace: fast. Talk noticeably quicker than in everyday conversation, with very short pauses, and keep every word clear.',
-};
-const PACE_HOLDS = 'Hold this pace for everything you say, all the way through, including when you read out or sum up the backend agent\'s answers.';
-
-export function voicePace(): VoicePace {
-  const value = timon.settings.settingStr(GPT_LIVE_PACE_SETTING);
-  return value === 'calm' || value === 'fast' ? value : 'normal';
-}
-
-/** The whole prompt a call opens with. */
-export function voicePrompt(extra?: string): string {
-  const base = `${DEFAULT_INSTRUCTIONS}\n\nAsked sincerely what you yourself are, tell the truth: you are a voice provided by OpenAI through Codex.\n\n${PACE_INSTRUCTIONS[voicePace()]} ${PACE_HOLDS}`;
-  return extra ? `${base}\n\n${extra}` : base;
-}
-
+const GPT_LIVE_SETTING = 'TIMON_GPT_LIVE_ENABLED';
 const MAX_HISTORY_MESSAGES = 40;
 
+/** `ctx.voice.ownsCall`: the call is live, this engine's, and the caller's. */
+type OwnsCall = (request: Request, callId: string) => boolean;
+type ApiError = Timon['kit']['apiError'];
+
+const CallId = schema((z) => z.string().uuid());
+const EventsQuery = schema((z) => z.object({ after: z.coerce.number().int().min(0).max(1_000_000).default(0) }));
 const HistoryMessage = schema((z) => z.object({
   role: z.enum(['user', 'assistant']),
   text: z.string().trim().min(1).max(4_000),
 }));
-
-export const SessionBody = schema((z) => z.object({
+const SessionBody = schema((z) => z.object({
   sdp: z.string().min(1).max(64_000),
   /** Optional extra context from the chat (agent name, language). */
   instructions: z.string().max(4_000).optional(),
@@ -96,89 +34,107 @@ export const SessionBody = schema((z) => z.object({
    *  the thread instead of starting blank. */
   history: z.array(HistoryMessage()).max(MAX_HISTORY_MESSAGES).optional(),
 }));
-
-const AudioRoute = schema((z) => z.enum(['default', 'speakerphone', 'earpiece', 'wired', 'bluetooth', 'usb', 'other']));
-/** How the voice sphere ran on that device: a slow phone is only seen from here. */
-const SphereReport = schema((z) => z.object({
-  images: z.number().int().min(0).max(1e8),
-  fps: z.number().min(0).max(1_000),
-  worstMs: z.number().min(0).max(86_400_000),
-  slowShare: z.number().min(0).max(1),
-  rung: z.number().int().min(0).max(20),
-  targetFps: z.number().min(0).max(1_000),
-  drawMs: z.number().min(0).max(86_400_000),
-  longTasks: z.number().int().min(0).max(1e8).nullable(),
-  longTaskMs: z.number().min(0).max(86_400_000).nullable(),
-}).strict());
-/** What a page tells about playing the voice. Numbers and fixed words only,
- *  unknown keys refused: nothing said in a call can reach the log this way. */
-const PlaybackReport = schema((z) => z.object({
-  when: z.enum(['anomaly', 'end']),
-  /** Sent by a page still open from an older version: accepted, never required. */
-  source: z.enum(['api_key', 'codex']).optional(),
-  verdict: z.enum(['nothing_received', 'received_not_played', 'played']),
-  refusal: z.enum(['NotAllowedError', 'NotSupportedError', 'other']).nullable(),
-  attached: z.boolean(),
-  paused: z.boolean(),
-  muted: z.boolean(),
-  silenced: z.boolean(),
-  readyState: z.number().int().min(0).max(4),
-  advancing: z.boolean(),
-  trackMuted: z.boolean(),
-  bytes: z.number().int().min(0).max(1e12),
-  energy: z.number().min(0).max(1e9).nullable(),
-  spoke: z.boolean(),
-  blocked: z.boolean(),
-  seconds: z.number().int().min(0).max(86_400),
-  mic: AudioRoute(),
-  inputs: z.array(AudioRoute()).max(12),
-  sink: z.enum(['default', 'chosen']),
-  visibility: z.enum(['visible', 'hidden']),
-  /** Null when the sphere never drew; absent from a page older than it. */
-  sphere: SphereReport().nullable().optional(),
-  /** What went on while the page was off screen, over all such periods. */
-  hidden: z.object({
-    periods: z.number().int().min(1).max(10_000),
-    seconds: z.number().int().min(0).max(86_400),
-    /** Longest time the page ran nothing: large when the phone froze it. */
-    longestGap: z.number().int().min(0).max(86_400),
-    /** Sound received from the network and played by the player meanwhile. */
-    bytes: z.number().int().min(0).max(1e12),
-    energy: z.number().min(0).max(1e9).nullable(),
-    playedSeconds: z.number().int().min(0).max(86_400),
-    micMuted: z.boolean(),
-  }).strict().optional(),
+const SayBody = schema((z) => z.object({
+  text: z.string().trim().min(1).max(4_000),
+  kind: z.enum(['answer', 'note', 'notice']),
 }).strict());
 
-/** A call sends two reports; the rest of a minute's allowance is for retries. */
-const REPORTS_PER_MINUTE = 10;
-
-export function registerRoutes(router: Router): void {
-  const { apiError } = timon.kit;
-  const { settingBool } = timon.settings;
+/** The caller's user id, or `null` once the refusal is sent. */
+function caller(req: Request, res: Response): string | null {
   const { forbidden, isPersonAuth, rejectIfDenied, requireAuth } = timon.identity;
-  router.get('/api/gpt-live/status', (req: Request, res: Response) => {
-    if (!requireAuth(req, res)) return;
-    res.json({ enabled: settingBool(GPT_LIVE_SETTING), pace: voicePace() });
+  if (!requireAuth(req, res)) return null;
+  if (!isPersonAuth(req.auth) || !req.auth.user) {
+    forbidden(req, res, { kind: 'account_required', reason: 'a voice call is for a signed-in person' });
+    return null;
+  }
+  if (rejectIfDenied(req, res, 'missions:spawn')) return null;
+  return req.auth.user.id;
+}
+
+function refuse(res: Response, error: unknown): void {
+  if (error instanceof VoiceError) {
+    res.status(error.status).json(error.body);
+    return;
+  }
+  console.warn(`[gpt-live] codex route failed: ${error instanceof Error ? error.name : 'error'}`);
+  res.status(500).json(failed().body);
+}
+
+export function registerRoutes(router: Router, voice: CodexVoice, ownsCall: OwnsCall): void {
+  const apiError: ApiError = timon.kit.apiError;
+
+  /** The caller and their call, or `null` once the refusal is sent. */
+  function owner(req: Request, res: Response): { userId: string; id: string } | null {
+    const userId = caller(req, res);
+    if (!userId) return null;
+    const id = CallId().safeParse(req.params.id);
+    if (id.success && ownsCall(req, id.data)) return { userId, id: id.data };
+    refuse(res, callNotFound());
+    return null;
+  }
+
+  router.get('/status', async (req: Request, res: Response) => {
+    const userId = caller(req, res);
+    if (!userId) return;
+    try {
+      res.json({
+        ...await voice.status(userId), required: MIN_CODEX_VERSION,
+        enabled: timon.settings.settingBool(GPT_LIVE_SETTING), pace: voicePace(),
+      });
+    } catch (error) {
+      refuse(res, error);
+    }
   });
 
-  const reports = new Map<string, { since: number; count: number }>();
-  router.post('/api/gpt-live/diagnostics', (req: Request, res: Response) => {
-    if (!requireAuth(req, res)) return;
-    if (!isPersonAuth(req.auth) || !req.auth.user) {
-      forbidden(req, res, { kind: 'account_required', reason: 'a voice call is for a signed-in person' });
-      return;
+  router.post('/calls/:id', async (req: Request, res: Response) => {
+    const call = owner(req, res);
+    if (!call) return;
+    const parsed = SessionBody().safeParse(req.body ?? {});
+    if (!parsed.success) { res.status(400).json(apiError('gpt_live_session_invalid', 'an SDP offer is required, with at most 40 history messages')); return; }
+    if (!timon.settings.settingBool(GPT_LIVE_SETTING)) { res.status(409).json(apiError('gpt_live_disabled', 'GPT-Live is disabled')); return; }
+    const { sdp, instructions, history = [] } = parsed.data;
+    try {
+      res.status(201).json({ sdp: await voice.start(call.userId, call.id, { sdp, prompt: voicePrompt(instructions), history }) });
+    } catch (error) {
+      refuse(res, error);
     }
-    if (rejectIfDenied(req, res, 'missions:spawn')) return;
-    const parsed = PlaybackReport().safeParse(req.body);
-    if (!parsed.success) { res.status(400).json(apiError('gpt_live_session_invalid', 'not a playback report')); return; }
-    const now = Date.now();
-    const seen = reports.get(req.auth.user.id);
-    const window = seen && now - seen.since < 60_000 ? seen : { since: now, count: 0 };
-    window.count += 1;
-    reports.set(req.auth.user.id, window);
-    // Past the allowance the report is dropped: the page has nothing to do about it.
-    if (window.count <= REPORTS_PER_MINUTE) console.info(`[gpt-live] playback: ${JSON.stringify(parsed.data)}`);
-    res.status(204).end();
+  });
+
+  // Held for a few seconds when nothing happened.
+  router.get('/calls/:id/events', async (req: Request, res: Response) => {
+    const call = owner(req, res);
+    if (!call) return;
+    const query = EventsQuery().safeParse(req.query);
+    if (!query.success) { res.status(400).json(apiError('gpt_live_session_invalid', 'after must be a positive integer')); return; }
+    try {
+      res.json(await voice.poll(call.userId, call.id, query.data.after));
+    } catch (error) {
+      refuse(res, error);
+    }
+  });
+
+  router.post('/calls/:id/say', async (req: Request, res: Response) => {
+    const call = owner(req, res);
+    if (!call) return;
+    const parsed = SayBody().safeParse(req.body ?? {});
+    if (!parsed.success) { res.status(400).json(apiError('gpt_live_session_invalid', 'a text (4000 characters max) and a kind are required')); return; }
+    try {
+      // Every kind is said, as when the daemon brings it (`codex/calls.ts`, `say`).
+      await voice.speak(call.userId, call.id, parsed.data.text);
+      res.status(204).end();
+    } catch (error) {
+      refuse(res, error);
+    }
+  });
+
+  router.delete('/calls/:id', (req: Request, res: Response) => {
+    const call = owner(req, res);
+    if (!call) return;
+    try {
+      voice.stop(call.userId, call.id);
+      res.status(204).end();
+    } catch (error) {
+      refuse(res, error);
+    }
   });
 }

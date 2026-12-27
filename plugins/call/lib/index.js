@@ -153,7 +153,7 @@ function createCalls(deps) {
   function start(request, userId, input) {
     const previous = byUser.get(userId);
     if (previous && !input.replace) throw callInProgress();
-    const id = input.id ?? randomUUID();
+    const id = randomUUID();
     if (previous) end(previous, "replaced");
     if (!deps.voice.begin(request, id, input.engine.pluginId, input.engine.engineId)) throw new Error("the call could not begin");
     const call = {
@@ -162,7 +162,7 @@ function createCalls(deps) {
       ended: null,
       events: [],
       pending: /* @__PURE__ */ new Map(),
-      answers: /* @__PURE__ */ new Map(),
+      answered: /* @__PURE__ */ new Set(),
       conversation: null,
       heard: 0,
       notes: 0,
@@ -176,13 +176,12 @@ function createCalls(deps) {
     return id;
   }
   function follow(call, conversation2) {
-    if (deps.notes === false) return;
     if (call.conversation?.missionId !== conversation2.missionId) call.heard = lastEvent(conversation2.events());
     call.conversation = conversation2;
   }
   function join(userId, callId2, conversation2) {
     const call = liveCall(userId, callId2);
-    if (deps.notes === false || call.conversation?.missionId === conversation2.missionId) return;
+    if (call.conversation?.missionId === conversation2.missionId) return;
     call.conversation = conversation2;
     call.heard = 0;
     if (conversation2.events()?.some((event) => event.type === "result")) note(call, conversation2);
@@ -206,10 +205,9 @@ function createCalls(deps) {
   }
   function deliver(call, requestId, asked, text) {
     call.pending.delete(requestId);
-    call.answers.set(requestId, "taken");
+    call.answered.add(requestId);
     void tell(call, { id: requestId, kind: "answer", text: text || asked.fallback }).then((said) => {
       if (said) console.info(`[call] answer sent to the voice by the daemon (page ${call.hidden ? "hidden" : "visible"})`);
-      else call.answers.set(requestId, "refused");
     });
   }
   function read(asked) {
@@ -218,7 +216,7 @@ function createCalls(deps) {
   }
   function expect(userId, callId2, requestId, asked) {
     const call = liveCall(userId, callId2);
-    if (call.answers.has(requestId)) return;
+    if (call.answered.has(requestId)) return;
     follow(call, asked.conversation);
     if (!call.pending.has(requestId) && call.pending.size >= MAX_PENDING) {
       call.pending.delete(call.pending.keys().next().value);
@@ -232,18 +230,6 @@ function createCalls(deps) {
   }
   function heard(call, asked, last) {
     if (call.conversation?.missionId === asked.conversation.missionId) call.heard = Math.max(call.heard, last);
-  }
-  async function bring(userId, callId2, requestId, say) {
-    const call = liveCall(userId, callId2);
-    if (call.answers.get(requestId) === "taken") return;
-    call.answers.set(requestId, "taken");
-    call.pending.delete(requestId);
-    try {
-      await say();
-    } catch (error) {
-      call.answers.set(requestId, "refused");
-      throw error;
-    }
   }
   function turnEnded(missionId) {
     for (const call of [...byUser.values()]) {
@@ -290,10 +276,6 @@ function createCalls(deps) {
   function stop(userId, callId2) {
     end(owned(userId, callId2), "hung-up");
   }
-  function engineEnded(callId2) {
-    const call = calls.get(callId2);
-    if (call) end(call, "stopped");
-  }
   const sweep = setInterval(() => {
     const now = Date.now();
     for (const call of [...byUser.values()]) {
@@ -305,7 +287,7 @@ function createCalls(deps) {
     clearInterval(sweep);
     for (const call of [...byUser.values()]) end(call, "stopped");
   }
-  return { start, join, expect, bring, turnEnded, poll, setHidden, stop, engineEnded, dispose };
+  return { start, join, expect, turnEnded, poll, setHidden, stop, dispose };
 }
 
 // src/playback.ts
@@ -386,8 +368,8 @@ var VoiceTranscriptBody = schema((z) => z.object({
   /** The voice reading out an answer the agent already wrote in the thread:
    *  kept for the record, hidden from the thread so it is not shown twice. */
   relay: z.boolean().optional(),
-  /** The name shown for the voice. Absent: GPT-Live, from a page that only knows it. */
-  engine: z.string().trim().min(1).max(80).optional()
+  /** The name shown for the voice. */
+  engine: z.string().trim().min(1).max(80)
 }));
 var CallId = schema((z) => z.string().uuid());
 var MissionId = schema((z) => z.string().min(1).max(100));
@@ -506,14 +488,10 @@ function registerRoutes(router, calls) {
     }
     const parsed = VoiceTranscriptBody().safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json(apiError2("gpt_live_transcript_invalid", "a role and a non-empty text (4000 characters max) are required"));
+      res.status(400).json(apiError2("gpt_live_transcript_invalid", "a role, a non-empty text (4000 characters max) and the name of the engine are required"));
       return;
     }
     const { role, text, startMs, endMs, clientId, relay, engine } = parsed.data;
-    if (engine === void 0 && !settingBool(GPT_LIVE_SETTING)) {
-      res.status(409).json(apiError2("gpt_live_disabled", "GPT-Live is disabled"));
-      return;
-    }
     const payload2 = {
       type: VOICE_TRANSCRIPT_EVENT,
       role,
@@ -522,7 +500,7 @@ function registerRoutes(router, calls) {
       end_ms: endMs ?? null,
       client_id: clientId ?? null,
       ...relay && role === "voice" ? { relay: true } : {},
-      ...engine === void 0 ? {} : { engine }
+      engine
     };
     res.status(201).json(timon.missions.record(mission.id, VOICE_TRANSCRIPT_EVENT, payload2));
   });
