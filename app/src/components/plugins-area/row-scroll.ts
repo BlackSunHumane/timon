@@ -10,8 +10,8 @@ import { useEffect, type RefObject } from 'react';
 const PULL_FROM = 5;
 /** A line of text and a page, for the wheels that count in them. */
 const LINE = 16;
-/** The room the fade takes at an edge. */
-const FADE = 32;
+/** The room the fade takes at an edge: wide enough that a chip is seen going out, wherever the edge cuts. */
+const FADE = 56;
 
 /** How far a vertical wheel moves the line; `0` hands the event over to the page. */
 export function wheelStep(

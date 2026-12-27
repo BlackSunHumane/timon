@@ -30,6 +30,6 @@ test('a zoom and a horizontal gesture are the browser\'s', () => {
 test('a chip shown whole does not move the line, a cut one moves it just enough', () => {
   const box = { left: 0, right: 400 };
   assert.equal(revealStep({ left: 150, right: 250 }, box), 0);
-  assert.equal(revealStep({ left: 350, right: 450 }, box), 82);
-  assert.equal(revealStep({ left: -20, right: 60 }, box), -52);
+  assert.equal(revealStep({ left: 350, right: 450 }, box), 106);
+  assert.equal(revealStep({ left: -20, right: 60 }, box), -76);
 });
