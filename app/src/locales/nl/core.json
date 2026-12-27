@@ -1461,7 +1461,8 @@
       "taskReturn": "Taakupdate",
       "missionReturn": "Missieterugkoppeling",
       "agentNote": "Bericht aan de agent",
-      "agentMessage": "Agentbericht"
+      "agentMessage": "Agentbericht",
+      "welcomeRetry": "Nieuwe poging na de gebruikslimiet"
     },
     "returnCard": {
       "details": "Details",

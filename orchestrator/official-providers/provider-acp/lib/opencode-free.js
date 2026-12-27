@@ -19,10 +19,12 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { globalConfigFiles, parseJsonc, projectConfigFiles } from './opencode-config.js';
-import { FREE_AGENT, FREE_CALL_METHOD, FREE_LIMIT_METHOD, rulesOf } from './opencode-guard.js';
+import { FREE_AGENT, FREE_CALL_METHOD, FREE_LIMIT_METHOD, FREE_SERVERS_METHOD, rulesOf } from './opencode-guard.js';
 
 /**
  * @typedef {import('@timon-ai/sdk/provider').BuildSpawnOpts} BuildSpawnOpts
+ * @typedef {import('@timon-ai/sdk/provider').ProviderServices} ProviderServices
+ * @typedef {{ readonly name: string, readonly role: string }} SessionServer
  * @typedef {import('./index.js').AcpDefinition} AcpDefinition
  * @typedef {import('./opencode-guard.js').Rule} Rule
  * @typedef {{ env: NodeJS.ProcessEnv, home: string }} Where
@@ -35,6 +37,9 @@ const ZEN = 'opencode/';
 
 /** The permission modes in which an agent writes in its folder without a request. */
 const EDITS_UNASKED = new Set(['acceptEdits', 'auto', 'bypassPermissions']);
+
+/** The permission modes in which what an agent was granted by name needs no request. In plan, it still does. */
+const GRANTS_UNASKED = new Set(['default', 'acceptEdits', 'auto', 'bypassPermissions']);
 
 /** Free without saying so in its name. */
 const FREE_WITHOUT_SUFFIX = new Set(['big-pickle']);
@@ -208,10 +213,20 @@ export function readyConfigFolder(scratch, { env, home }) {
 }
 
 /**
+ * Whether this mission was granted the web search, under the name Timon's rules give it. Settled inside
+ * opencode: its request is titled with the query, so nothing Timon reads there says it is a search.
+ * @param {BuildSpawnOpts['cfg']} cfg
+ */
+export function searchGranted(cfg) {
+  return GRANTS_UNASKED.has(cfg.permission_mode ?? '') && (cfg.allowed_tools ?? []).includes('WebSearch')
+    && !(cfg.disallowed_tools ?? []).some((rule) => /^WebSearch(\(|$)/.test(rule.trim()));
+}
+
+/**
  * The environment that locks a mission on `model` and adds the guard.
  * @param {string} model @param {string} cwd @param {Where} where
- * @param {{ inline?: string | undefined, scratch?: string | undefined, permissionMode?: string | undefined }} [profile]
- *   its own inline configuration, its own folder, and the permission mode of the mission
+ * @param {{ inline?: string | undefined, scratch?: string | undefined, permissionMode?: string | undefined, search?: boolean }} [profile]
+ *   its own inline configuration, its own folder, the permission mode of the mission, and whether it may search the web
  * @returns {Record<string, string>}
  */
 export function freeLaunchEnv(model, cwd, where, profile = {}) {
@@ -219,7 +234,8 @@ export function freeLaunchEnv(model, cwd, where, profile = {}) {
   const configHome = lent.XDG_CONFIG_HOME ? where.env.XDG_CONFIG_HOME || join(where.home, '.config') : undefined;
   // Plan and the modes that ask before an edit: each write is submitted, and Timon answers it by the mode.
   const mode = EDITS_UNASKED.has(profile.permissionMode ?? 'acceptEdits') ? [] : rulesOf({ edit: 'ask' });
-  const data = Buffer.from(JSON.stringify({ ...projectRules(cwd, where, profile.inline), mode, configHome })).toString('base64url');
+  const search = profile.search === true;
+  const data = Buffer.from(JSON.stringify({ ...projectRules(cwd, where, profile.inline), mode, search, configHome })).toString('base64url');
   return {
     ...lent,
     OPENCODE_DISABLE_PROJECT_CONFIG: '1',
@@ -234,13 +250,13 @@ export function freeLaunchEnv(model, cwd, where, profile = {}) {
 
 /**
  * Reads what opencode answers, next to the driver that drives it: the options of the session it opened (the
- * driver's own events do not say whether the model is on offer), and the guard's word on the free quota and on
- * the arguments of each call.
+ * driver's own events do not say whether the model is on offer), and the guard's word on the free quota, on
+ * the person's own MCP servers (null until it spoke) and on each call.
  * @param {import('node:stream').Readable} stdout
  */
 function listen(stdout) {
-  /** @type {{ options: Record<string, unknown>[], limited: boolean, calls: Map<string, unknown> }} */
-  const heard = { options: [], limited: false, calls: new Map() };
+  /** @type {{ options: Record<string, unknown>[], limited: boolean, own: string[] | null, calls: Map<string, { tool: string, args: unknown }> }} */
+  const heard = { options: [], limited: false, own: null, calls: new Map() };
   const decoder = new StringDecoder('utf8');
   let rest = '';
   stdout.on('data', (/** @type {Buffer | string} */ chunk) => {
@@ -248,11 +264,13 @@ function listen(stdout) {
     rest = lines.pop() ?? '';
     for (const line of lines) {
       if (line.includes(`"${FREE_LIMIT_METHOD}"`)) heard.limited = true;
-      const call = line.includes(`"${FREE_CALL_METHOD}"`);
-      if (!call && !line.includes('"configOptions"')) continue;
+      if (![FREE_CALL_METHOD, FREE_SERVERS_METHOD, 'configOptions'].some((word) => line.includes(`"${word}"`))) continue;
       try {
         const { method, params, result } = JSON.parse(line);
-        if (method === FREE_CALL_METHOD && typeof params?.callID === 'string') heard.calls.set(params.callID, params.args);
+        if (method === FREE_CALL_METHOD && typeof params?.callID === 'string') {
+          heard.calls.set(params.callID, { tool: String(params.tool ?? ''), args: params.args });
+        }
+        if (method === FREE_SERVERS_METHOD && Array.isArray(params?.names)) heard.own = params.names.map(String);
         if (isRecord(result) && Array.isArray(result.configOptions)) heard.options = result.configOptions.filter(isRecord);
       } catch {
         // Not a message: the driver says so.
@@ -262,20 +280,66 @@ function listen(stdout) {
   return heard;
 }
 
-/** Timon's own MCP servers, by the name a session gives them. */
-const TIMON_SERVERS = ['timon', 'timon_ask', 'timon-browser', 'timon-computer', 'chrome', 'grepai'];
+/**
+ * The daemon's `mcp`, which also remembers the servers each launch was handed, by the names its session
+ * opens them under. The driver asks for them once, with the launch `openSession` was given.
+ * @param {ProviderServices['mcp']} mcp
+ * @returns {{ mcp: ProviderServices['mcp'], serversOf(spawn: BuildSpawnOpts): readonly SessionServer[] | undefined }}
+ */
+export function rememberServers(mcp) {
+  /** @type {WeakMap<BuildSpawnOpts, readonly SessionServer[]>} */
+  const handed = new WeakMap();
+  return {
+    async mcp(spawn, options) {
+      const plan = await mcp(spawn, options);
+      handed.set(spawn, plan.servers.map(({ name, role }) => ({ name, role })));
+      return plan;
+    },
+    serversOf: (spawn) => handed.get(spawn),
+  };
+}
 
 /**
  * opencode names an MCP tool `<server>_<tool>`, which does not say where the server ends (`timon` against
  * `timon_ask`). Given back here as `mcp__<server>__<tool>`, the name Timon's rules are written in: without
  * it, a mission nobody watches is refused `kanban_mark_as_done`, and an agent's refused tool is only asked.
- * @param {string} title @param {readonly string[]} servers those of the agent, by id
+ *
+ * Those rules let some of Timon's own tools through, so a name is Timon's only when no other server could
+ * have made it: one called `timon.ask` or `timon_ask`, or `timon` with a tool `ask_question`, writes the very
+ * same `timon_ask_question`. It is then the other server's, or nobody's (null) when even the full name would
+ * read as Timon's.
+ * @param {string} tool as opencode names it
+ * @param {readonly SessionServer[]} session the servers Timon handed over; those of the agent have the role `user`
+ * @param {readonly string[]} own the servers of the person's own opencode configuration
+ * @returns {string | null}
  */
-export function mcpToolName(title, servers) {
+export function mcpToolName(tool, session, own) {
   const written = (/** @type {string} */ name) => name.replace(/[^a-zA-Z0-9_-]/g, '_');
-  const server = [...TIMON_SERVERS, ...servers].filter((name) => title.startsWith(`${written(name)}_`))
+  const longest = (/** @type {readonly string[]} */ names) => names.filter((name) => tool.startsWith(`${written(name)}_`))
     .sort((a, b) => b.length - a.length)[0];
-  return server === undefined ? title : `mcp__${server}__${title.slice(server.length + 1)}`;
+  const timon = session.filter((server) => server.role !== 'user').map((server) => server.name);
+  const other = longest([...session.filter((server) => server.role === 'user').map((server) => server.name), ...own]);
+  const server = other ?? longest(timon);
+  if (server === undefined) return null;
+  const name = `mcp__${server}__${tool.slice(server.length + 1)}`;
+  return other !== undefined && timon.some((ours) => name.startsWith(`mcp__${ours}__`)) ? null : name;
+}
+
+/**
+ * The name a request goes by in Timon's rules. opencode titles some requests with what the model wrote (the
+ * query of a search, the path of a file), and a title such as `mcp_timon.kanban_list` would pass for a tool
+ * of Timon's: only the guard's word names the tool. What it said nothing of keeps a title that is a plain word.
+ * @param {{ tool: string, title: string | null, kind?: string | null }} request
+ * @param {string | undefined} called the tool of that call, by the guard
+ * @param {readonly SessionServer[] | undefined} session @param {readonly string[] | null} own
+ */
+function requestName(request, called, session, own) {
+  // A command and a file change are told by their kind: no rule on an MCP tool covers them.
+  if (request.kind === 'execute' || request.kind === 'edit') return request.tool;
+  if (!called) return /^(?!mcp_)\w+$/.test(request.tool) ? request.tool : request.kind || 'tool';
+  // An MCP tool asks under its own name. A request under another one is not about running it.
+  const mcp = request.kind === 'other' && request.title === called && session && own ? mcpToolName(called, session, own) : null;
+  return mcp ?? (/^mcp_/.test(called) ? `opencode ${called}` : called);
 }
 
 /** @param {unknown} input */
@@ -298,9 +362,11 @@ export function sessionProblem(options, model) {
  * @param {AcpDefinition} definition
  * @param {import('@timon-ai/sdk/provider').ProviderServices['scratch']} scratch
  * @param {import('@timon-ai/sdk/provider').ProviderServices['env']} missionEnv
+ * @param {(spawn: BuildSpawnOpts) => readonly SessionServer[] | undefined} serversOf the MCP servers a launch was
+ *   handed (`rememberServers`): unknown, no tool counts as Timon's and each one is asked about
  * @returns {AcpDefinition}
  */
-export function withFreeOffer(definition, scratch, missionEnv = async () => ({ env: {}, project: null })) {
+export function withFreeOffer(definition, scratch, missionEnv = async () => ({ env: {}, project: null }), serversOf = () => undefined) {
   if (!('launch' in definition)) throw new Error('opencode requires a process launcher');
   // The model each launch was locked on, for the session opened on it: the profile's variables are known only there.
   /** @type {Map<string, string>} */
@@ -311,7 +377,7 @@ export function withFreeOffer(definition, scratch, missionEnv = async () => ({ e
   codec.openSession = (args) => {
     const model = locked.get(args.spawn.missionId);
     locked.delete(args.spawn.missionId);
-    return model ? openChecked(openAny, args, model) : openAny(args);
+    return model ? openChecked(openAny, args, model, () => serversOf(args.spawn)) : openAny(args);
   };
   return {
     ...definition,
@@ -337,7 +403,9 @@ export function withFreeOffer(definition, scratch, missionEnv = async () => ({ e
       } catch {
         // A launch on an account has no such folder: opencode keeps its own, and installs its package once.
       }
-      const own = { inline: env.OPENCODE_CONFIG_CONTENT, scratch: folder, permissionMode: spawn.cfg.permission_mode };
+      const own = {
+        inline: env.OPENCODE_CONFIG_CONTENT, scratch: folder, permissionMode: spawn.cfg.permission_mode, search: searchGranted(spawn.cfg),
+      };
       return { ...launch, env: { ...launch.env, ...freeLaunchEnv(model, cwd, where, own) } };
     },
   };
@@ -349,8 +417,9 @@ export function withFreeOffer(definition, scratch, missionEnv = async () => ({ e
  * @param {AcpDefinition['codec']['openSession']} open
  * @param {Parameters<AcpDefinition['codec']['openSession']>[0]} args
  * @param {string} model
+ * @param {() => readonly SessionServer[] | undefined} servers
  */
-function openChecked(open, args, model) {
+function openChecked(open, args, model, servers) {
   const heard = listen(args.io.stdout);
   const driver = open({
     ...args,
@@ -367,8 +436,9 @@ function openChecked(open, args, model) {
       },
       // opencode asks before it has said what the call holds: without the guard's word, the card shows no argument.
       requestPermission(request, wait) {
-        const input = isEmpty(request.input) ? heard.calls.get(request.toolCallId ?? '') ?? request.input : request.input;
-        const tool = request.kind === 'other' ? mcpToolName(request.tool, args.spawn.cfg.mcp_servers ?? []) : request.tool;
+        const call = heard.calls.get(request.toolCallId ?? '');
+        const input = isEmpty(request.input) ? call?.args ?? request.input : request.input;
+        const tool = requestName(request, call?.tool, servers(), heard.own);
         return args.host.requestPermission({ ...request, tool, input }, wait);
       },
     },

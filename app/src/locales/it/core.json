@@ -1461,7 +1461,8 @@
       "taskReturn": "Aggiornamento dell’attività",
       "missionReturn": "Ritorno della missione",
       "agentNote": "Nota per l’agente",
-      "agentMessage": "Messaggio dell’agente"
+      "agentMessage": "Messaggio dell’agente",
+      "welcomeRetry": "Nuovo tentativo dopo il limite di utilizzo"
     },
     "returnCard": {
       "details": "Dettagli",

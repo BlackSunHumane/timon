@@ -1586,7 +1586,8 @@
       "taskReturn": "Suivi de tâche",
       "missionReturn": "Retour de mission",
       "agentNote": "Note pour l'agent",
-      "agentMessage": "Message d'agent"
+      "agentMessage": "Message d'agent",
+      "welcomeRetry": "Nouvel essai après la limite d’utilisation"
     },
     "returnCard": {
       "details": "Détails",

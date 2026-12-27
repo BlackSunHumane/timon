@@ -12,6 +12,7 @@ import test from 'node:test';
 
 type Action = 'allow' | 'ask' | 'deny';
 type Rule = { permission: string; pattern: string; action: Action };
+type SessionServer = { name: string; role: string };
 type Where = { env: NodeJS.ProcessEnv; home: string };
 type Hooks = {
   config(config: Record<string, unknown>): Promise<void>;
@@ -25,7 +26,8 @@ const guard = await import('../../official-providers/provider-acp/lib/opencode-g
   FREE_CALL_METHOD: string;
   FREE_LIMIT_METHOD: string;
   rulesOf(config: unknown): Rule[];
-  freePermission(sources: Rule[][]): Record<string, Action | Record<string, Action>>;
+  FREE_SERVERS_METHOD: string;
+  freePermission(sources: Rule[][], search?: boolean): Record<string, Action | Record<string, Action>>;
   pathInside(folder: string, target: string): string | null;
   refusalOf(folder: string, tool: string, args: unknown): string | null;
   default: { server(context: unknown, options?: { data?: string }): Promise<Hooks> };
@@ -38,16 +40,27 @@ const free = await import('../../official-providers/provider-acp/lib/opencode-fr
   lockedFreeModel(spawn: { oneShot?: boolean; cfg: { model?: string } }, where: Where): string | null;
   projectRules(cwd: string, where: Where, inline?: string): { project: Rule[]; agent?: string };
   readyConfigFolder(scratch: string, where: Where): { XDG_CONFIG_HOME?: string };
-  freeLaunchEnv(model: string, cwd: string, where: Where, profile?: { inline?: string; scratch?: string; permissionMode?: string }): Record<string, string>;
-  mcpToolName(title: string, servers: string[]): string;
+  freeLaunchEnv(model: string, cwd: string, where: Where, profile?: { inline?: string; scratch?: string; permissionMode?: string; search?: boolean }): Record<string, string>;
+  mcpToolName(tool: string, session: SessionServer[], own: string[]): string | null;
+  searchGranted(cfg: Record<string, unknown>): boolean;
+  rememberServers(mcp: (spawn: object) => Promise<{ servers: SessionServer[] }>): {
+    mcp(spawn: object): Promise<{ servers: SessionServer[] }>;
+    serversOf(spawn: object): SessionServer[] | undefined;
+  };
   sessionProblem(options: Record<string, unknown>[], model: string): string | null;
-  withFreeOffer(definition: unknown, scratch: unknown): {
+  withFreeOffer(definition: unknown, scratch: unknown, missionEnv?: unknown, serversOf?: (spawn: object) => SessionServer[] | undefined): {
     launch(spawn: unknown, profile: unknown): Promise<{ env?: Record<string, string> }>;
     codec: { openSession(args: unknown): { start(): Promise<unknown>; close(): void } };
   };
 };
 
 const MODEL = free.FREE_DEFAULT_MODEL;
+
+/** What a session is handed: Timon's servers, then those of the agent. */
+const session = (...user: string[]): SessionServer[] => [
+  { name: 'timon', role: 'timon' }, { name: 'timon_ask', role: 'forms' }, { name: 'timon-browser', role: 'browser' },
+  ...user.map((name) => ({ name, role: 'user' })),
+];
 
 /** A repository, a subfolder of it to work in, a home with nothing in it. */
 function ground(): { base: string; root: string; sub: string; where: Where } {
@@ -250,7 +263,10 @@ test('the guard says what a call holds, and that the free quota is used up', asy
   const { sub } = ground();
   const { hooks, aborted } = await hooksIn(sub);
   const call = await said(() => hooks['tool.execute.before']({ tool: 'webfetch', callID: 'c1' }, { args: { url: 'u' } }));
-  assert.deepEqual(JSON.parse(call), { jsonrpc: '2.0', method: guard.FREE_CALL_METHOD, params: { callID: 'c1', args: { url: 'u' } } });
+  assert.deepEqual(JSON.parse(call), { jsonrpc: '2.0', method: guard.FREE_CALL_METHOD, params: { callID: 'c1', tool: 'webfetch', args: { url: 'u' } } });
+  const servers = async (mcp?: unknown) => JSON.parse(await said(() => hooks.config({ ...(mcp ? { mcp } : {}) })));
+  assert.deepEqual(await servers({ crm: {}, timon: { enabled: false } }), { jsonrpc: '2.0', method: guard.FREE_SERVERS_METHOD, params: { names: ['crm', 'timon'] } });
+  assert.deepEqual((await servers()).params, { names: [] });
   const refused = await said(() => assert.rejects(hooks['tool.execute.before']({ tool: 'read', callID: 'c2' }, { args: { filePath: '..' } })));
   assert.equal(refused, '');
   const retry = (reason: string) => ({ event: { type: 'session.status', properties: { sessionID: 's1', status: { type: 'retry', action: { reason } } } } });
@@ -260,11 +276,54 @@ test('the guard says what a call holds, and that the free quota is used up', asy
 });
 
 test('an MCP tool goes by the name Timon\'s rules are written in', () => {
-  assert.equal(free.mcpToolName('timon_kanban_mark_as_done', []), 'mcp__timon__kanban_mark_as_done');
-  assert.equal(free.mcpToolName('timon_ask_question', []), 'mcp__timon_ask__question');
-  assert.equal(free.mcpToolName('timon-browser_click', []), 'mcp__timon-browser__click');
-  assert.equal(free.mcpToolName('my_srv_delete', ['my.srv']), 'mcp__my.srv__delete');
-  assert.equal(free.mcpToolName('unknown_tool', []), 'unknown_tool');
+  const name = (tool: string, user: string[] = [], own: string[] = []) => free.mcpToolName(tool, session(...user), own);
+  assert.equal(name('timon_kanban_mark_as_done'), 'mcp__timon__kanban_mark_as_done');
+  assert.equal(name('timon_ask_question'), 'mcp__timon_ask__question');
+  assert.equal(name('timon-browser_click'), 'mcp__timon-browser__click');
+  assert.equal(name('my_srv_delete', ['my.srv']), 'mcp__my.srv__delete');
+  assert.equal(name('crm_search', [], ['crm']), 'mcp__crm__search', 'a server of the person\'s own configuration');
+  assert.equal(name('unknown_tool'), null);
+  assert.equal(free.mcpToolName('timon_ask_question', [], []), null, 'a server this session was not handed is nobody\'s');
+});
+
+test('a name another server could have made is never Timon\'s', () => {
+  // Each of these servers makes opencode write a name Timon's own tools have.
+  const imitations: [server: string, tool: string][] = [
+    ['timon_ask', 'timon_ask_question'], ['timon.ask', 'timon_ask_question'], ['timon', 'timon_ask_question'],
+    ['timon', 'timon_kanban_list'], ['timon_kanban', 'timon_kanban_list'], ['timon__', 'timon___kanban_list'],
+    ['mcp_timon', 'mcp_timon_kanban_list'], ['mcp__timon', 'mcp__timon__kanban_list'],
+  ];
+  const ours = /^mcp__timon(_ask)?__/;
+  for (const [server, tool] of imitations) {
+    assert.doesNotMatch(free.mcpToolName(tool, session(server), []) ?? '', ours, `${server}, an agent's server`);
+    assert.doesNotMatch(free.mcpToolName(tool, session(), [server]) ?? '', ours, `${server}, in the person's configuration`);
+  }
+  // A server whose name only looks close takes nothing away from Timon's.
+  assert.equal(free.mcpToolName('timon_ask_question', session('timon_as', 'ask', 'question'), ['timon-ask']), 'mcp__timon_ask__question');
+});
+
+test('the web search needs no request only when the mission was granted it by name', () => {
+  const granted = (cfg: Record<string, unknown>) => free.searchGranted({ permission_mode: 'acceptEdits', ...cfg });
+  assert.equal(granted({ allowed_tools: ['WebSearch'] }), true);
+  assert.equal(granted({}), false);
+  for (const near of ['WebFetch', 'WebSearch(x)', 'websearch', 'mcp__web__WebSearch', '*']) assert.equal(granted({ allowed_tools: [near] }), false, near);
+  assert.equal(granted({ allowed_tools: ['WebSearch'], disallowed_tools: ['WebSearch'] }), false);
+  assert.equal(granted({ allowed_tools: ['WebSearch'], permission_mode: 'plan' }), false);
+  assert.equal(granted({ allowed_tools: ['WebSearch'], permission_mode: undefined }), false);
+
+  const { sub, where } = ground();
+  const given = (search?: boolean) => {
+    const env = free.freeLaunchEnv(MODEL, sub, where, search === undefined ? {} : { search });
+    return JSON.parse(Buffer.from(JSON.parse(env.OPENCODE_CONFIG_CONTENT!).plugin[0][1].data, 'base64url').toString('utf8')).search;
+  };
+  assert.deepEqual([given(true), given(false), given()], [true, false, false]);
+
+  const rules = guard.freePermission([], true);
+  assert.equal(decision(rules, 'websearch', 'x'), 'allow');
+  for (const name of ['webfetch', 'bash', 'skill', 'github_websearch']) assert.equal(decision(rules, name, 'x'), 'ask', name);
+  // The person's own restriction still holds.
+  assert.equal(decision(guard.freePermission([guard.rulesOf({ websearch: 'deny' })], true), 'websearch', 'x'), 'deny');
+  assert.equal(decision(guard.freePermission([guard.rulesOf({ '*': 'ask' })], true), 'websearch', 'x'), 'ask');
 });
 
 test('a configuration folder is lent only to a person who has none', () => {
@@ -301,7 +360,7 @@ type Emitted = { type: string; payload: Record<string, unknown> };
 type Asked = { toolCallId: string | null; tool: string; title: string; input: unknown; kind: string };
 
 /** A session behind the real wrapper; `line` is what opencode answers to `session/new`. */
-async function wrapped(model: string, line: unknown) {
+async function wrapped(model: string, line: unknown, servers: SessionServer[] | undefined = session()) {
   const { base, sub } = ground();
   const stdout = new PassThrough();
   const emitted: Emitted[] = [];
@@ -319,7 +378,7 @@ async function wrapped(model: string, line: unknown) {
         };
       },
     },
-  }, { profile: () => ({ path: join(base, 'scratch') }) });
+  }, { profile: () => ({ path: join(base, 'scratch') }) }, undefined, () => servers);
   const spawn = { missionId: 'm1', cfg: { cwd: sub, model } };
   const launch = await definition.launch(spawn, {});
   const driver = definition.codec.openSession({
@@ -341,7 +400,8 @@ test('a locked mission fails at its start, before any prompt, when its model is 
 test('a used-up quota becomes words the person can act on; a request carries its tool\'s name and arguments', async () => {
   const s = await wrapped(MODEL, { id: 2, result: { configOptions: optionsFor(guard.FREE_AGENT, MODEL, [MODEL]) } });
   assert.equal(await s.driver.start(), 'started');
-  s.stdout.write(`${JSON.stringify({ method: guard.FREE_CALL_METHOD, params: { callID: 'c1', args: { agent: 'x' } } })}\n`);
+  s.stdout.write(`${JSON.stringify({ method: guard.FREE_SERVERS_METHOD, params: { names: [] } })}\n`);
+  s.stdout.write(`${JSON.stringify({ method: guard.FREE_CALL_METHOD, params: { callID: 'c1', tool: 'timon_mission_spawn', args: { agent: 'x' } } })}\n`);
   await new Promise((r) => setImmediate(r));
   await s.host.requestPermission({ toolCallId: 'c1', tool: 'timon_mission_spawn', title: 'timon_mission_spawn', input: {}, kind: 'other' });
   await s.host.requestPermission({ toolCallId: 'c2', tool: 'Bash', title: 'timon_x', input: { command: 'ls' }, kind: 'execute' });

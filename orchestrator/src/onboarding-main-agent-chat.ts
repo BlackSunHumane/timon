@@ -34,6 +34,7 @@ import { missionBackend, missionUsageLimit } from './mission-usage-limit.js';
 import { mainAgentAiChosen, mainAgentAiChosenAt, notedWelcome, noteWelcome, SETUP_CHANNEL } from './onboarding-ai-choice.js';
 import { mainAgentOnboardingPending, MainAgentSetupError } from './onboarding-main-agent.js';
 import { firstResultTools, onboardingPreset } from './onboarding-preset.js';
+import { composePrompt } from './prompt-presentation.js';
 import { rateLimitFromEvent } from './rate-limit.js';
 import { expandSlashCommand } from './slash.js';
 import { classifyTurnFailure, isFailedResult, resultFailureText } from './turn-retry.js';
@@ -61,6 +62,17 @@ export function languageName(locale: string): string {
 }
 
 /**
+ * How the interface addresses the person, in the languages that make it a
+ * choice. Said in the brief on top of the skill: a small model kept the rule in
+ * its messages and lost it in its very first question.
+ */
+const ADDRESS: Readonly<Record<string, string>> = Object.freeze({
+  fr: 'formally (vouvoiement), never with the familiar pronoun',
+  de: 'informally ("du"), never with the formal pronoun',
+  es: 'informally (tuteo), never with the formal pronoun',
+});
+
+/**
  * The first turn's brief: what the agent knows of the person and of itself when
  * it speaks first. Plain facts, read from the account and the agent's config —
  * the skill says what to do with them. The folder is the one the agent works
@@ -70,10 +82,12 @@ export function setupBrief(input: {
   agent: string; userName: string | null; locale: string; cwd: string | null; directives: string | null;
 }): string {
   const first = input.userName?.trim().split(/\s+/)[0] ?? '';
+  const address = ADDRESS[input.locale.split('-')[0]?.toLowerCase() ?? ''];
   const lines = [
     `Your name is "${input.agent}". Speak first.`,
     first ? `The user's first name is "${first}".` : 'The user did not give a first name: greet them without one.',
     `Speak ${languageName(input.locale)} (\`${input.locale}\`): they chose it on the first screen.`,
+    ...(address ? [`Address them ${address}, in everything they read: your question and its options first.`] : []),
     `Your preset is \`${onboardingPreset(input.directives)}\`: ask its question.`,
     input.cwd ? `Your working folder is \`${input.cwd}\`.` : 'You have no working folder yet.',
   ];
@@ -218,6 +232,8 @@ async function replaceSetupChat(
 
 const RETRY_MESSAGE = '[setup] You had reached your usage limit, and the user now asks you to try again. '
   + 'Carry on with the welcome where it stopped: their last message may still be waiting for your answer.';
+/** Written for the agent, in English: the thread folds it under a title in the person's language. */
+const RETRY_TURN = composePrompt([{ kind: 'instruction', label: 'welcomeRetry', text: RETRY_MESSAGE }]);
 
 /** The welcomes being asked to go on: a second click must not send the message twice. */
 const retrying = new Set<string>();
@@ -229,8 +245,9 @@ async function retryCutWelcome(mission: MissionRow): Promise<void> {
   const origin: UserEventOrigin = { kind: 'system', from: 'orchestrator', mission_id: mission.id };
   const turn = { replayContext: true };
   try {
-    const sent = await sendToAgent(mission.id, RETRY_MESSAGE, undefined, origin, null, undefined, turn);
-    if (sent === 'no_live_process') await respawnWithResume(mission.id, RETRY_MESSAGE, undefined, origin, null, undefined, turn);
+    const { text, presentation } = RETRY_TURN;
+    const sent = await sendToAgent(mission.id, text, undefined, origin, presentation, undefined, turn);
+    if (sent === 'no_live_process') await respawnWithResume(mission.id, text, undefined, origin, presentation, undefined, turn);
   } catch (error) {
     if (!(error instanceof BackendExhaustedError)) throw error;
   } finally {

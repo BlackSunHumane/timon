@@ -28,8 +28,15 @@ export const FREE_AGENT = 'timon-free';
 /** The line written on opencode's stdout, an ACP extension notification, when the free quota is used up. */
 export const FREE_LIMIT_METHOD = '_timon/free_limit';
 
-/** The line that says what a call holds, written before opencode asks for it: its own request leaves the arguments out. */
+/**
+ * The line that says which tool a call runs and what it holds, written before opencode asks for it. Its own
+ * request leaves the arguments out, and its title is not always the tool: a web search is titled with the
+ * query, which the model writes.
+ */
 export const FREE_CALL_METHOD = '_timon/call';
+
+/** The line that names the MCP servers of the person's own configuration, which Timon did not hand over. */
+export const FREE_SERVERS_METHOD = '_timon/servers';
 
 /** @param {string} method @param {Record<string, unknown>} params */
 const tellTimon = (method, params) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', method, params })}\n`);
@@ -134,9 +141,10 @@ function patternsFor(name, base, sources) {
  * The whole `permission` block of a free mission: Timon's rules, narrowed by what the person and the project
  * restricted. `sources` holds one list per author.
  * @param {readonly (readonly Rule[])[]} sources
+ * @param {boolean} [search] this mission was granted the web search by name: it needs no request
  * @returns {Record<string, Action | Record<string, Action>>}
  */
-export function freePermission(sources) {
+export function freePermission(sources, search = false) {
   const written = sources.flat();
   const names = [...new Set(written.map((rule) => rule.permission))].filter((name) => name !== '*');
   const isWildcard = (/** @type {string} */ name) => /[*?]/.test(name);
@@ -149,7 +157,8 @@ export function freePermission(sources) {
   for (const name of names) {
     if (!isWildcard(name) && !Object.hasOwn(FREE_RULES, name)) out[name] = patternsFor(name, 'ask', sources);
   }
-  for (const [name, base] of Object.entries(FREE_RULES)) out[name] = patternsFor(name, base, sources);
+  const rules = search ? { ...FREE_RULES, websearch: /** @type {const} */ ('allow') } : FREE_RULES;
+  for (const [name, base] of Object.entries(rules)) out[name] = patternsFor(name, base, sources);
   const read = /** @type {Record<string, Action>} */ (out.read);
   const refused = Object.values(read).includes('deny');
   // opencode checks an absolute path even when read was given a relative one. Keep each restriction
@@ -257,7 +266,7 @@ const outside = (what) => `Timon keeps the free offer inside its working folder:
  * @param {{ data?: string }} [options] base64url JSON, so that opencode replaces no `{env:}` or `{file:}` in it
  */
 async function server(context, options) {
-  /** @type {{ project?: Rule[], mode?: Rule[], agent?: string, configHome?: string }} */
+  /** @type {{ project?: Rule[], mode?: Rule[], search?: boolean, agent?: string, configHome?: string }} */
   const given = options?.data ? JSON.parse(Buffer.from(options.data, 'base64url').toString('utf8')) : {};
   const folder = context.directory;
   /** The shell calls a permission was requested for. @type {Set<string>} */
@@ -269,8 +278,9 @@ async function server(context, options) {
       const agents = isRecord(config.agent) ? config.agent : {};
       const used = agents[given.agent ?? (typeof config.default_agent === 'string' ? config.default_agent : 'build')];
       const person = [...rulesOf(config.permission), ...rulesOf(isRecord(used) ? used.permission : undefined)];
-      const permission = freePermission([person, given.project ?? [], given.mode ?? []]);
+      const permission = freePermission([person, given.project ?? [], given.mode ?? []], given.search === true);
       config.permission = permission;
+      tellTimon(FREE_SERVERS_METHOD, { names: Object.keys(isRecord(config.mcp) ? config.mcp : {}) });
       config.agent = {
         ...Object.fromEntries([...BUILTIN_AGENTS, ...Object.keys(agents)]
           .filter((name) => !INTERNAL_AGENTS.includes(name)).map((name) => [name, { disable: true }])),
@@ -314,7 +324,7 @@ async function server(context, options) {
       if (input.tool === 'grep') {
         throw new Error('Timon blocks content searches on free models. Use glob to find files, then read each file separately.');
       }
-      if (input.callID) tellTimon(FREE_CALL_METHOD, { callID: input.callID, args: output.args });
+      if (input.callID) tellTimon(FREE_CALL_METHOD, { callID: input.callID, tool: input.tool, args: output.args });
     },
     /** @param {{ callID?: string }} input @param {{ env: Record<string, string> }} output */
     async 'shell.env'(input, output) {

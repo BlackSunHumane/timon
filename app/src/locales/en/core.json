@@ -1586,7 +1586,8 @@
       "taskReturn": "Task update",
       "missionReturn": "Mission return",
       "agentNote": "Note to the agent",
-      "agentMessage": "Agent message"
+      "agentMessage": "Agent message",
+      "welcomeRetry": "Retry after the usage limit"
     },
     "returnCard": {
       "details": "Details",
