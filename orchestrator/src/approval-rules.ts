@@ -45,6 +45,7 @@ import { isAbsolute, join, parse, resolve } from 'node:path';
 import { loadConfig } from './agent-config.js';
 import { missionWriteScope } from './agent.js';
 import { isFormCardTool } from './ask-mcp.js';
+import { parsedRules, ruleNamesKind, type ParsedRule } from './backends/tool-rules.js';
 import { APPROVAL_SCOPES, type ApprovalScope } from './backends/types.js';
 import {
   inputCommand, inputCommands, isInside, knownRoots, realOrResolved, shellSegments, writeTargetsOf,
@@ -408,11 +409,6 @@ export type AgentRuleMatch = { readonly decision: 'allow' | 'deny'; readonly rul
 
 /** claude's shell tools: on Windows, an ACP agent runs its commands through PowerShell. */
 const SHELL_RULE_TOOLS = new Set(['Bash', 'PowerShell']);
-/** Bare rules that name every call of an ACP kind. With a path or a domain, they say what an ACP call cannot be matched on. */
-const KIND_RULES = new Map([
-  ['Edit', ['edit', 'delete', 'move']], ['Write', ['edit', 'delete', 'move']], ['MultiEdit', ['edit', 'delete', 'move']],
-  ['NotebookEdit', ['edit', 'delete', 'move']], ['Read', ['read']], ['WebFetch', ['fetch']],
-]);
 /** ACP kinds a call of an MCP tool can never be: a title that looks like a tool's name is not one there. */
 export const NOT_MCP_KINDS: ReadonlySet<string> = new Set(['execute', 'edit', 'delete', 'move']);
 /** Words that run the next one as the command: a refusal looks past them. */
@@ -420,11 +416,6 @@ const RUN_PREFIXES = new Set([
   'env', 'exec', 'command', 'builtin', 'nohup', 'time', 'nice', 'sudo', 'doas', 'call', 'start', 'start-process',
   'invoke-expression', 'iex',
 ]);
-
-function parseToolRule(raw: string): { tool: string; spec: string | null } | null {
-  const match = /^([A-Za-z][\w-]*)(?:\(([\s\S]*)\))?$/.exec(raw.trim());
-  return match?.[1] ? { tool: match[1], spec: match[2]?.trim() ?? null } : null;
-}
 
 /** A program as a grant names it: case and Windows extension left out, its path kept (`./git` is not `git`). */
 function grantedProgram(word: string): string {
@@ -518,18 +509,6 @@ function commandsToGrant(command: string): string[][] | null {
   return segments.map((s) => s.words);
 }
 
-type ParsedRule = { raw: string; tool: string; spec: string | null };
-
-function parsedRules(rules: readonly string[]): ParsedRule[] {
-  return rules.flatMap((raw) => {
-    if (typeof raw !== 'string') return [];
-    // An MCP server's name may hold characters a tool's name does not (`.`).
-    if (raw.trim().startsWith('mcp__')) return [{ raw: raw.trim(), tool: raw.trim(), spec: null }];
-    const parsed = parseToolRule(raw);
-    return parsed ? [{ raw: raw.trim(), ...parsed }] : [];
-  });
-}
-
 /**
  * The names an MCP tool may reach Timon under, from its `mcp__<server>__<tool>`
  * rule: claude's own form, `server/tool`, `mcp_server.tool` and
@@ -599,8 +578,7 @@ function toolRuleCovers(rule: ParsedRule, call: ApprovalCall): boolean {
   if (rule.raw.startsWith('mcp__')) {
     return !NOT_MCP_KINDS.has(kind ?? '') && mcpCallNames(call).some((name) => mcpRuleCovers(rule.raw, name));
   }
-  const kinds = KIND_RULES.get(rule.tool);
-  return kinds !== undefined && (rule.spec === null || rule.spec === '*') && kind !== null && kinds.includes(kind);
+  return ruleNamesKind(rule, kind);
 }
 
 /**
