@@ -1,0 +1,258 @@
+/**
+ * A form of the agent answered during a call: read one question at a time,
+ * ticked in the very form the chat shows, sent once after a spoken yes. A card
+ * that asks for a go-ahead is announced and nothing said ever answers it.
+ */
+import assert from 'node:assert/strict';
+import { afterEach, test, type TestContext } from 'node:test';
+import { changeQuestionForm, openQuestionForm, questionForm, resetQuestionFormsForTest, settleQuestionForm } from '../question-forms';
+import { callRig, puppet, WHO } from './call-session.fixture';
+
+afterEach(() => resetQuestionFormsForTest());
+
+const ROAD = { question: 'Which road?', header: 'Road', options: [{ label: 'Left (Recommended)' }, { label: 'Right' }] };
+const SYSTEMS = { question: 'Which systems?', header: 'Systems', multiSelect: true, options: [{ label: 'Linux' }, { label: 'macOS' }, { label: 'Windows' }] };
+const NAME = { question: 'Which name?', header: 'Name' };
+const DAY = { question: 'Which day?', header: 'Day', options: [{ label: 'Monday' }, { label: 'Friday' }] };
+
+type Card = { id: string; mission_id: string; tool_name: string; created_at: number; input: unknown; form_message?: string };
+let clock = 0;
+const form = (id: string, questions: unknown[], message?: string): Card => ({
+  id, mission_id: 'm1', tool_name: 'ask_user', created_at: clock += 1, input: { questions }, ...(message ? { form_message: message } : {}),
+});
+
+/** A call whose daemon lists the cards of the test, and forgets one once it is answered. */
+async function call(t: TestContext, cards: Card[] = [], verbatim = true) {
+  const voice = puppet({ capabilities: { bargeIn: true, verbatim } });
+  const state = { cards, resolve: () => Response.json({ ok: true }) };
+  const page = await callRig(t, voice.engine, {
+    answer: ({ url, method }) => {
+      if (url.startsWith('/api/ui/permissions?')) return Response.json({ pending: state.cards });
+      const id = /permissions\/([^/]+)\/resolve$/.exec(url)?.[1];
+      if (!id || method !== 'POST') return undefined;
+      const response = state.resolve();
+      if (response.ok) state.cards = state.cards.filter((card) => card.id !== id);
+      return response;
+    },
+  });
+  let seq = 0;
+  let asked = 0;
+  const said = () => voice.state.said.map((one) => one.text);
+  return {
+    voice, page, state, said,
+    last: () => said().at(-1) ?? '',
+    live: () => page.live(),
+    /** The daemon says what the agent waits on changed. */
+    changed: async (screen = false) => {
+      const before = page.sent.length;
+      await page.poll({ events: [{ seq: seq += 1, type: 'cards', screen }], ended: null });
+      await page.until(() => page.sent.slice(before).some((one) => one.url.startsWith('/api/ui/permissions?')), 'the cards read');
+      await page.wait(5);
+    },
+    /** The person speaks and the engine passes it on. Returns what the voice answers. */
+    answers: async (text: string) => {
+      const before = said().length;
+      voice.heard(text);
+      voice.tell({ type: 'request', requestId: `r${asked += 1}`, text });
+      await page.wait(15);
+      return said().slice(before).join(' | ');
+    },
+    resolved: () => page.sent.filter((one) => one.url.endsWith('/resolve')).map((one) => one.body),
+    messages: () => page.posted('/send').map((body) => body.input),
+  };
+}
+
+test('one choice: the form is read, ticked, read back, and sent after a yes', async (t) => {
+  const { live, changed, state, answers, last, resolved, messages, page } = await call(t);
+  await live();
+  state.cards = [form('f1', [ROAD], '**Two roads** lead there. I can take either.')];
+  await changed();
+  assert.equal(last(), 'Tim has a question for you. Two roads lead there. Which road? The choices are: 1, Left, recommended; 2, Right.');
+  assert.equal(await answers('the second one'), 'Right. Your answer: Right. Shall I send it?');
+  assert.equal(questionForm('f1')!.picks['Which road?'], 'Right', 'ticked in the form on screen');
+  assert.deepEqual(resolved(), []);
+  assert.equal(await answers('Yes, send it.'), 'Sent to Tim.');
+  assert.deepEqual(resolved(), [{ behavior: 'allow', origin: 'ui_form_submit', updatedInput: { answers: { 'Which road?': 'Right' } } }]);
+  assert.deepEqual(messages(), [], 'the agent gets the form, not the words');
+  await page.until(() => page.posted('/voice-transcript').length >= 2, 'the words kept in the conversation');
+  assert.ok(page.reloaded().includes('user: the second one'));
+});
+
+test('four questions in a row, of every kind, with a correction before they leave', async (t) => {
+  const { live, answers, last, resolved } = await call(t, [form('f4', [ROAD, SYSTEMS, NAME, DAY])]);
+  await live();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.match(last(), /^Tim has 4 questions for you\. Question 1 of 4\. Which road\?/, 'a form already open when the call starts');
+  assert.match(await answers('Left'), /^Left\. Question 2 of 4\. Which systems\? .*You can pick more than one\.$/);
+  assert.equal(questionForm('f4')!.tab, 1, 'the form on screen follows');
+  assert.equal(await answers('the first and the third'), 'Linux, Windows. Question 3 of 4. Which name? Answer in your own words.');
+  assert.match(await answers('Indigo'), /^Indigo\. Question 4 of 4/);
+  assert.equal(await answers('My answer is any day but Monday'),
+    'My answer is any day but Monday. Your answers: Road: Left; Systems: Linux, Windows; Name: Indigo; Day: My answer is any day but Monday. Shall I send them?');
+  assert.match(await answers('Change the second one'), /^Question 2 of 4\./);
+  assert.match(await answers('only macOS'), /^macOS\. Your answers: Road: Left; Systems: macOS; Name: Indigo; /);
+  assert.equal(await answers('no'), 'Which question do you want to change?');
+  assert.match(await answers('the day'), /^Question 4 of 4/);
+  assert.match(await answers('Friday'), /Day: Friday\. Shall I send them\?$/);
+  assert.match(await answers('repeat'), /^Your answers: Road: Left/);
+  assert.deepEqual(resolved(), []);
+  await answers('yes');
+  assert.deepEqual(resolved().map((body) => body.updatedInput), [{
+    answers: { 'Which road?': 'Left (Recommended)', 'Which systems?': ['macOS'], 'Which name?': 'Indigo', 'Which day?': 'Friday' },
+  }]);
+});
+
+test('an unclear answer is asked again, a second one that names nothing goes to the agent', async (t) => {
+  const { live, answers, messages, resolved, page } = await call(t, [form('f1', [ROAD])]);
+  await live();
+  await page.wait(20);
+  assert.match(await answers('the first or the second'), /^I did not get a clear answer\. Which road\?/);
+  assert.match(await answers('not the first'), /^I did not get a clear answer\./, 'about the form: asked as often as it takes');
+  assert.equal(questionForm('f1')!.picks['Which road?'], '');
+  assert.deepEqual(messages(), []);
+  await answers('Indigo tunnels');
+  assert.deepEqual(messages(), ['Indigo tunnels\n']);
+  assert.deepEqual(resolved(), []);
+});
+
+test('something else goes through at once, and the form is no longer answered aloud', async (t) => {
+  const { live, answers, messages, resolved, page } = await call(t, [form('f1', [ROAD])]);
+  await live();
+  await page.wait(20);
+  await answers('Forget all that and look at the failing tests');
+  await answers('the second one');
+  assert.deepEqual(messages(), ['Forget all that and look at the failing tests\n', 'the second one\n']);
+  assert.deepEqual(resolved(), []);
+  assert.equal(questionForm('f1')!.picks['Which road?'], '');
+});
+
+test('skip and cancel', async (t) => {
+  const { live, answers, state, changed, resolved, page } = await call(t, [form('f1', [ROAD, NAME])]);
+  await live();
+  await page.wait(20);
+  assert.match(await answers('skip this one'), /^Skipped\. Question 2 of 2/);
+  await answers('Indigo');
+  await answers('send it');
+  assert.deepEqual(resolved()[0]!.updatedInput, { answers: { 'Which road?': { text: '(Skipped, no answer)' }, 'Which name?': 'Indigo' } });
+  state.cards = [form('f2', [ROAD])];
+  await changed();
+  assert.equal(await answers('cancel'), 'I closed the form without an answer.');
+  assert.equal(resolved()[1]!.origin, 'ui_form_cancel');
+});
+
+test('voice and mouse on the same form: each continues the other, and it leaves once', async (t) => {
+  const { live, answers, last, resolved, page, said } = await call(t, [form('f1', [ROAD, NAME, DAY])]);
+  await live();
+  await page.wait(20);
+  // The first by hand, and on to the next.
+  changeQuestionForm('f1', () => ({ picks: { 'Which road?': 'Right' } }));
+  changeQuestionForm('f1', () => ({ tab: 1 }));
+  await page.until(() => /^Question 2 of 3/.test(last()), 'the question on screen read');
+  assert.match(await answers('Indigo'), /^Indigo\. Question 3 of 3/);
+  assert.match(await answers('Monday'), /Road: Right; Name: Indigo; Day: Monday/);
+  // Changed by hand after it was read back: the yes was to something else.
+  changeQuestionForm('f1', (now) => ({ picks: { ...now.picks, 'Which day?': 'Friday' } }));
+  assert.match(await answers('yes'), /Day: Friday\. Shall I send them\?$/);
+  assert.equal(resolved().length, 0);
+  // Both at the same moment.
+  const click = settleQuestionForm('f1', 'submit');
+  const before = said().length;
+  await answers('yes');
+  await click;
+  assert.equal(resolved().length, 1);
+  assert.ok(!said().slice(before).some((text) => /Shall I send/.test(text)));
+});
+
+test('a form begun by hand goes on from there; one answered on screen moves the call to the next', async (t) => {
+  const cards = [form('f1', [ROAD, NAME]), form('f2', [DAY])];
+  openQuestionForm({ id: 'f1', missionId: 'm1', questions: [ROAD, NAME] });
+  const { live, last, page, state, changed } = await call(t, cards);
+  changeQuestionForm('f1', () => ({ picks: { 'Which road?': 'Right' } }));
+  await live();
+  await page.wait(20);
+  assert.match(last(), /Question 2 of 2\. Which name\?/);
+  state.cards = cards.slice(1);
+  await changed();
+  assert.match(last(), /^Tim has a question for you\. Which day\?/);
+  assert.equal(questionForm('f1')!.status, 'closed');
+});
+
+test('answers that did not leave: said, and a yes tries again', async (t) => {
+  const { live, answers, state, page, resolved } = await call(t, [form('f1', [ROAD])]);
+  await live();
+  await page.wait(20);
+  await answers('left');
+  state.resolve = () => Response.json({ error: 'down' }, { status: 503 });
+  assert.equal(await answers('yes'), 'Your answers did not go through. Say yes to try again.');
+  state.resolve = () => Response.json({ ok: true });
+  assert.equal(await answers('yes'), 'Sent to Tim.');
+  assert.equal(resolved().length, 2);
+});
+
+test('a go-ahead is announced and never given by voice, whatever card asks for it', async (t) => {
+  const permission: Card = { id: 'p1', mission_id: 'm1', tool_name: 'Bash', created_at: 1, input: { command: 'git push' } };
+  const push = form('f1', [{ question: 'The branch is ready.', options: [{ label: 'Push it' }, { label: 'Wait' }] }]);
+  const plan: Card = { ...form('f2', []), input: { form: { chantier: 'Move the house' } } };
+  const { live, answers, said, messages, resolved, state, changed, page } = await call(t, [permission]);
+  await live();
+  await page.wait(20);
+  const announced = 'Tim needs your decision on the screen. I cannot give it for you.';
+  assert.deepEqual(said(), [announced]);
+  for (const yes of ['yes', 'allow it', 'the first one']) await answers(yes);
+  assert.deepEqual(messages(), ['yes\n', 'allow it\n', 'the first one\n'], 'ordinary messages');
+  assert.match(said().at(-1)!, /waiting for your decision on the screen, and reads your message after that/, 'said as it is');
+  for (const card of [push, plan]) {
+    state.cards = [card];
+    await changed();
+    assert.equal(said().at(-1), announced);
+    await answers('yes');
+  }
+  // A terminal command or a secret is in no list: the daemon says one appeared.
+  state.cards = [];
+  await changed(true);
+  assert.equal(said().at(-1), announced);
+  assert.deepEqual(resolved(), []);
+  assert.equal(questionForm('f1'), null);
+});
+
+test('an engine that keeps the answer to itself: the words heard tick the form, and its late request is dropped', async (t) => {
+  const { live, voice, page, last, messages } = await call(t, [form('f1', [ROAD])]);
+  await live();
+  await page.wait(20);
+  voice.heard('the second one');
+  await page.until(() => questionForm('f1')!.picks['Which road?'] === 'Right', 'the tick');
+  assert.match(last(), /Shall I send it\?$/);
+  voice.tell({ type: 'request', requestId: 'late', text: 'the second one' });
+  await page.wait(20);
+  assert.match(last(), /Shall I send it\?$/);
+  assert.deepEqual(messages(), []);
+  // Small talk between the engine and the person is nobody's answer.
+  voice.heard('hmm let me think');
+  await page.wait(2_800);
+  assert.match(last(), /Shall I send it\?$/);
+});
+
+test('an engine that words things its own way is told to read the form as written', async (t) => {
+  const { live, page, last, state, changed } = await call(t, [form('f1', [ROAD])], false);
+  await live();
+  await page.wait(20);
+  assert.match(last(), /^\(From the form on the user’s screen\. .*hand over whatever they answer.*\) Tim has a question for you\./);
+  state.cards = [{ id: 'p1', mission_id: 'm1', tool_name: 'Bash', created_at: 9, input: {} }];
+  await changed();
+  assert.match(last(), /^\(From Timon\. Say it as written.*\) Tim needs your decision/);
+});
+
+test('an agent that takes no message yet: the person hears what is true, once', async (t) => {
+  let busy = true;
+  const voice = puppet();
+  const page = await callRig(t, voice.engine, {
+    answer: ({ url }) => (url.endsWith('/send') && busy ? Response.json({ error: 'busy', code: 'turn_in_progress' }, { status: 409 }) : undefined),
+  });
+  await page.live(WHO);
+  voice.heard('Run the tests');
+  voice.tell({ type: 'request', requestId: 'r1', text: null });
+  await page.until(() => page.posted('/send').length === 2, 'the second try');
+  assert.deepEqual(voice.state.said.map((one) => one.text), ['Tim is in the middle of something. Your message goes through as soon as it can take one.']);
+  busy = false;
+  await page.until(() => page.told.at(-1)?.type === 'sent', 'the word of it');
+});

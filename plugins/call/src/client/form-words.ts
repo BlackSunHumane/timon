@@ -1,0 +1,168 @@
+/**
+ * The words a person answers a form with, in the languages they may speak: the
+ * lists are the `hear` part of each locale file. Pure.
+ *
+ * Everything is compared once folded: lower case, no accents, single spaces. A
+ * script written without spaces is searched as a run of characters.
+ */
+
+/** Lists of a language, phrases separated by `|`, variants of one number by `/`. */
+export type SpokenWords = Readonly<Record<
+  | 'yes' | 'no' | 'repeat' | 'skip' | 'cancel' | 'next' | 'back' | 'change' | 'all' | 'also' | 'own' | 'agent' | 'asks' | 'not'
+  | 'filler' | 'ordinals' | 'cardinals' | 'last' | 'recommended' | 'risky',
+  string
+>>;
+
+const RUN = '\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Hangul}ー';
+const IN_RUN = new RegExp(`[${RUN}]`, 'u');
+const RUN_GAP = new RegExp(`(?<=[${RUN}]) (?=[${RUN}])`, 'gu');
+const RUN_EDGE = new RegExp(`(?<=[${RUN}])(?=[^${RUN} ])|(?<=[^${RUN} ])(?=[${RUN}])`, 'gu');
+
+export function fold(text: string): string {
+  return text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(RUN_GAP, '').replace(RUN_EDGE, ' ');
+}
+
+/** Where a folded phrase is in a folded text, whole words only; -1 when it is not. */
+export function find(text: string, phrase: string): number {
+  if (!phrase) return -1;
+  return IN_RUN.test(phrase) ? text.indexOf(phrase) : ` ${text} `.indexOf(` ${phrase} `);
+}
+
+/** `text` without every `phrase`; `null` when it has none. */
+export function without(text: string, phrase: string): string | null {
+  let rest = text;
+  let at = find(rest, phrase);
+  if (at < 0) return null;
+  while (at >= 0) {
+    rest = `${rest.slice(0, at)} ${rest.slice(at + phrase.length)}`.replace(/ +/g, ' ').trim();
+    at = find(rest, phrase);
+  }
+  return rest;
+}
+
+/** How many words are left, a run counting one word for two characters. */
+export function countWords(text: string): number {
+  return text.split(' ').filter(Boolean).reduce((sum, word) => sum + (IN_RUN.test(word) ? Math.ceil(word.length / 2) : 1), 0);
+}
+
+/** The words of a folded text that can tell two choices apart. */
+export function telling(text: string, filler: readonly string[]): string[] {
+  const runs = IN_RUN.test(text);
+  const words = runs && typeof Intl.Segmenter === 'function'
+    ? [...new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text)].map(({ segment }) => segment)
+    : text.split(' ');
+  return words.filter((word) => (/^\d+$/.test(word) || word.length >= (IN_RUN.test(word) ? 2 : 3)) && !filler.includes(word));
+}
+
+export type Lexicon = {
+  readonly [key in Exclude<keyof SpokenWords, 'ordinals' | 'cardinals'>]: readonly string[];
+} & { readonly ordinals: readonly (readonly string[])[]; readonly cardinals: readonly (readonly string[])[] };
+
+const longestFirst = (phrases: Iterable<string>): string[] => [...new Set(phrases)].filter(Boolean).sort((a, b) => b.length - a.length);
+
+/** One list per kind of word, from every language the person may answer in. */
+export function lexicon(languages: readonly SpokenWords[]): Lexicon {
+  const list = (key: keyof SpokenWords) => longestFirst(languages.flatMap((words) => words[key].split('|')).map(fold));
+  const numbers = (key: 'ordinals' | 'cardinals') => {
+    const each = languages.map((words) => words[key].split('|').map((variants) => variants.split('/').map(fold)));
+    return Array.from({ length: Math.max(0, ...each.map((one) => one.length)) }, (_, i) => longestFirst(each.flatMap((one) => one[i] ?? [])));
+  };
+  return {
+    yes: list('yes'), no: list('no'), repeat: list('repeat'), skip: list('skip'), cancel: list('cancel'), next: list('next'),
+    back: list('back'), change: list('change'), all: list('all'), also: list('also'), own: list('own'), agent: list('agent'),
+    asks: list('asks'), not: list('not'), filler: list('filler'), last: list('last'), recommended: list('recommended'),
+    risky: list('risky'), ordinals: numbers('ordinals'), cardinals: numbers('cardinals'),
+  };
+}
+
+/** `text` without the phrases of a list. `found`: it had at least one. */
+export function strip(text: string, phrases: readonly string[]): { rest: string; found: boolean } {
+  let rest = text;
+  let found = false;
+  for (const phrase of phrases) {
+    const next = without(rest, phrase);
+    if (next === null) continue;
+    rest = next;
+    found = true;
+  }
+  return { rest, found };
+}
+
+/** What is left to understand once the words that say nothing are gone. */
+export function residue(text: string, words: Lexicon): number {
+  return countWords(strip(text, words.filler).rest);
+}
+
+/** Whether a text says one of these phrases and nothing else. */
+export function saysOnly(text: string, phrases: readonly string[], words: Lexicon): boolean {
+  const { rest, found } = strip(text, phrases);
+  if (found) return residue(rest, words) === 0;
+  // "What were these choices" for "what were the choices". A single word left says too little: "right" is not "that is right".
+  const bare = strip(text, words.filler).rest;
+  return countWords(bare) > 1 && phrases.some((phrase) => strip(phrase, words.filler).rest === bare);
+}
+
+export type Positions = {
+  at: number[];
+  /** What was said beside them. */
+  rest: string;
+  /** Said as bare quantities, and nothing else was said. */
+  plain: boolean;
+  /** Another quantity was said with them. */
+  odd: boolean;
+};
+
+const DIGITS =/^(\d{1,2})(?:st|nd|rd|th|er|ere|e|eme|de|ste|o|a)?$/;
+
+/**
+ * The positions named in a text, from 1: "the second", "number 3", "the first
+ * two", "the last". A plain "two" counts only when nothing else is said: it is
+ * as often a quantity. `null`: none.
+ */
+export function positions(text: string, count: number, words: Lexicon): Positions | null {
+  const numbers = new Map<string, number>();
+  words.cardinals.forEach((variants, i) => { for (const word of variants) if (!numbers.has(word)) numbers.set(word, i + 1); });
+  const valueOf = (word: string): number | null => {
+    const digits = DIGITS.exec(word);
+    return digits ? Number(digits[1]) : numbers.get(word) ?? null;
+  };
+  const tokens = text.split(' ').filter(Boolean);
+  for (const first of words.ordinals[0] ?? []) {
+    const i = tokens.indexOf(first);
+    if (i < 0) continue;
+    for (const j of [i + 1, i - 1]) {
+      const many = tokens[j] === undefined ? null : valueOf(tokens[j]);
+      if (many === null || many < 2) continue;
+      return {
+        at: Array.from({ length: many }, (_, n) => n + 1), rest: tokens.filter((_, n) => n !== i && n !== j).join(' '), plain: false, odd: false,
+      };
+    }
+  }
+  const at = new Set<number>();
+  let rest = text;
+  words.ordinals.forEach((variants, i) => {
+    const step = strip(rest, variants);
+    rest = step.rest;
+    if (step.found) at.add(i + 1);
+  });
+  const last = strip(rest, words.last);
+  if (last.found) { rest = last.rest; at.add(count); }
+  rest = rest.split(' ').filter((word) => {
+    const digits = DIGITS.exec(word);
+    if (digits) at.add(Number(digits[1]));
+    return !digits;
+  }).join(' ');
+  const plain = at.size === 0;
+  if (plain) {
+    words.cardinals.forEach((variants, i) => {
+      const step = strip(rest, variants);
+      rest = step.rest;
+      if (step.found) at.add(i + 1);
+    });
+    if (at.size === 0 || residue(rest, words) > 0) return null;
+  }
+  // "The second of the three", "1 and three": which ones is not sure.
+  const odd = !plain && words.cardinals.slice(1).some((variants) => strip(rest, variants).found);
+  return { at: [...at].sort((a, b) => a - b), rest, plain, odd };
+}

@@ -16,6 +16,11 @@ Browser half, `src/client.tsx`:
   one takes over if its limit is reached before the call is live.
 - `client/requests.ts`: what is spoken to the agent, one request at a time, and
   its answer said once, by the daemon or by the page.
+- `client/form-dialogue.ts`: a question form of the agent gone through aloud,
+  one question at a time, ticked in the form the chat shows and sent after a
+  spoken yes. `client/form-reader.ts` says what an answer means, or that it is
+  not clear; the words it knows are the `hear` lists of `locales/`. A card that
+  asks for a go-ahead is announced only.
 - `client/transcript.ts`, `client/journal.ts`: the spoken turns, on screen then
   in the mission's history.
 - `client/bubble.tsx`, `client/settings.tsx`: the call on screen (slot
