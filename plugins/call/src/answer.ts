@@ -6,7 +6,7 @@
 import { timon, type Timon } from './timon.js';
 
 type BusEvent = Parameters<Parameters<Timon['events']['on']>[0]>[0];
-type EventRow = NonNullable<ReturnType<Timon['missions']['events']>>[number];
+export type EventRow = NonNullable<ReturnType<Timon['missions']['events']>>[number];
 
 /** Tells the voice calls a turn ended, so one waiting for its answer gets it, until the package unloads. */
 export function followTurnEnds(voice: { turnEnded: (missionId: string) => void }): void {
@@ -17,7 +17,7 @@ export function followTurnEnds(voice: { turnEnded: (missionId: string) => void }
       voice.turnEnded(event.missionId);
     } catch {
       // Never the publisher's problem.
-      console.warn('[gpt-live] an answer could not be read for the voice');
+      console.warn('[call] an answer could not be read for the voice');
     }
   };
   timon.events.on(onEvent);
@@ -86,6 +86,8 @@ export type TurnAnswer = {
   text: string;
   /** The turn that answers has its result. */
   over: boolean;
+  /** The last event read for it. */
+  last: number;
 };
 
 /**
@@ -114,9 +116,27 @@ export function turnAnswer(events: readonly EventRow[], request: string, since: 
     if (row.type === 'result') {
       // A turn Timon replays or a steer cut goes on.
       if ((p.timon_retry !== undefined && p.timon_retry !== null) || p.timon_steered === true) continue;
-      return { text: spokenMarkdown(written.join('\n')), over: true };
+      return { text: spokenMarkdown(written.join('\n')), over: true, last: row.id };
     }
-    written.push(...textBlocks(object(p.message).content).filter((text) => text.trim() !== ''));
+    written.push(...agentTexts(p));
   }
-  return { text: spokenMarkdown(written.join('\n')), over: false };
+  return { text: spokenMarkdown(written.join('\n')), over: false, last: lastEvent(events) };
+}
+
+function agentTexts(p: Record<string, unknown>): string[] {
+  return textBlocks(object(p.message).content).filter((text) => text.trim() !== '');
+}
+
+export function lastEvent(events: readonly EventRow[] | null): number {
+  return events?.at(-1)?.id ?? 0;
+}
+
+/** What the agent wrote after event `after`, spoken-ready, whoever it answered. */
+export function writtenSince(events: readonly EventRow[], after: number): string {
+  return spokenMarkdown(events
+    .filter((row) => row.id > after && row.type === 'assistant')
+    .map(payload)
+    .filter((p) => !p.parent_tool_use_id)
+    .flatMap(agentTexts)
+    .join('\n'));
 }

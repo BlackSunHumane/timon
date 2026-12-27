@@ -1,8 +1,14 @@
-/** The `call` package: what a spoken conversation leaves in a mission, whichever voice carries it. */
+/** The `call` package: a spoken conversation with a mission, and what it leaves there, whichever voice carries it. */
+import { followTurnEnds } from './answer.js';
+import { createCalls } from './calls.js';
 import { registerRoutes } from './routes.js';
 import { useTimon, type Timon } from './timon.js';
 
-export function apply(ctx: { timon: Timon }): void {
+export function apply(ctx: { timon: Timon; effect(run: () => () => void): unknown }): void {
   useTimon(ctx.timon);
-  registerRoutes(ctx.timon.http.router());
+  const calls = createCalls({ voice: ctx.timon.voice });
+  registerRoutes(ctx.timon.http.router(), calls);
+  // Package turned off or removed, daemon stopping: every engine is told its call is over.
+  ctx.effect(() => () => calls.dispose());
+  followTurnEnds(calls);
 }

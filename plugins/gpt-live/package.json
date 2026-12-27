@@ -24,7 +24,7 @@
     "icon": "icon.svg",
     "permissions": [],
     "requires": { "call": "0.1.0" },
-    "system": ["backends", "events", "host", "http", "identity", "kit", "missions", "settings"],
+    "system": ["backends", "events", "host", "http", "identity", "kit", "missions", "settings", "voice"],
     "license": {
       "required": false
     }

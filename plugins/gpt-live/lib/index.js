@@ -11,7 +11,7 @@ function followTurnEnds(voice) {
     try {
       voice.turnEnded(event.missionId);
     } catch {
-      console.warn("[gpt-live] an answer could not be read for the voice");
+      console.warn("[call] an answer could not be read for the voice");
     }
   };
   timon.events.on(onEvent);
@@ -68,11 +68,17 @@ function turnAnswer(events, request, since) {
     if (p.parent_tool_use_id) continue;
     if (row.type === "result") {
       if (p.timon_retry !== void 0 && p.timon_retry !== null || p.timon_steered === true) continue;
-      return { text: spokenMarkdown(written.join("\n")), over: true };
+      return { text: spokenMarkdown(written.join("\n")), over: true, last: row.id };
     }
-    written.push(...textBlocks(object(p.message).content).filter((text) => text.trim() !== ""));
+    written.push(...agentTexts(p));
   }
-  return { text: spokenMarkdown(written.join("\n")), over: false };
+  return { text: spokenMarkdown(written.join("\n")), over: false, last: lastEvent(events) };
+}
+function agentTexts(p) {
+  return textBlocks(object(p.message).content).filter((text) => text.trim() !== "");
+}
+function lastEvent(events) {
+  return events?.at(-1)?.id ?? 0;
 }
 
 // src/codex/calls.ts

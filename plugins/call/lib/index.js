@@ -8,12 +8,306 @@ function useTimon(api) {
   timon = api;
 }
 
+// src/answer.ts
+function followTurnEnds(voice) {
+  const onEvent = (event) => {
+    if (event.kind !== "turn_complete" || event.outcome === "cancelled") return;
+    try {
+      voice.turnEnded(event.missionId);
+    } catch {
+      console.warn("[call] an answer could not be read for the voice");
+    }
+  };
+  timon.events.on(onEvent);
+}
+var MAX_SPOKEN_CHARS = 1400;
+var CODE = " (code shown in the chat) ";
+var ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'", nbsp: " " };
+function plain(markdown) {
+  const spans = [];
+  const text = markdown.replace(/^ {0,3}(```|~~~)[^\n]*(?:\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S])))/gm, CODE).replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_, __, code) => `\0${spans.push(code) - 1}\0`).replace(/<!--[\s\S]*?-->/g, "").replace(/^ {0,3}\[[^\]]+\]:\s+\S.*$/gm, "").replace(/!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])/g, "").replace(/\[([^\]]*)\](?:\((?:[^()]|\([^)]*\))*\)|\[[^\]]*\])/g, "$1").replace(/<((?:https?|mailto):[^>\s]+)>/g, "$1").replace(/<\/?[a-zA-Z][^>\n]*>/g, "").replace(/^[ \t]*\|?[ \t:]*-{3,}[-| \t:]*$/gm, "").replace(/^[ \t]*(?:=+|([-*_])(?:[ \t]*\1){2,})[ \t]*$/gm, "").replace(/^[ \t]*(?:>[ \t]?)+/gm, "").replace(/^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/gm, "$1").replace(/^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?/gm, "").replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (_, row) => row.replace(/\|/g, " ")).replace(/(\*\*|~~)(?=\S)([\s\S]*?\S)\1/g, "$2").replace(/(?<![\p{L}\p{N}])__(?=\S)([\s\S]*?\S)__(?![\p{L}\p{N}])/gu, "$1").replace(/(?<![\\*])\*(?=[^\s*])([^*\n]*?[^\s*\\])\*/g, "$1").replace(/(?<![\p{L}\p{N}\\])_(?=\S)([^\n]*?\S)_(?![\p{L}\p{N}])/gu, "$1").replace(/\\([\\`*_{}[\]()#+\-.!|>~])/g, "$1").replace(/&(amp|lt|gt|quot|apos|#39|nbsp);/g, (_, name) => ENTITIES[name]);
+  return text.replace(/\u0000(\d+)\u0000/g, (_, index) => spans[Number(index)] ?? "");
+}
+function spokenMarkdown(markdown) {
+  const text = plain(markdown).replace(/\s+/g, " ").trim();
+  if (text.length <= MAX_SPOKEN_CHARS) return text;
+  const cut = text.slice(0, MAX_SPOKEN_CHARS);
+  const sentence = cut.lastIndexOf(". ");
+  return `${sentence > MAX_SPOKEN_CHARS / 2 ? cut.slice(0, sentence + 1) : cut}… (the rest is in the chat)`;
+}
+function object(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+function payload(row) {
+  try {
+    return object(JSON.parse(row.payload));
+  } catch {
+    return {};
+  }
+}
+function textBlocks(content) {
+  if (typeof content === "string") return [content];
+  if (!Array.isArray(content)) return [];
+  return content.map(object).filter((block) => block.type === "text" && typeof block.text === "string").map((block) => block.text);
+}
+function turnAnswer(events, request, since) {
+  const wanted = request.trim();
+  let anchor = -1;
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const row = events[i];
+    if (row.timestamp < since) break;
+    if (row.type !== "user") continue;
+    const p = payload(row);
+    if (p.parent_tool_use_id) continue;
+    if (textBlocks(object(p.message).content).join("\n").includes(wanted)) {
+      anchor = i;
+      break;
+    }
+  }
+  if (anchor < 0) return null;
+  const written = [];
+  for (const row of events.slice(anchor + 1)) {
+    if (row.type !== "assistant" && row.type !== "result") continue;
+    const p = payload(row);
+    if (p.parent_tool_use_id) continue;
+    if (row.type === "result") {
+      if (p.timon_retry !== void 0 && p.timon_retry !== null || p.timon_steered === true) continue;
+      return { text: spokenMarkdown(written.join("\n")), over: true, last: row.id };
+    }
+    written.push(...agentTexts(p));
+  }
+  return { text: spokenMarkdown(written.join("\n")), over: false, last: lastEvent(events) };
+}
+function agentTexts(p) {
+  return textBlocks(object(p.message).content).filter((text) => text.trim() !== "");
+}
+function lastEvent(events) {
+  return events?.at(-1)?.id ?? 0;
+}
+function writtenSince(events, after) {
+  return spokenMarkdown(events.filter((row) => row.id > after && row.type === "assistant").map(payload).filter((p) => !p.parent_tool_use_id).flatMap(agentTexts).join("\n"));
+}
+
+// src/calls.ts
+import { randomUUID } from "node:crypto";
+
+// src/errors.ts
+var apiError = (...args) => timon.kit.apiError(...args);
+var CallError = class extends Error {
+  constructor(status, body) {
+    super(body.error);
+    this.status = status;
+    this.body = body;
+    this.name = "CallError";
+  }
+  status;
+  body;
+};
+var callNotFound = () => new CallError(
+  404,
+  apiError("call_not_found", "no such voice call")
+);
+var callInProgress = () => new CallError(
+  409,
+  apiError("call_in_progress", "another voice call of yours is in progress")
+);
+var callInvalid = (what) => new CallError(
+  400,
+  apiError("call_invalid", what)
+);
+var callFailed = () => new CallError(
+  500,
+  apiError("call_failed", "the voice call did not work")
+);
+var missionNotFound = () => new CallError(
+  404,
+  apiError("mission_not_found", "mission not found")
+);
+
+// src/calls.ts
+var DEFAULT_LIMITS = {
+  pollWaitMs: 5e3,
+  idleMs: 45e3,
+  hiddenIdleMs: 10 * 6e4,
+  sweepMs: 5e3,
+  retainMs: 6e4
+};
+var MAX_PENDING = 20;
+var ASKED_SLACK_MS = 5e3;
+function createCalls(deps) {
+  const limits = { ...DEFAULT_LIMITS, ...deps.limits };
+  const calls = /* @__PURE__ */ new Map();
+  const byUser = /* @__PURE__ */ new Map();
+  function wake(call) {
+    for (const resolve of [...call.waiters]) resolve();
+  }
+  function end(call, reason) {
+    if (call.ended) return;
+    call.ended = reason;
+    if (byUser.get(call.userId) === call) byUser.delete(call.userId);
+    call.pending.clear();
+    deps.voice.end(call.id);
+    wake(call);
+    setTimeout(() => calls.delete(call.id), limits.retainMs).unref();
+  }
+  function start(request, userId, input) {
+    const previous = byUser.get(userId);
+    if (previous && !input.replace) throw callInProgress();
+    const id = input.id ?? randomUUID();
+    if (previous) end(previous, "replaced");
+    if (!deps.voice.begin(request, id, input.engine.pluginId, input.engine.engineId)) throw new Error("the call could not begin");
+    const call = {
+      id,
+      userId,
+      ended: null,
+      events: [],
+      pending: /* @__PURE__ */ new Map(),
+      answers: /* @__PURE__ */ new Map(),
+      conversation: null,
+      heard: 0,
+      notes: 0,
+      hidden: false,
+      lastSeen: Date.now(),
+      waiters: /* @__PURE__ */ new Set()
+    };
+    if (input.conversation) follow(call, input.conversation);
+    calls.set(id, call);
+    byUser.set(userId, call);
+    return id;
+  }
+  function follow(call, conversation2) {
+    if (deps.notes === false) return;
+    if (call.conversation?.missionId !== conversation2.missionId) call.heard = lastEvent(conversation2.events());
+    call.conversation = conversation2;
+  }
+  function owned(userId, callId2) {
+    const call = calls.get(callId2);
+    if (!call || call.userId !== userId) throw callNotFound();
+    return call;
+  }
+  function liveCall(userId, callId2) {
+    const call = owned(userId, callId2);
+    if (call.ended) throw callNotFound();
+    return call;
+  }
+  async function tell(call, utterance) {
+    const said = await deps.voice.answer(call.id, utterance);
+    if (call.ended) return said;
+    call.events.push({ seq: call.events.length + 1, type: "utterance", utterance, said });
+    wake(call);
+    return said;
+  }
+  function deliver(call, requestId, asked, text) {
+    call.pending.delete(requestId);
+    call.answers.set(requestId, "taken");
+    void tell(call, { id: requestId, kind: "answer", text: text || asked.fallback }).then((said) => {
+      if (said) console.info(`[call] answer sent to the voice by the daemon (page ${call.hidden ? "hidden" : "visible"})`);
+      else call.answers.set(requestId, "refused");
+    });
+  }
+  function read(asked) {
+    const events = asked.conversation.events();
+    return events && turnAnswer(events, asked.text, asked.askedAt - ASKED_SLACK_MS);
+  }
+  function expect(userId, callId2, requestId, asked) {
+    const call = liveCall(userId, callId2);
+    if (call.answers.has(requestId)) return;
+    follow(call, asked.conversation);
+    if (!call.pending.has(requestId) && call.pending.size >= MAX_PENDING) {
+      call.pending.delete(call.pending.keys().next().value);
+    }
+    call.pending.set(requestId, asked);
+    const answer = read(asked);
+    if (answer?.over) {
+      heard(call, asked, answer.last);
+      deliver(call, requestId, asked, answer.text);
+    }
+  }
+  function heard(call, asked, last) {
+    if (call.conversation?.missionId === asked.conversation.missionId) call.heard = Math.max(call.heard, last);
+  }
+  async function bring(userId, callId2, requestId, say) {
+    const call = liveCall(userId, callId2);
+    if (call.answers.get(requestId) === "taken") return;
+    call.answers.set(requestId, "taken");
+    call.pending.delete(requestId);
+    try {
+      await say();
+    } catch (error) {
+      call.answers.set(requestId, "refused");
+      throw error;
+    }
+  }
+  function turnEnded(missionId) {
+    for (const call of [...byUser.values()]) {
+      const waiting = [...call.pending].filter(([, asked]) => asked.conversation.missionId === missionId);
+      for (const [requestId, asked] of waiting) {
+        const answer = read(asked);
+        if (!answer) continue;
+        heard(call, asked, answer.last);
+        deliver(call, requestId, asked, answer.text);
+        break;
+      }
+      if (waiting.length === 0 && call.conversation?.missionId === missionId) note(call, call.conversation);
+    }
+  }
+  function note(call, conversation2) {
+    const events = conversation2.events();
+    if (!events) return;
+    const text = writtenSince(events, call.heard);
+    call.heard = lastEvent(events);
+    if (text) void tell(call, { id: `note-${call.notes += 1}`, kind: "note", text });
+  }
+  async function poll(userId, callId2, after) {
+    const call = owned(userId, callId2);
+    call.lastSeen = Date.now();
+    const fresh = () => call.events.filter((event) => event.seq > after);
+    if (!call.ended && fresh().length === 0) {
+      await new Promise((resolve) => {
+        const done = () => {
+          clearTimeout(timer);
+          call.waiters.delete(done);
+          resolve();
+        };
+        const timer = setTimeout(done, limits.pollWaitMs);
+        call.waiters.add(done);
+      });
+    }
+    return { events: fresh(), ended: call.ended };
+  }
+  function setHidden(userId, callId2, hidden) {
+    const call = liveCall(userId, callId2);
+    call.hidden = hidden;
+    call.lastSeen = Date.now();
+  }
+  function stop(userId, callId2) {
+    end(owned(userId, callId2), "hung-up");
+  }
+  function engineEnded(callId2) {
+    const call = calls.get(callId2);
+    if (call) end(call, "stopped");
+  }
+  const sweep = setInterval(() => {
+    const now = Date.now();
+    for (const call of [...byUser.values()]) {
+      if (now - call.lastSeen > (call.hidden ? limits.hiddenIdleMs : limits.idleMs)) end(call, "expired");
+    }
+  }, limits.sweepMs);
+  sweep.unref();
+  function dispose() {
+    clearInterval(sweep);
+    for (const call of [...byUser.values()]) end(call, "stopped");
+  }
+  return { start, expect, bring, turnEnded, poll, setHidden, stop, engineEnded, dispose };
+}
+
 // src/routes.ts
 var GPT_LIVE_SETTING = "TIMON_GPT_LIVE_ENABLED";
+var GPT_LIVE = { pluginId: "gpt-live", engineId: "gpt-live" };
 var VOICE_TRANSCRIPT_EVENT = "voice_transcript";
 var TimelineMs = schema((z) => z.number().int().min(0).max(24 * 36e5));
 var VoiceTranscriptBody = schema((z) => z.object({
-  /** `voice` is what GPT-Live actually said aloud (its output transcript). */
+  /** `voice` is what the engine actually said aloud (its output transcript). */
   role: z.enum(["user", "voice"]),
   text: z.string().trim().min(1).max(4e3),
   startMs: TimelineMs().optional(),
@@ -21,49 +315,147 @@ var VoiceTranscriptBody = schema((z) => z.object({
   /** Browser-minted id of the bubble already on screen, so the echo coming
    *  back through the stream does not paint it a second time. */
   clientId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
-  /** GPT-Live reading out an answer the agent already wrote in the thread:
+  /** The voice reading out an answer the agent already wrote in the thread:
    *  kept for the record, hidden from the thread so it is not shown twice. */
-  relay: z.boolean().optional()
+  relay: z.boolean().optional(),
+  /** The name shown for the voice. Absent: GPT-Live, from a page that only knows it. */
+  engine: z.string().trim().min(1).max(80).optional()
 }));
-function registerRoutes(router) {
-  const { apiError } = timon.kit;
+var CallId = schema((z) => z.string().uuid());
+var MissionId = schema((z) => z.string().min(1).max(100));
+var EngineName = schema((z) => z.string().min(1).max(100));
+var StartBody = schema((z) => z.object({
+  engine: z.object({ pluginId: EngineName(), engineId: EngineName() }).strict(),
+  missionId: MissionId().optional(),
+  /** The person agreed to end their call in progress. */
+  replace: z.boolean().optional()
+}).strict());
+var RequestBody = schema((z) => z.object({
+  requestId: z.string().min(1).max(200),
+  missionId: MissionId(),
+  text: z.string().trim().min(1).max(2e4),
+  fallback: z.string().trim().min(1).max(500),
+  /** Since the page posted the message: its clock may not be the daemon's. */
+  askedMsAgo: z.number().int().min(0).max(36e5).default(0)
+}).strict());
+var EventsQuery = schema((z) => z.object({ after: z.coerce.number().int().min(0).max(1e6).default(0) }));
+var VisibilityBody = schema((z) => z.object({ hidden: z.boolean() }).strict());
+function caller(req, res) {
+  const { forbidden, isPersonAuth, rejectIfDenied, requireAuth } = timon.identity;
+  if (!requireAuth(req, res)) return null;
+  if (!isPersonAuth(req.auth) || !req.auth.user) {
+    forbidden(req, res, { kind: "account_required", reason: "a voice call is for a signed-in person" });
+    return null;
+  }
+  if (rejectIfDenied(req, res, "missions:spawn")) return null;
+  return req.auth.user.id;
+}
+function valid(result, what) {
+  if (!result.success) throw callInvalid(what);
+  return result.data;
+}
+function callId(req) {
+  const id = CallId().safeParse(req.params.id);
+  if (!id.success) throw callNotFound();
+  return id.data;
+}
+function conversation(req, missionId) {
+  const viewer = timon.identity.viewerFromRequest(req);
+  if (!timon.missions.get(viewer, missionId)) throw missionNotFound();
+  return { missionId, events: () => timon.missions.events(viewer, missionId) };
+}
+function guarded(run) {
+  return async (req, res) => {
+    const userId = caller(req, res);
+    if (!userId) return;
+    try {
+      await run(req, res, userId);
+    } catch (error) {
+      if (!(error instanceof CallError)) console.warn(`[call] route failed: ${error instanceof Error ? error.name : "error"}`);
+      const refusal = error instanceof CallError ? error : callFailed();
+      res.status(refusal.status).json(refusal.body);
+    }
+  };
+}
+function registerRoutes(router, calls) {
+  const { apiError: apiError2 } = timon.kit;
   const { settingBool } = timon.settings;
   const { rejectIfDenied, requireAuth, viewerFromRequest } = timon.identity;
+  router.get("/api/call/status", guarded((_req, res) => {
+    const chosen = settingBool(GPT_LIVE_SETTING) && timon.kit.moduleActive("@timon/gpt-live");
+    res.json({ engine: chosen ? GPT_LIVE : null });
+  }));
+  router.post("/api/call", guarded((req, res, userId) => {
+    const { engine, missionId, replace } = valid(StartBody().safeParse(req.body ?? {}), "a voice engine is required");
+    const id = calls.start(req, userId, {
+      engine,
+      replace,
+      ...missionId === void 0 ? {} : { conversation: conversation(req, missionId) }
+    });
+    res.status(201).json({ callId: id });
+  }));
+  router.post("/api/call/:id/requests", guarded((req, res, userId) => {
+    const id = callId(req);
+    const { requestId, missionId, text, fallback, askedMsAgo } = valid(
+      RequestBody().safeParse(req.body ?? {}),
+      "a request, its mission, its text and a fallback text are required"
+    );
+    calls.expect(userId, id, requestId, { conversation: conversation(req, missionId), text, fallback, askedAt: Date.now() - askedMsAgo });
+    res.status(204).end();
+  }));
+  router.get("/api/call/:id/events", guarded(async (req, res, userId) => {
+    const id = callId(req);
+    const { after } = valid(EventsQuery().safeParse(req.query), "after must be a positive integer");
+    res.json(await calls.poll(userId, id, after));
+  }));
+  router.post("/api/call/:id/visibility", guarded((req, res, userId) => {
+    const id = callId(req);
+    calls.setHidden(userId, id, valid(VisibilityBody().safeParse(req.body ?? {}), "hidden must be a boolean").hidden);
+    res.status(204).end();
+  }));
+  router.delete("/api/call/:id", guarded((req, res, userId) => {
+    calls.stop(userId, callId(req));
+    res.status(204).end();
+  }));
   router.post("/api/missions/:id/voice-transcript", (req, res) => {
     if (!requireAuth(req, res)) return;
     if (rejectIfDenied(req, res, "missions:spawn")) return;
     const mission = timon.missions.get(viewerFromRequest(req), req.params.id);
     if (!mission) {
-      res.status(404).json(apiError("mission_not_found", "mission not found"));
+      res.status(404).json(apiError2("mission_not_found", "mission not found"));
       return;
     }
     const parsed = VoiceTranscriptBody().safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json(apiError("gpt_live_transcript_invalid", "a role and a non-empty text (4000 characters max) are required"));
+      res.status(400).json(apiError2("gpt_live_transcript_invalid", "a role and a non-empty text (4000 characters max) are required"));
       return;
     }
-    if (!settingBool(GPT_LIVE_SETTING)) {
-      res.status(409).json(apiError("gpt_live_disabled", "GPT-Live is disabled"));
+    const { role, text, startMs, endMs, clientId, relay, engine } = parsed.data;
+    if (engine === void 0 && !settingBool(GPT_LIVE_SETTING)) {
+      res.status(409).json(apiError2("gpt_live_disabled", "GPT-Live is disabled"));
       return;
     }
-    const { role, text, startMs, endMs, clientId, relay } = parsed.data;
-    const payload = {
+    const payload2 = {
       type: VOICE_TRANSCRIPT_EVENT,
       role,
       text,
       start_ms: startMs ?? null,
       end_ms: endMs ?? null,
       client_id: clientId ?? null,
-      ...relay && role === "voice" ? { relay: true } : {}
+      ...relay && role === "voice" ? { relay: true } : {},
+      ...engine === void 0 ? {} : { engine }
     };
-    res.status(201).json(timon.missions.record(mission.id, VOICE_TRANSCRIPT_EVENT, payload));
+    res.status(201).json(timon.missions.record(mission.id, VOICE_TRANSCRIPT_EVENT, payload2));
   });
 }
 
 // src/index.ts
 function apply(ctx) {
   useTimon(ctx.timon);
-  registerRoutes(ctx.timon.http.router());
+  const calls = createCalls({ voice: ctx.timon.voice });
+  registerRoutes(ctx.timon.http.router(), calls);
+  ctx.effect(() => () => calls.dispose());
+  followTurnEnds(calls);
 }
 export {
   apply
