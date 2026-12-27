@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Box } from '@/lib/voice/frame-position';
+import { stayOnTop } from './stay-on-top';
 
 export type GuardState = 'open' | 'muted' | 'ended';
 
@@ -27,7 +28,7 @@ button:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 1px;
 `;
 
 /** Gestures a dialog takes for a click outside: they stop here, or hanging up would also close it. */
-const OUTSIDE_GESTURES = ['pointerdown', 'mousedown', 'touchstart', 'focusin'] as const;
+const OUTSIDE_GESTURES = ['pointerdown', 'mousedown', 'touchstart', 'focusin', 'click'] as const;
 
 function buildHost(): { host: HTMLElement; root: ShadowRoot } {
   const host = document.createElement('div');
@@ -42,20 +43,15 @@ function buildHost(): { host: HTMLElement; root: ShadowRoot } {
   return { host, root: host.attachShadow({ mode: 'closed' }) };
 }
 
-/** The top layer is ordered by entry: entering again puts the guard back over what came since. */
-function raise(host: HTMLElement): void {
-  if (typeof host.showPopover !== 'function') return;
-  try {
-    if (host.matches(':popover-open')) host.hidePopover();
-    host.showPopover();
-  } catch { /* An older engine: the z-index is what is left. */ }
-}
+/** Always there and always taking the pointer: the microphone's mark, or what closes a call already over. */
+const MARK = '.mic, [data-action="end"]';
 
 /**
  * What the core says of an open microphone, whatever the page or a plugin
  * paints: its state, who hears it, and the way to end it. Outside the bubble's
- * tree, in a closed shadow root, over the page and its dialogs. Its host stays
- * the same through a call; only what it holds changes with the page.
+ * tree, in a closed shadow root, over the page and its dialogs, those opened
+ * after it included. Its host stays the same through a call; only what it holds
+ * changes with the page.
  */
 export function CallGuard({ box, through, hostRef, children }: {
   box: Box;
@@ -70,13 +66,10 @@ export function CallGuard({ box, through, hostRef, children }: {
   useLayoutEffect(() => {
     const { host, root: shadow } = buildHost();
     mine.current = hostRef.current = host;
-    document.body.append(host);
-    raise(host);
+    const leave = stayOnTop(host, () => shadow.querySelector(MARK));
     setRoot(shadow);
-    const onFullscreen = () => raise(host);
-    document.addEventListener('fullscreenchange', onFullscreen);
     return () => {
-      document.removeEventListener('fullscreenchange', onFullscreen);
+      leave();
       mine.current = hostRef.current = null;
       host.remove();
     };
