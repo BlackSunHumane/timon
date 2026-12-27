@@ -168,7 +168,7 @@ async function mount(options: {
   const manage = async () => {
     await click(options.locale === 'fr' ? 'Gérer' : 'Manage');
     await settle();
-    assert.equal(document.querySelector('[role="dialog"], #dictation-language'), null);
+    assert.ok(!document.querySelector('[role="dialog"], #dictation-language'));
     assert.ok(document.querySelector('#root details'));
   };
   const unmount = async () => { await React.act(async () => { root.unmount(); }); dom.window.close(); resetVoiceSettingsCache(); };
@@ -221,7 +221,7 @@ test('the model row reports other downloads and failures while the catalog is cl
     assert.ok(document.querySelector('[role="progressbar"]'));
     await pane.setModel({ modelId: CANARY_ID, status: 'error', receivedBytes: 0, totalBytes: 207_170_046, error: 'network' });
     assert.match(pane.text(), /The download failed/);
-    assert.equal(document.querySelector('[role="dialog"]'), null);
+    assert.ok(!document.querySelector('[role="dialog"]'));
   } finally { await pane.unmount(); }
 });
 
@@ -246,7 +246,7 @@ test('deleting a model stays on the catalog page', async () => {
     await pane.manage();
     await pane.click('Delete');
     assert.deepEqual(pane.calls, [`cancel:${PARAKEET_ID}`, `delete:${PARAKEET_ID}`]);
-    assert.equal(document.querySelector('[role="dialog"]'), null);
+    assert.ok(!document.querySelector('[role="dialog"]'));
     assert.ok(document.querySelector('#root details'));
   } finally { await pane.unmount(); }
 });
@@ -261,7 +261,7 @@ test('an import the desktop cannot place asks for the kind of model, then picks 
   try {
     await pane.manage();
     await pane.click('Add a local model…');
-    assert.equal(document.querySelector('[role="dialog"]'), null);
+    assert.ok(!document.querySelector('[role="dialog"]'));
     assert.match(pane.text(), /Which kind of model does this folder hold\?/);
     const pickAgain = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Choose the folder again');
     assert.equal(pickAgain?.disabled, true);
@@ -300,7 +300,7 @@ test('Cohere, the precise model: its tier, 2.9 GB, 3.6 GB of memory at peak; Dow
 
     await pane.click(/^Télécharger 2,9\sGo$/);
     assert.deepEqual(pane.calls, [], 'the first click only asks');
-    assert.equal(document.querySelector('[role="dialog"]'), null);
+    assert.ok(!document.querySelector('[role="dialog"]'));
     assert.match(pane.text(), /Cohere Transcribe 03-2026 \(14 languages\) pèse 2,9\sGo\. Il se télécharge une seule fois et demande jusqu'à 3,6\sGo de RAM pendant la dictée\./);
     await pane.click('Annuler');
     assert.deepEqual(pane.calls, []);

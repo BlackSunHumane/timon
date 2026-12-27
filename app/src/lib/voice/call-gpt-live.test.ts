@@ -217,8 +217,10 @@ for (const [variant, late] of [['the last word only in the delegation', []], ['t
     voice.say(STARTED, ...OVERLAPPED, ...late);
     assert.deepEqual(voice.screen(), []);
     voice.say(handOver(58_100, 'je pense qu\'il peut'));
-    await voice.until(() => voice.screen().length === 1, 'the message');
+    // Its waiting bubble is on screen before it goes: the journal is read first.
+    await voice.until(() => voice.asked().length === 1, 'the request');
     assert.deepEqual(voice.asked(), [WHOLE]);
+    assert.deepEqual(voice.screen(), [`message: ${WHOLE}`]);
     voice.agentWrites('Je lance le coder.');
     voice.say(spoke(58_200, 73_400, ', le halo et le lissage sont désactivés.'));
     voice.control.stop();

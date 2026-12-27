@@ -155,7 +155,7 @@ test('one live copy, outside the thread that scrolls; the thread says it was ask
   await withChat(thread(says('go'), asks('f1')), async (chat) => {
     const scroller = document.querySelector('[data-chat-thread]')!;
     assert.equal(document.querySelectorAll('[data-ask-form]').length, 1);
-    assert.equal(scroller.querySelector('[data-ask-form]'), null, 'scrolling the thread cannot take it away');
+    assert.ok(!scroller.querySelector('[data-ask-form]'), 'scrolling the thread cannot take it away');
     assert.ok(chat.dock()!.querySelector('[data-ask-form]'));
     assert.match(scroller.querySelector('[data-asked-id="f1"]')!.textContent ?? '', /asked you a question/);
     assert.ok(chat.dock()!.compareDocumentPosition(chat.composer()) & 4, 'above the composer');
@@ -175,7 +175,7 @@ test('one live copy, outside the thread that scrolls; the thread says it was ask
     }));
     assert.equal(chat.dock(), null);
     assert.ok(scroller.querySelector('[data-perm-id="f1"] [data-ask-form]'), 'read in the thread from now on');
-    assert.equal(scroller.querySelector('[data-asked-id]'), null);
+    assert.ok(!scroller.querySelector('[data-asked-id]'));
   });
 });
 
@@ -188,7 +188,7 @@ test('several cards wait one at a time, oldest first, whatever they are', async 
     assert.ok(chat.dock()!.querySelector('[data-perm-id="p1"] [data-decision="allow"]'));
     await chat.live(ev('permission_resolved', { id: 'p1', behavior: 'deny' }));
     assert.ok(chat.dock()!.querySelector('[data-perm-id="f2"]'));
-    assert.equal(chat.dock()!.querySelector('[data-waiting-more]'), null);
+    assert.ok(!chat.dock()!.querySelector('[data-waiting-more]'));
   });
 });
 
@@ -254,7 +254,7 @@ test('a message sent while a form waits goes through at once, and the form reads
     const card = document.querySelector('[data-perm-id="f1"]')!;
     assert.match(card.textContent ?? '', /Which road\?/, 'still readable');
     assert.match(card.textContent ?? '', /set aside: you sent a message instead/);
-    assert.equal(card.querySelector('[data-ask-action]'), null);
+    assert.ok(!card.querySelector('[data-ask-action]'));
     // A hand that was on its way: the form no longer takes anything.
     assert.equal(changeQuestionForm('f1', () => ({ tab: 1 })), false);
     assert.deepEqual(await settleQuestionForm('f1', 'submit'), { status: 'busy' });

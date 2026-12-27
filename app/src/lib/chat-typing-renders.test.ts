@@ -405,8 +405,8 @@ test('a voice call renders the page once for new words of the voice, never for w
   const calls = fakeCalls();
   const chat = await chatDom({ calls });
   try {
-    const start = document.querySelector<HTMLButtonElement>('button[aria-label="Start a voice conversation (Acme Voice)"]');
-    assert.ok(start, 'the composer offers the engine that was chosen');
+    const start = document.querySelector<HTMLButtonElement>('button[aria-label="Start a voice conversation"]');
+    assert.ok(start, 'the composer offers a voice call');
     await chat.React.act(async () => { start.click(); });
     await chat.settle();
     const renders = (name: string) => chat.commits.reduce((n, commit) => n + (commit.get(name)?.count ?? 0), 0);

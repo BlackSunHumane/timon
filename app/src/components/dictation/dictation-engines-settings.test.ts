@@ -219,7 +219,7 @@ test('a third-party detail link leaves the choice alone and replaces the whole V
     assert.match(pane.text(), /Cloud models/);
     assert.match(pane.text(), /Acme catalog/);
     assert.doesNotMatch(pane.text(), /Voice overview/);
-    assert.equal(document.querySelector('[role="dialog"]'), null);
+    assert.ok(!document.querySelector('[role="dialog"]'));
     await pane.click('Voice');
     assert.equal(pane.select().textContent, 'Automatic');
     assert.match(pane.text(), /Voice overview/);
