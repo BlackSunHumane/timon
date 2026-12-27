@@ -3,4 +3,8 @@
 
 # Type Alias: VoiceErrorCode
 
-> **VoiceErrorCode** = `"unavailable"` \| `"needs-setup"` \| `"busy"` \| `"denied"` \| `"quota"` \| `"network"` \| `"crashed"` \| `"unsupported"`
+> **VoiceErrorCode** = `"unavailable"` \| `"needs-setup"` \| `"busy"` \| `"denied"` \| `"quota"` \| `"account"` \| `"network"` \| `"crashed"` \| `"unsupported"`
+
+`quota`: the limit of the account is reached. `account`: the account asked
+for can no longer be used. Sent as a fatal `error` by a `start()` that then
+rejects, both let the call try another account.

@@ -19,6 +19,12 @@ Meaningful while `live`. `working`: a request is with the agent.
 
 > `readonly` **engine**: `object`
 
+`account`: the name of the one it runs on, `null` when there is no choice of account.
+
+#### account
+
+> `readonly` **account**: `string` \| `null`
+
 #### id
 
 > `readonly` **id**: `string`
