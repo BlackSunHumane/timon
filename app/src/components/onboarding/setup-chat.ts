@@ -19,10 +19,10 @@ import { armAutoTour } from '@/lib/guided-tour';
 import { getLocale } from '@/lib/i18n';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
 import { AI_STEP_FROM_WELCOME } from './onboarding-flow';
-import { markWelcomeSkipped, readResume, RESUME_KEY, setupEntry, type MainAgentStatus } from './setup-entry';
+import { markWelcomeLimited, markWelcomeSkipped, readResume, RESUME_KEY, setupEntry, welcomeLimited, type MainAgentStatus } from './setup-entry';
 import { requestSkip } from './setup-skip';
 import {
-  SILENT_AFTER_MS, setupTrouble, type SetupChatSignal, type SetupMissionState, type SetupTrouble,
+  readLimit, SILENT_AFTER_MS, setupTrouble, type SetupChatSignal, type SetupMissionState, type SetupTrouble,
 } from './setup-trouble';
 import { MAIN_AGENT_STATUS_PATH, type Fetcher } from './agent-create';
 
@@ -69,7 +69,8 @@ export function repairedByCards(failure: SetupChatFailure | undefined): boolean 
 /**
  * Back to the AI step, alone: the agent keeps its name, look and directives, and
  * the step's "Continue" returns to the welcome, which starts on the AI picked there.
- * The dead conversation is forgotten first, else the welcome would resume it.
+ * This tab forgets the conversation first, else the welcome would resume it whatever is picked: the
+ * daemon knows whether the AI changed, and hands it back when it did not.
  */
 export function chooseAnotherAi(go: (href: string) => void = (href) => window.location.assign(href)): void {
   try { machineScopedStorage(sessionStorage).removeItem(RESUME_KEY); } catch { /* private mode */ }
@@ -113,6 +114,8 @@ export type SetupChat = {
   onAgentSpoke: () => void;
   onSetupTrouble: (signal: SetupChatSignal) => void;
   start: (agentHint: string | null) => Promise<void>;
+  /** After a usage limit: the same conversation goes on, on the same AI. */
+  retry: () => Promise<void>;
   skip: () => Promise<void>;
 };
 
@@ -160,7 +163,7 @@ export function useSetupChat(opts: {
     setChatSignal((prev) => (prev === 'ended' || prev === 'spawn_failed' ? prev : signal));
   }, []);
 
-  const start = useCallback(async (agentHint: string | null): Promise<void> => {
+  const open = useCallback(async (agentHint: string | null, retry: boolean): Promise<void> => {
     setStage({ kind: 'starting' });
     // A restart is a new conversation: nothing of the previous one's trouble carries over.
     setSpoke(false);
@@ -172,7 +175,7 @@ export function useSetupChat(opts: {
       const res = await fetcherRef.current(SETUP_CHAT_PATH, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ locale: getLocale() }),
+        body: JSON.stringify({ locale: getLocale(), ...(retry ? { retry } : {}) }),
       });
       const body = await res.json().catch(() => ({})) as { mission_id?: unknown; agent?: unknown };
       if (leavingRef.current) return;
@@ -187,6 +190,11 @@ export function useSetupChat(opts: {
       if (!leavingRef.current) setStage({ kind: 'unavailable', agent: agentHint ?? '' });
     }
   }, []);
+  const start = useCallback((agentHint: string | null) => open(agentHint, false), [open]);
+  const retry = useCallback(async (): Promise<void> => {
+    const current = stageRef.current;
+    if (current.kind === 'chat') await open(current.agent, true);
+  }, [open]);
 
   const finish = useCallback((next: MainAgentStatus) => {
     if (leavingRef.current) return;
@@ -229,10 +237,13 @@ export function useSetupChat(opts: {
         .then(async (r) => {
           if (r.status === 404) { setMission({ status: 'missing' }); setPollFailures(0); return; }
           if (!r.ok) throw new Error(String(r.status));
-          const m = await r.json() as { status?: unknown; liveness?: unknown };
+          const m = await r.json() as { status?: unknown; liveness?: unknown; usage_limit?: unknown };
+          const limit = readLimit(m.usage_limit);
+          if (limit) markWelcomeLimited(missionId);
           setMission({
             status: typeof m.status === 'string' ? m.status : null,
             liveness: typeof m.liveness === 'string' ? m.liveness : null,
+            limit,
           });
           setPollFailures(0);
         })
@@ -279,8 +290,10 @@ export function useSetupChat(opts: {
   }, []);
 
   const trouble = stage.kind === 'chat'
-    ? setupTrouble({ signal: chatSignal, mission, pollFailures, spoke, elapsedMs: waitedLong ? SILENT_AFTER_MS : 0 })
+    ? setupTrouble({
+      signal: chatSignal, mission, pollFailures, spoke, elapsedMs: waitedLong ? SILENT_AFTER_MS : 0, metLimit: welcomeLimited(stage.missionId),
+    })
     : { level: 'quiet' as const };
 
-  return { stage, status, spoke, leaving, trouble, busy, skipError, skipped, onAgentSpoke, onSetupTrouble, start, skip };
+  return { stage, status, spoke, leaving, trouble, busy, skipError, skipped, onAgentSpoke, onSetupTrouble, start, retry, skip };
 }

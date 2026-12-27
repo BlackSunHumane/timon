@@ -3838,6 +3838,10 @@
       "skip": "Skip this step",
       "restart": "Restart the conversation",
       "skipFailed": "This step could not be skipped. Try again in a moment.",
+      "limit": {
+        "reached": "{name} has reached its usage limit.",
+        "reachedUntil": "{name} has reached its usage limit (available again: {time})."
+      },
       "tool_error": {
         "title": "Your assistant cannot use Timon",
         "body": "Its requests are being refused, so it cannot finish setting itself up. Skip this step: you can name it and shape its character later, from its page."

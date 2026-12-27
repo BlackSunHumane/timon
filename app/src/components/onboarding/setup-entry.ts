@@ -67,3 +67,14 @@ export function markWelcomeSkipped(missionId: string): void {
 export function welcomeSkipped(missionId: string): boolean {
   try { return machineScopedStorage(localStorage).getItem(SKIPPED_KEY) === missionId; } catch { return false; }
 }
+
+/** The setup conversation that met its AI's usage limit, kept for the reloads that follow (`SetupTroubleInput.metLimit`). */
+export const LIMITED_KEY = 'timon.setup.limited';
+
+export function markWelcomeLimited(missionId: string): void {
+  try { machineScopedStorage(localStorage).setItem(LIMITED_KEY, missionId); } catch { /* private mode */ }
+}
+
+export function welcomeLimited(missionId: string): boolean {
+  try { return machineScopedStorage(localStorage).getItem(LIMITED_KEY) === missionId; } catch { return false; }
+}

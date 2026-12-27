@@ -3838,6 +3838,10 @@
       "skip": "Passer cette étape",
       "restart": "Relancer la conversation",
       "skipFailed": "Impossible de passer cette étape. Réessayez dans un instant.",
+      "limit": {
+        "reached": "{name} a atteint sa limite d’utilisation.",
+        "reachedUntil": "{name} a atteint sa limite d’utilisation (de nouveau disponible : {time})."
+      },
       "tool_error": {
         "title": "Votre assistant ne peut pas utiliser Timon",
         "body": "Ses requêtes sont refusées : il ne peut pas finir de se configurer. Passez cette étape, vous pourrez lui donner un nom et un caractère plus tard, depuis sa page."

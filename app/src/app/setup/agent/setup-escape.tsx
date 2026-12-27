@@ -11,14 +11,17 @@
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { t } from '@/lib/i18n';
+import { SetupLimitNotice } from '@/components/onboarding/setup-limit';
 import type { SetupTrouble } from '@/components/onboarding/setup-trouble';
 
-export function SetupEscape({ trouble, busy, error, onSkip, onRestart, onChooseAi }: {
+export function SetupEscape({ trouble, busy, error, onSkip, onRestart, onRetry, onChooseAi }: {
   trouble: SetupTrouble;
   busy: boolean;
   error: string | null;
   onSkip: () => void;
   onRestart: () => void;
+  /** After a usage limit: the same conversation goes on, on the same AI. */
+  onRetry: () => void;
   onChooseAi: () => void;
 }): ReactNode {
   return (
@@ -32,6 +35,10 @@ export function SetupEscape({ trouble, busy, error, onSkip, onRestart, onChooseA
         >
           {t('setupChat.escape.skip')}
         </button>
+      ) : trouble.reason === 'limit' ? (
+        <div role="alert" className="space-y-3 rounded-xl bg-popover p-4 text-popover-foreground shadow-lg">
+          <SetupLimitNotice limit={trouble.limit} busy={busy} skipLabel={t('setupChat.escape.skip')} onChooseAi={onChooseAi} onRetry={onRetry} onSkip={onSkip} />
+        </div>
       ) : (
         <div role="alert" className="space-y-3 rounded-xl bg-popover p-4 text-popover-foreground shadow-lg">
           <p className="text-sm font-medium">{t(`setupChat.escape.${trouble.reason}.title`)}</p>
