@@ -3,7 +3,7 @@
  * strict: what does not clearly name one answer is `unclear`, never a guess.
  */
 import type { QuestionForm } from '@timon/system';
-import { countWords, find, fold, mentions, positions, residue, saysOnly, strip, telling, withoutMentions, type Lexicon } from './form-words.js';
+import { amountSaid, countWords, find, fold, mentions, positions, residue, saysOnly, strip, telling, withoutMentions, type Lexicon } from './form-words.js';
 
 export type Question = QuestionForm['questions'][number];
 
@@ -128,10 +128,17 @@ function readChange(said: string, questions: readonly Question[], words: Lexicon
   return named ? null : { kind: 'change', question: questions.length === 1 ? 0 : null };
 }
 
-function readChoice(text: string, said: string, question: Question, words: Lexicon): Reading | null {
+function readChoice(text: string, said: string, question: Question, lexicon: Lexicon): Reading | null {
+  // "I tick the third": the verb is how it is said, not what.
+  const words = { ...lexicon, filler: lexicon.choosing };
   const options = question.options ?? [];
   const several = question.multiSelect === true;
+  const everyOne: Reading = several ? { kind: 'pick', choices: options.map((_, i) => i), add: false } : unclear;
   const whole = labelsSaid(said, options, words);
+  const all = amountSaid(said, words.allOf, options.length, words);
+  // Before the labels: "all three" is not the choice named "Three months".
+  if (all?.count === options.length && residue(all.rest, words) === 0 && !strip(all.rest, words.not).found
+    && !whole.some((hit) => find(hit.form, all.phrase) >= 0)) return everyOne;
   const beside = strip(said, whole.map((hit) => hit.form)).rest;
   const named = wordsSaid(beside, options, words);
   const choices = new Set(whole.map((hit) => hit.choice));
@@ -149,6 +156,14 @@ function readChoice(text: string, said: string, question: Question, words: Lexic
   }
   const also = strip(rest, words.also);
   rest = also.rest;
+
+  if (choices.size === 0 && all) {
+    // "The two", of three choices: which ones was not said, and it is not the second either.
+    if (all.count !== options.length || strip(all.rest, words.not).found || residue(all.rest, words) > 1) return null;
+    return asks(text, said, words) ? { kind: 'other' } : everyOne;
+  }
+  // With several to choose, "the three" is as much the third as all of them.
+  if (choices.size === 0 && several && amountSaid(said, words.amount, options.length, words)) return null;
 
   const pointed = positions(strip(beside, words.also).rest, options.length, words);
   // A plain "one" beside a label is the pronoun.
@@ -172,11 +187,8 @@ function readChoice(text: string, said: string, question: Question, words: Lexic
   }
   if (choices.size === 0) {
     const every = strip(said, words.all);
-    if (every.found && residue(every.rest, words) <= 1) {
-      if (!several) return unclear;
-      return { kind: 'pick', choices: options.map((_, i) => i), add: false };
-    }
-    return null;
+    // "Not all of them" leaves out some, and does not say which.
+    return every.found && residue(every.rest, words) <= 1 && !strip(every.rest, words.not).found ? everyOne : null;
   }
   if (asks(text, said, words) && residue(rest, words) > 0) return { kind: 'other' };
   // "Not the first": the words left deny what the others name.

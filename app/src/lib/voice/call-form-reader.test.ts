@@ -111,6 +111,58 @@ test('several choices at once', () => {
   });
 });
 
+const SYSTEMS = { ...ask('Linux', 'macOS', 'Windows'), multiSelect: true };
+const FOUR = { ...ask('Linux', 'macOS', 'Windows', 'Web'), multiSelect: true };
+
+test('"I tick all three" ticks all three, and is never the third', () => {
+  const french = heardWords(['fr-FR', 'en']);
+  reads(SYSTEMS, { // french-ok: spoken answers
+    'Moi, je coche les trois': '1,2,3', 'les trois': '1,2,3', 'je coche les trois': '1,2,3', 'les 3': '1,2,3', // french-ok: spoken answers
+    'toutes les trois': '1,2,3', 'les trois s\'il te plaît': '1,2,3', 'tout': '1,2,3', 'coche tout': '1,2,3', 'coche-les tous': '1,2,3', // french-ok: spoken answers
+    'je les sélectionne tous les trois': '1,2,3', 'Oui, carrément les trois.': '1,2,3', // french-ok: spoken answers
+    'les deux premiers': '1,2', 'la troisième': '3', 'je coche la troisième': '3', 'coche Linux et Windows': '1,3', 'le trois': '3', // french-ok: spoken answers
+    'les deux': 'unclear', 'les 2': 'unclear', 'les quatre': 'unclear', 'pas les trois': 'unclear', 'pas tous': 'unclear', // french-ok: spoken answers
+    'pourquoi les trois ?': 'other', // french-ok: a question back
+  }, french);
+  reads(SYSTEMS, {
+    'all three': '1,2,3', 'I tick all three': '1,2,3', 'All 3, please.': '1,2,3', 'all three of them': '1,2,3', 'check everything': '1,2,3', 'tick them all': '1,2,3',
+    'check the third': '3', 'tick the first two': '1,2', 'check boxes 1 and 3': '1,3',
+    both: 'unclear', 'all four': 'unclear', 'the three': 'unclear', 'the two': 'unclear', 'not all three': 'unclear', 'not all of them': 'unclear',
+  });
+  reads(FOUR, { 'les trois': 'unclear', 'les quatre': '1,2,3,4', 'je coche les 3': 'unclear' }, french); // french-ok: spoken answers
+  reads({ ...ask('Left', 'Right'), multiSelect: true }, { both: '1,2', 'I check both': '1,2', 'les deux': '1,2' }, french); // french-ok: spoken answers
+  reads({ ...ask('One month', 'Two months', 'Three months'), multiSelect: true }, { 'all three': '1,2,3', 'three months': '3' });
+  reads({ ...ask('1', '2', '3'), multiSelect: true }, { 'all 3': '1,2,3', 3: '3' });
+});
+
+test('one choice allowed: "all three" is no answer, and not the third', () => {
+  reads(ask('Linux', 'macOS', 'Windows'), { 'all three': 'unclear', 'les trois': 'unclear', 'je coche les 3': 'unclear', 'je coche la troisième': '3', three: '3' }, heardWords(['fr'])); // french-ok: spoken answers
+});
+
+test('a verb of ticking names no choice', () => {
+  const question = { ...ask('Check the logs', 'Read the code'), multiSelect: true };
+  reads(question, { 'check the second': '2', 'check the logs': '1', 'check it': 'unclear' });
+});
+
+test('all of them, a place and another number, in every language', () => {
+  const said = {
+    de: ['ich kreuze alle drei an', 'die dritte', 'alle vier', 'die ersten zwei', 'die drei'],
+    en: ['I tick all three', 'the third', 'all four', 'the first two', 'the three'],
+    es: ['marco las tres', 'la tercera', 'las dos', 'las dos primeras', 'los cuatro'],
+    fr: ['je coche les trois', 'la troisième', 'les deux', 'les deux premiers', 'les quatre'], // french-ok: spoken answers
+    it: ['spunto tutte e tre', 'la terza', 'le due', 'le prime due', 'tutti e quattro'],
+    ja: ['三つともチェックして', '三つ目', '両方', null, '三つ'],
+    ko: ['세 개 다 체크해 주세요', '세 번째', '둘 다', null, '세 개'],
+    nl: ['ik vink ze alle drie aan', 'de derde', 'alle vier', 'de eerste twee', 'de drie'],
+    pl: ['zaznaczam wszystkie trzy', 'trzecia', 'obie', 'pierwsze dwie', 'wszystkie cztery'],
+    'pt-BR': ['marco as três', 'a terceira', 'as duas', 'as duas primeiras', 'todas as quatro'],
+    'zh-CN': ['我三个都选', '第三个', '两个都要', null, '三个'],
+  } as const;
+  for (const [tag, [all, third, other, firstTwo, amount]] of Object.entries(said)) {
+    reads(SYSTEMS, { [all]: '1,2,3', [third]: '3', [other]: 'unclear', [amount]: 'unclear', ...(firstTwo ? { [firstTwo]: '1,2' } : {}) }, heardWords([tag]));
+  }
+});
+
 test('a free answer is taken as said, a question back is not', () => {
   reads({ question: 'Which name?' }, {
     Indigo: 'text', 'Call it the second Indigo': 'text', skip: 'skip', repeat: 'repeat', 'Tell the agent to look at the logs': 'other',

@@ -12,10 +12,15 @@
  * conjugates its verb, a label rarely does. `yes` sends a form that was read
  * back; `ok` agrees too, but says too little for that. `refuse` names a choice
  * that does nothing.
+ *
+ * `allOf` says that a number is all there is ("all three"), `amount` that it is
+ * a number of things or the name of one ("the three"). There `#` stands for any
+ * number from two on, and `2=both` is a phrase that says its number itself.
+ * `tick` is what is done to a choice: it says nothing about which one.
  */
 export type SpokenWords = Readonly<Record<
-  | 'yes' | 'no' | 'ok' | 'refuse' | 'repeat' | 'skip' | 'cancel' | 'next' | 'back' | 'change' | 'all' | 'also' | 'own' | 'agent' | 'asks' | 'not'
-  | 'filler' | 'ordinals' | 'cardinals' | 'last' | 'recommended' | 'risky',
+  | 'yes' | 'no' | 'ok' | 'refuse' | 'repeat' | 'skip' | 'cancel' | 'next' | 'back' | 'change' | 'all' | 'allOf' | 'amount' | 'also' | 'own' | 'agent'
+  | 'asks' | 'not' | 'filler' | 'tick' | 'ordinals' | 'cardinals' | 'last' | 'recommended' | 'risky',
   string
 >>;
 
@@ -68,14 +73,30 @@ export type AnyLanguage = Filler & {
   readonly [key in 'yesItself' | 'yes' | 'ok' | 'agrees' | 'no' | 'refuses' | 'not']: readonly string[];
 };
 
+/** A phrase that says how many. */
+export type Quantity = { readonly phrase: string; readonly count: number };
+
 export type Lexicon = {
-  readonly [key in Exclude<keyof SpokenWords, 'ordinals' | 'cardinals' | 'ok' | 'refuse'>]: readonly string[];
+  readonly [key in Exclude<keyof SpokenWords, 'ordinals' | 'cardinals' | 'allOf' | 'amount' | 'ok' | 'refuse' | 'tick'>]: readonly string[];
 } & {
   readonly ordinals: readonly (readonly string[])[]; readonly cardinals: readonly (readonly string[])[];
+  readonly allOf: readonly Quantity[]; readonly amount: readonly Quantity[];
+  /** What says nothing in a sentence that names a choice: the filler, and the ticking. */
+  readonly choosing: readonly string[];
   readonly any: AnyLanguage;
 };
 
 const longestFirst = (phrases: Iterable<string>): string[] => [...new Set(phrases)].filter(Boolean).sort((a, b) => b.length - a.length);
+
+/** The phrases of a language that hold a number, in each number and in digits. */
+function quantities(words: SpokenWords, key: 'allOf' | 'amount'): Quantity[] {
+  const numbers = words.cardinals.split('|').map((variants, i) => [...variants.split('/'), String(i + 1)]);
+  return words[key].split('|').filter(Boolean).flatMap((entry) => {
+    const own = /^(\d+)=(.+)$/.exec(entry);
+    if (own) return [{ phrase: fold(own[2]!), count: Number(own[1]) }];
+    return numbers.flatMap((variants, i) => (i === 0 ? [] : variants.map((number) => ({ phrase: fold(entry.replace('#', number)), count: i + 1 }))));
+  });
+}
 
 /** One list per kind of word, from every language the person may answer in. */
 export function lexicon(languages: readonly SpokenWords[]): Lexicon {
@@ -86,7 +107,9 @@ export function lexicon(languages: readonly SpokenWords[]): Lexicon {
     const each = languages.map((words) => words[key].split('|').map((variants) => variants.split('/').map(fold)));
     return Array.from({ length: Math.max(0, ...each.map((one) => one.length)) }, (_, i) => longestFirst(each.flatMap((one) => one[i] ?? [])));
   };
+  const counts = (key: 'allOf' | 'amount') => languages.flatMap((words) => quantities(words, key)).sort((a, b) => b.phrase.length - a.phrase.length);
   return {
+    allOf: counts('allOf'), amount: counts('amount'), choosing: longestFirst([...list('filler'), ...list('tick')]),
     yes: list('yes'), no: list('no'), repeat: list('repeat'), skip: list('skip'), cancel: list('cancel'), next: list('next'),
     back: list('back'), change: list('change'), all: list('all'), also: list('also'), own: list('own'), agent: list('agent'),
     asks: list('asks'), not: list('not'), filler: list('filler'), last: list('last'), recommended: list('recommended'),
@@ -140,6 +163,17 @@ export function saysOnly(text: string, phrases: readonly string[], words: Filler
   // "What were these choices" for "what were the choices". A single word left says too little: "right" is not "that is right".
   const bare = strip(text, words.filler).rest;
   return countWords(bare) > 1 && phrases.some((phrase) => strip(phrase, words.filler).rest === bare);
+}
+
+/**
+ * A number of choices said without saying which: "all three", "the two". `null`
+ * when there is none, or when a place is said with it: "the first two".
+ */
+export function amountSaid(text: string, phrases: readonly Quantity[], count: number, words: Lexicon): (Quantity & { rest: string }) | null {
+  const said = phrases.find(({ phrase }) => find(text, phrase) >= 0);
+  if (!said || words.ordinals.some((variants) => strip(text, variants).found)) return null;
+  const rest = without(text, said.phrase)!;
+  return positions(rest, count, words) ? null : { ...said, rest };
 }
 
 export type Positions = {
