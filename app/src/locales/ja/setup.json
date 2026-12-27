@@ -183,7 +183,7 @@
     "unsupervisedHint": "このマシンにはサービスマネージャーがないため、デーモンを代わりに再起動できるものがありません。続行できます — 設定は次回の起動時に読み込まれます。",
     "continueAnyway": "再起動せずに続行",
     "doneTitle": "Timon の準備ができました。",
-    "doneDescription": "デーモンが再起動し、あなたの設定で動作しています。",
+    "doneDescription": "デーモンはあなたの設定で動作しています。",
     "open": "Timon を開く"
   },
   "setupSteps": {

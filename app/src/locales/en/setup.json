@@ -184,7 +184,7 @@
     "unsupervisedHint": "This machine has no service manager, so nothing can restart the daemon for you. You can continue — your configuration will be read the next time it starts.",
     "continueAnyway": "Continue without restarting",
     "doneTitle": "Timon is ready.",
-    "doneDescription": "The daemon restarted and is now running on your configuration.",
+    "doneDescription": "The daemon is running on your configuration.",
     "open": "Open Timon"
   },
   "setupSteps": {

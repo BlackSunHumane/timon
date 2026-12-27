@@ -183,7 +183,7 @@
     "unsupervisedHint": "此设备没有服务管理器，无法自动重启守护进程。你可以继续，守护进程将在下次启动时读取配置。",
     "continueAnyway": "不重启，继续",
     "doneTitle": "Timon 已就绪",
-    "doneDescription": "守护进程已重启，正在使用你的配置运行。",
+    "doneDescription": "守护进程正在使用你的配置运行。",
     "open": "打开 Timon"
   },
   "setupSteps": {

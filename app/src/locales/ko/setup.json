@@ -183,7 +183,7 @@
     "unsupervisedHint": "이 컴퓨터에는 서비스 관리자가 없어 데몬을 대신 다시 시작할 수 없습니다. 계속해도 됩니다 — 설정은 다음에 시작할 때 읽힙니다.",
     "continueAnyway": "다시 시작하지 않고 계속",
     "doneTitle": "Timon이 준비되었습니다.",
-    "doneDescription": "데몬이 다시 시작되어 내 설정으로 실행 중입니다.",
+    "doneDescription": "데몬이 내 설정으로 실행 중입니다.",
     "open": "Timon 열기"
   },
   "setupSteps": {

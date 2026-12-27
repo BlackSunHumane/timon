@@ -183,7 +183,7 @@
     "unsupervisedHint": "Deze machine heeft geen dienstbeheerder, dus niets kan de daemon voor je herstarten. Je kunt doorgaan — je configuratie wordt gelezen bij de volgende start.",
     "continueAnyway": "Doorgaan zonder herstarten",
     "doneTitle": "Timon is klaar.",
-    "doneDescription": "De daemon is herstart en draait nu op jouw configuratie.",
+    "doneDescription": "De daemon draait op jouw configuratie.",
     "open": "Timon openen"
   },
   "setupSteps": {
