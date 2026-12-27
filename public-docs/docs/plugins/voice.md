@@ -34,4 +34,6 @@ A complete engine with a host half can use [ctx.voice](api-reference/type-aliase
 
 ## Call bubble
 
-The bubble can read recent turns and control the call. Use `levels()` for animation and the supplied commands for user actions. If the component throws during rendering, the product bubble takes over for the rest of the call. The call session lives outside the component.
+The bubble can read recent turns and control the call. Use `levels()` for animation and the supplied commands for user actions. If the component throws during rendering, the product bubble takes over for the rest of the call. The call session lives outside the component, and the component stays mounted while the person goes from page to page.
+
+Timon draws a strip above the bubble with the microphone state, the service from your manifest and a hang-up button. The bubble cannot replace it. While the person is muted, the engine receives silence from both `stream` and `onPcm`. When they hang up, Timon cuts the microphone and the sound first, then aborts the engine's signal.
