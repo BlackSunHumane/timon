@@ -111,7 +111,7 @@ function Unavailable({ chat, onChooseAi }: { chat: SetupChat; onChooseAi: () => 
       {repairedByCards(failure) && (
         <div className="space-y-3">
           {!failure && <p className="text-sm font-medium">{t('setupChat.troubleshoot.title')}</p>}
-          <ProviderCliCards mode="recovery" disabled={chat.busy} />
+          <ProviderCliCards mode="recovery" only={failure?.cli} disabled={chat.busy} />
         </div>
       )}
       <div className="flex flex-wrap items-center gap-4">

@@ -74,7 +74,9 @@ async function withDom<T>(run: (dom: Dom, react: typeof import('react')) => Prom
 type DaemonState = {
   named: boolean; status: 'pending' | 'complete'; tour?: boolean; chat: 'ok' | 'refused'; skip?: boolean;
   /** What a refused start says of the AI. */
-  failure?: { ai: string; reason: string };
+  failure?: { ai: string; reason: string; cli?: string };
+  /** The provider cards the daemon lists. */
+  clis?: object[];
   /** The conversation's mission is dead. */
   ended?: boolean;
 };
@@ -96,6 +98,7 @@ function daemon(state: DaemonState): { calls: Call[]; fetcher: (input: string, i
       if (call.url === '/api/ui/setup/main-agent/chat') {
         return state.chat === 'ok' ? Response.json({ mission_id: 'mission-1', agent: 'nova' }, { status: 201 }) : Response.json({ error: 'chat_unavailable', failure: state.failure }, { status: 503 });
       }
+      if (state.clis && call.url === '/api/ui/backends/provider-clis') return Response.json({ backends: state.clis, jobs: {}, updateCheck: true });
       if (call.url.startsWith('/api/ui/missions/')) return Response.json(state.ended ? { status: 'failed', liveness: 'ended' } : { status: 'running', liveness: 'alive' });
       return Response.json({ error: 'not_found' }, { status: 404 });
     },
@@ -269,6 +272,20 @@ test('an AI to sign in to keeps the tool cards; a reason this app does not know 
   await renderWelcome({ named: true, status: 'pending', chat: 'refused', failure: { ai: 'Codex', reason: 'from_a_newer_daemon' } }, async ({ host }) => {
     assert.equal(host.querySelector('[role="alert"]')?.textContent, 'Codex did not answer, and Timon could not tell why.');
   });
+});
+
+test('the repair shows the card of the AI that failed, alone, and every card when it has none', async () => {
+  const card = (name: string) => ({
+    name, label: name, brand: null, path: `/bin/${name}`, bundled: false, signedIn: false, installable: true, installCommand: null, installDocs: null,
+    signInCommand: `${name} login`, signInThen: null, seedsMainAgent: true, version: null, latest: null, updateAvailable: false, unsupportedVersion: false,
+  });
+  const clis = [card('claude'), card('codex')];
+  for (const [cli, expected] of [['codex', ['codex']], ['gone', ['claude', 'codex']]] as const) {
+    await renderWelcome({ named: true, status: 'pending', chat: 'refused', clis, failure: { ai: 'Codex', reason: 'signed_out', cli } }, async ({ host }) => {
+      assert.deepEqual(Array.from(host.querySelectorAll('section[aria-label]')).map((el) => el.getAttribute('aria-label')), expected);
+      assert.equal(Array.from(host.querySelectorAll('button')).filter((b) => b.textContent === 'Try again').length, 1, 'one way to try again');
+    });
+  }
 });
 
 test('a conversation that died offers another AI too, and is not resumed on the way back', async () => {

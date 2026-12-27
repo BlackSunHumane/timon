@@ -223,7 +223,7 @@ export default function MainAgentSetupPage() {
           {repairedByCards(stage.failure) && (
             <div className="space-y-3">
               {!stage.failure && <p className="text-sm font-medium">{t('setupChat.troubleshoot.title')}</p>}
-              <ProviderCliCards mode="recovery" disabled={busy} />
+              <ProviderCliCards mode="recovery" only={stage.failure?.cli} disabled={busy} />
               {!stage.failure && <p className="text-sm text-muted-foreground">{t('setupChat.troubleshoot.other', { settingsPath: settingsPath('models') })}</p>}
             </div>
           )}

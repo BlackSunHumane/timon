@@ -47,13 +47,18 @@ export function chatStepEntry(status: MainAgentStatus, resume: { agent: string; 
 const FAILURE_REASONS = ['signed_out', 'limit', 'model', 'unreachable', 'missing', 'unknown'] as const;
 
 /** Which AI did not answer the start, and why as far as the daemon can tell. */
-export type SetupChatFailure = { ai: string; reason: (typeof FAILURE_REASONS)[number] };
+export type SetupChatFailure = {
+  ai: string;
+  reason: (typeof FAILURE_REASONS)[number];
+  /** Its card's name among the provider cards, when it has one. */
+  cli?: string;
+};
 
 /** The refused start's own words; `null` from a daemon that says nothing of the AI. */
 export function startFailure(body: unknown): SetupChatFailure | null {
-  const { ai, reason } = (body as { failure?: { ai?: unknown; reason?: unknown } | null } | null)?.failure ?? {};
+  const { ai, reason, cli } = (body as { failure?: { ai?: unknown; reason?: unknown; cli?: unknown } | null } | null)?.failure ?? {};
   if (typeof ai !== 'string' || !ai) return null;
-  return { ai, reason: FAILURE_REASONS.find((known) => known === reason) ?? 'unknown' };
+  return { ai, reason: FAILURE_REASONS.find((known) => known === reason) ?? 'unknown', ...(typeof cli === 'string' ? { cli } : {}) };
 }
 
 /** An AI to install or sign in to is repaired on the spot; trying again is enough for the others. */

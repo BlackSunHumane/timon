@@ -229,7 +229,8 @@ export function OnboardingShell({
         <main key={at.step} className="absolute inset-0 flex flex-col items-center overflow-auto px-8 pb-8 pt-14 [&>*]:my-auto [&>*]:shrink-0">
           {Step && <Gate step={at.step}><Step key={at.step} /></Gate>}
         </main>
-        {companions.map((Companion, i) => <Companion key={i} step={at.step} stays={stays} />)}
+        {/* Reopened by the welcome: the service runs and the configuration is written, nothing left to prepare. */}
+        {!alone && companions.map((Companion, i) => <Companion key={i} step={at.step} stays={stays} />)}
       </div>
     </OnboardingProvider>
   );
