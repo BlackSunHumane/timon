@@ -45,3 +45,18 @@ To refuse an account, report a fatal `error` event, then reject `start()`. With 
 The bubble can read recent turns and control the call. Use `levels()` for animation and the supplied commands for user actions. If the component throws during rendering, the product bubble takes over for the rest of the call. The call session lives outside the component, and the component stays mounted while the person goes from page to page. `docked` is true while the frame sits in the page of its conversation. A bubble that replaces the product's is docked only where the page leaves it the height of the `mini` size, and keeps its own frame elsewhere.
 
 Timon draws the call controls itself: the microphone state, the service from your manifest and a hang-up button. They form the bar at the top of the call window, or a small pill at the right end of the row above a docked bubble. The bubble cannot replace them. While the person is muted, the engine receives silence from both `stream` and `onPcm`. When they hang up, Timon cuts the microphone and the sound first, then aborts the engine's signal.
+
+## Sounds during a call
+
+Timon plays no notification sound while a call is connecting or on. If your plugin makes sounds, do the same with `callInProgress()` from `@timon/ui`. It needs no permission and covers every tab and window of the same browser:
+
+```js
+import { callInProgress } from '@timon/ui'
+
+async function ding() {
+  if (await callInProgress()) return
+  chime.play()
+}
+```
+
+Drop the sound rather than keep it for later, or the end of the call would play them all at once. The answer goes back to `false` by itself when the call ends, fails or loses its tab. A sound the person asks for, such as a preview button, does not need the check.
