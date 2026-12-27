@@ -67,7 +67,7 @@ async function mount(t: TestContext) {
     const shell = React.useRef<HTMLDivElement>(null);
     useShownConversation(shell, { missionId, draftKey: null });
     return h('div', { id: 'chat', ref: shell, 'data-chat-shell': '' },
-      h('div', { id: 'old-card', 'data-perm-id': 'p0' }), h('div', { id: 'card', 'data-perm-id': 'p1' }), h('div', { id: 'actions', 'data-message-actions': '' }),
+      h('div', { id: 'old-card', 'data-perm-id': 'p0' }), h('div', { id: 'card', 'data-perm-id': 'p1' }), h('div', { 'data-message-actions': '' }, h('button', { id: 'actions' })),
       h('div', { 'data-composer-dock': '' }, h('div', { id: 'composer' })));
   };
   // What jsdom does not lay out: a part of the chat has a size when a test gives it one.

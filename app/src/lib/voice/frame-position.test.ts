@@ -87,7 +87,7 @@ test('a call opens off what must stay clear: in the corner beside a chat, else f
 
   const composer = { left: 8, top: 540, width: 359, height: 119 };
   const beside = opens(phone, [bar(phone, 56), composer]);
-  assert.ok(beside.top >= 64 && beside.top < 100, 'at the top: what is new in a chat comes at its foot');
+  assert.ok(beside.top >= 60 && beside.top < 100, 'at the top: what is new in a chat comes at its foot');
   assert.equal(beside.left + beside.width, 375 - 8);
 
   for (const top of [240, 170, 150]) {

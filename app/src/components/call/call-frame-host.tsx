@@ -68,14 +68,15 @@ function useBounds(): Bounds {
 }
 
 /** The parts of a chat a call never opens over, where there is a choice: what is written with, the last card, the last message's buttons. */
-const CLEAR_ALL = '[data-composer-dock] > *, .composer-tray';
-const CLEAR_LAST = ['[data-perm-id]', '[data-message-actions]'];
+const CLEAR = '[data-composer-dock] > *, .composer-tray';
 
 function keepClear(bounds: Bounds): Box[] {
   const topbar = parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue('--timon-topbar-h')) || 0;
   const nodes = Array.from(document.querySelectorAll('[data-chat-shell]')).flatMap((chat) => [
-    ...Array.from(chat.querySelectorAll(CLEAR_ALL)),
-    ...CLEAR_LAST.flatMap((part) => Array.from(chat.querySelectorAll(part)).slice(-1)),
+    ...Array.from(chat.querySelectorAll(CLEAR)),
+    ...Array.from(chat.querySelectorAll('[data-perm-id]')).slice(-1),
+    // The buttons, not their row: it is as wide as the thread.
+    ...Array.from(chat.querySelectorAll('[data-message-actions]')).slice(-1).flatMap((row) => Array.from(row.querySelectorAll('button'))),
   ]);
   return [{ left: bounds.left, top: 0, width: bounds.width, height: topbar }, ...nodes.map((node) => node.getBoundingClientRect())]
     .filter(({ width, height }) => width > 0 && height > 0);

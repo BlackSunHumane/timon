@@ -14,8 +14,8 @@ export type Spot = { place: Place; size: number | null };
 export const FRAME_MARGIN = 8;
 const DEFAULT_PLACE: Place = { x: 1, y: 1 };
 /** The air kept around what a call that opens must not cover, and how finely a free spot is looked for. */
-const CLEAR_GAP = 8;
-const OPENING_STEP = 8;
+const CLEAR_GAP = 4;
+const OPENING_STEP = 4;
 
 /** The window of a bubble that keeps one, without its bar. */
 const WINDOW: Size = { width: 320, height: 220 };
