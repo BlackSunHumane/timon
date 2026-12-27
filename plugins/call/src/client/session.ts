@@ -244,9 +244,10 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     if (alreadyTaken(announced) || answerForm(announced)) return;
     const { state: next, request, context, consumed, over: said } = takeDelegation(transcript, announced ?? '');
     const settled = !!request && news.settles(request);
+    let given = '';
     if (request && !settled) {
       // Something else than an answer: the daemon sets the form aside for it.
-      dialogue.leave();
+      given = dialogue.leave();
       requestProblem = null;
       pending.set(id, t('noWrittenAnswer'));
     }
@@ -257,7 +258,7 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
       notice(t('didNotCatch'));
       return;
     }
-    if (!settled && requests.add({ id, text: request, context, consumed, over: said })) return;
+    if (!settled && requests.add({ id, text: [request, given].filter(Boolean).join('\n\n'), context, consumed, over: said })) return;
     pending.delete(id);
     thread.write(consumed);
     apply(journalAnchored(transcript));

@@ -751,6 +751,14 @@ function telling(text, filler) {
   return words2.filter((word) => (/^\d+$/.test(word) || word.length >= (IN_RUN.test(word) ? 2 : 3)) && !filler.includes(word));
 }
 var longestFirst = (phrases) => [...new Set(phrases)].filter(Boolean).sort((a, b) => b.length - a.length);
+function quantities(words2, key) {
+  const numbers = words2.cardinals.split("|").map((variants, i) => [...variants.split("/"), String(i + 1)]);
+  return words2[key].split("|").filter(Boolean).flatMap((entry) => {
+    const own = /^(\d+)=(.+)$/.exec(entry);
+    if (own) return [{ phrase: fold(own[2]), count: Number(own[1]) }];
+    return numbers.flatMap((variants, i) => i === 0 ? [] : variants.map((number) => ({ phrase: fold(entry.replace("#", number)), count: i + 1 })));
+  });
+}
 function lexicon(languages) {
   const list = (key) => longestFirst(languages.flatMap((words2) => words2[key].split("|")).map(fold));
   const starts = (key) => longestFirst(languages.flatMap((words2) => words2[key].split("|")).map((phrase) => `${fold(phrase)}${phrase.endsWith("*") ? "*" : ""}`));
@@ -758,7 +766,11 @@ function lexicon(languages) {
     const each = languages.map((words2) => words2[key].split("|").map((variants) => variants.split("/").map(fold)));
     return Array.from({ length: Math.max(0, ...each.map((one) => one.length)) }, (_, i) => longestFirst(each.flatMap((one) => one[i] ?? [])));
   };
+  const counts = (key) => languages.flatMap((words2) => quantities(words2, key)).sort((a, b) => b.phrase.length - a.phrase.length);
   return {
+    allOf: counts("allOf"),
+    amount: counts("amount"),
+    choosing: longestFirst([...list("filler"), ...list("tick")]),
     yes: list("yes"),
     no: list("no"),
     repeat: list("repeat"),
@@ -820,6 +832,12 @@ function saysOnly(text, phrases, words2) {
   if (found) return residue(rest, words2) === 0;
   const bare = strip(text, words2.filler).rest;
   return countWords(bare) > 1 && phrases.some((phrase) => strip(phrase, words2.filler).rest === bare);
+}
+function amountSaid(text, phrases, count, words2) {
+  const said = phrases.find(({ phrase }) => find(text, phrase) >= 0);
+  if (!said || words2.ordinals.some((variants) => strip(text, variants).found)) return null;
+  const rest = without(text, said.phrase);
+  return positions(rest, count, words2) ? null : { ...said, rest };
 }
 var DIGITS = /^(\d{1,2})(?:st|nd|rd|th|er|ere|e|eme|de|ste|o|a)?$/;
 function positions(text, count, words2) {
@@ -955,10 +973,14 @@ function readChange(said, questions, words2, named) {
   if (left > 0 || about.length > 1) return named ? null : unclear;
   return named ? null : { kind: "change", question: questions.length === 1 ? 0 : null };
 }
-function readChoice(text, said, question, words2) {
+function readChoice(text, said, question, lexicon2) {
+  const words2 = { ...lexicon2, filler: lexicon2.choosing };
   const options = question.options ?? [];
   const several = question.multiSelect === true;
+  const everyOne = several ? { kind: "pick", choices: options.map((_, i) => i), add: false } : unclear;
   const whole = labelsSaid(said, options, words2);
+  const all = amountSaid(said, words2.allOf, options.length, words2);
+  if (all?.count === options.length && residue(all.rest, words2) === 0 && !strip(all.rest, words2.not).found && !whole.some((hit) => find(hit.form, all.phrase) >= 0)) return everyOne;
   const beside = strip(said, whole.map((hit) => hit.form)).rest;
   const named = wordsSaid(beside, options, words2);
   const choices = new Set(whole.map((hit) => hit.choice));
@@ -975,6 +997,11 @@ function readChoice(text, said, question, words2) {
   }
   const also = strip(rest, words2.also);
   rest = also.rest;
+  if (choices.size === 0 && all) {
+    if (all.count !== options.length || strip(all.rest, words2.not).found || residue(all.rest, words2) > 1) return null;
+    return asks(text, said, words2) ? { kind: "other" } : everyOne;
+  }
+  if (choices.size === 0 && several && amountSaid(said, words2.amount, options.length, words2)) return null;
   const pointed = positions(strip(beside, words2.also).rest, options.length, words2);
   if (pointed && (choices.size === 0 || !pointed.plain)) {
     if (pointed.odd || pointed.at.some((n) => n < 1 || n > options.length)) return unclear;
@@ -995,11 +1022,7 @@ function readChoice(text, said, question, words2) {
   }
   if (choices.size === 0) {
     const every = strip(said, words2.all);
-    if (every.found && residue(every.rest, words2) <= 1) {
-      if (!several) return unclear;
-      return { kind: "pick", choices: options.map((_, i) => i), add: false };
-    }
-    return null;
+    return every.found && residue(every.rest, words2) <= 1 && !strip(every.rest, words2.not).found ? everyOne : null;
   }
   if (asks(text, said, words2) && residue(rest, words2) > 0) return { kind: "other" };
   if (strip(rest, words2.not).found) return unclear;
@@ -1150,6 +1173,10 @@ function createDialogue({ forms, words: words2, t: t2, agent, say, after }) {
     const typed = (form.custom[question.question] ?? "").trim();
     return [...labels, ...typed ? [short(typed, 200)] : []].join(", ");
   }
+  const namedAnswer = (form, index) => {
+    const { header, question } = form.questions[index];
+    return `${short(header ?? question, 80).replace(/[?:？：]\s*$/, "").trim()}: ${answerOf(form, index)}`;
+  };
   const answers = (form) => JSON.stringify([form.picks, form.custom]);
   function ask(index, before = "") {
     const form = formOf();
@@ -1163,7 +1190,7 @@ function createDialogue({ forms, words: words2, t: t2, agent, say, after }) {
     if (!active || !form) return;
     active = { ...active, mode: "recap", recapped: answers(form) };
     const one = form.questions.length === 1;
-    const each = form.questions.map((question, i) => `${one ? "" : `${short(question.header ?? question.question, 80).replace(/[?:？：]\s*$/, "")}: `}${answerOf(form, i)}`);
+    const each = form.questions.map((_, i) => one ? answerOf(form, i) : namedAnswer(form, i));
     say([before, t2(one ? "form.recapOne" : "form.recapMany", one ? { answer: each[0] } : { answers: each.join("; ") })].filter(Boolean).join(" "), true);
   }
   function goOn(from, before = "") {
@@ -1383,10 +1410,18 @@ ${index}`, text);
       if (!reading || reading.kind === "unclear" || reading.kind === "other") return "no";
       return reading.kind === "text" || reading.kind === "screen" ? "later" : "yes";
     },
-    /** The person said something else: it goes to the agent, and the form with it. */
+    /**
+     * The person said something else: it goes to the agent, and the form with it.
+     * Returns the answers the form already held, for the agent to read them there:
+     * a form set aside tells it none. `''` without any.
+     */
     leave() {
+      const form = formOf();
+      const asked = active?.mode === "asking" || active?.mode === "dictating" ? active.index : -1;
+      const given = form?.status === "open" ? form.questions.flatMap((_, i) => i !== asked && answerOf(form, i) ? [namedAnswer(form, i)] : []) : [];
       active = null;
       queue = [];
+      return given.length > 0 ? t2("form.given", { answers: given.join("; ") }) : "";
     },
     /** The agent waits for a go-ahead only the screen can give: it reads nothing until then. */
     held: () => waiting.some((card) => !card.form),
@@ -1553,6 +1588,7 @@ var de_default = {
     skippedAnswer: "(Übersprungen, keine Antwort)",
     recapOne: "Deine Antwort: {answer}. Soll ich sie senden?",
     recapMany: "Deine Antworten: {answers}. Soll ich sie senden?",
+    given: "Antworten, die ich schon gegeben, aber nicht bestätigt hatte: {answers}",
     whichChange: "Welche Frage möchtest du ändern?",
     sent: "An {agent} gesendet.",
     sendFailed: "Deine Antworten sind nicht angekommen. Sag ja, um es noch einmal zu versuchen.",
@@ -1571,13 +1607,16 @@ var de_default = {
     next: "weiter|nächste|nächste frage",
     back: "zurück|vorherige|vorherige frage",
     change: "ändern|ändere|korrigieren|korrigiere|bearbeiten",
-    all: "alle|alles|beide|alle beide",
+    all: "alle|alles|sämtliche",
+    allOf: "2=beide|2=alle beide|2=die beiden|alle #|alle die #|sämtliche #",
+    amount: "die #|diese #",
     also: "auch|außerdem|dazu|zusätzlich",
     own: "meine antwort ist|ich würde sagen|keine davon|keines davon|keins davon|keiner davon|etwas anderes|eine andere antwort|mit eigenen worten|weder noch",
     agent: "sag dem agenten|frag den agenten|für den agenten",
     asks: "was|warum|wieso|wie|wer|wann|wo|welche|welcher|welches|kannst du|könntest du|gibt es|ist das",
     not: "nicht|kein|keine|keinen|nie|ohne|außer|statt",
     filler: "der|die|das|den|dem|des|ein|eine|einen|einem|ich|wir|du|es|ist|sind|und|oder|mit|für|mir|mich|mein|meine|zu|zum|von|auf|in|im|an|am|möchte|will|würde|hätte|gern|gerne|nehme|nehmen|nimm|wähle|wählen|bevorzuge|option|optionen|nummer|auswahl|frage|antwort|bitte|ok|okay|äh|ähm|hm|also|dann|mal|doch|lieber|vielleicht|ja|danke",
+    tick: "kreuze|kreuz|ankreuzen|hake|hak|anhaken|abhaken|haken|häkchen|markiere|markier|markieren|auswählen|kästchen|sie",
     ordinals: "erste/ersten/erster/erstes|zweite/zweiten/zweiter/zweites|dritte/dritten/dritter/drittes|vierte/vierten/vierter/viertes|fünfte/fünften|sechste/sechsten|siebte/siebten|achte/achten|neunte/neunten|zehnte/zehnten",
     cardinals: "eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn",
     last: "letzte|letzten|letzter|letztes",
@@ -1658,6 +1697,7 @@ var en_default = {
     skippedAnswer: "(Skipped, no answer)",
     recapOne: "Your answer: {answer}. Shall I send it?",
     recapMany: "Your answers: {answers}. Shall I send them?",
+    given: "Answers I had already given, not confirmed: {answers}",
     whichChange: "Which question do you want to change?",
     sent: "Sent to {agent}.",
     sendFailed: "Your answers did not go through. Say yes to try again.",
@@ -1676,13 +1716,16 @@ var en_default = {
     next: "next|next question|continue|move on",
     back: "back|go back|previous|previous question",
     change: "change|correct|modify|redo|edit",
-    all: "all|all of them|every one|everything|both|both of them",
+    all: "all|all of them|every one|everything",
+    allOf: "2=both|2=both of them|all #|all # of them|all the #|all of the #|the # of them",
+    amount: "the #|these #|those #",
     also: "also|too|as well|plus",
     own: "my answer is|i would say|none of them|none of those|none of these|something else|another answer|in my own words|neither|other",
     agent: "tell the agent|ask the agent|for the agent",
     asks: "what|why|how|who|when|where|which|can you|could you|do you|does it|is it|is there|are there",
     not: "not|don t|do not|never|without|except|isn t|nor|rather than|instead of",
     filler: "the|a|an|i|i m|i d|i ll|we|you|it|its|it s|that|that s|this|these|those|one|ones|is|are|be|to|of|for|me|my|and|or|with|on|in|at|want|would|like|will|would like|let s|let us|let|choose|take|pick|pick up|go|go with|go for|prefer|select|please|option|options|number|choice|choices|question|answer|say|think|ok|okay|um|uh|er|hmm|well|so|then|just|maybe|actually|yes|yeah|thanks|thank you",
+    tick: "tick|ticking|check|checking|mark|marking|selecting|box|boxes|them",
     ordinals: "first/1st|second/2nd|third/3rd|fourth|fifth|sixth|seventh|eighth|ninth|tenth",
     cardinals: "one|two|three|four|five|six|seven|eight|nine|ten",
     last: "last|last one",
@@ -1763,6 +1806,7 @@ var es_default = {
     skippedAnswer: "(Pregunta omitida, sin respuesta)",
     recapOne: "Tu respuesta: {answer}. ¿La envío?",
     recapMany: "Tus respuestas: {answers}. ¿Las envío?",
+    given: "Respuestas que ya había dado, sin confirmar: {answers}",
     whichChange: "¿Qué pregunta quieres cambiar?",
     sent: "Enviado a {agent}.",
     sendFailed: "Tus respuestas no se han enviado. Di sí para volver a intentarlo.",
@@ -1781,13 +1825,16 @@ var es_default = {
     next: "siguiente|siguiente pregunta|continúa|sigue",
     back: "atrás|vuelve|anterior|pregunta anterior",
     change: "cambia|cambiar|corrige|corregir|modifica|modificar|edita",
-    all: "todas|todos|todo|las dos|los dos|ambas|ambos",
+    all: "todas|todos|todo",
+    allOf: "2=ambas|2=ambos|las #|los #|todas las #|todos los #",
+    amount: "",
     also: "también|además|más",
     own: "mi respuesta es|yo diría|ninguna|ninguno|ninguna de ellas|otra cosa|otra respuesta|con mis palabras|ni una ni otra",
     agent: "dile al agente|pregúntale al agente|para el agente",
     asks: "qué|por qué|cómo|quién|cuándo|dónde|cuál|cuáles|cuánto|puedes|podrías|hay|es posible",
     not: "no|nunca|sin|excepto|salvo|ni|en vez de|en lugar de",
     filler: "el|la|los|las|lo|un|una|unos|unas|yo|tú|nosotros|es|son|sería|y|o|a|al|de|del|con|para|por|en|me|mi|mis|quiero|quisiera|querría|prefiero|elijo|elegir|escojo|escoger|tomo|voy|vamos|opción|opciones|número|pregunta|respuesta|favor|por favor|vale|ok|okay|eh|pues|bueno|entonces|mejor|que|esa|ese|eso|esta|este|sí|gracias",
+    tick: "marco|marca|marcar|marcaría|selecciono|selecciona|seleccionar|señalo|señala|casilla|casillas",
     ordinals: "primera/primero/primer/primeras/primeros|segunda/segundo|tercera/tercero/tercer|cuarta/cuarto|quinta/quinto|sexta/sexto|séptima/séptimo|octava/octavo|novena/noveno|décima/décimo",
     cardinals: "uno/una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez",
     last: "última|último",
@@ -1868,6 +1915,7 @@ var fr_default = {
     skippedAnswer: "(Question passée, sans réponse)",
     recapOne: "Votre réponse : {answer}. Je l’envoie ?",
     recapMany: "Vos réponses : {answers}. Je les envoie ?",
+    given: "Réponses que j’avais déjà données, sans les confirmer : {answers}",
     whichChange: "Quelle question voulez-vous changer ?",
     sent: "Envoyé à {agent}.",
     sendFailed: "Vos réponses ne sont pas parties. Dites oui pour réessayer.",
@@ -1886,13 +1934,16 @@ var fr_default = {
     next: "suivant|suivante|question suivante|la suite|continue",
     back: "retour|reviens|précédent|précédente|question précédente",
     change: "change|changer|changez|corrige|corriger|modifie|modifier|refais",
-    all: "tous|toutes|tout|les deux|tous les deux|toutes les deux",
+    all: "tous|toutes|tout",
+    allOf: "les #|tous les #|toutes les #|ces #",
+    amount: "",
     also: "aussi|également|en plus|plus",
     own: "ma réponse est|ma réponse c’est|je dirais|aucun|aucune|aucun des deux|aucune des deux|autre chose|une autre réponse|avec mes mots|ni l’un ni l’autre|autre",
     agent: "dis à l’agent|dis-lui|demande à l’agent|demande-lui|pour l’agent",
     asks: "quoi|pourquoi|comment|qui|quand|où|quel|quelle|quels|quelles|est-ce que|est-ce|qu’est-ce|c’est quoi|peux-tu|pouvez-vous|tu peux|combien",
     not: "pas|ne|n|jamais|sans|sauf|ni|plutôt que|au lieu",
     filler: "le|la|les|l|un|une|des|de|du|d|je|j|tu|on|nous|vous|il|elle|ce|c|ça|cela|celui|celle|ceux|celles|là|ci|est|sont|sera|et|ou|à|au|aux|en|pour|avec|sur|dans|moi|mon|ma|mes|veux|voudrais|préfère|prends|prendre|prendrai|vais|choisis|choisir|choisirai|mettre|mets|partir|pars|dirais|dis|serait|option|options|numéro|choix|question|réponse|s’il te plaît|s’il vous plaît|d’accord|ok|okay|euh|heu|ben|bah|bon|alors|donc|voilà|plutôt|oui|merci",
+    tick: "coche|coches|cocher|cochez|cocherai|cocherais|sélectionne|sélectionner|sélectionnez|sélectionnerai|case|cases",
     ordinals: "premier/première/premiers/premières/1er/1ère|deuxième/second/seconde|troisième|quatrième|cinquième|sixième|septième|huitième|neuvième|dixième",
     cardinals: "un/une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix",
     last: "dernier|dernière",
@@ -1973,6 +2024,7 @@ var it_default = {
     skippedAnswer: "(Domanda saltata, nessuna risposta)",
     recapOne: "La tua risposta: {answer}. La invio?",
     recapMany: "Le tue risposte: {answers}. Le invio?",
+    given: "Risposte che avevo già dato, non confermate: {answers}",
     whichChange: "Quale domanda vuoi cambiare?",
     sent: "Inviato a {agent}.",
     sendFailed: "Le tue risposte non sono partite. Di’ sì per riprovare.",
@@ -1991,13 +2043,16 @@ var it_default = {
     next: "avanti|prossima|prossima domanda|continua",
     back: "indietro|torna indietro|precedente|domanda precedente",
     change: "cambia|cambiare|correggi|correggere|modifica|modificare",
-    all: "tutte|tutti|tutto|tutte e due|tutti e due|entrambe|entrambi",
+    all: "tutte|tutti|tutto",
+    allOf: "2=entrambe|2=entrambi|le #|i #|tutte #|tutti #|tutte e #|tutti e #|tutte le #|tutti i #",
+    amount: "",
     also: "anche|inoltre|più",
     own: "la mia risposta è|io direi|direi|nessuna di queste|nessuno di questi|nessuna|nessuno|qualcos’altro|un’altra risposta|con parole mie|altro",
     agent: "di’ all’agente|chiedi all’agente|per l’agente",
     asks: "cosa|che cosa|perché|come|chi|quando|dove|quale|quali|quanto|puoi|potresti|c’è|ci sono",
     not: "non|mai|senza|tranne|eccetto|né|invece di|invece che",
     filler: "il|lo|la|i|gli|le|l|un|uno|una|io|tu|noi|è|sono|sarebbe|e|o|a|al|alla|di|del|della|con|per|in|su|mi|mio|mia|voglio|vorrei|preferisco|scelgo|scegliere|prendo|prendere|andiamo|vado|opzione|opzioni|numero|scelta|domanda|risposta|favore|per favore|ok|okay|eh|ehm|beh|allora|quindi|meglio|quella|quello|questa|questo|che|sì|grazie|direi",
+    tick: "spunto|spunta|spuntare|seleziono|seleziona|selezionare|segno|segna|segnare|casella|caselle",
     ordinals: "prima/primo/prime/primi|seconda/secondo|terza/terzo|quarta/quarto|quinta/quinto|sesta/sesto|settima/settimo|ottava/ottavo|nona/nono|decima/decimo",
     cardinals: "uno/una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci",
     last: "ultima|ultimo",
@@ -2078,6 +2133,7 @@ var ja_default = {
     skippedAnswer: "（スキップ、回答なし）",
     recapOne: "回答は「{answer}」です。送信しますか？",
     recapMany: "回答は次のとおりです。{answers}。送信しますか？",
+    given: "すでに答えていた内容（未確認）：{answers}",
     whichChange: "どの質問を変更しますか？",
     sent: "{agent}に送信しました。",
     sendFailed: "回答を送信できませんでした。もう一度試すなら「はい」と言ってください。",
@@ -2096,13 +2152,16 @@ var ja_default = {
     next: "次|次へ|次の質問|続けて",
     back: "戻って|戻る|前の質問",
     change: "変更|変えて|変える|直して|修正",
-    all: "全部|すべて|全て|両方|どちらも",
+    all: "全部|すべて|全て",
+    allOf: "2=両方|2=どちらも|#つとも|#個とも|#つ全部|#個全部|#つすべて|#つ全て|全部で#つ|全部#つ",
+    amount: "#つ|#個",
     also: "それから|さらに|加えて",
     own: "私の答えは|どれでもない|どれでもありません|どちらでもない|他の答え|ほかの答え|別の答え|自分の言葉で",
     agent: "エージェントに伝えて|エージェントに聞いて",
     asks: "何|なぜ|どうして|どうやって|誰|いつ|どこ|どれ|どの",
     not: "ではない|じゃない|ではなく|じゃなく|以外|なし",
     filler: "お願いします|お願い|です|でお願い|にします|にして|します|して|ください|それ|これ|あれ|私|えっと|ええと|あの|じゃあ|では|選択肢|選ぶ|選びます|選んで|番号|質問|答え|回答|目|番|つ|の|は|が|を|に|で|と|も|や|方|ほう|オプション|ありがとう|ok",
+    tick: "チェックします|チェックして|チェックする|チェックを入れます|チェックを入れて|チェック|選択します|選択して|選択する|選択",
     ordinals: "一番目/一つ目/ひとつ目/1番目/1つ目/最初|二番目/二つ目/ふたつ目/2番目/2つ目|三番目/三つ目/みっつ目/3番目/3つ目|四番目/四つ目/4番目/4つ目|五番目/五つ目/5番目/5つ目|六番目/六つ目/6番目/6つ目|七番目/七つ目/7番目/7つ目|八番目/八つ目/8番目/8つ目|九番目/九つ目/9番目/9つ目|十番目/10番目",
     cardinals: "一番/一|二番/二|三番/三|四番/四|五番/五|六番/六|七番/七|八番/八|九番/九|十番/十",
     last: "最後",
@@ -2183,6 +2242,7 @@ var ko_default = {
     skippedAnswer: "(건너뜀, 답변 없음)",
     recapOne: "답변은 {answer}입니다. 보낼까요?",
     recapMany: "답변은 다음과 같습니다. {answers}. 보낼까요?",
+    given: "이미 말했지만 확인하지 않은 답변: {answers}",
     whichChange: "어느 질문을 바꿀까요?",
     sent: "{agent} 에이전트에게 보냈습니다.",
     sendFailed: "답변을 보내지 못했습니다. 다시 시도하려면 “네”라고 말씀해 주세요.",
@@ -2201,13 +2261,16 @@ var ko_default = {
     next: "다음|다음 질문|계속",
     back: "뒤로|돌아가|이전|이전 질문",
     change: "바꿔|바꿀래|변경|수정|고쳐",
-    all: "전부|모두|둘 다|다요",
+    all: "전부|모두|다요",
+    allOf: "2=둘 다|2=두 개 다|2=두 개 모두|2=두 개 전부|3=셋 다|3=세 개 다|3=세 개 모두|3=세 개 전부|4=넷 다|4=네 개 다|4=네 개 모두|4=네 개 전부|5=다섯 다|5=다섯 개 다|5=다섯 개 모두|5=다섯 개 전부|#개 다|#개 모두|#개 전부",
+    amount: "#개|2=두 개|3=세 개|4=네 개|5=다섯 개",
     also: "그리고 또|추가로|또한",
     own: "제 답은|내 답은|그중에 없어|둘 다 아니|다른 답|다른 거|제 말로",
     agent: "에이전트에게 전해|에이전트에게 물어",
     asks: "뭐|무엇|왜|어떻게|누가|언제|어디|어느|어떤",
     not: "말고|아닌|빼고|제외|없이",
     filler: "주세요|해주세요|해 줘|할게요|할게|으로|로|요|이요|입니다|이에요|예요|그거|그것|이거|저는|제가|나는|음|어|그럼|선택지|선택|고를게요|번호|질문|답변|답|거|것|은|는|이|가|을|를|의|와|과|하고|랑|옵션|감사합니다|ok",
+    tick: "체크합니다|체크할게요|체크해|체크|표시할게요|표시|선택합니다|선택해",
     ordinals: "첫 번째/첫째/1번째/1번|두 번째/둘째/2번째/2번|세 번째/셋째/3번째/3번|네 번째/넷째/4번째/4번|다섯 번째/5번째/5번|여섯 번째/6번째/6번|일곱 번째/7번째/7번|여덟 번째/8번째/8번|아홉 번째/9번째/9번|열 번째/10번째/10번",
     cardinals: "일번/하나|이번/둘|삼번/셋|사번/넷|오번/다섯|육번/여섯|칠번/일곱|팔번/여덟|구번/아홉|십번/열",
     last: "마지막",
@@ -2288,6 +2351,7 @@ var nl_default = {
     skippedAnswer: "(Overgeslagen, geen antwoord)",
     recapOne: "Je antwoord: {answer}. Zal ik het versturen?",
     recapMany: "Je antwoorden: {answers}. Zal ik ze versturen?",
+    given: "Antwoorden die ik al had gegeven, niet bevestigd: {answers}",
     whichChange: "Welke vraag wil je wijzigen?",
     sent: "Verstuurd naar {agent}.",
     sendFailed: "Je antwoorden zijn niet verstuurd. Zeg ja om het opnieuw te proberen.",
@@ -2306,13 +2370,16 @@ var nl_default = {
     next: "volgende|volgende vraag|verder|ga verder",
     back: "terug|ga terug|vorige|vorige vraag",
     change: "wijzig|wijzigen|verander|veranderen|corrigeer|aanpassen",
-    all: "alle|allemaal|alles|allebei|beide|alle twee",
+    all: "alle|allemaal|alles",
+    allOf: "2=allebei|2=beide|alle #|alle de #|de # allemaal",
+    amount: "de #|die #|deze #",
     also: "ook|daarnaast|bovendien|plus",
     own: "mijn antwoord is|ik zou zeggen|geen van die|geen van deze|geen van beide|geen van allen|iets anders|een ander antwoord|in mijn eigen woorden",
     agent: "zeg tegen de agent|vraag de agent|voor de agent",
     asks: "wat|waarom|hoe|wie|wanneer|waar|welke|welk|kun je|kan je|zou je|is er|zijn er",
     not: "niet|geen|nooit|zonder|behalve|in plaats van",
     filler: "de|het|een|ik|wij|we|jij|je|dat|die|dit|deze|is|zijn|en|of|met|voor|mij|me|mijn|van|op|in|aan|te|wil|zou|graag|liever|neem|nemen|kies|kiezen|ga|gaan|doe|optie|opties|nummer|keuze|vraag|antwoord|alsjeblieft|alstublieft|graag|oké|ok|okay|eh|uh|ehm|nou|dan|dus|maar|misschien|ja|bedankt|dank je",
+    tick: "vink|vinken|aanvinken|kruis|aankruisen|selecteer|selecteren|markeer|markeren|vakje|vakjes|ze",
     ordinals: "eerste|tweede|derde|vierde|vijfde|zesde|zevende|achtste|negende|tiende",
     cardinals: "een/één|twee|drie|vier|vijf|zes|zeven|acht|negen|tien",
     last: "laatste",
@@ -2393,6 +2460,7 @@ var pl_default = {
     skippedAnswer: "(Pominięto, brak odpowiedzi)",
     recapOne: "Twoja odpowiedź: {answer}. Wysłać?",
     recapMany: "Twoje odpowiedzi: {answers}. Wysłać?",
+    given: "Odpowiedzi, których już udzielono, bez potwierdzenia: {answers}",
     whichChange: "Które pytanie chcesz zmienić?",
     sent: "Wysłano do: {agent}.",
     sendFailed: "Odpowiedzi nie zostały wysłane. Powiedz tak, aby spróbować ponownie.",
@@ -2411,13 +2479,16 @@ var pl_default = {
     next: "dalej|następne|następne pytanie|kolejne",
     back: "wstecz|wróć|cofnij|poprzednie|poprzednie pytanie",
     change: "zmień|zmienić|popraw|poprawić|edytuj",
-    all: "wszystkie|wszystko|oba|obie|obydwa",
+    all: "wszystkie|wszystko",
+    allOf: "2=oba|2=obie|2=obydwa|2=obydwie|wszystkie #|te #|3=cała trójka|3=całą trójkę",
+    amount: "",
     also: "też|także|również|plus",
     own: "moja odpowiedź to|powiedziałbym|powiedziałabym|żadne z nich|żadna z nich|żaden z nich|żadne|coś innego|inna odpowiedź|własnymi słowami",
     agent: "powiedz agentowi|zapytaj agenta|dla agenta",
     asks: "co|dlaczego|czemu|jak|kto|kiedy|gdzie|który|która|które|jaki|jaka|jakie|czy|czy możesz|ile",
     not: "nie|nigdy|bez|oprócz|ani|zamiast",
     filler: "ja|my|ty|to|ta|ten|te|tą|tę|jest|są|będzie|i|oraz|lub|albo|z|ze|na|w|we|do|dla|mnie|mi|mój|moja|chcę|chciałbym|chciałabym|wolę|wybieram|wybrać|biorę|weź|wezmę|poproszę|proszę|opcja|opcję|opcje|numer|wybór|pytanie|odpowiedź|ok|okej|okay|no|yyy|eee|więc|może|raczej|tak|dziękuję|dzięki",
+    tick: "zaznaczam|zaznacz|zaznaczyć|zaznaczę|zaznaczyłbym|zaznaczyłabym|odhaczam|odhacz|pole|pola",
     ordinals: "pierwsza/pierwszą/pierwszy/pierwsze/pierwszej|druga/drugą/drugi/drugie/drugiej|trzecia/trzecią/trzeci/trzecie/trzeciej|czwarta/czwartą/czwarty/czwarte|piąta/piątą/piąty/piąte|szósta/szóstą/szósty/szóste|siódma/siódmą/siódmy/siódme|ósma/ósmą/ósmy/ósme|dziewiąta/dziewiątą/dziewiąty/dziewiąte|dziesiąta/dziesiątą/dziesiąty/dziesiąte",
     cardinals: "jeden/jedna/jedno|dwa/dwie|trzy|cztery|pięć|sześć|siedem|osiem|dziewięć|dziesięć",
     last: "ostatnia|ostatnią|ostatni|ostatnie",
@@ -2498,6 +2569,7 @@ var pt_BR_default = {
     skippedAnswer: "(Pergunta pulada, sem resposta)",
     recapOne: "Sua resposta: {answer}. Posso enviar?",
     recapMany: "Suas respostas: {answers}. Posso enviar?",
+    given: "Respostas que eu já tinha dado, sem confirmar: {answers}",
     whichChange: "Qual pergunta você quer mudar?",
     sent: "Enviado para {agent}.",
     sendFailed: "Suas respostas não foram enviadas. Diga sim para tentar de novo.",
@@ -2516,13 +2588,16 @@ var pt_BR_default = {
     next: "próxima|próxima pergunta|continua|segue",
     back: "volta|voltar|anterior|pergunta anterior",
     change: "muda|mudar|mude|altera|alterar|corrige|corrigir|troca|trocar",
-    all: "todas|todos|tudo|as duas|os dois|ambas|ambos",
+    all: "todas|todos|tudo",
+    allOf: "2=ambas|2=ambos|as #|os #|todas as #|todos os #",
+    amount: "",
     also: "também|além disso|mais",
     own: "minha resposta é|eu diria|nenhuma delas|nenhum deles|nenhuma|nenhum|outra coisa|outra resposta|com minhas palavras",
     agent: "diz ao agente|fala para o agente|pergunta ao agente|para o agente",
     asks: "o que|por que|como|quem|quando|onde|qual|quais|quanto|você pode|pode me|tem como|existe",
     not: "não|nunca|sem|exceto|menos|nem|em vez de|ao invés de",
     filler: "o|a|os|as|um|uma|eu|você|nós|a gente|é|são|seria|e|ou|de|do|da|com|para|pra|por|em|no|na|me|meu|minha|quero|queria|gostaria|prefiro|escolho|escolher|fico|ficar|vou|vamos|opção|opções|número|escolha|pergunta|resposta|favor|por favor|ok|okay|tá|é|eh|hum|bom|então|melhor|essa|esse|isso|esta|este|que|sim|obrigado|obrigada",
+    tick: "marco|marca|marque|marcar|marcaria|seleciono|seleciona|selecione|selecionar|assinalo|assinale|caixa|caixas",
     ordinals: "primeira/primeiro/primeiras/primeiros|segunda/segundo|terceira/terceiro|quarta/quarto|quinta/quinto|sexta/sexto|sétima/sétimo|oitava/oitavo|nona/nono|décima/décimo",
     cardinals: "um/uma|dois/duas|três|quatro|cinco|seis|sete|oito|nove|dez",
     last: "última|último",
@@ -2603,6 +2678,7 @@ var zh_CN_default = {
     skippedAnswer: "（已跳过，未回答）",
     recapOne: "你的回答是：{answer}。要发送吗？",
     recapMany: "你的回答是：{answers}。要发送吗？",
+    given: "我之前已给出、尚未确认的回答：{answers}",
     whichChange: "你想改哪个问题？",
     sent: "已发送给 {agent}。",
     sendFailed: "回答没有发出去。说“是”再试一次。",
@@ -2621,13 +2697,16 @@ var zh_CN_default = {
     next: "下一个|下一题|下一个问题|继续",
     back: "返回|上一个|上一题|上一个问题",
     change: "修改|更改|改|改一下|更正",
-    all: "全部|所有|都要|都选|两个都",
+    all: "全部|所有|都要|都选|全选|全都",
+    allOf: "2=两个都|2=两个全|2=这两个|2=两项都|#个都|#个全|#项都|全部#个|这#个",
+    amount: "#个|2=两个",
     also: "还有|另外|也要",
     own: "我的回答是|都不是|都不选|别的答案|其他答案|用我自己的话",
     agent: "告诉代理|问代理|告诉智能体|问智能体",
     asks: "什么|为什么|怎么|谁|什么时候|哪里|哪个|能不能",
     not: "不要|不选|除了|而不是|别",
     filler: "我|你|选|选择|要|想|想要|那个|这个|那|这|的|了|吧|呢|啊|嗯|呃|请|就|用|和|跟|还是|选项|号|个|问题|回答|答案|谢谢|ok",
+    tick: "勾选|打勾|勾上|勾|选中",
     ordinals: "第一个/第一项/第一/第1个/第1|第二个/第二项/第二/第2个/第2|第三个/第三项/第三/第3个/第3|第四个/第四项/第四/第4个/第4|第五个/第五/第5个/第5|第六个/第六/第6个/第6|第七个/第七/第7个/第7|第八个/第八/第8个/第8|第九个/第九/第9个/第9|第十个/第十/第10个/第10",
     cardinals: "一号/一|二号/二|三号/三|四号/四|五号/五|六号/六|七号/七|八号/八|九号/九|十号/十",
     last: "最后一个|最后",
@@ -3136,8 +3215,9 @@ function createSession(engine, start, host, realtime) {
     if (alreadyTaken(announced) || answerForm(announced)) return;
     const { state: next, request: request2, context, consumed, over: said } = takeDelegation(transcript, announced ?? "");
     const settled = !!request2 && news.settles(request2);
+    let given = "";
     if (request2 && !settled) {
-      dialogue.leave();
+      given = dialogue.leave();
       requestProblem = null;
       pending.set(id, t("noWrittenAnswer"));
     }
@@ -3147,7 +3227,7 @@ function createSession(engine, start, host, realtime) {
       notice(t("didNotCatch"));
       return;
     }
-    if (!settled && requests.add({ id, text: request2, context, consumed, over: said })) return;
+    if (!settled && requests.add({ id, text: [request2, given].filter(Boolean).join("\n\n"), context, consumed, over: said })) return;
     pending.delete(id);
     thread.write(consumed);
     apply2(journalAnchored(transcript));
