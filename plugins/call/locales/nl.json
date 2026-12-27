@@ -79,6 +79,8 @@
   "hear": {
     "yes": "ja|jawel|jazeker|klopt|precies|juist|correct|bevestig|verstuur|versturen|stuur|stuur maar|ga je gang|doe maar",
     "no": "nee|neen|nog niet|wacht",
+    "ok": "ok|okay|oké|akkoord|in orde|goed|prima|is goed|natuurlijk|zeker|uiteraard|ga door|doorgaan|starten|start|accepteren|accepteer|goedkeuren|keur goed|bevestigen|je mag|je kunt",
+    "refuse": "niet nu|nu niet|later|straks|vandaag niet|deze keer niet|weigeren|weiger|afwijzen|niets doen|doe niets|niet doen|laat zo|zo laten|behouden|wachten",
     "repeat": "herhaal|herhalen|nog een keer|nog eens|opnieuw|wat zeg je|wat zijn de keuzes|wat waren de keuzes|welke opties zijn er",
     "skip": "sla over|overslaan|geen antwoord|geen idee|weet ik niet|ik weet het niet|pas",
     "cancel": "annuleer|annuleren|sluit het formulier|sluit|sluiten|laat maar|vergeet het|stop",
@@ -96,6 +98,6 @@
     "cardinals": "een/één|twee|drie|vier|vijf|zes|zeven|acht|negen|tien",
     "last": "laatste",
     "recommended": "aanbevolen|aangeraden|aanrader|aanbeveling",
-    "risky": "push*|gepush*|verwijder*|wis|wissen|gewist|weggooi*|weg te gooien|weggegooi*|vernietig*|overschrijv*|overschreven|publice*|gepubliceer*|deploy*|gedeploy*|uitrol*|uit te rollen|uitgerold|stuur*|sturen|gestuurd|verstuur*|verstur*|opstur*|verzend*|verzonden|posten|gepost|upload*|geüpload*|kopen|koop|betaal*|betalen|toestemming*|toestaan|toe te staan|toegestaan|commando*|opdrachtregel*|terminal*|wachtwoord*|geheim*|api-sleutel*"
+    "risky": "push*|gepush*|verwijder*|wis|wissen|gewist|weggooi*|weg te gooien|weggegooi*|vernietig*|overschrijv*|overschreven|publice*|gepubliceer*|deploy*|gedeploy*|uitrol*|uit te rollen|uitgerold|stuur*|sturen|gestuurd|verstuur*|verstur*|opstur*|verzend*|verzonden|posten|gepost|upload*|geüpload*|kopen|koop|betaal*|betalen|toestemming*|toestaan|toe te staan|toegestaan|commando*|opdrachtregel*|terminal*|wachtwoord*|geheim*|api-sleutel*|leeg|leegt|leegmaak*|leegmaken|leeggemaakt|leeghalen|legen|productie|live zetten|live gaan|live gaat|live gezet|forceer*|forceren|geforceerd|gemaild|delen|deelt|gedeeld|deel ik|ik deel|intrek*|in te trekken|ingetrokken|herroep*|samenvoeg*|samen te voegen|samengevoeg*|gemerged"
   }
 }

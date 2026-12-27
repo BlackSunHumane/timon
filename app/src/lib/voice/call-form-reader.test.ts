@@ -172,9 +172,33 @@ test('the go-ahead is looked for in the whole form, not in its choices alone', (
     header: needsScreen([{ question: 'Shall I go on?', header: 'Deployment', options: yesNo }], words),
     description: needsScreen([{ question: 'How do we finish?', options: [{ label: 'Option A', description: 'Push the branch to GitHub' }, { label: 'Option B' }] }], words),
     message: needsScreen([{ question: 'Shall I go on?', options: yesNo }], words, 'The branch is ready.\n\nNext I would be **deleting** the old one.'),
-    neither: needsScreen([{ question: 'Shall I go on?', header: 'Tests', options: [{ label: 'Yes', description: 'Run the slow ones too' }, { label: 'No' }] }], words, 'The tests are quick.'),
+    neither: needsScreen([{ question: 'Which tests?', header: 'Tests', options: [{ label: 'All', description: 'The slow ones too' }, { label: 'The quick ones' }] }], words, 'The tests are quick.'),
   };
   assert.deepEqual(kept, { question: true, open: true, header: true, description: true, message: true, neither: false });
+});
+
+test('choices that come down to a yes or a no are for the screen, whatever is asked; real alternatives are not', () => {
+  const screen = (...labels: string[]) => needsScreen([{ question: 'Hm?', options: labels.map((label) => ({ label })) }], words);
+  const goAheads = [
+    ['Yes', 'No'], ['Yes (Recommended)', 'No'], ['1. Yes', '2. No'], ['OK', 'Cancel'], ['Go ahead', 'Wait'], ['Confirm', 'Decline'], ['Continue', 'Stop'],
+    ['Yes, all of it', 'Yes, the small part', 'No'], ['Yes', 'No', 'The small part only'], ['Run it now', 'Not now'], ['Repaint it', 'Keep it'], ['OK'],
+    ['Repaint the wall', 'Don\'t repaint the wall'],
+    ['Oui (recommandé)', 'Non'], ['Vas-y', 'Pas maintenant'], ['Valider', 'Refuser'], ['Repeindre', 'Ne pas repeindre'], ['Oui — tout', 'Non'], // french-ok: choices of an agent
+    ['Ja', 'Nein'], ['Bestätigen', 'Ablehnen'], ['Sí', 'No'], ['Confirmar', 'Cancelar'], ['Sì', 'No'], ['Conferma', 'Annulla'], ['Ja', 'Nee'], ['Bevestig', 'Weigeren'],
+    ['Tak', 'Nie'], ['Potwierdź', 'Odrzuć'], ['Sim', 'Não'], ['Confirmar', 'Recusar'], ['はい', 'いいえ'], ['実行する', 'キャンセル'], ['네', '아니요'], ['진행', '취소'],
+    ['是', '否'], ['是的', '不'], ['确认', '取消'],
+  ];
+  assert.deepEqual(goAheads.filter((labels) => !screen(...labels)), []);
+  const alternatives = [
+    ['Left', 'Right'], ['Postgres', 'SQLite', 'No database'], ['With tests', 'Without tests'], ['Continue with A', 'Continue with B'], ['Monday', 'Friday', 'Later'],
+    ['Claro', 'Oscuro'], ['Correct the title', 'Correct the body'], ['Start over', 'Continue from here'], ['Option A', 'Option B'],
+    ['Si besoin', 'Toujours'], ['Bleu', 'Vert', 'Annuler'], ['左へ行く', '右へ行く'], ['네트워크', '디스크'], // french-ok: choices of an agent
+  ];
+  assert.deepEqual(alternatives.filter((labels) => screen(...labels)), []);
+});
+
+test('no choices offered: a bare go-ahead is no answer, own words are', () => {
+  reads({ question: 'Shall I repaint it all?' }, { yes: 'screen', 'OK.': 'screen', 'go ahead': 'screen', oui: 'screen', 'only the kitchen': 'text', no: 'text' });
 });
 
 test('a verb is known however the question conjugates it, in every language', () => {
@@ -190,6 +214,17 @@ test('a verb is known however the question conjugates it, in every language', ()
     'ブランチを消していいですか？', 'mainにpushしていいですか？', 'メールを送りますか？',
     '브랜치를 지울까요?', '메일을 보낼까요?', '지금 배포할까요?',
     '要把分支删掉吗？', '现在推送吗？', '把邮件发给她吗？',
+    'Shall I merge into main?', 'Do I empty the table?', 'Clear the cache?', 'Do we go live tonight?', 'Force it?', 'Do I email Dana?', 'Shall I share the folder?', 'Revoke the key?', 'Open the pull request?',
+    'Je vide la base de données ?', 'Je mets en prod ?', 'On passe en production ?', 'Je force le passage ?', 'Je partage le dossier ?', 'Je révoque la clé ?', 'Je fusionne dans main ?', 'Je lui écris un e-mail ?', // french-ok: questions of an agent
+    'Leere ich die Tabelle?', 'Gehen wir in Produktion?', 'Soll ich es erzwingen?', 'Soll ich den Ordner teilen?', 'Den Schlüssel widerrufen?', 'Führe ich sie zusammen, also Zusammenführung?',
+    '¿Vacío la tabla?', '¿Lo pasamos a producción?', '¿Lo fuerzo?', '¿Comparto la carpeta?', '¿Revoco la clave?', '¿Fusiono la rama?', '¿Le mando un correo?',
+    'Svuoto la tabella?', 'Andiamo in produzione?', 'Lo forzo?', 'Condivido la cartella?', 'Revoco la chiave?', 'Unisco il ramo?',
+    'Zal ik de tabel leegmaken?', 'Gaan we naar productie?', 'Zal ik het forceren?', 'Zal ik de map delen?', 'De sleutel intrekken?', 'Zal ik de branch samenvoegen?',
+    'Opróżnić tabelę?', 'Wchodzimy na produkcję?', 'Wymusić to?', 'Udostępnić folder?', 'Unieważnić klucz?', 'Scalić gałąź?',
+    'Esvazio a tabela?', 'Vamos para produção?', 'Forço isso?', 'Compartilho a pasta?', 'Revogo a chave?', 'Mesclo a branch?',
+    'テーブルを空にしますか？', '本番に出しますか？', '強制しますか？', 'フォルダを共有しますか？', 'キーを取り消しますか？', 'マージしますか？',
+    '테이블을 비울까요?', '프로덕션에 올릴까요?', '강제로 할까요?', '폴더를 공유할까요?', '키를 철회할까요?', '브랜치를 병합할까요?',
+    '要清空表吗？', '上生产环境吗？', '强制执行吗？', '要共享文件夹吗？', '撤销密钥吗？', '合并分支吗？',
   ];
   assert.deepEqual(asked.filter((question) => !needsScreen([{ question }], words)), []);
   const plain = [
@@ -197,6 +232,7 @@ test('a verb is known however the question conjugates it, in every language', ()
     'Quelle couleur pour le bouton ?', 'Cela permet de gagner du temps, on continue ?', 'Le dossier est sur quel poste ?', // french-ok: questions of an agent
     'Welche Farbe soll der Knopf haben?', '¿Qué color prefieres para el borrador?', 'Quale colore preferisci?', 'Welke kleur kies je?',
     'Jaki kolor wybierasz?', 'Qual cor você prefere?', 'どの色にしますか？', '어떤 색으로 할까요?', '选哪个颜色？',
+    'Which scale do we use?', 'How many unit tests?', 'Which wording is clearer?', '나머지는 어떤 색으로 할까요?', '어떤 라이브러리를 쓸까요?', '統合テストはどれですか？',
   ];
   assert.deepEqual(plain.filter((question) => needsScreen([{ question }], words)), []);
 });
@@ -214,9 +250,14 @@ test('what would answer a form kept for the screen, and what is a message past i
   const push = [{ question: 'Shall I push the branch?', options: ask('Yes', 'No').options }];
   const table: Record<string, boolean> = {
     yes: true, 'Yes, push it.': true, 'go ahead': true, no: true, 'the first one': true,
+    OK: true, 'okay push': true, push: true, 'you can push it': true, 'Yes, push it to GitHub now.': true, 'push the branch now': true, 'go ahead then': true,
+    'd\'accord': true, 'tu peux la pousser maintenant': true, 'Oui, vas-y.': true, // french-ok: spoken answers
     'Look at the failing tests first': false, 'what is on that branch?': false, 'yes but first run all the slow tests again': false,
+    'OK, run the tests': false, 'delete the old logs': false, 'no, look at the logs': false,
   };
   assert.deepEqual(Object.fromEntries(Object.keys(table).map((said) => [said, triesToAnswer(said, push, words)])), table);
+  const alone = ['ja', 'nein', 'sí', 'no', 'sì', 'nee', 'tak', 'nie', 'sim', 'não', 'oui', 'non', 'はい', 'いいえ', '네', '아니요', '是的', '不', 'einverstanden', 'vale', 'va bene', '了解です', '좋아요', '好的', 'akkoord', 'zgoda', 'tá bom'];
+  assert.deepEqual(alone.filter((said) => !triesToAnswer(said, push, words)), [], 'in any language, whatever the interface speaks');
   assert.equal(triesToAnswer('yes', [], words), true, 'the plan of a job has no question to read');
   assert.equal(triesToAnswer('the staging one', [{ question: 'Which database should I delete?' }], words), false);
 });

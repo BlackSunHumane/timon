@@ -79,6 +79,8 @@
   "hear": {
     "yes": "sí|claro|exacto|correcto|eso es|así es|confirmo|confirma|envía|enviar|envíalo|envíala|envíalos|envíalas|adelante|hazlo",
     "no": "no|todavía no|aún no|espera",
+    "ok": "ok|okay|vale|de acuerdo|está bien|muy bien|por supuesto|desde luego|dale|venga|continúa|continuar|sigue|seguir|empieza|empezar|acepto|aceptar|apruebo|aprobar|confirmar|puedes|puedes hacerlo",
+    "refuse": "ahora no|más tarde|luego|después|hoy no|esta vez no|rechazar|rechazo|denegar|no hacer nada|no hagas nada|no lo hagas|dejarlo así|déjalo así|mantenerlo|esperar",
     "repeat": "repite|repítelo|repetir|otra vez|de nuevo|perdón|cuáles son las opciones|qué opciones hay|cuáles eran las opciones",
     "skip": "salta|saltar|sáltala|omite|omitir|paso|sin respuesta|ni idea|no lo sé|no sé",
     "cancel": "cancela|cancelar|cierra el formulario|cierra|cerrar|déjalo|olvídalo|para",
@@ -96,6 +98,6 @@
     "cardinals": "uno/una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez",
     "last": "última|último",
     "recommended": "recomendada|recomendado|recomiendas|recomendación",
-    "risky": "push*|sube|subes|suba|subas|suban|subo|subir*|subimos|subamos|subido|subida|borrar*|borra|borras|borrado|borrada|borrados|borradas|borramos|borre|borres|borremos|borro|elimin*|suprim*|quitar*|quita|quitas|quitamos|quitemos|descart*|destru*|sobrescrib*|sobreescrib*|vaciar*|restablec*|publica*|publico|publique*|despleg*|desplieg*|envía*|envío*|envíe*|mandar*|manda|mandas|mando|mande|mandamos|comprar*|compra|compro|compre|pagar*|paga|pago|pague|permiso*|permites|permitir*|autoriz*|autoric*|comando*|terminal*|contraseña*|secreto*|clave api|clave de api"
+    "risky": "push*|sube|subes|suba|subas|suban|subo|subir*|subimos|subamos|subido|subida|borrar*|borra|borras|borrado|borrada|borrados|borradas|borramos|borre|borres|borremos|borro|elimin*|suprim*|quitar*|quita|quitas|quitamos|quitemos|descart*|destru*|sobrescrib*|sobreescrib*|vaciar*|restablec*|publica*|publico|publique*|despleg*|desplieg*|envía*|envío*|envíe*|mandar*|manda|mandas|mando|mande|mandamos|comprar*|compra|compro|compre|pagar*|paga|pago|pague|permiso*|permites|permitir*|autoriz*|autoric*|comando*|terminal*|contraseña*|secreto*|clave api|clave de api|vacía|vacías|vacío|vacíe|vacíes|vaciamos|vaciemos|vaciado|vaciada|limpiar*|limpia|limpio|limpie|producción|forzar*|fuerza|fuerzo|fuerce|forzamos|forzado|correo*|compart*|revoqu*|fusion*"
   }
 }

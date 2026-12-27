@@ -787,11 +787,28 @@ function lexicon(languages) {
     recommended: list("recommended"),
     risky: starts("risky"),
     ordinals: numbers("ordinals"),
-    cardinals: numbers("cardinals")
+    cardinals: numbers("cardinals"),
+    any: {
+      // The first of each list is the word itself: "claro" also agrees, and is a colour.
+      yesItself: languages.map((words2) => fold(words2.yes.split("|")[0])),
+      yes: list("yes"),
+      ok: list("ok"),
+      no: list("no"),
+      not: list("not"),
+      filler: list("filler"),
+      agrees: longestFirst([...list("yes"), ...list("ok")]),
+      refuses: longestFirst([...list("no"), ...list("refuse"), ...list("cancel"), ...list("skip")])
+    }
   };
 }
 function mentions(text, phrases) {
   return phrases.some((phrase) => phrase.endsWith("*") ? ` ${text}`.includes(` ${phrase.slice(0, -1)}`) : find(text, phrase) >= 0);
+}
+function withoutMentions(text, phrases) {
+  return phrases.reduce((rest, phrase) => {
+    if (!phrase.endsWith("*")) return without(rest, phrase) ?? rest;
+    return ` ${rest}`.replace(new RegExp(` ${phrase.slice(0, -1)}[^ ]*`, "g"), " ").replace(/ +/g, " ").trim();
+  }, text);
 }
 function strip(text, phrases) {
   let rest = text;
@@ -1008,6 +1025,7 @@ function readAnswer(text, questions, index, words2) {
   const order = command(said, words2);
   if (options.length === 0) {
     if (order) return order;
+    if (agreesOnly(text, words2)) return { kind: "screen" };
     if (strip(said, words2.agent).found) return { kind: "other" };
     const change2 = readChange(said, questions, words2, false);
     if (change2?.kind === "change" && change2.question !== null && change2.question !== index) return change2;
@@ -1044,15 +1062,47 @@ function readConfirmation(text, questions, words2, changing = false) {
   if (words2.yes.some((yes) => find(said, yes) === 0)) return unclear;
   return unmatched(text, said, words2);
 }
+var agreesOnly = (text, words2) => saysOnly(fold(text), words2.any.agrees, words2.any);
+function headsOf(label, words2) {
+  const text = labelText(label, words2).replace(/^\s*(?:\d+|\p{L})\s*[.):]\s*/u, "");
+  return [text, text.split(/[,.;:!?(（、。，：；！？—–]|\s-\s/u)[0]].map(fold).filter(Boolean);
+}
+var denies = (label, other, words2) => [words2.any.not, words2.any.no].some((list) => {
+  const { rest, found } = strip(fold(label), list);
+  return found && rest !== "" && rest === fold(other);
+});
+function asksGoAhead(question, words2) {
+  const labels = (question.options ?? []).map((option) => option.label);
+  if (labels.length === 0) return false;
+  const says = (label, phrases) => headsOf(label, words2).some((head) => saysOnly(head, phrases, words2.any));
+  const acts = labels.filter((label) => !says(label, words2.any.refuses));
+  return acts.length <= 1 || acts.every((label) => says(label, words2.any.agrees)) || acts.some((label) => says(label, words2.any.yesItself)) || labels.length === 2 && (denies(labels[0], labels[1], words2) || denies(labels[1], labels[0], words2));
+}
 function needsScreen(questions, words2, message = "") {
   const risky = (text) => text !== void 0 && mentions(fold(text), words2.risky);
-  return risky(message) || questions.some((question) => question.headerKey !== void 0 || risky(question.question) || risky(question.header) || risky(question.placeholder) || (question.options ?? []).some((option) => option.labelKey !== void 0 || risky(option.label) || risky(option.description)));
+  return risky(message) || questions.some((question) => question.headerKey !== void 0 || asksGoAhead(question, words2) || risky(question.question) || risky(question.header) || risky(question.placeholder) || (question.options ?? []).some((option) => option.labelKey !== void 0 || risky(option.label) || risky(option.description)));
 }
-function triesToAnswer(text, questions, words2) {
+function ordersIt(said, questions, words2, message) {
+  if (!mentions(said, words2.risky)) return false;
+  const form = [message, ...questions.flatMap((question) => [
+    question.question,
+    question.header,
+    ...(question.options ?? []).flatMap((option) => [option.label, option.description])
+  ])].map((text) => fold(text ?? "")).join(" ");
+  const about = telling(form, words2.any.filler);
+  const shared = telling(said, words2.any.filler).filter((word) => about.some((other) => sameWord(word, other)));
+  const left = residue(withoutMentions(strip(said, shared).rest, words2.risky), words2.any);
+  return left <= (shared.length > 0 ? 2 : 1);
+}
+function triesToAnswer(text, questions, words2, message = "") {
   const said = fold(text);
-  if (saysOnly(said, words2.yes, words2) || saysOnly(said, words2.no, words2)) return true;
-  if (words2.yes.some((yes) => find(said, yes) === 0) && residue(said, words2) < MESSAGE_WORDS) return true;
-  return questions.some((_, i) => readAnswer(text, questions, i, words2).kind === "pick");
+  if (agreesOnly(text, words2) || saysOnly(said, words2.any.no, words2.any)) return true;
+  const [, head] = headsOf(text, words2);
+  const yes = words2.yes.some((phrase) => find(said, phrase) === 0) || head !== void 0 && saysOnly(head, words2.any.yes, words2.any);
+  if (yes && residue(said, words2) < MESSAGE_WORDS) return true;
+  const agreed = words2.any.ok.find((phrase) => find(said, phrase) === 0);
+  if (agreed !== void 0 && residue(withoutMentions(said.slice(agreed.length).trim(), words2.risky), words2.any) <= 1) return true;
+  return ordersIt(said, questions, words2, message) || questions.some((_, i) => readAnswer(text, questions, i, words2).kind === "pick");
 }
 
 // src/client/form-dialogue.ts
@@ -1243,14 +1293,21 @@ ${index}`, text);
     }
     if (!active) next();
   }
-  const refused = (text) => !active && waiting.some((card) => kept.has(card.id) && triesToAnswer(text, card.questions ?? [], words2));
+  const refused = (text, reading) => (!reading || ["unclear", "other", "text", "screen"].includes(reading.kind)) && waiting.some((card) => kept.has(card.id) && triesToAnswer(text, card.questions ?? [], words2, card.message));
+  function again(before = "") {
+    if (active?.mode === "recap") recap(before);
+    else if (active?.mode === "changing") say([before, t2("form.whichChange")].filter(Boolean).join(" "), true);
+    else if (active) ask(active.index, before);
+  }
   function hear(text) {
-    if (refused(text)) {
-      say(t2("form.onScreen", { agent: agent() }), false);
-      return true;
-    }
     const reading = read(text);
     const form = formOf();
+    if (refused(text, reading)) {
+      const notice = t2("form.onScreen", { agent: agent() });
+      if (reading) again(notice);
+      else say(notice, false);
+      return true;
+    }
     if (!active || !form || !reading) return false;
     const { index, mode } = active;
     const confirming = mode === "recap" || mode === "changing";
@@ -1275,9 +1332,10 @@ ${index}`, text);
         goOn(index, t2("form.skipped"));
         return true;
       case "repeat":
-        if (mode === "recap") recap();
-        else if (mode === "changing") say(t2("form.whichChange"), true);
-        else ask(index);
+        again();
+        return true;
+      case "screen":
+        say(t2("form.onScreen", { agent: agent() }), false);
         return true;
       case "cancel":
         void settle2(form.id, "cancel");
@@ -1329,10 +1387,10 @@ ${index}`, text);
     waits: () => active !== null || waiting.some((card) => kept.has(card.id)),
     /** How sure it is that these words answer the form, for words nobody handed over. */
     certain(text) {
-      if (refused(text)) return "yes";
       const reading = read(text);
+      if (refused(text, reading)) return "yes";
       if (!reading || reading.kind === "unclear" || reading.kind === "other") return "no";
-      return reading.kind === "text" ? "later" : "yes";
+      return reading.kind === "text" || reading.kind === "screen" ? "later" : "yes";
     },
     /** The person said something else: it goes to the agent, and the form with it. */
     leave() {
@@ -1514,6 +1572,8 @@ var de_default = {
   hear: {
     yes: "ja|jawohl|jep|genau|richtig|stimmt|korrekt|bestätigen|senden|sende|abschicken|schick ab|absenden|mach das",
     no: "nein|nee|nö|noch nicht|warte",
+    ok: "ok|okay|einverstanden|in ordnung|alles klar|geht klar|passt|klar|natürlich|auf jeden fall|los|los geht’s|weiter|fortfahren|starten|zustimmen|akzeptieren|annehmen|du kannst|du darfst|bestätige",
+    refuse: "nicht jetzt|jetzt nicht|später|heute nicht|diesmal nicht|ablehnen|ablehne|verweigern|nichts tun|nicht machen|lass es|so lassen|behalten|warten",
     repeat: "wiederhole|wiederholen|noch einmal|nochmal|wie bitte|was waren die optionen|welche optionen gibt es|was steht zur auswahl",
     skip: "überspringen|überspringe|überspring|keine antwort|keine ahnung|weiß nicht|weiß ich nicht|passe",
     cancel: "abbrechen|abbruch|brich ab|schließen|schließ das formular|vergiss es|stopp|stop",
@@ -1531,7 +1591,7 @@ var de_default = {
     cardinals: "eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn",
     last: "letzte|letzten|letzter|letztes",
     recommended: "empfohlen|empfohlene|empfohlenen|empfiehlst|empfehlung",
-    risky: "push*|gepush*|lösch*|gelösch*|entfern*|verwerf*|verwirf*|verworf*|zerstör*|überschreib*|überschrieb*|zurücksetz*|zurückzusetz*|zurückgesetz*|veröffentlich*|deploy*|gedeploy*|bereitstell*|bereitzustell*|bereitgestell*|ausroll*|auszuroll*|ausgeroll*|sende*|gesend*|absend*|abzusend*|abgesend*|versend*|versand*|schick*|geschick*|verschick*|abschick*|abzuschick*|abgeschick*|posten|gepostet|hochlad*|hochzulad*|hochgelad*|kaufen|kaufe|gekauft|zahlen|zahle|bezahl*|berechtig*|genehmig*|erlaub*|befehl*|terminal*|passwort*|passwört*|kennwort*|kennwört*|geheim*|api-schlüssel*"
+    risky: "push*|gepush*|lösch*|gelösch*|entfern*|verwerf*|verwirf*|verworf*|zerstör*|überschreib*|überschrieb*|zurücksetz*|zurückzusetz*|zurückgesetz*|veröffentlich*|deploy*|gedeploy*|bereitstell*|bereitzustell*|bereitgestell*|ausroll*|auszuroll*|ausgeroll*|sende*|gesend*|absend*|abzusend*|abgesend*|versend*|versand*|schick*|geschick*|verschick*|abschick*|abzuschick*|abgeschick*|posten|gepostet|hochlad*|hochzulad*|hochgelad*|kaufen|kaufe|gekauft|zahlen|zahle|bezahl*|berechtig*|genehmig*|erlaub*|befehl*|terminal*|passwort*|passwört*|kennwort*|kennwört*|geheim*|api-schlüssel*|leer|leere|leeren|leert|geleert|zu leeren|produktion|produktiv*|live schalt*|live geh*|live geschaltet|erzwing*|erzwung*|teilen|teilt|geteilt|teile ich|ich teile|freigeb*|freizugeb*|freigegeb*|widerruf*|gemergt|gemerged|zusammenführ*|zusammenzuführ*|zusammengeführ*"
   }
 };
 
@@ -1617,6 +1677,8 @@ var en_default = {
   hear: {
     yes: "yes|yeah|yep|yup|sure|correct|exactly|that is right|that s right|confirm|submit|send|send it|send them|go ahead|do it",
     no: "no|nope|nah|not yet|wait",
+    ok: "ok|okay|okey|all right|alright|fine by me|sounds good|agreed|i agree|you can|you may|go|go on|let s go|proceed|continue|start|run it|approve|approved|accept|accepted|absolutely|of course|definitely",
+    refuse: "not now|later|maybe later|not today|not this time|don’t|do not|don’t do it|do not do it|refuse|reject|decline|deny|disagree|hold off|hold on|hold|leave it|leave it as is|keep it|keep it as is|do nothing",
     repeat: "repeat|repeat that|say that again|say it again|again|come again|pardon|what were the choices|what are the choices|what are the options|read it again",
     skip: "skip|skip it|skip this one|no answer|no idea|i do not know|i don t know|pass",
     cancel: "cancel|cancel it|close the form|close it|never mind|forget it|stop|abort",
@@ -1634,7 +1696,7 @@ var en_default = {
     cardinals: "one|two|three|four|five|six|seven|eight|nine|ten",
     last: "last|last one",
     recommended: "recommended|recommend|you recommend|recommendation",
-    risky: "push*|delet*|remov*|erase*|erasing|wipe*|wiping|publish*|unpublish*|publication*|releas*|ship|shipping|deploy*|redeploy*|roll out|rollout*|send*|sent|resend*|post|posts|posted|posting|upload*|overwrit*|destroy*|discard*|drop|drops|dropped|dropping|purge*|purging|truncat*|reset*|rm|pay|pays|paying|payment*|buy|buying|purchas*|permission*|authoriz*|authoris*|allow|sudo|command*|terminal*|password*|passphrase*|passcode*|secret*|api key*|credential*"
+    risky: "push*|delet*|remov*|erase*|erasing|wipe*|wiping|publish*|unpublish*|publication*|releas*|ship|shipping|deploy*|redeploy*|roll out|rollout*|send*|sent|resend*|post|posts|posted|posting|upload*|overwrit*|destroy*|discard*|drop|drops|dropped|dropping|purge*|purging|truncat*|reset*|rm|pay|pays|paying|payment*|buy|buying|purchas*|permission*|authoriz*|authoris*|allow|sudo|command*|terminal*|password*|passphrase*|passcode*|secret*|api key*|credential*|empty*|emptie*|clear|clears|cleared|clearing|production|prod|go live|goes live|going live|went live|live on|force*|forcing|email*|e-mail*|mail*|share*|sharing|revok*|revoc*|pull request*|pr|merg*"
   }
 };
 
@@ -1720,6 +1782,8 @@ var es_default = {
   hear: {
     yes: "sí|claro|exacto|correcto|eso es|así es|confirmo|confirma|envía|enviar|envíalo|envíala|envíalos|envíalas|adelante|hazlo",
     no: "no|todavía no|aún no|espera",
+    ok: "ok|okay|vale|de acuerdo|está bien|muy bien|por supuesto|desde luego|dale|venga|continúa|continuar|sigue|seguir|empieza|empezar|acepto|aceptar|apruebo|aprobar|confirmar|puedes|puedes hacerlo",
+    refuse: "ahora no|más tarde|luego|después|hoy no|esta vez no|rechazar|rechazo|denegar|no hacer nada|no hagas nada|no lo hagas|dejarlo así|déjalo así|mantenerlo|esperar",
     repeat: "repite|repítelo|repetir|otra vez|de nuevo|perdón|cuáles son las opciones|qué opciones hay|cuáles eran las opciones",
     skip: "salta|saltar|sáltala|omite|omitir|paso|sin respuesta|ni idea|no lo sé|no sé",
     cancel: "cancela|cancelar|cierra el formulario|cierra|cerrar|déjalo|olvídalo|para",
@@ -1737,7 +1801,7 @@ var es_default = {
     cardinals: "uno/una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez",
     last: "última|último",
     recommended: "recomendada|recomendado|recomiendas|recomendación",
-    risky: "push*|sube|subes|suba|subas|suban|subo|subir*|subimos|subamos|subido|subida|borrar*|borra|borras|borrado|borrada|borrados|borradas|borramos|borre|borres|borremos|borro|elimin*|suprim*|quitar*|quita|quitas|quitamos|quitemos|descart*|destru*|sobrescrib*|sobreescrib*|vaciar*|restablec*|publica*|publico|publique*|despleg*|desplieg*|envía*|envío*|envíe*|mandar*|manda|mandas|mando|mande|mandamos|comprar*|compra|compro|compre|pagar*|paga|pago|pague|permiso*|permites|permitir*|autoriz*|autoric*|comando*|terminal*|contraseña*|secreto*|clave api|clave de api"
+    risky: "push*|sube|subes|suba|subas|suban|subo|subir*|subimos|subamos|subido|subida|borrar*|borra|borras|borrado|borrada|borrados|borradas|borramos|borre|borres|borremos|borro|elimin*|suprim*|quitar*|quita|quitas|quitamos|quitemos|descart*|destru*|sobrescrib*|sobreescrib*|vaciar*|restablec*|publica*|publico|publique*|despleg*|desplieg*|envía*|envío*|envíe*|mandar*|manda|mandas|mando|mande|mandamos|comprar*|compra|compro|compre|pagar*|paga|pago|pague|permiso*|permites|permitir*|autoriz*|autoric*|comando*|terminal*|contraseña*|secreto*|clave api|clave de api|vacía|vacías|vacío|vacíe|vacíes|vaciamos|vaciemos|vaciado|vaciada|limpiar*|limpia|limpio|limpie|producción|forzar*|fuerza|fuerzo|fuerce|forzamos|forzado|correo*|compart*|revoqu*|fusion*"
   }
 };
 
@@ -1823,6 +1887,8 @@ var fr_default = {
   hear: {
     yes: "oui|ouais|ouaip|exact|exactement|c’est ça|c’est bon|tout à fait|confirme|je confirme|valide|envoie|envoyer|envoyez|envoie-le|envoie-la|envoie-les|vas-y|allez-y",
     no: "non|nan|pas encore|attends|attendez",
+    ok: "ok|okay|d’accord|entendu|ça marche|ça roule|c’est parti|on y va|bien sûr|absolument|accepte|accepter|j’accepte|approuve|approuver|j’approuve|continue|continuer|lance|lancer|go|tu peux|vous pouvez|tu peux y aller|valider|je valide|confirmer|pas de problème",
+    refuse: "pas maintenant|plus tard|pas aujourd’hui|pas cette fois|refuse|refuser|je refuse|rejette|rejeter|ne rien faire|ne fais rien|surtout pas|laisser tel quel|laisse tel quel|laisse comme ça|garder tel quel|le garder|la garder|ne pas le faire",
     repeat: "répète|répéter|répétez|redis|redites|relis|relire|encore une fois|pardon|quels sont les choix|quels étaient les choix|c’est quoi les choix|c’est quoi les options",
     skip: "passe|passer|passe celle-ci|saute|sauter|sans réponse|aucune idée|je ne sais pas|je sais pas|sais pas",
     cancel: "annule|annuler|annulez|ferme le formulaire|ferme|laisse tomber|oublie|stop|arrête",
@@ -1840,7 +1906,7 @@ var fr_default = {
     cardinals: "un/une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix",
     last: "dernier|dernière",
     recommended: "recommandé|recommandée|recommandes|recommandez|conseillé|conseillée",
-    risky: "push*|pouss*|supprim*|suppression*|effac*|enlève*|enlev*|retire*|retirons|jeter|jette*|jeté|détrui*|écras*|vider|vidons|videz|purge*|publie*|publions|publication*|diffuse*|mettre en ligne|mets en ligne|met en ligne|mise en ligne|poster|postons|postez|je poste|on poste|déploy*|déploi*|envoi*|envoy*|enverr*|renvoyer|renvoyons|expédi*|téléverse*|réinitialis*|payer|payez|payons|paie*|paye|achat*|achet*|achèt*|autoris*|permission*|permets|permettez|commande*|terminal*|mot de passe|mots de passe|secret*|clé api|clé d’api"
+    risky: "push*|pouss*|supprim*|suppression*|effac*|enlève*|enlev*|retire*|retirons|jeter|jette*|jeté|détrui*|écras*|vider|vidons|videz|purge*|publie*|publions|publication*|diffuse*|mettre en ligne|mets en ligne|met en ligne|mise en ligne|poster|postons|postez|je poste|on poste|déploy*|déploi*|envoi*|envoy*|enverr*|renvoyer|renvoyons|expédi*|téléverse*|réinitialis*|payer|payez|payons|paie*|paye|achat*|achet*|achèt*|autoris*|permission*|permets|permettez|commande*|terminal*|mot de passe|mots de passe|secret*|clé api|clé d’api|vide|vides|vidé|vidée|vidés|vidées|vidage|en prod|en production|forçons|forçage|courriel*|partage*|révoqu*|révoc*|fusion*|demande de fusion"
   }
 };
 
@@ -1926,6 +1992,8 @@ var it_default = {
   hear: {
     yes: "sì|certo|esatto|esattamente|giusto|corretto|va bene così|confermo|conferma|invia|inviala|inviale|manda|procedi|vai",
     no: "no|non ancora|aspetta",
+    ok: "ok|okay|d’accordo|va bene|va benissimo|certamente|assolutamente|naturalmente|continua|continuare|avvia|avviare|accetta|accettare|accetto|approva|approvare|approvo|confermare|procedere|puoi|puoi farlo",
+    refuse: "non ora|non adesso|più tardi|dopo|non oggi|non questa volta|rifiuta|rifiutare|rifiuto|nega|negare|non fare niente|non fare nulla|non farlo|lascia così|lasciare così|tenerlo|aspettare",
     repeat: "ripeti|ripetere|di nuovo|ancora una volta|scusa|come|quali sono le scelte|quali sono le opzioni|quali erano le opzioni",
     skip: "salta|saltare|saltala|passo|nessuna risposta|nessuna idea|non lo so|non so",
     cancel: "annulla|annullare|chiudi il modulo|chiudi|lascia stare|lascia perdere|stop|basta",
@@ -1943,7 +2011,7 @@ var it_default = {
     cardinals: "uno/una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci",
     last: "ultima|ultimo",
     recommended: "consigliata|consigliato|raccomandata|raccomandato|consigli",
-    risky: "push*|cancellare*|cancella|cancelli|cancello|cancelliamo|cancellato|cancellata|cancellati|cancellate|cancellazione*|elimin*|rimuov*|rimoss*|rimoz*|togliere*|togli|tolgo|togliamo|scartare|scarta|scarto|svuot*|distrugg*|distrutt*|sovrascri*|azzer*|reimposta*|pubblic*|distribui*|rilasci*|invia*|invio|invii|mandare*|manda|mandi|mando|mandiamo|mandato|spedire|spedisc*|spedit*|caricare*|acquist*|comprare|compra|compro|pagare|paga|pago|pagamento*|permess*|permettere|permetti|autorizz*|comando|comandi|terminale|password|segret*|chiave api"
+    risky: "push*|cancellare*|cancella|cancelli|cancello|cancelliamo|cancellato|cancellata|cancellati|cancellate|cancellazione*|elimin*|rimuov*|rimoss*|rimoz*|togliere*|togli|tolgo|togliamo|scartare|scarta|scarto|svuot*|distrugg*|distrutt*|sovrascri*|azzer*|reimposta*|pubblic*|distribui*|rilasci*|invia*|invio|invii|mandare*|manda|mandi|mando|mandiamo|mandato|spedire|spedisc*|spedit*|caricare*|acquist*|comprare|compra|compro|pagare|paga|pago|pagamento*|permess*|permettere|permetti|autorizz*|comando|comandi|terminale|password|segret*|chiave api|pulire|pulisc*|pulito|pulita|puliamo|produzione|forzare*|forza|forzo|forzi|forziamo|forzat*|condivid*|condivis*|fondere|fondiamo|unire|unisco|unisci|unisce|unisca|uniamo"
   }
 };
 
@@ -2029,6 +2097,8 @@ var ja_default = {
   hear: {
     yes: "はい|ええ|うん|そうです|その通り|正しい|送信して|送信|送って|確認",
     no: "いいえ|いや|違います|違う|まだ|待って",
+    ok: "ok|okay|オーケー|オッケー|いいよ|いいですよ|いいです|了解|了解です|承知しました|わかりました|分かりました|わかった|承認|承認する|同意|同意する|続ける|続行|続けて|実行|実行する|開始|進めて|もちろん|どうぞ",
+    refuse: "しない|しません|やらない|今はしない|今はやめる|後で|あとで|後にする|また今度|拒否|拒否する|却下|却下する|何もしない|そのまま|そのままにする|待つ",
     repeat: "もう一度|もう一回|繰り返して|繰り返し|選択肢は何|選択肢を教えて",
     skip: "スキップ|飛ばして|とばして|回答なし|わかりません|分かりません|わからない|分からない",
     cancel: "キャンセル|取り消し|取り消して|フォームを閉じて|閉じて|やめて|やめる|中止",
@@ -2046,7 +2116,7 @@ var ja_default = {
     cardinals: "一番/一|二番/二|三番/三|四番/四|五番/五|六番/六|七番/七|八番/八|九番/九|十番/十",
     last: "最後",
     recommended: "おすすめ|お勧め|推奨",
-    risky: "プッシュ|push*|削除|消去|消して|消す|消し|抹消|除去|取り除|破棄|捨て|上書き|初期化|リセット|公開|公表|リリース|配信|デプロイ|送信|送付|送って|送り|送る|投稿|アップロード|購入|買って|買い|買う|支払|権限|許可|コマンド|ターミナル|パスワード|シークレット|秘密|api キー"
+    risky: "プッシュ|push*|削除|消去|消して|消す|消し|抹消|除去|取り除|破棄|捨て|上書き|初期化|リセット|公開|公表|リリース|配信|デプロイ|送信|送付|送って|送り|送る|投稿|アップロード|購入|買って|買い|買う|支払|権限|許可|コマンド|ターミナル|パスワード|シークレット|秘密|api キー|空にし|空にす|空に|クリア|本番|強制|force*|メール|共有|取り消|取消|失効|無効化|プルリク|マージ"
   }
 };
 
@@ -2132,6 +2202,8 @@ var ko_default = {
   hear: {
     yes: "네|예|응|맞아요|맞습니다|그래요|보내|보내 줘|보내세요|보내주세요|전송|확인",
     no: "아니요|아니오|아니|아직|잠깐",
+    ok: "ok|okay|오케이|좋아요|좋습니다|좋아|알겠어요|알겠습니다|알았어|그렇게 해|그렇게 하세요|괜찮아요|승인|동의|동의해요|수락|계속|진행|진행해|진행해 주세요|시작|실행|물론|물론이죠",
+    refuse: "하지 마|하지 마세요|안 해|안 함|하지 않음|나중에|지금은 아니|지금 말고|오늘은 말고|거부|거절|반려|그대로|그대로 두기|그대로 둬|기다려|기다리기",
     repeat: "다시|다시 말해|다시 한번|한번 더|반복|선택지가 뭐|뭐라고",
     skip: "건너뛰기|건너뛰어|건너뛸게요|넘어가|답변 없음|모르겠어요|모르겠습니다|몰라",
     cancel: "취소|양식 닫아|닫아|닫기|그만|됐어요|중지",
@@ -2149,7 +2221,7 @@ var ko_default = {
     cardinals: "일번/하나|이번/둘|삼번/셋|사번/넷|오번/다섯|육번/여섯|칠번/일곱|팔번/여덟|구번/아홉|십번/열",
     last: "마지막",
     recommended: "추천|권장",
-    risky: "푸시|push*|삭제|지우|지울|지워|지웁|제거|없애|없앨|폐기|버리|버릴|덮어쓰|덮어쓸|초기화|게시|발행|공개|출시|릴리스|배포|전송|발송|보내|보낼|보냅|업로드|올리|올릴|올려|구매|결제|권한|허용|허락|명령|터미널|비밀번호|암호|비밀|api 키"
+    risky: "푸시|push*|삭제|지우|지울|지워|지웁|제거|없애|없앨|폐기|버리|버릴|덮어쓰|덮어쓸|초기화|게시|발행|공개|출시|릴리스|배포|전송|발송|보내|보낼|보냅|업로드|올리|올릴|올려|구매|결제|권한|허용|허락|명령|터미널|비밀번호|암호|비밀|api 키|비우|비울|비워|비웁|비운|클리어|프로덕션|운영 서버|운영 환경|강제|메일|공유|철회|회수|풀 리퀘스트|병합|합치|합칠|합쳐|머지할|머지해|머지하"
   }
 };
 
@@ -2235,6 +2307,8 @@ var nl_default = {
   hear: {
     yes: "ja|jawel|jazeker|klopt|precies|juist|correct|bevestig|verstuur|versturen|stuur|stuur maar|ga je gang|doe maar",
     no: "nee|neen|nog niet|wacht",
+    ok: "ok|okay|oké|akkoord|in orde|goed|prima|is goed|natuurlijk|zeker|uiteraard|ga door|doorgaan|starten|start|accepteren|accepteer|goedkeuren|keur goed|bevestigen|je mag|je kunt",
+    refuse: "niet nu|nu niet|later|straks|vandaag niet|deze keer niet|weigeren|weiger|afwijzen|niets doen|doe niets|niet doen|laat zo|zo laten|behouden|wachten",
     repeat: "herhaal|herhalen|nog een keer|nog eens|opnieuw|wat zeg je|wat zijn de keuzes|wat waren de keuzes|welke opties zijn er",
     skip: "sla over|overslaan|geen antwoord|geen idee|weet ik niet|ik weet het niet|pas",
     cancel: "annuleer|annuleren|sluit het formulier|sluit|sluiten|laat maar|vergeet het|stop",
@@ -2252,7 +2326,7 @@ var nl_default = {
     cardinals: "een/één|twee|drie|vier|vijf|zes|zeven|acht|negen|tien",
     last: "laatste",
     recommended: "aanbevolen|aangeraden|aanrader|aanbeveling",
-    risky: "push*|gepush*|verwijder*|wis|wissen|gewist|weggooi*|weg te gooien|weggegooi*|vernietig*|overschrijv*|overschreven|publice*|gepubliceer*|deploy*|gedeploy*|uitrol*|uit te rollen|uitgerold|stuur*|sturen|gestuurd|verstuur*|verstur*|opstur*|verzend*|verzonden|posten|gepost|upload*|geüpload*|kopen|koop|betaal*|betalen|toestemming*|toestaan|toe te staan|toegestaan|commando*|opdrachtregel*|terminal*|wachtwoord*|geheim*|api-sleutel*"
+    risky: "push*|gepush*|verwijder*|wis|wissen|gewist|weggooi*|weg te gooien|weggegooi*|vernietig*|overschrijv*|overschreven|publice*|gepubliceer*|deploy*|gedeploy*|uitrol*|uit te rollen|uitgerold|stuur*|sturen|gestuurd|verstuur*|verstur*|opstur*|verzend*|verzonden|posten|gepost|upload*|geüpload*|kopen|koop|betaal*|betalen|toestemming*|toestaan|toe te staan|toegestaan|commando*|opdrachtregel*|terminal*|wachtwoord*|geheim*|api-sleutel*|leeg|leegt|leegmaak*|leegmaken|leeggemaakt|leeghalen|legen|productie|live zetten|live gaan|live gaat|live gezet|forceer*|forceren|geforceerd|gemaild|delen|deelt|gedeeld|deel ik|ik deel|intrek*|in te trekken|ingetrokken|herroep*|samenvoeg*|samen te voegen|samengevoeg*|gemerged"
   }
 };
 
@@ -2338,6 +2412,8 @@ var pl_default = {
   hear: {
     yes: "tak|jasne|dokładnie|zgadza się|potwierdzam|wyślij|wysyłaj|wysłać|dawaj|zrób to",
     no: "nie|jeszcze nie|czekaj|poczekaj",
+    ok: "ok|okej|okay|dobrze|dobra|w porządku|zgoda|zgadzam się|pewnie|oczywiście|śmiało|kontynuuj|kontynuować|zacznij|zaczynaj|start|uruchom|akceptuj|akceptuję|zatwierdź|zatwierdzam|potwierdź|możesz",
+    refuse: "nie teraz|później|potem|nie dzisiaj|nie dziś|nie tym razem|odrzuć|odmów|odmawiam|nic nie rób|nie rób tego|nie rób nic|zostaw|zostaw tak|bez zmian|zachowaj|poczekać",
     repeat: "powtórz|powtórzyć|jeszcze raz|słucham|jakie są opcje|jakie były opcje|co jest do wyboru",
     skip: "pomiń|pominąć|przeskocz|bez odpowiedzi|brak odpowiedzi|nie wiem|nie mam pojęcia|pas",
     cancel: "anuluj|anulować|zamknij formularz|zamknij|zapomnij|nieważne|stop",
@@ -2355,7 +2431,7 @@ var pl_default = {
     cardinals: "jeden/jedna/jedno|dwa/dwie|trzy|cztery|pięć|sześć|siedem|osiem|dziewięć|dziesięć",
     last: "ostatnia|ostatnią|ostatni|ostatnie",
     recommended: "zalecane|zalecana|zalecaną|zalecany|polecane|polecana|polecaną|rekomendowane|rekomendowana",
-    risky: "push*|spush*|wypchn*|wypych*|usun*|usuw*|skasuj*|skasow*|kasuj*|kasow*|wyczyść*|wyczyszcz*|odrzuc*|zniszcz*|nadpis*|zresetuj*|zresetow*|opublikuj*|opublikow*|publikuj*|publikow*|publikacj*|wdroż*|wdraż*|wyśl*|wysł*|wysył*|prześl*|przesł*|przesył*|kupić|kup|kupuj*|zapłac*|płac*|płatno*|pozwol*|pozwal*|zezwol*|zezwal*|uprawnie*|upoważn*|poleceni*|poleceń|komend*|terminal*|hasł*|sekret*|klucz api"
+    risky: "push*|spush*|wypchn*|wypych*|usun*|usuw*|skasuj*|skasow*|kasuj*|kasow*|wyczyść*|wyczyszcz*|odrzuc*|zniszcz*|nadpis*|zresetuj*|zresetow*|opublikuj*|opublikow*|publikuj*|publikow*|publikacj*|wdroż*|wdraż*|wyśl*|wysł*|wysył*|prześl*|przesł*|przesył*|kupić|kup|kupuj*|zapłac*|płac*|płatno*|pozwol*|pozwal*|zezwol*|zezwal*|uprawnie*|upoważn*|poleceni*|poleceń|komend*|terminal*|hasł*|sekret*|klucz api|opróżni*|opróżnia*|czyść*|czyszcz*|produkcj*|produkcyjn*|wymuś|wymusi*|wymusz*|udostępni*|unieważni*|odwoła*|odwołuj*|cofnij|cofnąć|scal|scalić|scalam|scalać|scalamy|scalaj|scalenie|scalone|zmerg*"
   }
 };
 
@@ -2441,6 +2517,8 @@ var pt_BR_default = {
   hear: {
     yes: "sim|claro|exato|exatamente|correto|certo|isso|isso mesmo|confirmo|confirma|envia|enviar|envie|pode enviar|manda|pode mandar|vai em frente",
     no: "não|ainda não|espera",
+    ok: "ok|okay|tá|tá bom|tá bem|está bem|beleza|de acordo|combinado|com certeza|claro que sim|pode|pode ser|pode fazer|continua|continuar|continue|começa|começar|inicia|iniciar|aceito|aceitar|aprovo|aprovar|confirmar|prossiga|prosseguir",
+    refuse: "agora não|mais tarde|depois|hoje não|desta vez não|recusar|recuso|rejeitar|rejeito|negar|não fazer nada|não faça nada|não faça isso|deixar assim|deixa assim|manter|esperar",
     repeat: "repete|repita|repetir|de novo|outra vez|como é|quais são as opções|quais eram as opções",
     skip: "pula|pular|pule|passo|sem resposta|não sei|não faço ideia|nem ideia",
     cancel: "cancela|cancelar|cancele|fecha o formulário|fecha|fechar|deixa pra lá|esquece|para",
@@ -2458,7 +2536,7 @@ var pt_BR_default = {
     cardinals: "um/uma|dois/duas|três|quatro|cinco|seis|sete|oito|nove|dez",
     last: "última|último",
     recommended: "recomendada|recomendado|recomenda|recomendação",
-    risky: "push*|apaga*|apago|apague*|exclui*|excluo|exclua*|exclusão|delet*|remov*|remoção|descart*|jogar fora|joga fora|jogo fora|destru*|destrói|sobrescrev*|redefinir|limpar|publica*|publico|publique*|implant*|envia*|envio*|envie*|mandar*|manda|mando|mande|postar|posto|subir*|subo|suba|sobe|comprar*|compra|compro|compre|pagar*|paga|pago|pague|permiss*|permitir*|autoriz*|comando*|terminal*|senha*|segredo*|chave api|chave de api"
+    risky: "push*|apaga*|apago|apague*|exclui*|excluo|exclua*|exclusão|delet*|remov*|remoção|descart*|jogar fora|joga fora|jogo fora|destru*|destrói|sobrescrev*|redefinir|limpar|publica*|publico|publique*|implant*|envia*|envio*|envie*|mandar*|manda|mando|mande|postar|posto|subir*|subo|suba|sobe|comprar*|compra|compro|compre|pagar*|paga|pago|pague|permiss*|permitir*|autoriz*|comando*|terminal*|senha*|segredo*|chave api|chave de api|esvazi*|limpa|limpo|limpe|limpamos|produção|forçar*|força|forço|forçamos|forçado|compartilh*|partilh*|revog*|mescl*|fundir|fusão"
   }
 };
 
@@ -2544,6 +2622,8 @@ var zh_CN_default = {
   hear: {
     yes: "是|是的|对|对的|没错|好的|确认|发送|发吧|提交",
     no: "不|不是|不对|还没|等等|等一下",
+    ok: "ok|okay|好|好啊|好吧|行|行吧|可以|可以的|没问题|同意|批准|接受|继续|开始|执行|运行|当然|当然可以|去吧|做吧",
+    refuse: "不要|先不|先不要|暂不|暂时不|现在不|以后|以后再说|稍后|晚点|拒绝|驳回|不同意|不做|什么都不做|保持不变|保持原样|保留|等待",
     repeat: "重复|再说一遍|再说一次|再来一遍|有哪些选项|选项是什么",
     skip: "跳过|不回答|不知道|不清楚|没想法",
     cancel: "取消|关闭表单|关闭|算了|停止|停",
@@ -2561,7 +2641,7 @@ var zh_CN_default = {
     cardinals: "一号/一|二号/二|三号/三|四号/四|五号/五|六号/六|七号/七|八号/八|九号/九|十号/十",
     last: "最后一个|最后",
     recommended: "推荐|建议",
-    risky: "推送|推到|推上|push*|删|清除|清空|移除|去掉|抹掉|销毁|丢弃|扔掉|覆盖|重置|发布|上线|部署|发送|发给|发到|发出|寄给|寄出|上传|购买|付款|支付|权限|授权|允许|命令|终端|密码|密钥|机密"
+    risky: "推送|推到|推上|push*|删|清除|清空|移除|去掉|抹掉|销毁|丢弃|扔掉|覆盖|重置|发布|上线|部署|发送|发给|发到|发出|寄给|寄出|上传|购买|付款|支付|权限|授权|允许|命令|终端|密码|密钥|机密|清掉|清理|生产环境|上生产|投产|强制|强推|邮件|邮箱|分享|共享|撤销|吊销|合并|合入|拉取请求"
   }
 };
 
@@ -2572,7 +2652,7 @@ function heardWords(tags) {
   const known = Object.entries(LANGUAGES);
   const spoken = [...tags, "en"].flatMap((tag) => known.filter(([name]) => name === tag || name.split("-")[0] === tag.split("-")[0]).map(([, { hear }]) => hear));
   const every = lexicon(known.map(([, { hear }]) => hear));
-  return { ...lexicon([...new Set(spoken)]), recommended: every.recommended, risky: every.risky };
+  return { ...lexicon([...new Set(spoken)]), recommended: every.recommended, risky: every.risky, any: every.any };
 }
 
 // src/client/news.ts

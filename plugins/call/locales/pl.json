@@ -79,6 +79,8 @@
   "hear": {
     "yes": "tak|jasne|dokładnie|zgadza się|potwierdzam|wyślij|wysyłaj|wysłać|dawaj|zrób to",
     "no": "nie|jeszcze nie|czekaj|poczekaj",
+    "ok": "ok|okej|okay|dobrze|dobra|w porządku|zgoda|zgadzam się|pewnie|oczywiście|śmiało|kontynuuj|kontynuować|zacznij|zaczynaj|start|uruchom|akceptuj|akceptuję|zatwierdź|zatwierdzam|potwierdź|możesz",
+    "refuse": "nie teraz|później|potem|nie dzisiaj|nie dziś|nie tym razem|odrzuć|odmów|odmawiam|nic nie rób|nie rób tego|nie rób nic|zostaw|zostaw tak|bez zmian|zachowaj|poczekać",
     "repeat": "powtórz|powtórzyć|jeszcze raz|słucham|jakie są opcje|jakie były opcje|co jest do wyboru",
     "skip": "pomiń|pominąć|przeskocz|bez odpowiedzi|brak odpowiedzi|nie wiem|nie mam pojęcia|pas",
     "cancel": "anuluj|anulować|zamknij formularz|zamknij|zapomnij|nieważne|stop",
@@ -96,6 +98,6 @@
     "cardinals": "jeden/jedna/jedno|dwa/dwie|trzy|cztery|pięć|sześć|siedem|osiem|dziewięć|dziesięć",
     "last": "ostatnia|ostatnią|ostatni|ostatnie",
     "recommended": "zalecane|zalecana|zalecaną|zalecany|polecane|polecana|polecaną|rekomendowane|rekomendowana",
-    "risky": "push*|spush*|wypchn*|wypych*|usun*|usuw*|skasuj*|skasow*|kasuj*|kasow*|wyczyść*|wyczyszcz*|odrzuc*|zniszcz*|nadpis*|zresetuj*|zresetow*|opublikuj*|opublikow*|publikuj*|publikow*|publikacj*|wdroż*|wdraż*|wyśl*|wysł*|wysył*|prześl*|przesł*|przesył*|kupić|kup|kupuj*|zapłac*|płac*|płatno*|pozwol*|pozwal*|zezwol*|zezwal*|uprawnie*|upoważn*|poleceni*|poleceń|komend*|terminal*|hasł*|sekret*|klucz api"
+    "risky": "push*|spush*|wypchn*|wypych*|usun*|usuw*|skasuj*|skasow*|kasuj*|kasow*|wyczyść*|wyczyszcz*|odrzuc*|zniszcz*|nadpis*|zresetuj*|zresetow*|opublikuj*|opublikow*|publikuj*|publikow*|publikacj*|wdroż*|wdraż*|wyśl*|wysł*|wysył*|prześl*|przesł*|przesył*|kupić|kup|kupuj*|zapłac*|płac*|płatno*|pozwol*|pozwal*|zezwol*|zezwal*|uprawnie*|upoważn*|poleceni*|poleceń|komend*|terminal*|hasł*|sekret*|klucz api|opróżni*|opróżnia*|czyść*|czyszcz*|produkcj*|produkcyjn*|wymuś|wymusi*|wymusz*|udostępni*|unieważni*|odwoła*|odwołuj*|cofnij|cofnąć|scal|scalić|scalam|scalać|scalamy|scalaj|scalenie|scalone|zmerg*"
   }
 }

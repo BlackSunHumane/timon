@@ -9,10 +9,12 @@
 /**
  * Lists of a language, phrases separated by `|`, variants of one number by `/`.
  * In `risky`, a phrase that ends with `*` is the start of a word: a question
- * conjugates its verb, a label rarely does.
+ * conjugates its verb, a label rarely does. `yes` sends a form that was read
+ * back; `ok` agrees too, but says too little for that. `refuse` names a choice
+ * that does nothing.
  */
 export type SpokenWords = Readonly<Record<
-  | 'yes' | 'no' | 'repeat' | 'skip' | 'cancel' | 'next' | 'back' | 'change' | 'all' | 'also' | 'own' | 'agent' | 'asks' | 'not'
+  | 'yes' | 'no' | 'ok' | 'refuse' | 'repeat' | 'skip' | 'cancel' | 'next' | 'back' | 'change' | 'all' | 'also' | 'own' | 'agent' | 'asks' | 'not'
   | 'filler' | 'ordinals' | 'cardinals' | 'last' | 'recommended' | 'risky',
   string
 >>;
@@ -59,9 +61,19 @@ export function telling(text: string, filler: readonly string[]): string[] {
   return words.filter((word) => (/^\d+$/.test(word) || word.length >= (IN_RUN.test(word) ? 2 : 3)) && !filler.includes(word));
 }
 
+type Filler = { readonly filler: readonly string[] };
+
+/** A go-ahead and its refusal, in every language Timon speaks: an agent writes its choices in any, and a "yes" is one in any. */
+export type AnyLanguage = Filler & {
+  readonly [key in 'yesItself' | 'yes' | 'ok' | 'agrees' | 'no' | 'refuses' | 'not']: readonly string[];
+};
+
 export type Lexicon = {
-  readonly [key in Exclude<keyof SpokenWords, 'ordinals' | 'cardinals'>]: readonly string[];
-} & { readonly ordinals: readonly (readonly string[])[]; readonly cardinals: readonly (readonly string[])[] };
+  readonly [key in Exclude<keyof SpokenWords, 'ordinals' | 'cardinals' | 'ok' | 'refuse'>]: readonly string[];
+} & {
+  readonly ordinals: readonly (readonly string[])[]; readonly cardinals: readonly (readonly string[])[];
+  readonly any: AnyLanguage;
+};
 
 const longestFirst = (phrases: Iterable<string>): string[] => [...new Set(phrases)].filter(Boolean).sort((a, b) => b.length - a.length);
 
@@ -79,12 +91,28 @@ export function lexicon(languages: readonly SpokenWords[]): Lexicon {
     back: list('back'), change: list('change'), all: list('all'), also: list('also'), own: list('own'), agent: list('agent'),
     asks: list('asks'), not: list('not'), filler: list('filler'), last: list('last'), recommended: list('recommended'),
     risky: starts('risky'), ordinals: numbers('ordinals'), cardinals: numbers('cardinals'),
+    any: {
+      // The first of each list is the word itself: "claro" also agrees, and is a colour.
+      yesItself: languages.map((words) => fold(words.yes.split('|')[0]!)),
+      yes: list('yes'), ok: list('ok'), no: list('no'), not: list('not'), filler: list('filler'),
+      agrees: longestFirst([...list('yes'), ...list('ok')]),
+      refuses: longestFirst([...list('no'), ...list('refuse'), ...list('cancel'), ...list('skip')]),
+    },
   };
 }
 
 /** Whether a folded text has one of these phrases, `*` standing for any end of a word. */
 export function mentions(text: string, phrases: readonly string[]): boolean {
   return phrases.some((phrase) => (phrase.endsWith('*') ? ` ${text}`.includes(` ${phrase.slice(0, -1)}`) : find(text, phrase) >= 0));
+}
+
+/** `text` without the words `mentions` finds. */
+export function withoutMentions(text: string, phrases: readonly string[]): string {
+  return phrases.reduce((rest, phrase) => {
+    if (!phrase.endsWith('*')) return without(rest, phrase) ?? rest;
+    // A folded phrase is letters, digits and spaces: nothing to escape.
+    return ` ${rest}`.replace(new RegExp(` ${phrase.slice(0, -1)}[^ ]*`, 'g'), ' ').replace(/ +/g, ' ').trim();
+  }, text);
 }
 
 /** `text` without the phrases of a list. `found`: it had at least one. */
@@ -101,12 +129,12 @@ export function strip(text: string, phrases: readonly string[]): { rest: string;
 }
 
 /** What is left to understand once the words that say nothing are gone. */
-export function residue(text: string, words: Lexicon): number {
+export function residue(text: string, words: Filler): number {
   return countWords(strip(text, words.filler).rest);
 }
 
 /** Whether a text says one of these phrases and nothing else. */
-export function saysOnly(text: string, phrases: readonly string[], words: Lexicon): boolean {
+export function saysOnly(text: string, phrases: readonly string[], words: Filler): boolean {
   const { rest, found } = strip(text, phrases);
   if (found) return residue(rest, words) === 0;
   // "What were these choices" for "what were the choices". A single word left says too little: "right" is not "that is right".

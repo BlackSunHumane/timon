@@ -3,7 +3,7 @@
  * strict: what does not clearly name one answer is `unclear`, never a guess.
  */
 import type { QuestionForm } from '@timon/system';
-import { countWords, find, fold, mentions, positions, residue, saysOnly, strip, telling, type Lexicon } from './form-words.js';
+import { countWords, find, fold, mentions, positions, residue, saysOnly, strip, telling, withoutMentions, type Lexicon } from './form-words.js';
 
 export type Question = QuestionForm['questions'][number];
 
@@ -14,6 +14,8 @@ export type Reading =
   | { kind: 'text' }
   /** They want to answer in their own words, and have not yet. */
   | { kind: 'dictate' }
+  /** A bare go-ahead to a question that offers no choices: whatever it asks, that is given on screen. */
+  | { kind: 'screen' }
   | { kind: 'yes' | 'no' | 'repeat' | 'skip' | 'cancel' | 'next' | 'back' }
   /** `question` from 0; `null` when they did not say which. */
   | { kind: 'change'; question: number | null }
@@ -194,6 +196,7 @@ export function readAnswer(text: string, questions: readonly Question[], index: 
   const order = command(said, words);
   if (options.length === 0) {
     if (order) return order;
+    if (agreesOnly(text, words)) return { kind: 'screen' };
     if (strip(said, words.agent).found) return { kind: 'other' };
     const change = readChange(said, questions, words, false);
     if (change?.kind === 'change' && change.question !== null && change.question !== index) return change;
@@ -238,24 +241,74 @@ export function readConfirmation(text: string, questions: readonly Question[], w
   return unmatched(text, said, words);
 }
 
+/** A bare "yes", "OK" or "go on", in any language. */
+const agreesOnly = (text: string, words: Lexicon): boolean => saysOnly(fold(text), words.any.agrees, words.any);
+
+/** The ways to read a choice as a yes or a no: whole, and up to its first punctuation ("Yes, run them"). "1." or "B)" before it says nothing. */
+function headsOf(label: string, words: Lexicon): string[] {
+  const text = labelText(label, words).replace(/^\s*(?:\d+|\p{L})\s*[.):]\s*/u, '');
+  return [text, text.split(/[,.;:!?(（、。，：；！？—–]|\s-\s/u)[0]!].map(fold).filter(Boolean);
+}
+
+/** "Merge", "Do not merge": the second is the first, denied. */
+const denies = (label: string, other: string, words: Lexicon): boolean =>
+  [words.any.not, words.any.no].some((list) => {
+    const { rest, found } = strip(fold(label), list);
+    return found && rest !== '' && rest === fold(other);
+  });
+
+/**
+ * Whether the choices amount to a yes or a no. What is allowed is then in the
+ * question alone, in words no list holds all of.
+ */
+export function asksGoAhead(question: Question, words: Lexicon): boolean {
+  const labels = (question.options ?? []).map((option) => option.label);
+  if (labels.length === 0) return false;
+  const says = (label: string, phrases: readonly string[]): boolean => headsOf(label, words).some((head) => saysOnly(head, phrases, words.any));
+  // All that may be done beside doing nothing.
+  const acts = labels.filter((label) => !says(label, words.any.refuses));
+  return acts.length <= 1
+    || acts.every((label) => says(label, words.any.agrees))
+    || acts.some((label) => says(label, words.any.yesItself))
+    || (labels.length === 2 && (denies(labels[0]!, labels[1]!, words) || denies(labels[1]!, labels[0]!, words)));
+}
+
 /**
  * Whether an answer could let the agent do something that cannot be taken back.
- * Every word of the form counts, not its choices alone: "Yes" says nothing of
- * what it allows. A question that only mentions such a thing goes to the screen
- * too: one form too many there costs less than a go-ahead given by mistake.
+ * A go-ahead always could. For the other questions, every word of the form
+ * counts, not its choices alone. One that only mentions such a thing goes to the
+ * screen too: one form too many there costs less than a go-ahead given by
+ * mistake.
  */
 export function needsScreen(questions: readonly Question[], words: Lexicon, message = ''): boolean {
   const risky = (text: string | undefined): boolean => text !== undefined && mentions(fold(text), words.risky);
-  return risky(message) || questions.some((question) => question.headerKey !== undefined
+  return risky(message) || questions.some((question) => question.headerKey !== undefined || asksGoAhead(question, words)
     || risky(question.question) || risky(question.header) || risky(question.placeholder)
     || (question.options ?? []).some((option) => option.labelKey !== undefined || risky(option.label) || risky(option.description)));
 }
 
-/** Whether these words would answer a form kept for the screen: a yes, a no, or one of its choices. */
-export function triesToAnswer(text: string, questions: readonly Question[], words: Lexicon): boolean {
+/** "Push", "you can push it": the thing itself, said as an order, with hardly more than the words of the form. */
+function ordersIt(said: string, questions: readonly Question[], words: Lexicon, message: string): boolean {
+  if (!mentions(said, words.risky)) return false;
+  const form = [message, ...questions.flatMap((question) => [
+    question.question, question.header, ...(question.options ?? []).flatMap((option) => [option.label, option.description]),
+  ])].map((text) => fold(text ?? '')).join(' ');
+  const about = telling(form, words.any.filler);
+  const shared = telling(said, words.any.filler).filter((word) => about.some((other) => sameWord(word, other)));
+  const left = residue(withoutMentions(strip(said, shared).rest, words.risky), words.any);
+  // "Delete the old logs" is another matter, unless the form is about that.
+  return left <= (shared.length > 0 ? 2 : 1);
+}
+
+/** Whether these words would answer a form kept for the screen: a yes, a no, one of its choices, or an order to do what it asks. */
+export function triesToAnswer(text: string, questions: readonly Question[], words: Lexicon, message = ''): boolean {
   const said = fold(text);
-  if (saysOnly(said, words.yes, words) || saysOnly(said, words.no, words)) return true;
+  if (agreesOnly(text, words) || saysOnly(said, words.any.no, words.any)) return true;
   // "Yes, push it" is still a go-ahead; a longer sentence is an instruction of its own.
-  if (words.yes.some((yes) => find(said, yes) === 0) && residue(said, words) < MESSAGE_WORDS) return true;
-  return questions.some((_, i) => readAnswer(text, questions, i, words).kind === 'pick');
+  const [, head] = headsOf(text, words);
+  const yes = words.yes.some((phrase) => find(said, phrase) === 0) || (head !== undefined && saysOnly(head, words.any.yes, words.any));
+  if (yes && residue(said, words) < MESSAGE_WORDS) return true;
+  const agreed = words.any.ok.find((phrase) => find(said, phrase) === 0);
+  if (agreed !== undefined && residue(withoutMentions(said.slice(agreed.length).trim(), words.risky), words.any) <= 1) return true;
+  return ordersIt(said, questions, words, message) || questions.some((_, i) => readAnswer(text, questions, i, words).kind === 'pick');
 }

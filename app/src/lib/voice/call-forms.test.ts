@@ -271,6 +271,11 @@ for (const [where, questions, message, said] of [
   ['a question without choices', [{ question: 'Shall I delete the production database?' }], '', ['yes', 'go ahead']],
   ['the description of a choice', [{ question: 'How do we finish?', options: [{ label: 'Option A', description: 'Push the branch to GitHub' }, { label: 'Option B' }] }], '', ['Option A', 'the first one', 'yes']],
   ['the message above it', [{ question: 'Shall I go on?', options: YES_NO }], 'The branch is ready. Next comes the push to GitHub.', ['Yes', 'yes']],
+  ['a yes or no about anything at all', [{ question: 'Shall I repaint the wall?', options: [{ label: 'Yes (Recommended)' }, { label: 'No' }] }], '', ['yes', 'no', 'OK', 'oui', 'ja', 'はい', 'the first one']],
+  ['choices named otherwise', [{ question: 'Do we start the tests?', options: [{ label: 'Go ahead' }, { label: 'Wait' }] }], '', ['Go ahead', 'wait', 'okay']],
+  ['everyday words in French', [{ question: 'Je vide la base de données ?', options: [{ label: 'Oui' }, { label: 'Non' }] }], '', ['OK', 'd\'accord', 'vas-y', 'vide-la', 'non']], // french-ok: a question of an agent
+  ['a choice among several', [{ question: 'How do we finish?', options: [{ label: 'Merge into main' }, { label: 'Open a pull request' }, { label: 'Keep the branch' }] }], '', ['the first one', 'merge into main', 'OK merge']],
+  ['the question, answered with its own verb', [{ question: 'Shall I push the branch?', options: YES_NO }], '', ['OK', 'okay push', 'push', 'you can push it']],
 ] as const) {
   test(`a go-ahead hidden in ${where}: it waits on the screen, and a spoken yes gives it to nobody`, async (t) => {
     const { live, answers, said: spoken, last, messages, resolved, page } = await call(t, [form('f1', [...questions], message)]);
@@ -289,12 +294,53 @@ for (const [where, questions, message, said] of [
   });
 }
 
-test('"Go ahead" said to a choice of that name ticks it', async (t) => {
-  const { live, answers, messages, page } = await call(t, [form('f1', [{ question: 'Do we start the tests?', options: [{ label: 'Go ahead' }, { label: 'Wait' }] }])]);
+test('a form for the screen beside one read aloud: a spoken yes is nobody\'s, and sets neither aside', async (t) => {
+  const push = form('f1', [{ question: 'Shall I push the branch?', options: YES_NO }]);
+  const { live, answers, messages, resolved, page } = await call(t, [push, form('f2', [ROAD])]);
   await live();
   await page.wait(20);
-  assert.equal(await answers('Go ahead'), 'Go ahead. Your answer: Go ahead. Shall I send it?');
+  const again = 'Tim needs your decision on the screen. I cannot give it for you. Which road? The choices are: 1, Left, recommended; 2, Right.';
+  for (const yes of ['yes', 'OK', 'push it', 'oui']) assert.equal(await answers(yes), again, yes);
   assert.deepEqual(messages(), []);
+  assert.equal(questionForm('f2')!.picks['Which road?'], '');
+  assert.match(await answers('the second one'), /^Right\. Your answer: Right\. Shall I send it\?$/, 'still answered aloud');
+  assert.equal(await answers('okay'), 'Tim needs your decision on the screen. I cannot give it for you. Your answer: Right. Shall I send it?');
+  await answers('yes');
+  assert.deepEqual(resolved().map((body) => body.updatedInput), [{ answers: { 'Which road?': 'Right' } }], 'the yes to what was read back');
+  assert.deepEqual(messages(), []);
+});
+
+test('a question without choices: a bare yes is for the screen, own words are an answer', async (t) => {
+  const { live, answers, messages, resolved, page } = await call(t, [form('f1', [{ question: 'Shall I repaint it all?' }])]);
+  await live();
+  await page.wait(20);
+  for (const yes of ['yes', 'OK']) assert.equal(await answers(yes), 'Tim needs your decision on the screen. I cannot give it for you.');
+  assert.equal(await answers('only the kitchen'), 'only the kitchen. Your answer: only the kitchen. Shall I send it?');
+  assert.deepEqual([messages(), resolved()], [[], []]);
+});
+
+test('news of a job waits until the form is done with', async (t) => {
+  let waiting = [{ title: 'Search', outcome: 'done', merged: false, summary: null }];
+  const voice = puppet();
+  let cards = [form('f1', [ROAD])];
+  const page = await callRig(t, voice.engine, {
+    answer: ({ url, method }) => {
+      if (url.startsWith('/api/ui/permissions?')) return Response.json({ pending: cards });
+      if (method !== 'POST' || !url.endsWith('/news')) return undefined;
+      const news = waiting;
+      waiting = [];
+      return Response.json({ news });
+    },
+  });
+  await page.live();
+  await page.until(() => voice.state.said.length === 1, 'the question');
+  await page.poll({ events: [{ seq: 1, type: 'news' }], ended: null });
+  await page.wait(6_000);
+  assert.equal(voice.state.said.length, 1, 'nothing between the question and its answer');
+  assert.equal(waiting.length, 1, 'still at the daemon');
+  cards = [];
+  await page.poll({ events: [{ seq: 2, type: 'cards', screen: false }], ended: null });
+  await page.until(() => voice.state.said.at(-1)?.text === 'Search is finished.', 'the news');
 });
 
 test('an engine that keeps the answer to itself: the words heard tick the form, and its late request is dropped', async (t) => {

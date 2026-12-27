@@ -4,8 +4,8 @@
  * spoken yes. The form is the one the chat shows (`questionForm`): the person
  * may answer one question with the mouse and the next one with their voice.
  *
- * Only a `question` form is answered here. A card that asks for a go-ahead is
- * announced, whatever is said next.
+ * Only a `question` form is answered here. A card that asks for a go-ahead, or a
+ * question that comes down to a yes or a no, is announced, whatever is said next.
  */
 import type { QuestionForm } from '@timon/system';
 import { isRecommended, labelText, needsScreen, readAnswer, readConfirmation, triesToAnswer, type Question, type Reading } from './form-reader.js';
@@ -266,19 +266,29 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
   /**
    * Whether the words would answer a form kept for the screen. As a message, a
    * bare "yes" would set the form aside and reach the agent as the very go-ahead
-   * the voice may not give.
+   * the voice may not give. A clear answer to the form being gone through is that
+   * one's.
    */
-  const refused = (text: string): boolean => !active
-    && waiting.some((card) => kept.has(card.id) && triesToAnswer(text, card.questions ?? [], words));
+  const refused = (text: string, reading: Reading | null): boolean => (!reading || ['unclear', 'other', 'text', 'screen'].includes(reading.kind))
+    && waiting.some((card) => kept.has(card.id) && triesToAnswer(text, card.questions ?? [], words, card.message));
+
+  /** Says again what waits for an answer. */
+  function again(before = ''): void {
+    if (active?.mode === 'recap') recap(before);
+    else if (active?.mode === 'changing') say([before, t('form.whichChange')].filter(Boolean).join(' '), true);
+    else if (active) ask(active.index, before);
+  }
 
   /** Whether it was an answer. Otherwise it is a message, and the form is left to it. */
   function hear(text: string): boolean {
-    if (refused(text)) {
-      say(t('form.onScreen', { agent: agent() }), false);
-      return true;
-    }
     const reading = read(text);
     const form = formOf();
+    if (refused(text, reading)) {
+      const notice = t('form.onScreen', { agent: agent() });
+      if (reading) again(notice);
+      else say(notice, false);
+      return true;
+    }
     if (!active || !form || !reading) return false;
     const { index, mode } = active;
     /** Every question has its answer. */
@@ -292,11 +302,8 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
         write(form, index, t('form.skippedAnswer'));
         goOn(index, t('form.skipped'));
         return true;
-      case 'repeat':
-        if (mode === 'recap') recap();
-        else if (mode === 'changing') say(t('form.whichChange'), true);
-        else ask(index);
-        return true;
+      case 'repeat': again(); return true;
+      case 'screen': say(t('form.onScreen', { agent: agent() }), false); return true;
       case 'cancel': void settle(form.id, 'cancel'); return true;
       case 'next':
         if (confirming) { recap(); return true; }
@@ -337,10 +344,11 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
     waits: (): boolean => active !== null || waiting.some((card) => kept.has(card.id)),
     /** How sure it is that these words answer the form, for words nobody handed over. */
     certain(text: string): 'yes' | 'later' | 'no' {
-      if (refused(text)) return 'yes';
       const reading = read(text);
+      if (refused(text, reading)) return 'yes';
       if (!reading || reading.kind === 'unclear' || reading.kind === 'other') return 'no';
-      return reading.kind === 'text' ? 'later' : 'yes';
+      // "OK…" may be the start of an answer in their own words.
+      return reading.kind === 'text' || reading.kind === 'screen' ? 'later' : 'yes';
     },
     /** The person said something else: it goes to the agent, and the form with it. */
     leave(): void {

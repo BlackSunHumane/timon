@@ -20,11 +20,12 @@ export const t = createTranslator(LANGUAGES);
 /**
  * The words a person may answer in: the interface's language, the browser's, and
  * English. An agent writes its questions in any language: what marks a choice as
- * recommended, or as one that cannot be undone, is looked for in all of them.
+ * recommended, as one that cannot be undone or as a go-ahead is looked for in all
+ * of them.
  */
 export function heardWords(tags: readonly string[]): Lexicon {
   const known = Object.entries(LANGUAGES);
   const spoken = [...tags, 'en'].flatMap((tag) => known.filter(([name]) => name === tag || name.split('-')[0] === tag.split('-')[0]).map(([, { hear }]) => hear));
   const every = lexicon(known.map(([, { hear }]) => hear));
-  return { ...lexicon([...new Set(spoken)]), recommended: every.recommended, risky: every.risky };
+  return { ...lexicon([...new Set(spoken)]), recommended: every.recommended, risky: every.risky, any: every.any };
 }

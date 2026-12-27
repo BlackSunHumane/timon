@@ -79,6 +79,8 @@
   "hear": {
     "yes": "ja|jawohl|jep|genau|richtig|stimmt|korrekt|bestätigen|senden|sende|abschicken|schick ab|absenden|mach das",
     "no": "nein|nee|nö|noch nicht|warte",
+    "ok": "ok|okay|einverstanden|in ordnung|alles klar|geht klar|passt|klar|natürlich|auf jeden fall|los|los geht’s|weiter|fortfahren|starten|zustimmen|akzeptieren|annehmen|du kannst|du darfst|bestätige",
+    "refuse": "nicht jetzt|jetzt nicht|später|heute nicht|diesmal nicht|ablehnen|ablehne|verweigern|nichts tun|nicht machen|lass es|so lassen|behalten|warten",
     "repeat": "wiederhole|wiederholen|noch einmal|nochmal|wie bitte|was waren die optionen|welche optionen gibt es|was steht zur auswahl",
     "skip": "überspringen|überspringe|überspring|keine antwort|keine ahnung|weiß nicht|weiß ich nicht|passe",
     "cancel": "abbrechen|abbruch|brich ab|schließen|schließ das formular|vergiss es|stopp|stop",
@@ -96,6 +98,6 @@
     "cardinals": "eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn",
     "last": "letzte|letzten|letzter|letztes",
     "recommended": "empfohlen|empfohlene|empfohlenen|empfiehlst|empfehlung",
-    "risky": "push*|gepush*|lösch*|gelösch*|entfern*|verwerf*|verwirf*|verworf*|zerstör*|überschreib*|überschrieb*|zurücksetz*|zurückzusetz*|zurückgesetz*|veröffentlich*|deploy*|gedeploy*|bereitstell*|bereitzustell*|bereitgestell*|ausroll*|auszuroll*|ausgeroll*|sende*|gesend*|absend*|abzusend*|abgesend*|versend*|versand*|schick*|geschick*|verschick*|abschick*|abzuschick*|abgeschick*|posten|gepostet|hochlad*|hochzulad*|hochgelad*|kaufen|kaufe|gekauft|zahlen|zahle|bezahl*|berechtig*|genehmig*|erlaub*|befehl*|terminal*|passwort*|passwört*|kennwort*|kennwört*|geheim*|api-schlüssel*"
+    "risky": "push*|gepush*|lösch*|gelösch*|entfern*|verwerf*|verwirf*|verworf*|zerstör*|überschreib*|überschrieb*|zurücksetz*|zurückzusetz*|zurückgesetz*|veröffentlich*|deploy*|gedeploy*|bereitstell*|bereitzustell*|bereitgestell*|ausroll*|auszuroll*|ausgeroll*|sende*|gesend*|absend*|abzusend*|abgesend*|versend*|versand*|schick*|geschick*|verschick*|abschick*|abzuschick*|abgeschick*|posten|gepostet|hochlad*|hochzulad*|hochgelad*|kaufen|kaufe|gekauft|zahlen|zahle|bezahl*|berechtig*|genehmig*|erlaub*|befehl*|terminal*|passwort*|passwört*|kennwort*|kennwört*|geheim*|api-schlüssel*|leer|leere|leeren|leert|geleert|zu leeren|produktion|produktiv*|live schalt*|live geh*|live geschaltet|erzwing*|erzwung*|teilen|teilt|geteilt|teile ich|ich teile|freigeb*|freizugeb*|freigegeb*|widerruf*|gemergt|gemerged|zusammenführ*|zusammenzuführ*|zusammengeführ*"
   }
 }

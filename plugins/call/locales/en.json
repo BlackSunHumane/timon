@@ -79,6 +79,8 @@
   "hear": {
     "yes": "yes|yeah|yep|yup|sure|correct|exactly|that is right|that s right|confirm|submit|send|send it|send them|go ahead|do it",
     "no": "no|nope|nah|not yet|wait",
+    "ok": "ok|okay|okey|all right|alright|fine by me|sounds good|agreed|i agree|you can|you may|go|go on|let s go|proceed|continue|start|run it|approve|approved|accept|accepted|absolutely|of course|definitely",
+    "refuse": "not now|later|maybe later|not today|not this time|don’t|do not|don’t do it|do not do it|refuse|reject|decline|deny|disagree|hold off|hold on|hold|leave it|leave it as is|keep it|keep it as is|do nothing",
     "repeat": "repeat|repeat that|say that again|say it again|again|come again|pardon|what were the choices|what are the choices|what are the options|read it again",
     "skip": "skip|skip it|skip this one|no answer|no idea|i do not know|i don t know|pass",
     "cancel": "cancel|cancel it|close the form|close it|never mind|forget it|stop|abort",
@@ -96,6 +98,6 @@
     "cardinals": "one|two|three|four|five|six|seven|eight|nine|ten",
     "last": "last|last one",
     "recommended": "recommended|recommend|you recommend|recommendation",
-    "risky": "push*|delet*|remov*|erase*|erasing|wipe*|wiping|publish*|unpublish*|publication*|releas*|ship|shipping|deploy*|redeploy*|roll out|rollout*|send*|sent|resend*|post|posts|posted|posting|upload*|overwrit*|destroy*|discard*|drop|drops|dropped|dropping|purge*|purging|truncat*|reset*|rm|pay|pays|paying|payment*|buy|buying|purchas*|permission*|authoriz*|authoris*|allow|sudo|command*|terminal*|password*|passphrase*|passcode*|secret*|api key*|credential*"
+    "risky": "push*|delet*|remov*|erase*|erasing|wipe*|wiping|publish*|unpublish*|publication*|releas*|ship|shipping|deploy*|redeploy*|roll out|rollout*|send*|sent|resend*|post|posts|posted|posting|upload*|overwrit*|destroy*|discard*|drop|drops|dropped|dropping|purge*|purging|truncat*|reset*|rm|pay|pays|paying|payment*|buy|buying|purchas*|permission*|authoriz*|authoris*|allow|sudo|command*|terminal*|password*|passphrase*|passcode*|secret*|api key*|credential*|empty*|emptie*|clear|clears|cleared|clearing|production|prod|go live|goes live|going live|went live|live on|force*|forcing|email*|e-mail*|mail*|share*|sharing|revok*|revoc*|pull request*|pr|merg*"
   }
 }

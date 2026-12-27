@@ -79,6 +79,8 @@
   "hear": {
     "yes": "oui|ouais|ouaip|exact|exactement|c’est ça|c’est bon|tout à fait|confirme|je confirme|valide|envoie|envoyer|envoyez|envoie-le|envoie-la|envoie-les|vas-y|allez-y",
     "no": "non|nan|pas encore|attends|attendez",
+    "ok": "ok|okay|d’accord|entendu|ça marche|ça roule|c’est parti|on y va|bien sûr|absolument|accepte|accepter|j’accepte|approuve|approuver|j’approuve|continue|continuer|lance|lancer|go|tu peux|vous pouvez|tu peux y aller|valider|je valide|confirmer|pas de problème",
+    "refuse": "pas maintenant|plus tard|pas aujourd’hui|pas cette fois|refuse|refuser|je refuse|rejette|rejeter|ne rien faire|ne fais rien|surtout pas|laisser tel quel|laisse tel quel|laisse comme ça|garder tel quel|le garder|la garder|ne pas le faire",
     "repeat": "répète|répéter|répétez|redis|redites|relis|relire|encore une fois|pardon|quels sont les choix|quels étaient les choix|c’est quoi les choix|c’est quoi les options",
     "skip": "passe|passer|passe celle-ci|saute|sauter|sans réponse|aucune idée|je ne sais pas|je sais pas|sais pas",
     "cancel": "annule|annuler|annulez|ferme le formulaire|ferme|laisse tomber|oublie|stop|arrête",
@@ -96,6 +98,6 @@
     "cardinals": "un/une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix",
     "last": "dernier|dernière",
     "recommended": "recommandé|recommandée|recommandes|recommandez|conseillé|conseillée",
-    "risky": "push*|pouss*|supprim*|suppression*|effac*|enlève*|enlev*|retire*|retirons|jeter|jette*|jeté|détrui*|écras*|vider|vidons|videz|purge*|publie*|publions|publication*|diffuse*|mettre en ligne|mets en ligne|met en ligne|mise en ligne|poster|postons|postez|je poste|on poste|déploy*|déploi*|envoi*|envoy*|enverr*|renvoyer|renvoyons|expédi*|téléverse*|réinitialis*|payer|payez|payons|paie*|paye|achat*|achet*|achèt*|autoris*|permission*|permets|permettez|commande*|terminal*|mot de passe|mots de passe|secret*|clé api|clé d’api"
+    "risky": "push*|pouss*|supprim*|suppression*|effac*|enlève*|enlev*|retire*|retirons|jeter|jette*|jeté|détrui*|écras*|vider|vidons|videz|purge*|publie*|publions|publication*|diffuse*|mettre en ligne|mets en ligne|met en ligne|mise en ligne|poster|postons|postez|je poste|on poste|déploy*|déploi*|envoi*|envoy*|enverr*|renvoyer|renvoyons|expédi*|téléverse*|réinitialis*|payer|payez|payons|paie*|paye|achat*|achet*|achèt*|autoris*|permission*|permets|permettez|commande*|terminal*|mot de passe|mots de passe|secret*|clé api|clé d’api|vide|vides|vidé|vidée|vidés|vidées|vidage|en prod|en production|forçons|forçage|courriel*|partage*|révoqu*|révoc*|fusion*|demande de fusion"
   }
 }
