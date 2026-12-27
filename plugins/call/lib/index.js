@@ -31,9 +31,9 @@ function plain(markdown) {
 function spokenMarkdown(markdown) {
   const text = plain(markdown).replace(/\s+/g, " ").trim();
   if (text.length <= MAX_SPOKEN_CHARS) return text;
-  const cut = text.slice(0, MAX_SPOKEN_CHARS);
-  const sentence = cut.lastIndexOf(". ");
-  return `${sentence > MAX_SPOKEN_CHARS / 2 ? cut.slice(0, sentence + 1) : cut}… (the rest is in the chat)`;
+  const cut2 = text.slice(0, MAX_SPOKEN_CHARS);
+  const sentence = cut2.lastIndexOf(". ");
+  return `${sentence > MAX_SPOKEN_CHARS / 2 ? cut2.slice(0, sentence + 1) : cut2}… (the rest is in the chat)`;
 }
 function object(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -124,6 +124,139 @@ var missionNotFound = () => new CallError(
   apiError("mission_not_found", "mission not found")
 );
 
+// src/news.ts
+var MAX_TITLE_CHARS = 120;
+var MAX_SUMMARY_CHARS = 240;
+var MAX_WAITING = 50;
+var SEEN_SLACK_MS = 5e3;
+var MIN_TOLD_LETTERS = 20;
+var REPEAT_WORDS = 6;
+var TECHNICAL = [
+  /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
+  /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/gi,
+  /\bhttps?:\/\/\S+/gi,
+  // A path starts at a root or ends on an extension: "Win/Mac/Linux" does neither.
+  /(?:[~.]{0,2}\/)?(?:[\w@.-]+\/)+[\w@-]+\.[a-z]\w{0,5}\b/gi,
+  /(?<![\w)])[~.]{0,2}\/[\w@.-]+(?:\/[\w@.-]*)*/gi,
+  /\b(?:feat|fix|chore|docs|refactor|release|nightly|hotfix)\/[\w./-]+/gi,
+  /\b(?!(?:node|next|nuxt|vue|three|express)\.js\b)[\w-]+\.(?:[cm]?[jt]sx?|json|md|css|html|py|rs|go|sh|ya?ml|toml|sql|swift|kt|java|rb|php)\b/gi,
+  /\b[A-Z]{2,}-\d{3,}\b/g,
+  /(?:\b(?:TODO|PR|issue|task)\s*)?#\d+\b/gi
+];
+function isTechnical(text) {
+  return TECHNICAL.some((pattern) => {
+    pattern.lastIndex = 0;
+    return pattern.test(text);
+  });
+}
+function cut(text, max) {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max);
+  const space = head.lastIndexOf(" ");
+  return `${(space > max / 2 ? head.slice(0, space) : head).replace(/[\s,;:–-]+$/, "")}…`;
+}
+function spokenTitle(title) {
+  if (!title || /\s–\s#\d+$/.test(title)) return null;
+  let text = spokenMarkdown(title).replace(/^[a-z]+(?:\([^)]*\))?!?:\s+/, "");
+  for (const pattern of TECHNICAL) text = text.replace(pattern, " ");
+  text = text.replace(/\(\s*\)|\[\s*\]/g, " ").replace(/\s+([,.;:!?])/g, "$1").replace(/\s+/g, " ").replace(/^[\s,.;:–—-]+|[\s,.;:–—-]+$/g, "");
+  return /[\p{L}\p{N}]{2}/u.test(text) ? cut(text, MAX_TITLE_CHARS) : null;
+}
+function sentencesOf(text) {
+  return text.split(/(?<=[.!?…])\s+|(?<=[。！？])/u).map((one) => one.trim()).filter(Boolean);
+}
+function spokenSummary(summary) {
+  if (!summary) return null;
+  const text = sentencesOf(spokenMarkdown(summary)).find((sentence) => !isTechnical(sentence));
+  return text ? cut(text, MAX_SUMMARY_CHARS) : null;
+}
+function wordsOf(text) {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+function stem(word) {
+  if (/\p{Script=Hangul}/u.test(word)) return word.length > 1 ? word.slice(0, 2) : null;
+  return word.length > 3 ? word.slice(0, 5) : null;
+}
+var UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+function names(text, title) {
+  if (UNSPACED.test(title)) return text.replace(/\s/g, "").includes(title.replace(/\s/g, ""));
+  const words = wordsOf(text);
+  const said = new Set(words.map(stem));
+  const wanted = [...new Set(wordsOf(title).flatMap((word) => stem(word) ?? []))];
+  if (wanted.length === 0) return ` ${words.join(" ")} `.includes(` ${wordsOf(title).join(" ")} `);
+  const found = wanted.filter((one) => said.has(one)).length;
+  return found >= Math.min(2, wanted.length) && found / wanted.length >= 0.4;
+}
+function onlyRepeats(text, titles) {
+  return sentencesOf(text).every((sentence) => titles.some((title) => names(sentence, title) && wordsOf(sentence).length <= wordsOf(title).length + REPEAT_WORDS));
+}
+function about(rows, job) {
+  return rows.filter((row) => row.timestamp >= job.at - SEEN_SLACK_MS && row.payload.includes(job.job.id));
+}
+function opened(rows, job) {
+  return about(rows, job).some((row) => row.type === "user" && !row.payload.includes('"tool_result"'));
+}
+function createNews() {
+  let waiting = [];
+  const settled = /* @__PURE__ */ new Map();
+  const announced = /* @__PURE__ */ new Map();
+  let muted = false;
+  let leadIn = "";
+  return {
+    /** Whether there is something new to say. */
+    hear(job) {
+      settled.set(job.job.id, job);
+      if (muted) return false;
+      waiting = [...waiting.filter((one) => one.job.id !== job.job.id), job].slice(-MAX_WAITING);
+      return true;
+    },
+    /** What to say now: told once, whoever asks again. */
+    take(again) {
+      leadIn = again;
+      const taken = waiting;
+      waiting = [];
+      for (const job of taken) announced.set(job.job.id, job);
+      return taken.map(({ title, outcome, merged, summary }) => ({ title: spokenTitle(title), outcome, merged, summary: spokenSummary(summary) }));
+    },
+    mute() {
+      muted = true;
+      waiting = [];
+    },
+    /** The call moved to another conversation: what the first one did is no longer its news. */
+    clear() {
+      waiting = [];
+      settled.clear();
+      announced.clear();
+    },
+    /**
+     * The agent is about to say `text`, written over `rows`: the news it tells
+     * are not said a second time.
+     */
+    answered(text, rows) {
+      const substantial = wordsOf(text).join("").length >= MIN_TOLD_LETTERS;
+      waiting = waiting.filter((job) => {
+        const told = job.title !== null && names(text, job.title) && about(rows, job).length > 0 || substantial && opened(rows, job);
+        if (told) announced.set(job.job.id, job);
+        return !told;
+      });
+    },
+    /**
+     * What is left to say of a text nobody asked for, when returns opened its
+     * turn: nothing once the person wants no news, or when it only repeats what
+     * the voice announced; otherwise the text, presented as more on it.
+     */
+    remainder(text, rows) {
+      const returns = [...settled.values()].filter((job) => opened(rows, job));
+      if (returns.length === 0) return text;
+      if (muted) return "";
+      const known = returns.filter((job) => announced.has(job.job.id));
+      if (known.length < returns.length || known.length === 0) return text;
+      if (onlyRepeats(text, known.flatMap((job) => job.title ?? []))) return "";
+      return leadIn ? `${leadIn} ${text}` : text;
+    }
+  };
+}
+
 // src/calls.ts
 var DEFAULT_LIMITS = {
   pollWaitMs: 5e3,
@@ -166,6 +299,7 @@ function createCalls(deps) {
       noted: /* @__PURE__ */ new Set(),
       conversation: null,
       heard: 0,
+      news: createNews(),
       notes: 0,
       hidden: false,
       lastSeen: Date.now(),
@@ -177,14 +311,18 @@ function createCalls(deps) {
     return id;
   }
   function follow(call, conversation2) {
-    if (call.conversation?.missionId !== conversation2.missionId) call.heard = lastEvent(conversation2.events());
+    if (call.conversation?.missionId !== conversation2.missionId) moveTo(call, conversation2, lastEvent(conversation2.events()));
     call.conversation = conversation2;
+  }
+  function moveTo(call, conversation2, heardUntil) {
+    if (call.conversation) call.news.clear();
+    call.conversation = conversation2;
+    call.heard = heardUntil;
   }
   function join(userId, callId2, conversation2) {
     const call = liveCall(userId, callId2);
     if (call.conversation?.missionId === conversation2.missionId) return;
-    call.conversation = conversation2;
-    call.heard = 0;
+    moveTo(call, conversation2, 0);
     if (conversation2.events()?.some((event) => event.type === "result")) note(call, conversation2);
   }
   function owned(userId, callId2) {
@@ -207,6 +345,7 @@ function createCalls(deps) {
   function deliver(call, requestId, asked, text) {
     call.pending.delete(requestId);
     call.answered.set(requestId, "answer");
+    call.news.answered(text, asked.conversation.events() ?? []);
     void tell(call, { id: requestId, kind: "answer", text: text || asked.fallback }).then((said) => {
       if (said) console.info(`[call] answer sent to the voice by the daemon (page ${call.hidden ? "hidden" : "visible"})`);
     });
@@ -256,13 +395,28 @@ function createCalls(deps) {
     const events = conversation2.events();
     if (!events) return;
     const text = writtenSince(events, call.heard);
-    if (text) {
-      for (const row of events) {
-        if (row.id > call.heard && row.type === "result") call.noted.add(row.id);
-      }
-    }
+    const rows = events.filter((row) => row.id > call.heard);
     call.heard = lastEvent(events);
-    if (text) void tell(call, { id: `note-${call.notes += 1}`, kind: "note", text });
+    const left = text && call.news.remainder(text, rows);
+    if (!left) return;
+    for (const row of rows) if (row.type === "result") call.noted.add(row.id);
+    call.news.answered(text, rows);
+    void tell(call, { id: `note-${call.notes += 1}`, kind: "note", text: left });
+  }
+  function jobSettled(job) {
+    for (const call of [...byUser.values()]) {
+      const { conversation: conversation2 } = call;
+      if (conversation2?.missionId !== job.missionId || conversation2.ownerId !== call.userId) continue;
+      if (!conversation2.events() || !call.news.hear(job)) continue;
+      call.events.push({ seq: call.events.length + 1, type: "news" });
+      wake(call);
+    }
+  }
+  function takeNews(userId, callId2, again) {
+    return liveCall(userId, callId2).news.take(again);
+  }
+  function muteNews(userId, callId2) {
+    liveCall(userId, callId2).news.mute();
   }
   async function poll(userId, callId2, after) {
     const call = owned(userId, callId2);
@@ -300,7 +454,7 @@ function createCalls(deps) {
     clearInterval(sweep);
     for (const call of [...byUser.values()]) end(call, "stopped");
   }
-  return { start, join, expect, turnEnded, poll, setHidden, stop, dispose };
+  return { start, join, expect, turnEnded, jobSettled, takeNews, muteNews, poll, setHidden, stop, dispose };
 }
 
 // src/playback.ts
@@ -403,6 +557,7 @@ var RequestBody = schema((z) => z.object({
   askedMsAgo: z.number().int().min(0).max(36e5).default(0)
 }).strict());
 var EventsQuery = schema((z) => z.object({ after: z.coerce.number().int().min(0).max(1e6).default(0) }));
+var NewsBody = schema((z) => z.object({ again: z.string().trim().min(1).max(200) }).strict());
 var VisibilityBody = schema((z) => z.object({ hidden: z.boolean() }).strict());
 function caller(req, res) {
   const { forbidden, isPersonAuth, rejectIfDenied, requireAuth } = timon.identity;
@@ -425,8 +580,9 @@ function callId(req) {
 }
 function conversation(req, missionId) {
   const viewer = timon.identity.viewerFromRequest(req);
-  if (!timon.missions.get(viewer, missionId)) throw missionNotFound();
-  return { missionId, events: () => timon.missions.events(viewer, missionId) };
+  const mission = timon.missions.get(viewer, missionId);
+  if (!mission) throw missionNotFound();
+  return { missionId, ownerId: mission.owner_user_id, events: () => timon.missions.events(viewer, missionId) };
 }
 function guarded(run) {
   return async (req, res) => {
@@ -478,6 +634,15 @@ function registerRoutes(router, calls) {
     const { after } = valid(EventsQuery().safeParse(req.query), "after must be a positive integer");
     res.json(await calls.poll(userId, id, after));
   }));
+  router.post("/api/call/:id/news", guarded((req, res, userId) => {
+    const id = callId(req);
+    const { again } = valid(NewsBody().safeParse(req.body ?? {}), "again must be a short text");
+    res.json({ news: calls.takeNews(userId, id, again) });
+  }));
+  router.delete("/api/call/:id/news", guarded((req, res, userId) => {
+    calls.muteNews(userId, callId(req));
+    res.status(204).end();
+  }));
   router.post("/api/call/:id/visibility", guarded((req, res, userId) => {
     const id = callId(req);
     calls.setHidden(userId, id, valid(VisibilityBody().safeParse(req.body ?? {}), "hidden must be a boolean").hidden);
@@ -527,6 +692,7 @@ function apply(ctx) {
   registerRoutes(ctx.timon.http.router(), calls);
   ctx.effect(() => () => calls.dispose());
   followTurnEnds(calls);
+  ctx.events.on("job_settled", (job) => calls.jobSettled(job));
 }
 export {
   apply

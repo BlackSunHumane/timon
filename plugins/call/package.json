@@ -23,7 +23,7 @@
     "description": "Keeps a spoken conversation with an agent, whichever voice engine carries it.",
     "author": "Timon",
     "icon": "icon.svg",
-    "permissions": ["call:bubble"],
+    "permissions": ["call:bubble", "events:subscribe", "kanban:read", "missions:read"],
     "system": ["events", "http", "identity", "kit", "missions", "settings", "voice"],
     "client": {
       "slots": ["call.bubble", "settings.voice"],

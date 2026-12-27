@@ -98,6 +98,8 @@ const ROUTES: Array<[string, string, unknown?]> = [
   ['POST', `/api/call/${ID}/requests`, asks('eve-mission')],
   ['GET', `/api/call/${ID}/events`],
   ['POST', `/api/call/${ID}/visibility`, { hidden: true }],
+  ['POST', `/api/call/${ID}/news`, { again: 'More on that:' }],
+  ['DELETE', `/api/call/${ID}/news`],
   ['DELETE', `/api/call/${ID}`],
   ['POST', '/api/call/diagnostics', {}],
 ];
@@ -150,6 +152,39 @@ test('the owner drives the call; another account, superadmin included, finds non
   assert.equal(replaced.status, 201);
   assert.equal((await call('GET', `${url}/events`, { cookie: eve.cookie })).json?.ended, 'replaced');
   assert.equal((await call('DELETE', `/api/call/${replaced.json?.callId as string}`, { cookie: eve.cookie })).status, 204);
+});
+
+test('the news of a job are taken once, by the person of the call, about their own mission', async () => {
+  const me = dbApi.getUserByEmail('admin@example.com')!;
+  const settled = (missionId: string) => calls.jobSettled({
+    missionId, job: { kind: 'task', id: `job-of-${missionId}` }, title: 'Floating sphere', outcome: 'done', merged: true, summary: null, at: Date.now(),
+  });
+  const started = await call('POST', '/api/call', { cookie: eve.cookie, body: { engine, missionId: 'eve-mission' } });
+  const url = `/api/call/${started.json?.callId as string}`;
+  const take = (body: unknown = { again: 'More on that:' }) => call('POST', `${url}/news`, { cookie: eve.cookie, body });
+  for (const body of [{}, { again: '' }, { again: 'x'.repeat(201) }, { again: 'x', missionId: 'private-mission' }]) assert.equal((await take(body)).status, 400);
+  settled('private-mission');
+  settled('eve-mission');
+  assert.deepEqual((await call('GET', `${url}/events`, { cookie: eve.cookie })).json?.events, [{ seq: 1, type: 'news' }]);
+  assert.deepEqual((await take()).json, { news: [{ title: 'Floating sphere', outcome: 'done', merged: true, summary: null }] });
+  assert.deepEqual((await take()).json, { news: [] });
+  assert.equal((await call('DELETE', `${url}/news`, { cookie: eve.cookie })).status, 204);
+  await call('DELETE', url, { cookie: eve.cookie });
+
+  // A superadmin may talk about anyone's mission: its news stay with whoever it belongs to.
+  const other = await call('POST', '/api/call', { cookie: admin, body: { engine, missionId: 'eve-mission' } });
+  assert.equal(other.status, 201);
+  settled('eve-mission');
+  const theirs = `/api/call/${other.json?.callId as string}`;
+  assert.deepEqual((await call('POST', `${theirs}/news`, { cookie: admin, body: { again: 'x' } })).json, { news: [] });
+  await call('DELETE', theirs, { cookie: admin });
+
+  dbApi.createMission('admin-mission', 'demo.agent', 'theirs', undefined, me.id);
+  const own = await call('POST', '/api/call', { cookie: admin, body: { engine, missionId: 'admin-mission' } });
+  settled('admin-mission');
+  const mine = `/api/call/${own.json?.callId as string}`;
+  assert.equal(((await call('POST', `${mine}/news`, { cookie: admin, body: { again: 'x' } })).json?.news as unknown[]).length, 1);
+  await call('DELETE', mine, { cookie: admin });
 });
 
 test('a request is answered from a mission the caller may read, and from no other', async () => {

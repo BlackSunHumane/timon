@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { lastEvent, turnAnswer, writtenSince, type EventRow } from './answer.js';
 import { callInProgress, callNotFound } from './errors.js';
+import { createNews, type CallNews, type JobSettled, type News } from './news.js';
 import type { Timon } from './timon.js';
 
 type Voice = Timon['voice'];
@@ -38,7 +39,12 @@ const MAX_PENDING = 20;
 const ASKED_SLACK_MS = 5_000;
 
 /** A mission as the person of the call may read it: asked again each time, access may be withdrawn meanwhile. */
-export type Conversation = { missionId: string; events: () => readonly EventRow[] | null };
+export type Conversation = {
+  missionId: string;
+  /** Whose mission it is: someone may talk about another person's work, its news are not theirs. */
+  ownerId: string | null;
+  events: () => readonly EventRow[] | null;
+};
 
 export type Asked = {
   conversation: Conversation;
@@ -58,7 +64,10 @@ export type StartCall = {
 
 export type CallEndReason = 'hung-up' | 'replaced' | 'expired' | 'stopped';
 /** `said: false`: the engine's daemon half did not say it, the page does. */
-export type CallEvent = { seq: number; type: 'utterance'; utterance: Utterance; said: boolean };
+export type CallEvent =
+  | { seq: number; type: 'utterance'; utterance: Utterance; said: boolean }
+  /** A job settled: the page takes the news once nobody speaks. */
+  | { seq: number; type: 'news' };
 export type CallPoll = { events: CallEvent[]; ended: CallEndReason | null };
 
 type Call = {
@@ -74,6 +83,7 @@ type Call = {
   conversation: Conversation | null;
   /** Last event of that mission the voice knows of. */
   heard: number;
+  news: CallNews;
   notes: number;
   hidden: boolean;
   lastSeen: number;
@@ -116,7 +126,7 @@ export function createCalls(deps: CallsDeps) {
     if (!deps.voice.begin(request, id, input.engine.pluginId, input.engine.engineId)) throw new Error('the call could not begin');
     const call: Call = {
       id, userId, ended: null, events: [], pending: new Map(), answered: new Map(), noted: new Set(), conversation: null, heard: 0,
-      notes: 0, hidden: false, lastSeen: Date.now(), waiters: new Set(),
+      news: createNews(), notes: 0, hidden: false, lastSeen: Date.now(), waiters: new Set(),
     };
     if (input.conversation) follow(call, input.conversation);
     calls.set(id, call);
@@ -125,8 +135,14 @@ export function createCalls(deps: CallsDeps) {
   }
 
   function follow(call: Call, conversation: Conversation): void {
-    if (call.conversation?.missionId !== conversation.missionId) call.heard = lastEvent(conversation.events());
+    if (call.conversation?.missionId !== conversation.missionId) moveTo(call, conversation, lastEvent(conversation.events()));
     call.conversation = conversation;
+  }
+
+  function moveTo(call: Call, conversation: Conversation, heardUntil: number): void {
+    if (call.conversation) call.news.clear();
+    call.conversation = conversation;
+    call.heard = heardUntil;
   }
 
   /**
@@ -136,8 +152,7 @@ export function createCalls(deps: CallsDeps) {
   function join(userId: string, callId: string, conversation: Conversation): void {
     const call = liveCall(userId, callId);
     if (call.conversation?.missionId === conversation.missionId) return;
-    call.conversation = conversation;
-    call.heard = 0;
+    moveTo(call, conversation, 0);
     if (conversation.events()?.some((event) => event.type === 'result')) note(call, conversation);
   }
 
@@ -166,6 +181,7 @@ export function createCalls(deps: CallsDeps) {
   function deliver(call: Call, requestId: string, asked: Asked, text: string): void {
     call.pending.delete(requestId);
     call.answered.set(requestId, 'answer');
+    call.news.answered(text, asked.conversation.events() ?? []);
     void tell(call, { id: requestId, kind: 'answer', text: text || asked.fallback }).then((said) => {
       if (said) console.info(`[call] answer sent to the voice by the daemon (page ${call.hidden ? 'hidden' : 'visible'})`);
     });
@@ -227,13 +243,34 @@ export function createCalls(deps: CallsDeps) {
     const events = conversation.events();
     if (!events) return;
     const text = writtenSince(events, call.heard);
-    if (text) {
-      for (const row of events) {
-        if (row.id > call.heard && row.type === 'result') call.noted.add(row.id);
-      }
-    }
+    const rows = events.filter((row) => row.id > call.heard);
     call.heard = lastEvent(events);
-    if (text) void tell(call, { id: `note-${call.notes += 1}`, kind: 'note', text });
+    const left = text && call.news.remainder(text, rows);
+    if (!left) return;
+    for (const row of rows) if (row.type === 'result') call.noted.add(row.id);
+    call.news.answered(text, rows);
+    void tell(call, { id: `note-${call.notes += 1}`, kind: 'note', text: left });
+  }
+
+  /** A job a conversation started settled. Only a call in progress about it, by the person it belongs to, has news. */
+  function jobSettled(job: JobSettled): void {
+    for (const call of [...byUser.values()]) {
+      const { conversation } = call;
+      if (conversation?.missionId !== job.missionId || conversation.ownerId !== call.userId) continue;
+      // Access may have been withdrawn since the call opened.
+      if (!conversation.events() || !call.news.hear(job)) continue;
+      call.events.push({ seq: call.events.length + 1, type: 'news' });
+      wake(call);
+    }
+  }
+
+  /** What to say at the silence the page hears. `again`: how it presents more on a job already announced. */
+  function takeNews(userId: string, callId: string, again: string): News[] {
+    return liveCall(userId, callId).news.take(again);
+  }
+
+  function muteNews(userId: string, callId: string): void {
+    liveCall(userId, callId).news.mute();
   }
 
   /** What happened since `after`, held a moment when nothing did. Also the heartbeat. */
@@ -279,5 +316,5 @@ export function createCalls(deps: CallsDeps) {
     for (const call of [...byUser.values()]) end(call, 'stopped');
   }
 
-  return { start, join, expect, turnEnded, poll, setHidden, stop, dispose };
+  return { start, join, expect, turnEnded, jobSettled, takeNews, muteNews, poll, setHidden, stop, dispose };
 }

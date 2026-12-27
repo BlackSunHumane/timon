@@ -51,7 +51,7 @@ function mission(missionId = 'm1') {
   const state = { readable: true };
   return {
     state,
-    conversation: { missionId, events: () => (state.readable ? events : null) },
+    conversation: { missionId, ownerId: 'ada', events: () => (state.readable ? events : null) },
     asked: (text: string) => add('user', { message: { content: text } }),
     turn(...texts: string[]) {
       for (const text of texts) add('assistant', { message: { content: [{ type: 'text', text }] } });
@@ -61,6 +61,9 @@ function mission(missionId = 'm1') {
 }
 type Mission = ReturnType<typeof mission>;
 const request = (m: Mission, text: string) => ({ conversation: m.conversation, text, fallback: 'Nothing written.', askedAt: Date.now() });
+/** What the voice was given, among the events of a poll. */
+const utterances = ({ events }: Awaited<ReturnType<ReturnType<typeof createCalls>['poll']>>) =>
+  events.flatMap((event) => (event.type === 'utterance' ? [event] : []));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 15));
 const refused = (code: string) => (error: unknown) => error instanceof CallError && error.body.code === code;
 
@@ -127,7 +130,7 @@ test('retrying a pending registration keeps the original request and the current
   calls.turnEnded('m2');
   await settle();
   assert.deepEqual(said, ['answer: One.', 'answer: Two.', 'note: Still here.']);
-  assert.deepEqual((await calls.poll('ada', id, 0)).events.map(({ utterance }) => utterance.id), ['r1', 'r2', 'note-1']);
+  assert.deepEqual(utterances(await calls.poll('ada', id, 0)).map(({ utterance }) => utterance.id), ['r1', 'r2', 'note-1']);
 });
 
 test('the page is told of an answer once the engine is done with it, not before', async (t) => {
@@ -144,7 +147,7 @@ test('the page is told of an answer once the engine is done with it, not before'
   assert.deepEqual((await calls.poll('ada', id, 0)).events, []);
   release(true);
   await settle();
-  assert.deepEqual((await calls.poll('ada', id, 0)).events.map((event) => event.said), [true]);
+  assert.deepEqual(utterances(await calls.poll('ada', id, 0)).map((event) => event.said), [true]);
   assert.deepEqual(said, ['answer: One.']);
 });
 
@@ -155,7 +158,7 @@ test('an answer the engine did not say is left to the page, once', async (t) => 
   m.asked('first');
   m.turn('One.');
   calls.expect('ada', id, 'r1', request(m, 'first'));
-  const { events } = await calls.poll('ada', id, 0);
+  const events = utterances(await calls.poll('ada', id, 0));
   assert.deepEqual(events.map((event) => [event.utterance.text, event.said]), [['One.', false]]);
   calls.expect('ada', id, 'r1', request(m, 'first'));
   calls.turnEnded('m1');
@@ -185,7 +188,7 @@ test('a turn nobody asked for by voice is a note; what was there before the call
   calls.turnEnded('m1');
   await settle();
   assert.deepEqual(said.slice(1), ['answer: Spoken answer.', 'note: Woken up.']);
-  const { events } = await calls.poll('ada', id, 0);
+  const events = utterances(await calls.poll('ada', id, 0));
   assert.equal(new Set(events.map((event) => event.utterance.id)).size, 3);
 });
 
