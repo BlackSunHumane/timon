@@ -469,7 +469,7 @@ const accountWorld = (policy: 'blocked' | 'allowed' | 'removed', extra: Partial<
 const writes = (calls: readonly Call[]): unknown[] => calls.filter((c) => c.method === 'PUT').map((c) => c.body);
 const allowSwitch = (): HTMLButtonElement | null => document.querySelector('[data-account-connectors] [role="switch"]');
 
-const claudeFold = (): HTMLButtonElement | null => document.querySelector('[data-connectors-block="claude"] h2 button');
+const claudeFold = (): HTMLButtonElement | null => document.querySelector('[data-connectors-block="elsewhere"] h2 button');
 const unfoldClaude = async (m: Awaited<ReturnType<typeof mount>>): Promise<void> => {
   await m.until(() => claudeFold() !== null, 'the Claude block');
   assert.equal(claudeFold()!.getAttribute('aria-expanded'), 'false', 'folded at first');
