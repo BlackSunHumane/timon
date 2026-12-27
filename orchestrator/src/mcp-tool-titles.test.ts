@@ -26,7 +26,7 @@ const TITLED = [
   'skill_list', 'skill_get', 'skill_attachment_list', 'skill_attach', 'skill_detach', 'skill_resolve', 'skill_reads',
   'skill_put', 'skill_rm', 'mcp_server_list', 'mcp_server_get', 'mcp_server_put', 'mcp_server_rm',
   // mcp-tools-missions.mjs
-  'mission_send', 'mission_steer', 'mission_status', 'mission_wait', 'mission_kill', 'stop_scope',
+  'mission_send', 'mission_steer', 'mission_status', 'mission_wait', 'mission_report', 'mission_kill', 'stop_scope',
   'mission_permission_mode_get', 'mission_permission_mode_set', 'mission_summarize', 'mission_fork', 'mission_egress',
   'mission_reindex', 'trace_backfill',
   // mcp-tools-kanban.mjs

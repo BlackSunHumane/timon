@@ -136,6 +136,9 @@ Agents & missions:
                                          forgets an installation; its agents stay unless
                                          --remove-agents moves them to the agent trash
 
+  timon mission report <done|blocked|needs_decision> --summary "..."
+                                         inside a delegated mission, once, at the end of its job: tell the
+                                         agent that delegated it how the job stands (1000 characters at most)
   timon mission summarize <id> [--force]  compress the mission transcript for cross-LLM continuation
   timon mission fork <id> --to <agent> [--message "..."]
                                          spawn a continuation on another agent, seeded with summary
@@ -849,10 +852,10 @@ usage: timon mission search <text…> [--agent NAME] [--project SLUG]
 usage: timon mission egress <mission_id> [--limit N] [--before ID]
 ```
 
-### timon mission summarize|fork|search|reindex|permission-mode|egress …
+### timon mission report|summarize|fork|search|reindex|permission-mode|egress …
 
 ```text
-usage: timon mission <summarize|fork|search|reindex|permission-mode|egress> …
+usage: timon mission <report|summarize|fork|search|reindex|permission-mode|egress> …
 ```
 
 ### timon task get id
