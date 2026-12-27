@@ -193,7 +193,7 @@ The mission can also say how the job stands, with the `mission_report` tool or `
 | `blocked` | At the end of the turn, even if other work is still running. |
 | `needs_decision` | At the end of the turn, even if other work is still running. |
 
-If the mission reports twice in a turn, the last outcome counts. After `blocked` or `needs_decision`, results that come in later lead to a new report. A mission that says nothing keeps the ordinary report, with its last answer.
+If the mission reports twice in a turn, the last outcome counts. A new instruction from the delegating agent cancels an outcome that has not left yet. After `blocked` or `needs_decision`, results that come in later lead to a new report, unless you wrote to the mission in the meantime: those results may be yours, so they stay in your conversation. A mission that says nothing keeps the ordinary report, with its last answer.
 
 A delegated mission can also go quiet without telling anyone how the job ended, for instance when your own message opened its last turn after it reported a blockage, or when a request it read is never answered. After 30 minutes with nothing left to wait for, Timon tells the delegating agent once that the job **stopped without a conclusion**. The delay counts across a restart. In the chat, the card of the report shows the outcome.
 
