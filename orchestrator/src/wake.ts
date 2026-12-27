@@ -74,7 +74,7 @@ import { bus, type BusEvent } from './bus.js';
 import { CRASH_LOOP_HARD_CEILING, MAX_SYSTEM_REQUEUES, db, dbApi, type TaskRow, type AgentMessageRow, type MissionRow, type IntegrationRow, type IntegrationNotice } from './db.js';
 import { diedOfSystemCause } from './crash-loop.js';
 import { isRequeueableInterruption, requeueBackoffMs, toInterruptionReason } from './interruption.js';
-import { presentInboxDigest, isUrgentReturn, returnPayloadOf, type ReturnPayload } from './wake-digest.js';
+import { presentInboxDigest, isUrgentReturn, returnPayloadOf, truncateComment, type ReturnPayload } from './wake-digest.js';
 import type { PipelineDefinition } from './pipeline-definition.js';
 import { planTodoClosure } from './todo-closure.js';
 import { originOfDigest, type UserEventOrigin } from './user-origin.js';
@@ -1832,6 +1832,9 @@ export function evaluateGroupCompleteForTask(taskId: string, opts: { chainRan?: 
     `Group \`${gid}\` complete: ${done.length} done / ${blocked.length} blocked of ${tasks.length} tasks.`,
     ``,
   ];
+  // The return of each task already gave its closing comment, or gives it in
+  // the digest this recap travels in.
+  const told = dbApi.tasksReturnedTo(agent, done.map((t) => t.id));
   for (const t of tasks) {
     const tag = t.status === 'DONE' ? '✓' : t.status === 'BLOCKED' ? '✗' : '·';
     // Machine-readable tag in front of the reason: the orchestrator reading this recap must
@@ -1840,9 +1843,11 @@ export function evaluateGroupCompleteForTask(taskId: string, opts: { chainRan?: 
     const interrupted = t.interrupted_reason ? `[interrupted:${t.interrupted_reason}] ` : '';
     const note = t.status === 'BLOCKED'
       ? ` — ${interrupted}${t.blocked_reason ?? '(reason unspecified)'}`
-      : t.done_comment ? ` — ${t.done_comment}` : '';
+      : told.has(t.id) ? ` (\`${t.id}\`)`
+      : t.done_comment?.trim() ? ` — ${truncateComment(t.done_comment)}` : '';
     lines.push(`${tag} [${t.type}] ${t.title}${note}`);
   }
+  if (told.size) lines.push('', 'You already have the closing comments of the tasks shown with their id: `timon task get <id>` reads one again.');
   lines.push('');
   lines.push(
     blocked.length

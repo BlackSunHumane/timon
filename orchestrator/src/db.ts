@@ -8385,6 +8385,21 @@ export const dbApi = {
     for (const r of rows) out.set(r.task_id, r.status);
     return out;
   },
+  /** Which of these DONE tasks sent their closing comment to `agent`: their
+   *  latest return was read, or still waits in the inbox. */
+  tasksReturnedTo(agent: string, taskIds: readonly string[]): Set<string> {
+    if (taskIds.length === 0) return new Set();
+    const rows = db.prepare(
+      `SELECT json_extract(payload, '$.task_id') AS task_id, json_extract(payload, '$.task_status') AS task_status, status
+         FROM agent_messages
+        WHERE to_agent = ? AND json_valid(payload)
+          AND json_extract(payload, '$.kind') IN ('task_closed', 'mission_complete')
+          AND json_extract(payload, '$.task_id') IN (SELECT value FROM json_each(?))
+        ORDER BY created_at ASC, rowid ASC`,
+    ).all(agent, JSON.stringify(taskIds)) as { task_id: string; task_status: string; status: string }[];
+    const latest = new Map(rows.map((r) => [r.task_id, r.task_status === 'DONE' && ['pending', 'picked'].includes(r.status)]));
+    return new Set([...latest].filter(([, told]) => told).map(([id]) => id));
+  },
   /** Mark (or unmark) this mission's work return as already delivered to its pilot.
    *  Scoped to the CURRENT TURN: cleared when a turn starts, set when the return
    *  goes out (end of turn, or a message the agent wrote to its pilot itself).
