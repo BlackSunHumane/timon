@@ -168,7 +168,7 @@ test('the main agent welcome starts from the onboarding: one question first, not
   rmSync(skillDir('timon-main-agent-setup'), { recursive: true, force: true });
   seedBundledSkills();
   const content = getSkill('timon-main-agent-setup')!.content;
-  assert.match(content, /<!-- timon-bundled-version: 15 -->/);
+  assert.match(content, /<!-- timon-bundled-version: 16 -->/);
   assert.ok(!content.includes('Which language do you speak?'), 'the language was chosen on the first screen');
   assert.ok(!content.includes('setup_request_avatar'), 'the look exists already');
   assert.ok(!content.includes('onboarding_profile_set'), 'the profile was chosen on the onboarding screens');
@@ -220,6 +220,10 @@ test('each preset asks its own question once, then delivers; the end of the welc
   assert.ok(at.every((index) => index > 0), 'every step is named');
   assert.deepEqual([...at].sort((a, b) => a - b), at);
   assert.match(order, /`setup_finish` with `tour: false`, once/);
+  // The result was read twice: posted, then written again as the last text of the turn.
+  assert.match(order, /ONE `chat_post_message`/);
+  assert.match(order, /never write it\s+again as text, neither whole, nor shortened, nor reworded/);
+  assert.match(order, /one short sentence at most, which offers to adjust the result\s+and repeats nothing of it/);
   assert.match(content, /Never call `setup_finish` again/);
   assert.match(content, /Never call `setup_finish` before they answered your question/);
   // A skipped welcome closes the tools: the agent carries on instead of trying again.
@@ -230,13 +234,23 @@ test('each preset asks its own question once, then delivers; the end of the welc
   assert.match(code, /\*\*The demo project\*\*/);
   assert.match(code, /`project_create`/);
   assert.match(code, /`project_demo_create`/);
-  assert.match(code, /run nothing, install nothing, change nothing/);
+  assert.match(code, /run\s+nothing, install nothing, change nothing/);
+  // A shell command keeps its card, even a listing: the file tools need none.
+  assert.match(code, /`glob` \(`\*\*\/\*` in that folder\),\s+then `read` on each file/);
+  assert.match(code, /never a shell command, not\s+even `ls` or `find`/);
+  assert.match(content, /Before the first result, call only the tools your branch names, and no shell\s+command at all/);
   assert.ok(code.indexOf('First result:') < code.indexOf('`kanban_add`'), 'it explains before it changes anything');
   assert.ok(code.indexOf('Their yes') < code.indexOf('`kanban_add`'), 'and changes nothing without a yes');
 
   const watch = branch('watch');
   assert.match(watch, /a link to its source/);
   assert.ok(watch.indexOf('First result:') < watch.indexOf('`routine_create`'), 'the digest comes before the routine');
+  // No search, no digest to promise: said at once, with two ways on, and no routine.
+  const without = watch.slice(watch.indexOf('- No web search among your tools'), watch.indexOf('- Next,'));
+  assert.match(without, /says at once\s+that you cannot search the web here/);
+  assert.match(without, /a page\s+or paste a text, or they pick another AI/);
+  assert.match(without, /NO routine/);
+  assert.match(watch, /- Next, only when your searches worked, ONE call to `routine_create`/);
   // The card of the routine is the question: asked once, and only their click turns it on.
   assert.match(watch, /that card IS the question, so no `question`\s+call and no text beside it/);
   assert.match(watch, /only\s+their click turns it on/);
@@ -268,10 +282,10 @@ test('an install seeded with the previous welcome gets the new one at the next b
   rmSync(skillDir(id), { recursive: true, force: true });
   seedBundledSkills();
   const current = getSkill(id)!.content;
-  upsertSkill(id, current.replace('timon-bundled-version: 15', 'timon-bundled-version: 14').replace('1. **Your one question.**', '1. **What now, before anything else.**'));
+  upsertSkill(id, current.replace('timon-bundled-version: 16', 'timon-bundled-version: 15').replace('1. **Your one question.**', '1. **What now, before anything else.**'));
   seedBundledSkills();
   const reseeded = getSkill(id)!.content;
-  assert.match(reseeded, /<!-- timon-bundled-version: 15 -->/);
+  assert.match(reseeded, /<!-- timon-bundled-version: 16 -->/);
   assert.ok(reseeded.includes('1. **Your one question.**'));
 });
 
