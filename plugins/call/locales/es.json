@@ -21,7 +21,7 @@
     "sentence": "{news}.",
     "done": "{jobs} {count, plural, one {ha terminado} other {han terminado}}",
     "merged": "{jobs} {count, plural, one {ha terminado} other {han terminado}}, con la fusión hecha",
-    "blocked": "hay un bloqueo en {jobs}",
+    "blocked": "{count, plural, other {hay un bloqueo en}} {jobs}",
     "failed": "{jobs} {count, plural, one {ha fallado} other {han fallado}}",
     "needsDecision": "{jobs} {count, plural, one {necesita} other {necesitan}} una decisión",
     "needsPerson": "{jobs} {count, plural, one {te espera} other {te esperan}}",

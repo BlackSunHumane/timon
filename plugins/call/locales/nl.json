@@ -23,7 +23,7 @@
     "merged": "{jobs} {count, plural, one {is} other {zijn}} klaar en samengevoegd",
     "blocked": "{jobs} {count, plural, one {is} other {zijn}} geblokkeerd",
     "failed": "{jobs} {count, plural, one {is} other {zijn}} mislukt",
-    "needsDecision": "voor {jobs} is een beslissing nodig",
+    "needsDecision": "voor {jobs} {count, plural, other {is een beslissing nodig}}",
     "needsPerson": "{jobs} {count, plural, one {wacht} other {wachten}} op jou",
     "others": "{count, plural, one {nog een taak} other {nog # taken}}",
     "untitled": "{count, plural, one {een taak uit dit gesprek} other {# taken uit dit gesprek}}",
