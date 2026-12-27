@@ -31,7 +31,7 @@ const SURFACE: Record<string, string[]> = {
   automations: ['automationOriginOf', 'bypassMission', 'emitAutomationEvent', 'missionBypasses', 'traceUnattended', 'unattendedMessage'],
   backends: [
     'BackendAccountError', 'backendCatalog', 'backendRunsMinimalPrompt', 'canAnswerNow', 'catalogBackend', 'missionLaunchBackend',
-    'resolveLaunchBackend', 'signInFolder',
+    'ownSignIns', 'resolveLaunchBackend', 'signInFolder',
   ],
   browser: [
     'NATIVE_BROWSER_COMMAND_TIMEOUT_MS', 'NativeBrowserError', 'browserCommandTimeout', 'browserErrorBody', 'browserResultUnknown',
