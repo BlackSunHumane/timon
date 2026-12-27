@@ -53,6 +53,8 @@
       "more": "더 보기",
       "free": "무료로 시작하기",
       "unproven": "이미 로그인했나요? {name} 사용",
+      "freeChosen": "무료, DeepSeek 사용",
+      "justFailed": "방금 {name}이(가) 작동하지 않았습니다.",
       "notice": "계정 없이 DeepSeek를 사용하기 위해 Timon이 타사 도구 OpenCode가 없으면 설치하고 메시지를 외부 제공업체에 전송합니다.",
       "offline": "AI를 사용할 수 있을 때까지 에이전트가 응답하지 않습니다.",
       "skip": "AI 없이 계속",

@@ -53,6 +53,8 @@
       "more": "Meer tonen",
       "free": "Gratis starten",
       "unproven": "Al aangemeld? {name} gebruiken",
+      "freeChosen": "Gratis, met DeepSeek",
+      "justFailed": "{name} werkte zojuist niet.",
       "notice": "Timon installeert OpenCode, een hulpmiddel van derden, als het ontbreekt, en stuurt je berichten naar een externe aanbieder om DeepSeek zonder account te gebruiken.",
       "offline": "Je agent antwoordt pas als er een AI beschikbaar is.",
       "skip": "Doorgaan zonder AI",

@@ -53,6 +53,8 @@
       "more": "Ver mais",
       "free": "Começar grátis",
       "unproven": "Já entrou na conta? Usar {name}",
+      "freeChosen": "Grátis, com o DeepSeek",
+      "justFailed": "{name} acabou de falhar.",
       "notice": "O Timon instala o OpenCode, uma ferramenta de terceiros, se ele não estiver presente, e envia suas mensagens a um provedor externo para usar o DeepSeek sem conta.",
       "offline": "Seu agente não responderá até que uma IA esteja disponível.",
       "skip": "Continuar sem IA",

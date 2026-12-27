@@ -53,6 +53,8 @@
       "more": "Pokaż więcej",
       "free": "Zacznij za darmo",
       "unproven": "Masz już zalogowane konto? Użyj {name}",
+      "freeChosen": "Za darmo, z DeepSeek",
+      "justFailed": "Przed chwilą narzędzie {name} nie zadziałało.",
       "notice": "Timon instaluje narzędzie innej firmy OpenCode, jeśli go brakuje, i wysyła wiadomości do zewnętrznego dostawcy, aby korzystać z DeepSeek bez konta.",
       "offline": "Agent nie odpowie, dopóki AI nie będzie dostępna.",
       "skip": "Kontynuuj bez AI",

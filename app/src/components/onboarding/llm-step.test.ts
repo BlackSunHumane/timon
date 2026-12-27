@@ -136,7 +136,32 @@ test('the legal sentence is cut around its two links, in every language', () => 
   assert.match(LEGAL_LINKS.privacy, /^https:\/\//);
 });
 
+test('an AI that just failed is never preselected, connected or not, and the free offer stays beside another one', () => {
+  const codex = cli('codex', { label: 'Codex', path: '/bin/codex', signedIn: true });
+  const inventory = { ...EMPTY_INVENTORY, backends: [backend('claude'), backend('codex'), backend('grok')] };
+  const after = (failed: string | null) => ({ chosen: null, reopened: true, failed });
+  const only = aiChoices([codex, offer], inventory, undefined, false, undefined, after('codex'));
+  assert.equal(only.failed, 'codex');
+  assert.equal(only.selected, undefined);
+  assert.equal(only.free, true);
+  assert.equal(aiChoices([codex, offer], inventory, 'codex', false, undefined, after('codex')).selected, 'codex', 'a click still chooses it');
+  const other = aiChoices([codex, connected, offer], inventory, undefined, false, undefined, after('codex'));
+  assert.equal(other.selected, 'claude');
+  assert.equal(other.freeBeside, true);
+  assert.equal(aiChoices([codex, connected, offer], inventory, undefined, false).freeBeside, false, 'a first visit is unchanged');
+  assert.equal(aiChoices([{ ...codex, signedIn: false }, offer], inventory, undefined, false, undefined, after('codex')).failed, 'codex', 'its sign-in expired');
+  assert.equal(aiChoices([offer], inventory, undefined, false, undefined, after('opencode')).failed, 'opencode');
+  const local = { installed: true };
+  const ollama = { ...inventory, local, backends: [{ ...backend('ollama-local'), brand: 'ollama' }] };
+  assert.equal(aiChoices([offer], ollama, undefined, false, undefined, after('ollama-local')).failed, 'Ollama', 'its server stopped');
+  assert.equal(aiChoices([codex, offer], inventory, undefined, false, undefined, after(null)).freeBeside, true, 'the agent could not be read');
+});
+
 type Server = { list: ProviderCli[]; requests: number; job: InstallJob | null;
+  /** The signed-in account; none (nothing is remembered) unless a test says so. */
+  user?: string;
+  /** The AI the main agent runs on. */
+  agentBackend?: string;
   offline?: boolean; failure?: boolean; models?: string[]; patch?: unknown; installs?: number; refuseSave?: boolean;
 };
 
@@ -146,9 +171,9 @@ async function mountStep(server: Server, run: (ui: {
   $: (selector: string) => Element | null;
   text: () => string;
   steps: string[];
-}) => Promise<void>): Promise<void> {
+}) => Promise<void>, address = '?step=llm'): Promise<void> {
   const { JSDOM } = await import('jsdom');
-  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/onboarding?step=llm', pretendToBeVisual: true });
+  const dom = new JSDOM('<div id="root"></div>', { url: `http://localhost/onboarding${address}`, pretendToBeVisual: true });
   const saved = new Map<string, PropertyDescriptor | undefined>();
   const install = (key: string, value: unknown): void => {
     saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
@@ -177,6 +202,8 @@ async function mountStep(server: Server, run: (ui: {
     ] });
     if (url === '/api/ui/backends/binaries') return Response.json({ binaries: [] });
     if (url === '/api/ui/backends/custom/test') return Response.json({ outcome: 'ok', models: [] });
+    if (url === '/api/ui/auth/me' && server.user) return Response.json({ user: { id: server.user }, needsSetup: false });
+    if (url === '/api/ui/agents/seed' && server.agentBackend) return Response.json({ name: 'seed', backend: server.agentBackend });
     if (url === '/api/ui/setup/main-agent') return Response.json({ name: 'seed', status: 'pending' });
     if (url === '/api/ui/agents/seed/config' && init?.method === 'PATCH') {
       server.patch = JSON.parse(String(init.body));
@@ -334,5 +361,59 @@ test('offline warns before going on without configuring an AI', async () => {
     await ui.click(ui.$('[data-anyway]'));
     await ui.until(() => !!ui.$('[data-step="agent"]'), 'agent');
     assert.equal(server.patch, undefined);
+  });
+});
+
+const codexRow = cli('codex', { label: 'Codex', path: '/bin/codex', signedIn: true });
+
+test('reopened after a failure, the AI that failed is not selected and says so, with the free offer on screen', async () => {
+  const from = '?step=llm&from=welcome';
+  await mountStep({ list: [codexRow, offer], requests: 0, job: null, agentBackend: 'codex' }, async (ui) => {
+    await ui.until(() => !!ui.$('[data-free]'), 'the free offer');
+    assert.equal(ui.$('[aria-pressed=true]'), null);
+    assert.equal(ui.$('[data-just-failed="codex"]')?.textContent, 'Codex just failed.');
+    assert.equal(ui.$('[data-continue]'), null);
+    await ui.click(ui.$('[data-provider-row="codex"] [aria-pressed=false]'));
+    assert.ok(ui.$('[data-continue]'), 'it can still be tried again');
+    assert.ok(ui.$('[data-free]'), 'the offer stays');
+  }, from);
+  const server: Server = { list: [codexRow, connected, offer], requests: 0, job: null, agentBackend: 'codex' };
+  await mountStep(server, async (ui) => {
+    await ui.until(() => !!ui.$('[data-continue]'), 'another AI is ready');
+    assert.ok(ui.$('[data-provider-row="claude"] [aria-pressed=true]'));
+    assert.equal(ui.$('[data-free]')?.textContent, 'Start for free');
+    await ui.click(ui.$('[data-free]'));
+    await ui.until(() => !!server.patch, 'the free choice is saved');
+    assert.deepEqual(server.patch, { backend: 'opencode', model: FREE_MODEL, permission_mode: 'acceptEdits' });
+  }, from);
+});
+
+test('Back from the agent step shows the AI picked before, the free offer included, for that account only', async () => {
+  const back = async (server: Server, pickIt: string, then: (ui: { $: (selector: string) => Element | null }) => void): Promise<void> => {
+    await mountStep(server, async (ui) => {
+      await ui.until(() => !!ui.$(pickIt), pickIt);
+      await ui.click(ui.$(pickIt));
+      if (!ui.$('[data-step="agent"]') && ui.$('[data-continue]')) await ui.click(ui.$('[data-continue]'));
+      await ui.until(() => !!ui.$('[data-step="agent"]'), 'agent');
+      await ui.click(backButton());
+      await ui.until(() => !!ui.$('[data-continue]'), 'the earlier choice');
+      then(ui);
+      // The instance was reset: another account, nothing chosen.
+      if (server.user !== 'u1') return;
+      await ui.click(ui.$('[data-continue]'));
+      await ui.until(() => !!ui.$('[data-step="agent"]'), 'agent again');
+      server.user = 'u2';
+      await ui.click(backButton());
+      await ui.until(() => !!ui.$('[data-free], [data-continue]'), 'a first visit');
+      assert.equal(ui.$('[data-free-row]'), null);
+    });
+  };
+  await back({ list: [{ ...offer, path: '/bin/opencode', label: 'OpenCode' }], requests: 0, job: null, user: 'u1' }, '[data-free]', (ui) => {
+    assert.ok(ui.$('[data-free-row] [aria-pressed=true]'), 'the free offer is the current choice');
+    assert.match(ui.$('[data-free-row]')!.textContent!, /OpenCode.*Free, with DeepSeek/);
+    assert.equal(ui.$('[data-free]'), null);
+  });
+  await back({ list: [connected, codexRow, offer], requests: 0, job: null, user: 'u1' }, '[data-provider-row="codex"] [aria-pressed=false]', (ui) => {
+    assert.ok(ui.$('[data-provider-row="codex"] [aria-pressed=true]'), 'not the first connected one');
   });
 });

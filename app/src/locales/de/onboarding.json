@@ -53,6 +53,8 @@
       "more": "Mehr anzeigen",
       "free": "Kostenlos starten",
       "unproven": "Schon angemeldet? {name} verwenden",
+      "freeChosen": "Kostenlos, mit DeepSeek",
+      "justFailed": "{name} hat gerade nicht funktioniert.",
       "notice": "Timon installiert bei Bedarf die Drittsoftware OpenCode und sendet deine Nachrichten für DeepSeek ohne Konto an einen externen Anbieter.",
       "offline": "Dein Agent antwortet erst, wenn eine KI verfügbar ist.",
       "skip": "Ohne KI fortfahren",

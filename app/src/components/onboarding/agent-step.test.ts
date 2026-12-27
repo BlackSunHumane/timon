@@ -48,7 +48,7 @@ test('a refused name writes nothing else; a refused config is told apart', async
 
 test('the main agent is read as it stands; an unreachable daemon is an empty agent', async () => {
   const state = await loadMainAgent(daemon().fetcher);
-  assert.deepEqual(state, { name: '_main', named: false, look: null, role: null });
+  assert.deepEqual(state, { name: '_main', named: false, look: null, role: null, backend: 'claude' });
   const down = await loadMainAgent(async () => { throw new Error('offline'); });
   assert.equal(down.name, null);
 });

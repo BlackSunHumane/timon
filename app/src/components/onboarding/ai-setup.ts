@@ -1,8 +1,24 @@
 import { defaultPermissionModeFor, FREE_BACKEND, supportedPermissionModesFor, type CatalogBackend } from '@/lib/backends';
 import { fetchBinaries } from '@/lib/backend-binaries';
 import { fetchProviderCliInstall, fetchProviderClis, startProviderCliInstall } from '@/lib/provider-clis';
-import { MAIN_AGENT_STATUS_PATH, agentConfigPath } from './agent-create';
-import { freeModelState, localChoice, type AiPick, type FreeStep, type Inventory } from './llm-choice';
+import { MAIN_AGENT_STATUS_PATH, agentConfigPath, loadMainAgent } from './agent-create';
+import { freeModelState, localChoice, type AiPick, type FreeStep, type Inventory, type PreviousAi } from './llm-choice';
+import { draftOwner, readDraft, writeDraft } from './setup-draft';
+
+/**
+ * What came before this visit of the step. Reopened by the welcome: the AI the
+ * agent runs on, the one that did not work. Else the one picked in this tab,
+ * which the agent alone cannot tell: its seed names an AI nobody chose.
+ */
+export async function readPreviousAi(reopened: boolean): Promise<PreviousAi> {
+  if (reopened) return { chosen: null, reopened, failed: (await loadMainAgent()).backend };
+  return { chosen: readDraft(await draftOwner()).ai ?? null, reopened, failed: null };
+}
+
+/** The row picked, for "Back" and a reload. */
+export async function rememberAi(row: string): Promise<void> {
+  writeDraft(await draftOwner(), { ai: row });
+}
 
 async function catalog(signal: AbortSignal): Promise<CatalogBackend[]> {
   const res = await fetch('/api/ui/backends/catalog', { cache: 'no-store', signal });
