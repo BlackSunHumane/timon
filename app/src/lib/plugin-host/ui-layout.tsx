@@ -142,6 +142,9 @@ export const UI_LAYOUT_CHILD_SLOTS: SlotChildren = {
   // admission, and `register` also wants `dictation:engine`. Declared at boot:
   // an engine registers long before anyone dictates.
   'dictation.engine': 'keyed',
+  'voice.engine': 'keyed',
+  'speech.engine': 'keyed',
+  'call.bubble': 'single',
 };
 
 /**

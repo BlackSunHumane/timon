@@ -17,6 +17,28 @@
  */
 
 declare module '@timon/ui' {
+  /** API 40. Available inside the active call.bubble occupant. */
+  export function useCallBubble(): import('./voice.js').CallBubbleContext;
+
+  /**
+   * A voice call is connecting or on, in any tab or window of this browser
+   * (client API 40). Ask just before you play a sound of your own, and drop the
+   * sound when it answers `true`: keeping it for later would play it in a burst
+   * once the call is over. A muted microphone is still a call. A call the same
+   * person holds in another browser, in another app window or on another device
+   * counts too while Timon is open here, a moment after it begins. Never rejects.
+   */
+  export function callInProgress(): Promise<boolean>;
+
+  /**
+   * Calls `listener` when a voice call begins to connect, in any tab or window
+   * of this browser, or on another client of the same person (client API 40):
+   * stop there the sound your plugin is playing. Ask `callInProgress` too: a
+   * call already on is not always announced. Returns the unsubscribe: call it
+   * from the disposer `apply` returns.
+   */
+  export function onCallStart(listener: () => void): () => void;
+
   /** A component the product owns, rendered by the host's React. */
   export type PlatformComponent = (props: Record<string, unknown>) => unknown;
 
@@ -3493,6 +3515,14 @@ declare module '@timon/ui' {
     updateAvailable: boolean;
     [field: string]: unknown;
   };
+  /** Whether Settings is on screen, so a floating card can step aside (client API 40). */
+  export function useSettingsOpen(): boolean;
+  /** Inside a dictation.engine panel with settingsPageTitle, null elsewhere (client API 40). */
+  export function useDictationSettingsPage(): {
+    isOpen: boolean;
+    open(): void;
+    back(): void;
+  } | null;
   /**
    * The page of one provider a `settings.provider.section` occupant is painted
    * on (client API 16), in Settings › AI models › Providers. `null` outside it.

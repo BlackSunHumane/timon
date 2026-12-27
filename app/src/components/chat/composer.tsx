@@ -53,7 +53,7 @@ import {
   type PendingFile,
 } from '@/lib/attachments';
 import { t as i18n } from '@/lib/i18n';
-import type { GptLiveState } from '@/lib/gpt-live/use-gpt-live';
+import type { ComposerCall } from '@/app/chat/use-chat-call';
 import { BRAND } from '@/lib/brand';
 import { BrandMark } from '@/components/brand-mark';
 import { LlmMenu, type SwitchContextChoice } from '@/components/chat/llm-menu';
@@ -179,8 +179,8 @@ export type ChatComposerValue = {
   audioLevels: number[];
   visualizerActive: boolean;
   missionCwd: string | null;
-  /** GPT-Live conversation: null while the feature is off or has no key. */
-  gptLive: { state: GptLiveState; toggle: () => void } | null;
+  /** The voice call of this conversation: null without an engine to carry one. */
+  call: ComposerCall | null;
   thinking: boolean;
   stopping: boolean;
   turnResumable: boolean;
@@ -360,7 +360,7 @@ function ChatComposer() {
     pendingFiles, setPendingFiles, addAnyFiles, capturePastedText, setCaret,
     slashOpen, slashSuggestions, slashSel, setSlashSel, setSlashDismissed, acceptSlash,
     recording, toggleDictation, dictationUnavailable, audioLevels, visualizerActive, missionCwd,
-    gptLive, thinking, stopping, turnResumable, stopTurn, onNewConversation, newMission,
+    call, thinking, stopping, turnResumable, stopTurn, onNewConversation, newMission,
     columnToggles,
   } = c;
   // Declared by the backend: a remote agent cannot open a file announced by
@@ -386,20 +386,18 @@ function ChatComposer() {
       mod: detectTerminalPlatform() === 'mac' ? '⌘' : 'Ctrl',
     })
     : placeholder;
-  const liveOn = gptLive !== null && gptLive.state !== 'idle';
-  // The sphere over the input no longer says what the session is doing: this
-  // button, which ends it, is the one place that names its state.
-  const gptLiveLabel = !gptLive || gptLive.state === 'idle'
-    ? i18n('gptLive.start')
-    : gptLive.state === 'connecting'
-      ? i18n('gptLive.connecting')
-      : `${i18n('gptLive.live')} · ${i18n('gptLive.stop')}`;
-  // During a call the composer recedes behind the sphere, unless something is
-  // being written in it (globals.css holds the focus and pointer cases).
-  const voiceCall = !liveOn ? undefined : hasDraft || reply || recording || dragging ? 'writing' : 'quiet';
+  const liveOn = call !== null && call.state !== 'idle';
+  // The sphere does not say what the call is doing: this button, which ends
+  // it, names its state.
+  const callConnects = call?.state === 'connecting' || call?.state === 'reconnecting';
+  const callLabel = !call || call.state === 'idle'
+    ? i18n('voiceCall.start')
+    : callConnects
+      ? i18n('voiceCall.connecting')
+      : `${i18n('voiceCall.live')} · ${i18n('voiceCall.stop')}`;
 
   return (
-    <div data-composer-dock="" data-send-ready={canSend ? 'true' : 'false'} data-voice-call={voiceCall} className={cn(
+    <div data-composer-dock="" data-send-ready={canSend ? 'true' : 'false'} className={cn(
       // shrink-0: without this, a height-constrained flex-col (short
       // viewport) clipped the composer — and with it the small
       // decorative strip, pushed out of view below the fold. Only
@@ -449,7 +447,6 @@ function ChatComposer() {
           const files = Array.from(e.dataTransfer.files ?? []);
           if (files.length) await addAnyFiles(files);
         }}
-        data-voice-surface={dense ? undefined : ''}
         className={cn(
         "relative z-10 transition-colors",
         dense
@@ -648,7 +645,6 @@ function ChatComposer() {
         onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
         placeholder={workingPlaceholder}
         rows={1}
-        data-voice-fade=""
         className="w-full resize-none overscroll-contain border-0 bg-transparent px-1 py-2 text-[13.5px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/70 [@media_(pointer:coarse)]:text-[16px]"
         style={{ minHeight: 24, maxHeight: COMPOSER_MAX_HEIGHT }}
       />
@@ -678,8 +674,6 @@ function ChatComposer() {
         onOpenLlm={() => setLlmOpen(true)}
       />
       <div className="flex shrink-0 items-center gap-0.5">
-        {/* Two groups fade during a voice call, around the button that ends it. */}
-        <div data-voice-fade="" className="flex shrink-0 items-center gap-0.5">
         {recording && (
           <div
             className="mr-1 flex h-8 items-center gap-2 rounded-full bg-destructive/10 px-2.5 text-xs font-medium text-destructive"
@@ -744,28 +738,26 @@ function ChatComposer() {
             <Paperclip className="size-4" />
           </button>
         </span>
-        </div>
-        {gptLive && (
+        {call && (
           <button
             type="button"
-            onClick={gptLive.toggle}
-            data-voice-keep=""
+            onClick={call.toggle}
+            data-call-button=""
             className={cn(
               'relative grid size-8 place-items-center rounded-full transition-colors',
               liveOn
                 ? 'bg-primary/15 text-primary'
                 : 'text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground',
             )}
-            title={gptLiveLabel}
-            aria-label={gptLiveLabel}
+            title={callLabel}
+            aria-label={callLabel}
             aria-pressed={liveOn}
           >
-            {gptLive.state === 'connecting'
+            {callConnects
               ? <Loader2 className="size-4 animate-spin" />
-              : <AudioLines className={cn('size-4', gptLive.state === 'live' && 'motion-safe:animate-pulse')} />}
+              : <AudioLines className={cn('size-4', liveOn && 'motion-safe:animate-pulse')} />}
           </button>
         )}
-        <div data-voice-fade="" className="flex shrink-0 items-center gap-0.5">
         <Slot name="chat.composer.action" />
         {/* One button, four faces, picked by what the next tap should do:
           * stop the dictation under way, send what is written, stop the
@@ -804,7 +796,6 @@ function ChatComposer() {
             <Mic className="size-4" />
           </ActionButton>
         )}
-        </div>
       </div>
     </div>
     <input
@@ -1185,7 +1176,7 @@ function ComposerHeader({
       sides && 'relative z-0 -mb-3 flex items-start gap-1',
     )}>
       {sides && <div className="flex shrink-0 gap-1 pt-0.5">{columnToggles.left}</div>}
-      <div data-voice-fade="" className={cn(
+      <div className={cn(
         'group/composer-bar relative z-0 flex items-center justify-between gap-2 tabular-nums text-muted-foreground',
         compact
           ? 'px-1 pb-1 pt-0.5 text-[9.5px]'
@@ -1323,7 +1314,7 @@ function ComposerSettingsPills({
   }
 
   return (
-    <div data-voice-fade="" className="flex min-w-0 items-center gap-1.5">
+    <div className="flex min-w-0 items-center gap-1.5">
       {appearance.showModel && (
         <LlmMenu
           backend={effBackend}
@@ -1534,7 +1525,7 @@ const UsageStrip = memo(function UsageStrip({
   const providers = useProviderAccess();
   if (accountUsage?.kind === 'disconnected' || accountUsage?.kind === 'error') {
     return (
-      <div data-voice-fade="" className={cn(
+      <div className={cn(
         'relative z-0 -mt-2 shrink-0 overflow-x-auto rounded-b-xl bg-card px-3 pb-1 pt-2.5 text-[10px] tabular-nums shadow-md scrollbar-none',
         !wide && 'mx-auto max-w-[calc(var(--chat-col,780px)+48px)]',
       )}>
@@ -1558,7 +1549,7 @@ const UsageStrip = memo(function UsageStrip({
   };
 
   return (
-    <div data-voice-fade="" className={cn(
+    <div className={cn(
       'relative z-0 -mt-2 flex shrink-0 items-center justify-center gap-x-4 gap-y-1 overflow-x-auto whitespace-nowrap rounded-b-xl bg-card px-3 pb-1 pt-2.5 text-[10px] tabular-nums text-muted-foreground shadow-md scrollbar-none',
       !wide && 'mx-auto max-w-[calc(var(--chat-col,780px)+48px)]',
     )}>

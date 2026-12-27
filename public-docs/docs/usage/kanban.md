@@ -1654,6 +1654,18 @@ Each return is a card:
 
 Everything written for the orchestrator (task id, full comment, review JSON) sits behind **Details**. The orchestrator still receives all the returns of a batch together, in one message, once the reviews and merges that follow its coding tasks are done too.
 
+The orchestrator is not woken for every finished task. It is woken when it has something to decide or to launch:
+
+- a task is blocked, or a review does not pass;
+- a chain stops before its next step, or a merge has no commit to show for it;
+- a sequence of dependent tasks reaches its end and nothing that follows it is on the board yet;
+- the whole batch is finished: it then gets one summary;
+- the last independent task of a series ends.
+
+Independent tasks of one series, with no `group_id` and no dependency, count as a batch: when one ends well while others still run, its return waits for them. An orchestrator that starts new work after each result therefore hears of them together, later than before. A task that is alone in its series, or in no series, is reported as soon as its chain ends. Documentation tasks and tasks scheduled for later do not make a finished task wait, and two series of the same orchestrator do not wait for each other.
+
+The other returns wait and arrive with the next one of these. If nothing in the series can move on by itself any more, for example because the remaining tasks wait behind a blocked one or for a person, they are delivered without waiting. Mirrored tickets and queued tasks whose account is suspended do not delay delivery. Even without a series or a pilot mission, a blocked task brings along the waiting returns from its own batch.
+
 Returns go to the orchestrator of the task's series, and so does the alert of a task blocked before any agent started it (a branch that already exists, for example), even when another orchestrator is your main agent. A task an orchestrator creates with `kanban_add`, or with `timon task create` from its own terminal, belongs to its series. A task created otherwise (from the board, or by a raw call to the API) belongs to none: its returns go to the project's orchestrator, or to your main agent when the project has none, and its reviews use the project's roles instead of the series' ones. Your main agent also hears of a series task when its orchestrator is gone (mission or agent deleted); the message then says who piloted the series, so that it does not take another orchestrator's work for its own. An agent a project role pins to a task type (`timon project set-role`) is never taken for the project's orchestrator, and an agent created without a role is an orchestrator: give a coder or a reviewer its role with `timon agent create|update --role`. To attach such a task to a series, with the reviews, merge and documentation tasks of its chain, run `timon task attach TASK_ID --series SERIES_ID` (the series id, or the id of the orchestrator mission piloting it; `--series current` from inside that mission), or ask the orchestrator to use `kanban_attach_series`.
 
 

@@ -21,7 +21,7 @@ import type { ApprovalScope } from '@/lib/approval-scopes';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
-export type ShellPermissionState = 'pending' | 'allowed' | 'denied' | 'expired' | 'pasted';
+export type ShellPermissionState = 'pending' | 'allowed' | 'denied' | 'expired' | 'pasted' | 'set_aside';
 
 export function ShellPermissionBody({
   agentName,
@@ -66,7 +66,7 @@ export function ShellPermissionBody({
       <CommandLine command={command} />
       {children}
       {pending ? (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" data-card-actions>
           {offersAllow && (
             <Button size="sm" disabled={busy} onClick={() => onAllow()} data-decision="allow" className="h-7 gap-1.5">
               <Play className="size-3" />

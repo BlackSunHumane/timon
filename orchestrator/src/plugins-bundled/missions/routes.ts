@@ -18,7 +18,7 @@ import { readAgentDisplayName } from '../../agent-display-name.js';
 import { messageDateTime } from '../../message-dates.js';
 import { asBackendName, defaultBackendName } from '../../backends/index.js';
 import { config } from '../../config/load.js';
-import { db, dbApi, MISSION_ARCHIVED_FILTERS, missionsUnbounded, SPAN_CURSOR_PATTERN, type EventRow, type MissionListHead, type MissionListRow, type MissionRow } from '../../db.js';
+import { db, dbApi, MISSION_ARCHIVED_FILTERS, MISSION_OUTCOMES, missionsUnbounded, SPAN_CURSOR_PATTERN, type EventRow, type MissionListHead, type MissionListRow, type MissionRow } from '../../db.js';
 import { handleSpawn } from '../../http-helpers.js';
 import { agentCommunicationAllowed } from '../../users/agent-permissions.js';
 import { createDelegationHandler } from '../../mission-delegation.js';
@@ -31,7 +31,9 @@ import { MISSION_ORIGIN_FILTERS, isMissionOriginFilter } from '../../mission-ori
 import { parseTimeBound } from '../../mission-search.js';
 import { EXCERPT_CLOSE, EXCERPT_OPEN, groupMissionResults, missionIdPrefix } from '../../mission-search-results.js';
 import { APPROVAL_SCOPES } from '../../backends/types.js';
-import { DENY_REASONS, answerLatePermission, expirePendingForMission, isLateAnswerable, listPending as listPendingPermissions, parseDecisionOrigin, pendingPermissionSummary, requestPermission, resolvePermission, type PermissionAnswer, type PermissionDecision } from '../../permissions.js';
+import { DENY_REASONS, answerLatePermission, expirePendingForMission, isLateAnswerable, listPending as listPendingPermissions, parseDecisionOrigin, pendingForms, pendingPermissionSummary, requestPermission, resolvePermission, type PermissionAnswer, type PermissionDecision } from '../../permissions.js';
+import { sendPastForms, sendPersonMessage } from '../../form-delivery.js';
+import type { QuestionActor } from '../../question-bus.js';
 import { decideAccess } from '../../command-requests/terminal-access.js';
 import { resolve } from '../../settings.js';
 import { expandSlashCommand } from '../../slash.js';
@@ -52,6 +54,7 @@ import { missionSessionIds, purgeMissionFiles, purgeMissionRows, purgeMissionSes
 import { sendMedia } from '../../media-send.js';
 import { MediaRequestSchema, addMissionMedia, mediaErrorResponse } from '../../chat-media-block.js';
 import { ChatPostRequestSchema, MAX_CHAT_POST_CHARS, postAgentMessage } from '../../chat-post.js';
+import { declareOutcome, MissionReportSchema, OUTCOME_SUMMARY_MAX, type DeclaredOutcome } from '../../mission-return.js';
 import { bus } from '../../bus.js';
 import { providerMediaRoots } from '../../backends/provider-media.js';
 import { viewerFromRequest, type DbViewer, type RequestAuth, isPersonAuth } from '../../users/identity.js';
@@ -89,6 +92,14 @@ const WriteGuardBodySchema = z.object({
   tool_use_id: z.string().min(1).max(200),
   tool_input: z.unknown().optional(),
 });
+
+/** Read by the agent whose report is refused: each one says what to do instead. */
+const REPORT_REFUSALS: Record<Extract<DeclaredOutcome, { ok: false }>['reason'], string> = {
+  task: 'this mission works on a Kanban task: close it with kanban_mark_as_done or kanban_mark_as_failed',
+  workflow_node: 'this mission runs a workflow step: finish it with workflow_node_done',
+  not_delegated: 'no agent delegated this mission: your last message is your answer',
+  already_reported: 'this turn already sent its report: nothing more to send until your next turn',
+};
 
 /** The Missions widget's search (`GET /api/missions/find`). */
 const MissionFindQuerySchema = z.object({
@@ -542,10 +553,18 @@ export function sendMissionTurn(
   inputOrigin: UserEventOrigin | null,
   shown: ShownTurn | undefined,
   viewer: DbViewer | null,
+  /** The person who wrote it, when one did: their message sets aside the form the
+   *  agent waits on (`form-delivery.ts`). Left out, the form stays open. */
+  writer?: QuestionActor,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   // From the request on: the sender's indicator is up, and expanding a command
   // or re-testing a quota comes before anything the turn state can show.
-  return whileTurnPrepares(m.id, () => deliverMissionTurn(m, body, inputOrigin, shown, viewer));
+  return whileTurnPrepares(m.id, () => deliverMissionTurn(m, body, inputOrigin, shown, viewer, writer));
+}
+
+/** Who a person's message comes from, for the form it may set aside. */
+function writerOf(req: Pick<Request, 'auth'>, origin: UserEventOrigin | null): QuestionActor | undefined {
+  return personWrote(req, origin) ? { kind: 'user', id: req.auth?.user?.id ?? null } : undefined;
 }
 
 /** What `POST /api/missions` carries when it may continue an open mission. */
@@ -582,7 +601,7 @@ async function spawnOrContinueSession(req: Request, res: Response): Promise<void
   const { images, attachments, pasted, voiceContext } = parsed.data;
   const input = parsed.data.mission ?? parsed.data.input ?? '';
   const origin = agentCallerOrigin(req);
-  const outcome = await sendMissionTurn(open, { input, images, attachments, pasted, voiceContext }, origin, undefined, viewer);
+  const outcome = await sendMissionTurn(open, { input, images, attachments, pasted, voiceContext }, origin, undefined, viewer, writerOf(req, origin));
   if (outcome.status >= 300) {
     res.status(outcome.status).json(outcome.body);
     return;
@@ -598,6 +617,7 @@ async function deliverMissionTurn(
   inputOrigin: UserEventOrigin | null,
   shown: ShownTurn | undefined,
   viewer: DbViewer | null,
+  writer: QuestionActor | undefined,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   // Resolved first, before a backend is even chosen: a reply to a message this
   // mission does not hold is refused, never sent without its quote.
@@ -629,7 +649,10 @@ async function deliverMissionTurn(
   // no owner, announced to nobody.
   let delivered = false;
   try {
-    const outcome = await sendToAgent(m.id, turn.text, images, inputOrigin, turn.presentation, logMessage, resumeTurn);
+    const send = () => sendToAgent(m.id, turn.text, images, inputOrigin, turn.presentation, logMessage, resumeTurn);
+    const outcome = writer
+      ? await sendPastForms({ missionId: m.id, text: turn.text, images, origin: inputOrigin, presentation: turn.presentation, logMessage }, writer, send)
+      : await send();
     if (outcome === 'turn_in_flight') {
       // The agent is SPEAKING. A one-shot backend has no input channel before
       // the turn ends. 409 (not 404) means "retry shortly", not a dead
@@ -1577,6 +1600,35 @@ export function registerRoutes(
     res.status(201).json({ posted: true, event_id: row.id });
   });
 
+  // An agent declares how its delegated job stands (`mission_report`). Only the
+  // token issued to THIS mission closes its job: another mission, a session or
+  // the daemon token would wake the pilot in its name.
+  app.post('/api/missions/:id/report', (req, res) => {
+    const mission = scopedDb(viewerFromRequest(req)).getMission(req.params.id);
+    if (!mission) {
+      res.status(404).json(apiError('mission_not_found', 'mission not found'));
+      return;
+    }
+    if (req.auth?.kind !== 'api-token' || req.auth.missionId !== mission.id) {
+      forbidden(req, res, { kind: 'scope', reason: 'only this mission\'s agent can report the outcome of its job' });
+      return;
+    }
+    const parsed = MissionReportSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(apiError('invalid_request',
+        `expected { outcome: ${MISSION_OUTCOMES.join(' | ')}, summary: string } with a summary of 1 to ${OUTCOME_SUMMARY_MAX} characters`));
+      return;
+    }
+    const declared = isAutonomousMission(mission)
+      ? declareOutcome(mission.id, parsed.data)
+      : { ok: false, reason: 'not_delegated' } as const;
+    if (!declared.ok) {
+      res.status(409).json(apiError('mission_report_refused', REPORT_REFUSALS[declared.reason]));
+      return;
+    }
+    res.json({ outcome: parsed.data.outcome, reported: declared.reported, waiting_for: declared.waiting_for });
+  });
+
   app.post('/api/agents/:id/send', async (req, res) => {
     const body = req.body as MissionTurnBody;
     if (typeof body?.input !== 'string') {
@@ -1594,7 +1646,7 @@ export function registerRoutes(
       return;
     }
     const origin = agentCallerOrigin(req);
-    const outcome = await sendMissionTurn(m, body, origin, undefined, viewer);
+    const outcome = await sendMissionTurn(m, body, origin, undefined, viewer, writerOf(req, origin));
     if (outcome.status < 300 && personWrote(req, origin)) dbApi.markMissionUserEngaged(m.id);
     res.status(outcome.status).json(outcome.body);
   });
@@ -1628,6 +1680,14 @@ export function registerRoutes(
       : { text: parsed.data.input, presentation: undefined };
     try {
       const origin = agentCallerOrigin(req);
+      const writer = writerOf(req, origin);
+      // The form holds the turn this would redirect: it is set aside, and the agent goes on from the message.
+      if (writer && pendingForms(owned.id).length > 0
+        && await sendPersonMessage({ missionId: owned.id, text: turn.text, images: parsed.data.images, origin, presentation: turn.presentation }, writer) === 'delivered') {
+        dbApi.markMissionUserEngaged(owned.id);
+        res.json({ ok: true, method: 'live' });
+        return;
+      }
       const { outcome, method } = await steerMission(owned.id, turn.text, origin, parsed.data.images, turn.presentation);
       if (outcome === 'steered') {
         if (personWrote(req, origin)) dbApi.markMissionUserEngaged(owned.id);
@@ -2473,6 +2533,7 @@ export function registerRoutes(
         tool_use_id: body.tool_use_id,
         // The claude CLI answers allow or deny, once: Timon keeps the wider ones.
         timonScopes: true,
+        relaysDeny: true,
         signal: waiting.signal,
       });
       if (waiting.signal.aborted) return;

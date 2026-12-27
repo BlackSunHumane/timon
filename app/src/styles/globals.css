@@ -186,6 +186,22 @@
     }
   }
 
+  /* The card the agent waits on, above the composer (`waiting-card-dock.tsx`).
+   * Its actions stay in view while its content scrolls, on its own surface.
+   * The thread keeps a few lines whatever the height left (a phone with its
+   * keyboard up), so the card gives way first; less once the person is inside it. */
+  [data-waiting-body] [data-card-actions] {
+    position: sticky;
+    bottom: -0.75rem;
+    z-index: 1;
+    margin-bottom: -0.75rem;
+    padding-block: 0.5rem 0.75rem;
+    background: hsl(var(--card));
+  }
+  .dark [data-waiting-body] [data-card-actions] { background: hsl(var(--surface-2)); }
+  [data-chat-shell]:has(> [data-waiting-dock]) > [data-chat-thread] { min-height: min(7rem, 30%); }
+  [data-chat-shell]:has(> [data-waiting-dock]:focus-within) > [data-chat-thread] { min-height: min(3rem, 15%); }
+
   /* The last strip above the composer docks onto its header tab
    * (`composer-trays.tsx`): square bottom, no outline on the edge it shares. */
   .composer-trays-docked > .composer-tray:last-child {
@@ -899,34 +915,6 @@ html[data-timon-vt='onboarding']::view-transition-new(root) { animation: timon-o
 .timon-island .widget-frame[data-borderless] [data-chat-shell] { --chat-pad: 6px; }
 @media (max-width: 767px) {
   .widget-frame[data-borderless] [data-chat-shell] { --chat-pad: 6px; }
-}
-/* A voice call: the composer recedes behind the sphere. The parts fade one by
-   one, never a box holding the hang-up button (`data-voice-keep`), which an
-   ancestor's opacity would fade with it. It reads in full while something is
-   being written (`data-voice-call="writing"`), on keyboard focus (a focused
-   field always counts, a button clicked with the mouse does not), with one of
-   its menus open, and under the pointer anywhere but on the hang-up button.
-   The sphere then steps back instead.
-   Each part that fades is named: with `:has()` in front, a target that could be
-   any element (`> :not(…)`) had the browser restyle the whole page at every
-   letter typed, call or no call. */
-/* The sphere reaches below a short composer: unclipped, that made the column
-   scrollable and focusing the field slid the whole chat up. */
-[data-chat-shell]:has(> [data-voice-stage]) { overflow: clip; }
-[data-composer-dock] [data-voice-fade],
-[data-voice-stage] { transition: opacity 0.3s ease; }
-[data-voice-call='quiet']:not(:has(:focus-visible, [aria-expanded='true'])):not(:has(:hover):not(:has([data-voice-keep]:hover)))
-  [data-voice-fade] { opacity: 0.12; }
-/* The card's own surface holds that button too: its colours fade, through the
-   `transition-colors` it already has. */
-[data-voice-call='quiet']:not(:has(:focus-visible, [aria-expanded='true'])):not(:has(:hover):not(:has([data-voice-keep]:hover)))
-  [data-voice-surface] { background-color: hsl(var(--card) / 0.15); border-color: transparent; }
-[data-chat-shell]:has([data-voice-call='writing'], [data-voice-call] :is(:focus-visible, [aria-expanded='true'])) [data-voice-stage],
-[data-chat-shell]:has([data-voice-call] :hover):not(:has([data-voice-keep]:hover)) [data-voice-stage] { opacity: 0.22; }
-@media (prefers-reduced-motion: reduce) {
-  [data-composer-dock] [data-voice-fade],
-  [data-voice-stage],
-  [data-voice-call] [data-voice-surface] { transition: none; }
 }
 /* A widget's header is its toolbar, not a heading to rule off from the body. */
 .widget-frame > .widget-content > section > header { border-bottom: 0; }

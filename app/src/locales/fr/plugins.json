@@ -170,6 +170,15 @@
     }
   },
   "pluginsPage": {
+    "calls": {
+      "audio": "audio et réponses",
+      "history": "audio, réponses et messages récents",
+      "text": "texte des réponses",
+      "window": "cette fenêtre uniquement",
+      "machine": "machine active",
+      "route": "{engine} · {data} → {destination}",
+      "rtc": "{line} · WebRTC ({service})"
+    },
     "kind": {
       "widget": "Widget",
       "page": "Page",
@@ -181,6 +190,8 @@
       "behavior": "Backend",
       "provider": "Fournisseur",
       "dictation": "Dictée",
+      "voice": "Appels vocaux",
+      "speech": "Synthèse vocale",
       "bundle": "Bundle",
       "team": "Équipe"
     },
@@ -293,6 +304,10 @@
       "vault": {
         "label": "Vault",
         "description": "Affiche vos notes Obsidian sous forme de graphe."
+      },
+      "call": {
+        "label": "Appels vocaux",
+        "description": "Tient une conversation à voix haute avec un agent, quel que soit le moteur vocal. GPT-Live en a besoin."
       },
       "gpt-live": {
         "label": "Voix GPT-Live",
@@ -738,6 +753,9 @@
         "chat": "Ajouter des médias ou des commandes au chat",
         "onboarding": "Lire vos réponses d'accueil",
         "dictation": "Fournir un moteur de dictée",
+        "voiceEngine": "Écouter votre voix et parler pendant les appels",
+        "speechEngine": "Lire les réponses à voix haute",
+        "callBubble": "Afficher la bulle d’appel et lire les échanges récents",
         "forge": "Lire ou proposer des changements sur des forges de code",
         "google": "Utiliser votre connexion Google"
       },

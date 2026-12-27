@@ -14,6 +14,9 @@
  * CONTRACT, and every export added to it can never be removed (see
  * `docs/SDK-COMPAT.md`).
  */
+import { useSyncExternalStore } from 'react';
+import { settingsOverlayOpen, subscribeSettingsOverlay } from '@/lib/secondary-poll';
+import { useDictationSettingsPage } from '@/lib/dictation/settings-page';
 import { HUD_SURFACE } from '@/components/cockpit/hud-surface';
 import { AnchoredPopover } from '@/components/anchored-popover';
 import { Dialog, DialogPortal, DialogOverlay, DialogTrigger, DialogClose, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -67,6 +70,8 @@ import { useUpdateDialog } from '@/components/updates/update-dialog-context';
 import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prompt-history';
 import { MessageActionButton, useChatMessage, useComposerReply } from '@/components/chat/message-actions';
 import { useChatMission } from '@/components/chat/chat-mission';
+import { useCallBubble } from '../voice/bubble';
+import { callInProgress, onCallStart } from '../voice/quiet';
 import { useModelPicker } from '@/components/model-picker/picker-context';
 import { useProviderCliCards } from '@/components/provider-cli/provider-cli-context';
 import { useTaskForm } from '@/components/task-form/task-form-context';
@@ -120,6 +125,11 @@ import { ProjectSignalAction, ProjectSignalLine } from '@/components/project-sig
 import { useWidgetAttention, useWidgetCount, useWidgetInFront, useWidgetMenu } from '@/components/widget-host/widget-self';
 import { onAccountSwitch } from '@/lib/account-change';
 import { useStandaloneApp } from '@/components/standalone/standalone-app-context';
+
+/** A floating card can step aside while Settings owns the screen. */
+export function useSettingsOpen(): boolean {
+  return useSyncExternalStore(subscribeSettingsOverlay, settingsOverlayOpen, () => false);
+}
 
 /** What `@timon/ui` exposes. One object, so `platform-globals` and the served
  *  module cannot list different members. */
@@ -192,7 +202,7 @@ export const UI_KIT = {
   // The model selector (client API 13, `model.picker`): the host a replacement
   // is painted for, and the catalogue, ordering, search and favourites the
   // product's picker reads — a replacement needs nothing of the core beyond these.
-  useModelPicker, useBackendCatalog, vendorLabel, isPickable, accountStateHint,
+  useCallBubble, useModelPicker, useBackendCatalog, vendorLabel, isPickable, accountStateHint,
   byPower, matchesQuery, formatWindow, useModelFavorites,
   // What the product's rows and header show beyond the catalogue's names: the
   // "new" badge, the provider's declared limits, an account's state.
@@ -311,6 +321,7 @@ export const UI_KIT = {
   // screen, its status, `refresh` and `back`; the frame the product's sections use, and
   // its row (a title and a status at the left, one action and a "…" menu at the right).
   useProviderPage, ProviderSection, ProviderSettingRow,
+  useDictationSettingsPage, useSettingsOpen,
   // One provider's row (client API 16, `providers.row`): the provider it is painted for, how
   // to open its page, the surface's action; and the host, to paint rows of your own.
   useProviderRow, ProviderRow,
@@ -323,6 +334,9 @@ export const UI_KIT = {
   // The signed-in account became another one (client API 20): a module cache of what a
   // plugin read from the daemon empties itself, as the product's own stores do. No id given.
   onAccountChange: onAccountSwitch,
+  // A voice call is on in this browser (client API 40): a plugin that makes a sound asks first,
+  // and cuts the one it is playing when a call begins.
+  callInProgress, onCallStart,
   // The window of a standalone app (client API 30): the badge on its icon, a
   // notification, the title after its name; `null` outside such a window.
   useStandaloneApp,
@@ -335,11 +349,11 @@ export const UI_KIT = {
  * way, and so does a test that reads the sources of a package. Values of `UI_KIT`, never other ones.
  */
 export {
-  AnchoredPopover, apiErrorMessage, BoardCard, BrandMark, Button, cn, confirmAction, createTranslator, DetailShell, Dialog, DialogClose,
+  AnchoredPopover, apiErrorMessage, BoardCard, BrandMark, Button, callInProgress, cn, confirmAction, createTranslator, DetailShell, Dialog, DialogClose,
   DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuTrigger, formatAgeShort, formatDate, formatDateTime, formatNumber, formatRelativeTime, getLocale,
-  HUD_SURFACE, Input, NativeViewCover, parseApiError, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t, Tile, Tooltip,
+  HUD_SURFACE, Input, NativeViewCover, onCallStart, parseApiError, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t, Tile, Tooltip,
   TooltipContent, TooltipProvider, TooltipTrigger, useBackendCatalog, useJobDialog, useKanbanCard, usePipelineEditor, useProjectSettings,
   usePublishDialog, usePullRequestDialog, useTodoForm, useTodoItem, useTodoOpener, useWidgetAttention, useWidgetCount, useWidgetInFront,
-  useWidgetMenu,
+  useWidgetMenu, useDictationSettingsPage,
 };

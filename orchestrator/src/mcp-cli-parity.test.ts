@@ -746,6 +746,27 @@ test('a refused steer reaches the caller with its code, from the CLI and from th
   }, { status: 409, body: { error: 'no turn is running: send a normal message instead', code: 'no_turn_to_steer' } });
 });
 
+test('timon mission report and mission_report send the same outcome, for their own mission only', async () => {
+  await withDaemon(async (base, seen) => {
+    const body = { outcome: 'needs_decision', summary: 'SQLite or Postgres?' };
+    const report = { method: 'tools/call', params: { name: 'mission_report', arguments: { ...body, mission_id: 'other' } } };
+    const [outside] = await session(base, [report]);
+    assert.equal(outside!.result?.isError, true);
+    assert.equal((await cli(base, ['mission', 'report', 'done', '--summary', 'All in.'], { TIMON_MISSION_ID: '' })).code, 64);
+    for (const argv of [['done'], ['--summary', 'All in.'], ['finished', '--summary', 'All in.'], ['done', '--summary', ' '], ['m2', 'done', '--summary', 'All in.']]) {
+      assert.equal((await cli(base, ['mission', 'report', ...argv], { TIMON_MISSION_ID: 'm1' })).code, 64, argv.join(' '));
+    }
+    assert.equal(seen.length, 0);
+
+    await session(base, [report], false, { TIMON_MISSION_ID: 'm1' });
+    const run = await cli(base, ['mission', 'report', body.outcome, '--summary', body.summary], { TIMON_MISSION_ID: 'm1' });
+    assert.equal(run.code, 0, run.out);
+    assert.deepEqual(seen.filter((x) => x.method === 'POST').map((x) => [x.url, x.body]), [
+      ['/api/missions/m1/report', body], ['/api/missions/m1/report', body],
+    ]);
+  });
+});
+
 test('timon mission permission-mode get|set take the routes of mission_permission_mode_*', async () => {
   await withDaemon(async (base, seen) => {
     assert.equal((await cli(base, ['mission', 'permission-mode', 'get', 'm 1'])).code, 0);

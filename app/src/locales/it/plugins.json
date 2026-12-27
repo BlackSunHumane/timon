@@ -536,6 +536,10 @@
         "label": "Vault",
         "description": "Vault Obsidian: la tessera del grafo nel cockpit e il disco /brain."
       },
+      "call": {
+        "label": "Chiamate vocali",
+        "description": "Gestisce una conversazione parlata con un agente, qualunque sia il motore vocale. GPT-Live ne ha bisogno."
+      },
       "gpt-live": {
         "label": "Voce GPT-Live",
         "description": "Conversazione vocale dal vivo con una missione, basata su OpenAI GPT-Live."

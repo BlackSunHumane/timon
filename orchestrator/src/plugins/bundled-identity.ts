@@ -115,6 +115,9 @@ const LAYOUT_DECLARES: Record<string, SlotMode> = {
   // Speech-to-text engines, keyed by engine (`kind: dictation`, API 14, TODO #484).
   // Declared at boot: an engine registers long before anyone dictates.
   'dictation.engine': 'keyed',
+  'voice.engine': 'keyed',
+  'speech.engine': 'keyed',
+  'call.bubble': 'single',
 };
 
 const FALLBACK: BundledIdentity = {

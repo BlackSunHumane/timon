@@ -21,6 +21,7 @@ import { startElicitationExpiry } from '../../elicitations.js';
 import { startCommandRequestExpiry } from '../../command-requests/requests.js';
 import { registerProposalRoute } from '../../command-requests/routes.js';
 import { startStdioBridgeLifecycle } from '../../mcp-stdio-bridges.js';
+import { startJobEvents } from '../../job-events.js';
 import { startWake } from '../../wake.js';
 import { startMissionTitles } from '../../mission-titles.js';
 import { purgeChatAttachmentsSteps } from '../../chat-attachments.js';
@@ -187,6 +188,8 @@ export function apply(ctx: Context): void {
   // and wakes it. It belongs to the missions, not to the board: without the
   // board, an agent still answers another agent.
   ctx.effect(() => startWake());
+  // Says when a whole job is over, to whoever follows a conversation without being its agent.
+  ctx.effect(() => startJobEvents());
 
   ctx.effect(() => startMissionCleanup());
 }

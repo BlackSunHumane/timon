@@ -179,7 +179,25 @@ A mission shown as "running" is only an open conversation: the agent's process s
 
 A finished mission shows no badge. Next to the badge, a letter icon counts the messages still waiting in the agent's inbox and an arrow icon the requests it received and has not answered yet.
 
-When an agent delegates a mission without a Kanban task, it receives the outcome of the turn. If the turn ends in an error, the return says `failed` even if the session stays open. A later turn in the same session can still succeed.
+When an agent delegates a mission without a Kanban task, it gets one report when the work is ready. If the mission delegates further, it waits for its tasks and follow-ups, child missions and replies to requests. The agent reports after it has handled the last result. If the only tasks left are blocked, it can report the blockage. If the last task is deleted or a request expires, Timon can deliver the report without starting another turn.
+
+When you start a new turn by typing or dictating a message, the answer stays in that conversation. If the mission still owes a report to the agent that sent it, your turn does not replace that report: it leaves once, when nothing is pending any more. If your turn was the last one, the report gives the status without your private exchange. The same goes for work you asked for: when the mission reads the result of a task or a mission it started for you, its answer stays with you, even if it still owed a report. If one turn handles your work and the delegating agent's together, the report leaves without the text. If you redirect an agent during a delegated turn, the agent still reports the result to the agent that sent it. If that agent writes to the mission while it is answering you, it gets a report as well, also without your private exchange.
+
+If the mission puts a task back in the queue, Timon checks who asked for the original work and who asked for the retry. The automatic report includes the answer only if both requests came from the delegating agent. If either is unknown, the report omits the answer.
+
+Closing an idle process or restarting Timon while the mission waits sends no report, and the mission keeps waiting. A crash, a deliberate stop of the mission or an exhausted quota while work is pending reaches the delegating agent at once and counts as the report: results that come in later do not send a second one, unless Timon moves the job to a fallback provider and it goes on there. A turn that fails while work is pending is reported when that work is over. If you stop a turn without stopping the mission, the report never says `completed` for it. A delegated turn cut by a restart of Timon is reported as `failed`.
+
+The mission can also say how the job stands, with the `mission_report` tool or `timon mission report` and a summary of 1,000 characters at most. The delegating agent then receives the outcome, that summary and the command that opens the full report, at the end of the turn, even if you started that turn:
+
+| Outcome | When it reaches the delegating agent |
+|---|---|
+| `done` | Once nothing the mission started is still running. |
+| `blocked` | At the end of the turn, even if other work is still running. |
+| `needs_decision` | At the end of the turn, even if other work is still running. |
+
+If the mission reports twice in a turn, the last outcome counts. A new instruction from the delegating agent cancels an outcome that has not left yet. When that agent replies to a report, for instance to make the decision the mission asked for, its reply is a new instruction too: the mission reports again once it has acted on it. After `blocked` or `needs_decision`, results that come in later lead to a new report, except those of work you asked for, which stay in your conversation. A mission that says nothing keeps the ordinary report, with its last answer.
+
+A delegated mission can also go quiet without telling anyone how the job ended, for instance when your own message opened its last turn after it reported a blockage, or when a request it read is never answered. After 30 minutes with nothing left to wait for, Timon tells the delegating agent once that the job **stopped without a conclusion**. The delay counts across a restart. In the chat, the card of the report shows the outcome.
 
 On the Agents graph, the ring still pulses for an agent at work; a small dot on the node marks the other cases: green for a finished turn, grey for an open mission, red for an interrupted one. Hover the dot for the detail.
 
@@ -285,6 +303,7 @@ timon stop project PROJECT_SLUG
 or **Stop everything** in the right-click menu of an agent's avatar in the chat card. For that agent, or for every agent of the project, Timon:
 
 - terminates the running missions;
+- cancels deferred reports from or to those agents, even if an idle process has already closed;
 - cancels the messages still waiting in their inboxes, and those they sent that were not delivered yet;
 - closes the requests they were answering, or waiting on, without sending an automatic reply;
 - moves their `PENDING` and `IN_PROGRESS` tasks to `BLOCKED`, with the reason "Stopped by …". A project stop also covers the project's tasks assigned to agents from elsewhere;
@@ -610,6 +629,18 @@ The steps show in the panel (summarising, opening the new conversation, compacti
 **Compact onto another model…** opens the model picker: choose the model the conversation continues on, add an optional first message, and **Compact** starts at once. **Switch** in the same window moves the conversation to that model without compacting.
 
 In the conversation, a compaction is one quiet line: the tokens before and after, **Show the summary** for the summary the agent continues from, or **Open the new conversation** after a summary into a new one.
+
+## When the agent waits for your answer
+
+A question, a job plan, a permission or a terminal command that stops the agent shows right above the message box, wherever you are in the conversation. Its place in the thread says that something was asked; click that line to come back to it. Once you have answered, the question and your answer are read there.
+
+- **Fold** it to one line to keep reading. The line shows the question and how many are left. Folding decides nothing, and it stays folded until the agent's turn is over.
+- A long form scrolls inside its own area, and its buttons stay in view.
+- When several cards wait, they come one at a time, oldest first, with the number of those behind.
+
+You do not have to answer a question to go on. Write a message instead, or say it in a voice conversation: it goes to the agent at once, and the form is set aside. The agent is told that you did not answer and what you wrote. The form stays in the thread, marked as set aside.
+
+Only a message from you does this. The report of a delegated mission, a scheduled wake-up or another agent's message leaves the form open. A permission is never set aside by a message: the agent reads it once you have allowed or denied the request.
 
 ## Answering a card after it expired
 
