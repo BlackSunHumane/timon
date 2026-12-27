@@ -41,7 +41,7 @@ async function mount(t: TestContext) {
   const { register, resetSlotsForTests } = await import('@/lib/plugin-host/slots');
   const { useCallBubble } = await import('@/lib/voice/bubble');
   const { recordCallDeclarations } = await import('@/lib/voice/destination');
-  const { useCallDock } = await import('@/lib/voice/dock');
+  const { useShownConversation } = await import('@/lib/voice/shown');
   const lease = await import('@/lib/voice/lease');
   const { CallFrameHost } = await import('./call-frame-host');
   resetSlotsForTests();
@@ -51,22 +51,33 @@ async function mount(t: TestContext) {
     id: 'acme-voice', label: 'Acme', languages: { codes: [], mode: 'auto' }, capabilities: { bargeIn: true, verbatim: true },
     availability: async () => ({ state: 'ready' }), start: async () => ({ say: async () => 'said', interrupt() {}, stop() {} }),
   } });
-  const seen = { mounts: 0, unmounts: 0, paints: 0, docked: false, broken: false };
+  const seen = { mounts: 0, unmounts: 0, paints: 0, broken: false };
   const h = React.createElement;
   const Product = () => {
     const bubble = useCallBubble();
     if (seen.broken) throw new Error('product');
     seen.paints += 1;
-    seen.docked = bubble.docked;
     React.useEffect(() => { seen.mounts += 1; return () => { seen.unmounts += 1; }; }, []);
     return h('p', { id: 'product' }, bubble.call.phase);
   };
   register({ slot: 'call.bubble', pluginId: 'acme', official: true, fallback: true }, Product);
   announceAccount('rom');
 
-  const Chat = () => h('main', { id: 'chat' }, h('div', { id: 'anchor', ref: useCallDock({ missionId: 'm1', draftKey: null }) }));
+  const Chat = ({ missionId }: { missionId: string }) => {
+    const shell = React.useRef<HTMLDivElement>(null);
+    useShownConversation(shell, { missionId, draftKey: null });
+    return h('div', { id: 'chat', ref: shell, 'data-chat-shell': '' },
+      h('div', { id: 'old-card', 'data-perm-id': 'p0' }), h('div', { id: 'card', 'data-perm-id': 'p1' }), h('div', { 'data-message-actions': '' }, h('button', { id: 'actions' })),
+      h('div', { 'data-composer-dock': '' }, h('div', { id: 'composer' })));
+  };
+  // What jsdom does not lay out: a part of the chat has a size when a test gives it one.
+  const laidOut: Record<string, Rect> = { chat: { left: 0, top: 68, width: 1200, height: 732 } };
+  dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
+    const { left, top, width, height } = laidOut[this.id] ?? { left: 0, top: 0, width: 0, height: 0 };
+    return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON() {} };
+  };
   const App = ({ path }: { path: string }) => h(React.Fragment, null,
-    path === '/chat' ? h(Chat) : h('main', { key: path }, path), h(CallFrameHost));
+    path.startsWith('/chat') ? h(Chat, { missionId: path === '/chat' ? 'm1' : 'm2' }) : h('main', { key: path }, path), h(CallFrameHost));
   const root = createRoot(document.getElementById('root')!);
   const act = (run: () => unknown) => React.act(async () => { await run(); await flush(); });
   const go = (path: string) => act(() => { root.render(h(App, { path })); });
@@ -94,10 +105,11 @@ async function mount(t: TestContext) {
     Object.assign(dom.window, { innerWidth: width, innerHeight: height });
     dom.window.dispatchEvent(new dom.window.Event('resize'));
   });
-  return { React, dom, media, lease, register, seen, go, act, call, button, strip, resize };
+  return { React, dom, media, lease, register, seen, go, act, call, button, strip, resize, laidOut };
 }
 
-const rect = (node: HTMLElement) => ({ left: parseFloat(node.style.left), top: parseFloat(node.style.top), width: parseFloat(node.style.width), height: parseFloat(node.style.height) });
+type Rect = { left: number; top: number; width: number; height: number };
+const rect = (node: HTMLElement): Rect => ({ left: parseFloat(node.style.left), top: parseFloat(node.style.top), width: parseFloat(node.style.width), height: parseFloat(node.style.height) });
 
 test('nothing is painted without a call, and the consent card comes before the microphone', async (t) => {
   const page = await mount(t);
@@ -115,125 +127,59 @@ test('nothing is painted without a call, and the consent card comes before the m
   assert.equal(page.lease.callHost.current(), null);
 });
 
-test('the bubble is mounted once whatever page is on screen, and takes the place the page of its conversation offers', async (t) => {
+test('in its own conversation as on any page the call is the same sphere, which a change of page neither mounts again nor moves', async (t) => {
   const page = await mount(t);
+  await page.resize(1200, 800);
+  await page.go('/chat');
   const lease = await page.call();
   const stream = page.media.streams[0];
-  assert.equal(page.seen.docked, false);
-  const width = page.dom.window.HTMLElement.prototype.getBoundingClientRect;
-  page.dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
-    return this.id === 'anchor' ? { left: 40, top: 60, width: 500, height: 300, right: 540, bottom: 360, x: 40, y: 60, toJSON() {} } : width.call(this);
-  };
+  const stage = () => document.querySelector<HTMLElement>('[data-timon-call-frame]')!;
+  const [host, node] = [rect(page.strip().host!), stage()];
+  assert.equal(node.dataset.timonCallFrame, 'sphere');
+  assert.ok(page.strip().root.querySelector('.mic'));
+  assert.match(node.querySelector(':scope > button')!.className, /pointer-events-auto.*cursor-grab/);
+  const actions = () => Array.from(page.strip().root.querySelectorAll('.controls button'), (button) => (button as HTMLElement).dataset.action);
+  assert.deepEqual(actions(), ['mute', 'end'], 'no way back to where the person already is');
+  for (const path of ['/agents', '/chat?other', '/settings']) {
+    await page.go(path);
+    assert.deepEqual(actions(), ['mute', 'open', 'end'], path);
+    assert.deepEqual(rect(page.strip().host!), host, path);
+  }
   await page.go('/chat');
-  assert.equal(page.seen.docked, true);
-  const { left, top, width: wide } = rect(page.strip().host!);
-  assert.deepEqual([left, top, wide], [40, 60, 500]);
-  assert.ok(!page.strip().root.querySelector('.grip'));
-  await page.go('/settings');
-  assert.equal(page.seen.docked, false);
-  await page.go('/agents');
+  assert.deepEqual(actions(), ['mute', 'end']);
+  assert.ok(stage() === node);
   assert.deepEqual([page.seen.mounts, page.seen.unmounts], [1, 0]);
   assert.equal(page.lease.callHost.current(), lease);
   assert.equal(page.media.streams.length, 1);
   assert.equal(stream!.tracks[0]!.readyState, 'live');
+  // Its page is kept in a tab that is not in front: the way there is worth offering again.
+  page.laidOut.chat = { left: 0, top: 0, width: 0, height: 0 };
+  await page.act(() => { page.lease.callHost.current()!.publish({ ...view, activity: 'speaking' }, commands); });
+  assert.deepEqual(actions(), ['mute', 'open', 'end']);
 });
 
-test('a place that scrolls out of the window lets the frame go back to its own, whole on screen, without mounting the bubble again', async (t) => {
+const apart = (a: Rect, b: Rect) => a.left + a.width <= b.left || b.left + b.width <= a.left || a.top + a.height <= b.top || b.top + b.height <= a.top;
+
+test('a first call opens off the composer, the last card and the last actions; a kept place is respected, whole in the window', async (t) => {
   const page = await mount(t);
-  await page.resize(1200, 800);
+  await page.resize(375, 667);
+  document.documentElement.style.setProperty('--timon-topbar-h', '56px');
+  Object.assign(page.laidOut, {
+    chat: { left: 0, top: 56, width: 375, height: 611 }, 'old-card': { left: 8, top: 60, width: 359, height: 130 },
+    card: { left: 8, top: 250, width: 359, height: 260 }, actions: { left: 8, top: 214, width: 359, height: 24 }, composer: { left: 8, top: 540, width: 359, height: 119 },
+  });
+  await page.go('/chat');
   await page.call();
-  const own = rect(page.strip().host!);
-  let top = 60;
-  const measured = page.dom.window.HTMLElement.prototype.getBoundingClientRect;
-  page.dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
-    return this.id === 'anchor' ? { left: 40, top, width: 500, height: 300, right: 540, bottom: top + 300, x: 40, y: top, toJSON() {} } : measured.call(this);
-  };
-  await page.go('/chat');
-  assert.equal(page.seen.docked, true);
-  const scrollTo = (next: number) => page.act(() => { top = next; document.dispatchEvent(new page.dom.window.Event('scroll')); });
-  // Gone above, then only its foot under the window: hanging up stays in reach.
-  for (const away of [-500, 600]) {
-    await scrollTo(away);
-    assert.equal(page.seen.docked, false);
-    assert.deepEqual(rect(page.strip().host!), own);
-    assert.ok(page.strip().root.querySelector('.controls'), 'it is the sphere again');
-    await scrollTo(60);
-    assert.equal(page.seen.docked, true);
-    assert.equal(rect(page.strip().host!).top, 60);
-  }
-  // The window shrinks over it, without a scroll.
-  await page.resize(1200, 300);
-  assert.equal(page.seen.docked, false);
-  const strip = rect(page.strip().host!);
-  assert.ok(strip.top >= 8 && strip.top + strip.height <= 300);
-  assert.deepEqual([page.seen.mounts, page.seen.unmounts], [1, 0]);
-});
+  const opened = rect(page.strip().host!);
+  assert.ok(opened.top >= 56, 'under the top bar');
+  for (const part of ['card', 'actions', 'composer']) assert.ok(apart(opened, page.laidOut[part]!), part);
+  assert.equal(localStorage.getItem('timon.calls.frame'), null, 'nothing is kept until the person puts it somewhere');
 
-/** Where the page puts the anchor of its conversation, and how big. */
-function placeAnchor(page: Awaited<ReturnType<typeof mount>>, at: () => { left: number; top: number; width: number; height: number }) {
-  const measured = page.dom.window.HTMLElement.prototype.getBoundingClientRect;
-  page.dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
-    if (this.id !== 'anchor') return measured.call(this);
-    const { left, top, width, height } = at();
-    return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON() {} };
-  };
-}
-
-test('an anchor pushed by what grows beside it takes the frame along, without a scroll nor a resize', async (t) => {
-  const page = await mount(t);
-  await page.resize(1200, 800);
+  await page.act(() => { page.lease.hangUpCall(); });
+  localStorage.setItem('timon.calls.frame', JSON.stringify({ v: 1, x: 0.5, y: 1, size: 300 }));
   await page.call();
-  let top = 600;
-  placeAnchor(page, () => ({ left: 40, top, width: 700, height: 36 }));
-  await page.go('/chat');
-  assert.equal(rect(page.strip().host!).top, 600);
-  await page.act(async () => { top = 520; await new Promise((r) => setTimeout(r, 60)); });
-  assert.equal(rect(page.strip().host!).top, 520);
-  assert.equal(page.seen.docked, true);
-});
-
-test('the place the chat offers fits a phone and a low window: the strip whole, and the page usable under the bubble', async (t) => {
-  const page = await mount(t);
-  await page.call();
-  let at = { left: 0, top: 0, width: 0, height: 36 };
-  placeAnchor(page, () => at);
-  await page.go('/chat');
-  for (const [width, height] of [[375, 667], [375, 330], [1200, 260]] as const) {
-    // Just above a composer of 110 px.
-    at = { left: 8, top: height - 110 - 36, width: Math.min(768, width - 16), height: 36 };
-    await page.resize(width, height);
-    assert.equal(page.seen.docked, true, `${width}x${height}`);
-    assert.deepEqual(rect(page.strip().host!), at);
-    const section = document.querySelector<HTMLElement>('[data-timon-call-frame]')!;
-    assert.equal(rect(section).height, 0);
-    assert.match(section.className, /pointer-events-none/);
-    assert.doesNotMatch(section.className, /overflow-hidden/);
-    const { host, root } = page.strip();
-    assert.equal(host!.style.pointerEvents, 'none', 'the row beside the pill is the page\'s');
-    // A narrow chat gives the name's room to the bubble: it is still said, and in the title.
-    const name = Array.from(root.querySelectorAll('span')).find((node) => node.textContent === 'api.acme.com')!;
-    assert.equal(name.className, width < 480 ? 'sr' : 'service');
-    assert.equal(root.querySelector('.mic')!.getAttribute('title')!.includes('api.acme.com'), width < 480);
-  }
-});
-
-test('another bubble than the product one, and what a call leaves to say, ask for more room than the strip', async (t) => {
-  const page = await mount(t);
-  await page.resize(1200, 800);
-  const lease = await page.call();
-  let height = 36;
-  placeAnchor(page, () => ({ left: 40, top: 400, width: 700, height }));
-  await page.go('/chat');
-  assert.equal(page.seen.docked, true);
-  let skinned = false;
-  await page.act(() => { page.register({ slot: 'call.bubble', pluginId: 'skin' }, () => { skinned = true; return null; }); });
-  assert.equal(skinned, true);
-  assert.notEqual(rect(page.strip().host!).top, 400, 'it floats rather than being given no height');
-  await page.act(async () => { height = 200; await new Promise((r) => setTimeout(r, 60)); });
-  assert.equal(rect(page.strip().host!).top, 400);
-  await page.act(() => { lease.release(); });
-  assert.notEqual(rect(page.strip().host!).top, 400);
-  assert.match(page.strip().root.textContent ?? '', /ended/i);
+  const kept = rect(page.strip().host!);
+  assert.deepEqual([kept.width, kept.left + kept.width / 2, kept.top + kept.height], [300, 187.5, 667 - 8]);
 });
 
 test('a plugin that sends the page elsewhere goes through the router during a call: a full load would hang up', async (t) => {
@@ -305,7 +251,7 @@ async function floating(t: TestContext) {
 }
 const centre = (box: ReturnType<typeof rect>) => [box.left + box.width / 2, box.top + box.height / 2].map(Math.round);
 
-test('away from its conversation the call is the sphere alone, with nothing but the mark of the microphone', async (t) => {
+test('the call is the sphere alone, with nothing but the mark of the microphone', async (t) => {
   const page = await floating(t);
   assert.equal(page.stage().dataset.timonCallFrame, 'sphere');
   assert.deepEqual(rect(page.stage()), page.host());

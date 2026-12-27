@@ -62,7 +62,7 @@ const NAMES = [
   'takePendingBrowserUrl', 'taskModelMark', 'taskModelPick', 'taskProject', 'taskRunAgent', 'taskRunView', 'telemetryStatusText',
   'thinkingBarFor', 'thinkingValues', 'toast', 'toggleUrgency', 'unblocksCount', 'updateBrowserAnnotationState', 'usageSurface',
   'useAccess', 'useActiveAgents', 'useAgentIdentities', 'useAgentLabels', 'useAgents', 'useAgentsContentClass', 'useAttachmentItems',
-  'useBoardOn', 'useBuiltInBrowser', 'useCallDock', 'useCan', 'useCapabilities', 'useChatConversation', 'useChatMcp', 'useChatProject', 'useChatRail',
+  'useBoardOn', 'useBuiltInBrowser', 'useCan', 'useCapabilities', 'useChatConversation', 'useChatMcp', 'useChatProject', 'useChatRail',
   'useChatSkills', 'useColorScheme', 'useEndedWelcome', 'useGit', 'useHoldNavExpanded', 'useInIsland', 'useIslandBus', 'useIslandGesture',
   'useIslandUnderPopup', 'useMe', 'useNativeViewsCovered', 'useNavChrome', 'usePageAddress', 'usePathname', 'usePendingCommandRequests',
   'useProjectMeta', 'useProjects', 'useProjectsActivity', 'useProviderAccess', 'useReportedProblems', 'useReportedProblemsOf',

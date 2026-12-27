@@ -373,7 +373,7 @@ For dictation in the chat and the cockpit's voice mode, see [Voice dictation](vo
 
 The first time you start a conversation, Timon asks whether GPT-Live may be used in your calls and says what leaves this computer: your voice, the replies and the last messages of the conversation. Your answer is kept for your account on that machine. To be asked again, after a refusal for instance, use **Ask again** under **Voice calls**. Another plugin can bring another voice: **Voice engine** then appears there to choose which one carries your calls.
 
-With several ChatGPT accounts signed in to Codex in Timon, **Account** appears under **Voice calls**. **Automatic** uses the account your Codex missions would use, then the next one if its limit is reached. You can also pick one: if its limit is reached, another of your accounts takes over. This happens only while the call starts, never during the call, and the strip of the call shows the account in use, as does the microphone on the sun when you point at it. If no account can answer, Timon says when you can call again, if Codex says so. If an account you picked is no longer available, Timon tells you and goes back to **Automatic**.
+With several ChatGPT accounts signed in to Codex in Timon, **Account** appears under **Voice calls**. **Automatic** uses the account your Codex missions would use, then the next one if its limit is reached. You can also pick one: if its limit is reached, another of your accounts takes over. This happens only while the call starts, never during the call. To see the account in use, point at the microphone on the edge of the sun. If no account can answer, Timon says when you can call again, if Codex says so. If an account you picked is no longer available, Timon tells you and goes back to **Automatic**.
 
 The voice session cannot read your project files and does no work of its own: your requests go to the mission, whatever its backend. It counts within the limits of your ChatGPT plan. One conversation runs per person, for 30 minutes at most, and it ends when you close or reload Timon. You need to be signed in with an account allowed to start missions.
 
@@ -381,7 +381,7 @@ A conversation button then appears next to the mic in the chat composer. Click i
 
 While the conversation runs:
 
-- A small sun in the background, in the colours of your theme, shows whether GPT-Live is listening, speaking or waiting for the agent. It moves with the sound of whoever is talking, you or GPT-Live, and looks the same on a phone as on a computer; if your system asks for reduced motion, only its light answers. While you talk, the message box fades back behind it and the conversation stays fully readable. The box returns in full when you point at it, type in it or reach it with the keyboard; the button that ends the conversation never fades.
+- A small sun floats over Timon, in the colours of your theme, and shows whether GPT-Live is listening, speaking or waiting for the agent. It moves with the sound of whoever is talking, you or GPT-Live, and looks the same on a phone as on a computer; if your system asks for reduced motion, only its light answers. The first time, it opens clear of the message box, an open question and the buttons of the last message, where the screen has room for that.
 - The whole spoken exchange is written into the conversation as it happens, in bubbles tagged **voice**: your words as transcribed, and what GPT-Live said. They stay in the mission's history and come back when you reopen it.
 - When GPT-Live hands a request over, the agent also receives the recent spoken exchanges, so it knows what "that" refers to. GPT-Live in turn starts each conversation with the latest messages of the chat.
 
@@ -403,16 +403,16 @@ If the connection drops while you send a request, Timon checks the conversation 
 
 If Timon confirms delivery but warns that the reply may not be read aloud, look for the written answer in the conversation. You do not need to ask again.
 
-The conversation goes on when you open another page of Timon or another mission. It stays with the agent you called, and only the sun follows you:
+The conversation goes on when you open another page of Timon or another mission. It stays with the agent you called, and the sun stays where it is. It works the same in the conversation and everywhere else:
 
 - **Move it**: grab it anywhere and drag it. It stays where you let go, and starts there next time.
 - **Resize it**: turn the wheel or pinch on a trackpad while pointing at it, or use two fingers on a touch screen. Its size is kept too.
-- **See the controls**: point at it, or tap it. The name of the agent appears next to it, with buttons to mute the microphone, go back to the conversation and hang up. They come by themselves when something needs you, and while a dialog covers the sun.
+- **See the controls**: point at it, or tap it. The name of the agent appears next to it, with buttons to mute the microphone, go back to the conversation when it is not on screen, and hang up. They come by themselves when something needs you, and while a dialog covers the sun.
 - **With the keyboard**: when it has the focus, the arrow keys move it, and **+** and **−** resize it.
 
-A small microphone on the edge of the sun shows whether yours is on or muted. In the conversation itself, the microphone and the hang-up button are in a small strip above the message box.
+A small microphone on the edge of the sun shows whether yours is on or muted.
 
-Click the conversation button again, or hang up from the strip or the sun's controls, to end the conversation. The microphone is released as soon as it ends. Dictation and a voice conversation never share the microphone: starting a conversation stops a dictation, which keeps what it wrote, and dictation waits for the end of the conversation.
+Click the conversation button again, or hang up from the sun's controls, to end the conversation. The microphone is released as soon as it ends. Dictation and a voice conversation never share the microphone: starting a conversation stops a dictation, which keeps what it wrote, and dictation waits for the end of the conversation.
 
 [Notification sounds](notifications.md#sounds) stay off from the moment the conversation connects until it ends, in every tab and window of the same browser, even while your microphone is muted. The notifications themselves still arrive, and the sounds you missed are not played afterwards.
 
@@ -422,7 +422,7 @@ The voice speaks for the agent of the mission: it does not do the work itself. A
 
 On a phone, the screen stays on during a conversation where the browser allows it. Do not lock it: with the screen locked, the voice may stop reaching the phone, which is what happened when we tried on Android. It can be heard again once the phone is unlocked, and the agent's written answers are in the chat. A call left in the background without a sign ends after 10 minutes, and Timon says so when you come back to a call that ended. Timon also announces the call to the system, with a hang-up button where the phone shows one.
 
-If the voice arrives but the device does not play it, **Turn on sound** appears in the strip, or next to the sun on another page.
+If the voice arrives but the device does not play it, **Turn on sound** appears next to the sun.
 
 :::tip No sound on Android: check the call volume
 While the microphone is open, a phone can treat the conversation as a phone call. On Android, **call volume** is often a separate setting from **media volume**: turn it up in the phone's sound settings, or with the volume buttons during the conversation. The sound may also go to a connected Bluetooth or wired headset.

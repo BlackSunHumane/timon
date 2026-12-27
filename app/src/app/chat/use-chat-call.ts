@@ -56,9 +56,8 @@ export function useChatCall({ who, loaded, onTurns, onDelegated, onSent }: {
   onDelegated: (ids: readonly string[]) => void;
   /** A spoken request reached the mission of this conversation, maybe its first. */
   onSent: (missionId: string) => void;
-}): { call: ComposerCall | null; mine: boolean; redraw: () => void } {
+}): { call: ComposerCall | null; redraw: () => void } {
   const view = useSyncExternalStore(subscribeCallControl, callControlView, callControlView);
-  const mine = isCallOf(view, who);
   const latest = useRef({ who, loaded, onTurns, onDelegated, onSent });
   latest.current = { who, loaded, onTurns, onDelegated, onSent };
   const drawn = useRef<readonly CallTurn[] | null>(null);
@@ -94,7 +93,7 @@ export function useChatCall({ who, loaded, onTurns, onDelegated, onSent }: {
     if (isCallOf(callControlView(), here)) callControl()?.stop();
     else callControl()?.start(here);
   }, []);
-  const state = mine ? view.call!.state : 'idle';
+  const state = isCallOf(view, who) ? view.call!.state : 'idle';
   const { engine } = view;
-  return { call: engine === null ? null : { engine, state, toggle }, mine, redraw };
+  return { call: engine === null ? null : { engine, state, toggle }, redraw };
 }

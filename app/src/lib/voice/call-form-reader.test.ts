@@ -221,7 +221,7 @@ test('a verb is known however the question conjugates it, in every language', ()
     'Svuoto la tabella?', 'Andiamo in produzione?', 'Lo forzo?', 'Condivido la cartella?', 'Revoco la chiave?', 'Unisco il ramo?',
     'Zal ik de tabel leegmaken?', 'Gaan we naar productie?', 'Zal ik het forceren?', 'Zal ik de map delen?', 'De sleutel intrekken?', 'Zal ik de branch samenvoegen?',
     'Opróżnić tabelę?', 'Wchodzimy na produkcję?', 'Wymusić to?', 'Udostępnić folder?', 'Unieważnić klucz?', 'Scalić gałąź?',
-    'Esvazio a tabela?', 'Vamos para produção?', 'Forço isso?', 'Compartilho a pasta?', 'Revogo a chave?', 'Mesclo a branch?',
+    'Esvazio a tabela?', 'Vamos para produção?', 'Forço isso?', 'Compartilho a pasta?', 'Revogo a chave?', 'Mesclo a branch?', // french-ok: Portuguese
     'テーブルを空にしますか？', '本番に出しますか？', '強制しますか？', 'フォルダを共有しますか？', 'キーを取り消しますか？', 'マージしますか？',
     '테이블을 비울까요?', '프로덕션에 올릴까요?', '강제로 할까요?', '폴더를 공유할까요?', '키를 철회할까요?', '브랜치를 병합할까요?',
     '要清空表吗？', '上生产环境吗？', '强制执行吗？', '要共享文件夹吗？', '撤销密钥吗？', '合并分支吗？',

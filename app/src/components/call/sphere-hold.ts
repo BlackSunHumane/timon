@@ -2,8 +2,7 @@ import type { KeyboardEvent, PointerEvent } from 'react';
 import { centreOf, keepInside, sphereAround, sphereSize, type Bounds, type Box, type Point } from '@/lib/voice/frame-position';
 
 /**
- * How a person holds the call outside its own conversation: a drag, a wheel, two fingers, a few
- * keys. Outside React: a gesture paints as it goes, and tells where it ended.
+ * How a person holds the call: a drag, a wheel, two fingers, a few keys. Outside React: a gesture paints as it goes, and tells where it ended.
  */
 export type SphereHold = {
   /** On what the sphere is grabbed by. */

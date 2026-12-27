@@ -13,8 +13,8 @@ What a `call.bubble` registration says of itself.
 
 > `readonly` `optional` **frame?**: `"window"` \| `"none"`
 
-`window` (default): outside the call's conversation, Timon gives the
-component a small window with its own bar on top.
+`window` (default): Timon gives the component a small window with its own
+bar on top.
 `none`: the component draws a round figure alone, in a square Timon moves
 and resizes. The pointer, the name and the buttons are Timon's, and the
 component is not mounted once the call is over.

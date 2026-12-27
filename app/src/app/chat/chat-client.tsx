@@ -256,7 +256,7 @@ import {
   belowHistoryFloor, CHAT_FIRST_PAGE, contextWindowsWithShortKeys, cursorAfterPage, historyPageUrl, mergeOlderMessages,
   needsWholePage, NO_HISTORY, OLDER_PAGES_MAX, parseHistoryEvents, parseHistoryPrelude, type HistoryCursor, type HistoryEvent,
 } from '@/lib/chat-history-page';
-import { useCallDock } from '@/lib/voice/dock';
+import { useShownConversation } from '@/lib/voice/shown';
 import { callIsLive, subscribeCall } from '@/lib/voice/lease';
 import { voiceBubble, withJournaled, withLiveTurns, withoutTurns, type CallSpeaker } from '@/lib/voice/thread';
 import { hasUnsentCall, useChatCall, useDraftKey } from './use-chat-call';
@@ -6084,7 +6084,7 @@ export function ChatClient({
   }
   // ── The voice call of this conversation. It lives outside the page: here it
   // is told what the conversation is, and its turns are drawn in the thread.
-  const { call, mine: callHere, redraw } = useChatCall({
+  const { call, redraw } = useChatCall({
     who: {
       agent: agentId,
       label: agentShown,
@@ -6122,7 +6122,8 @@ export function ChatClient({
     },
   });
   redrawCall.current = redraw;
-  const callDock = useCallDock({ missionId: currentMissionId, draftKey });
+  const shellRef = useRef<HTMLDivElement>(null);
+  useShownConversation(shellRef, { missionId: currentMissionId, draftKey });
   // One microphone at a time: a call beginning ends the dictation, which keeps
   // what it wrote.
   useEffect(() => {
@@ -6692,7 +6693,7 @@ export function ChatClient({
           />
         )}
 
-        <div className={cn(
+        <div ref={shellRef} className={cn(
           "relative flex h-full min-h-0 flex-col",
           !compact && "chat-thread-layout",
           // Unconditional pl: the vertical nav (VerticalNav) is a fixed
@@ -6963,25 +6964,6 @@ export function ChatClient({
             <SubagentRunsBar runs={subagentRuns} compact={dense} />
             <DelegationsBar delegations={delegations} compact={dense} />
           </ComposerTrays>
-
-
-
-          {/* The call of this conversation takes this row: as high as the pill
-              that says the microphone is open, no higher, or it would not fit
-              a low window. As wide as the composer, the pill ends on its edge. */}
-          {callHere && (
-            <div
-              ref={callDock}
-              data-call-dock=""
-              className={cn(
-                'mx-auto h-9 shrink-0',
-                dense
-                  ? 'w-[calc(100%-0.75rem)]'
-                  : 'w-[calc(100%-var(--chat-pad,0.375rem)*2)] max-sm:w-[calc(100%-var(--chat-pad,0.375rem)*2-1rem)]',
-                !dense && !larg && 'max-w-[calc(var(--chat-col,780px)+48px)]',
-              )}
-            />
-          )}
 
           {/* The input, its satellites and the limits banner now live in
               `components/chat/composer.tsx`. What the page used to pass it
