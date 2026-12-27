@@ -11,13 +11,13 @@ import type { EventRow } from '../db.js';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-voice-answer-'));
 
-const { followTurnEnds, spokenMarkdown, turnAnswer } = await import('../../../plugins/gpt-live/src/codex/answer.js');
+const { followTurnEnds, spokenMarkdown, turnAnswer, writtenSince } = await import('../../../plugins/call/src/answer.js');
 const { bus } = await import('../bus.js');
-const { useTimon } = await import('../../../plugins/gpt-live/src/timon.js');
+const { useTimon } = await import('../../../plugins/call/src/timon.js');
 const { systemApi } = await import('../../tests/helpers/system-api.js');
 const { Context } = await import('@deepseek-ai/cordis');
 const ctx = new Context();
-useTimon(await systemApi('gpt-live', ctx));
+useTimon(await systemApi('call', ctx));
 
 test('markdown is said as it reads on screen', () => {
   assert.equal(spokenMarkdown('## Done\n\n**Two** files changed, see [the diff](https://example.com/d_1).\n\n- `user_id` is *now* typed\n- ~~nothing~~ else'),
@@ -56,9 +56,13 @@ test('the answer is what the agent wrote after the delegated words, sub-agents a
     row('user', { message: { content: [{ type: 'tool_result', content: 'run the tests' }] } }),
     says('All green.'),
   ];
-  assert.deepEqual(turnAnswer(events, 'run the tests', 0), { text: 'Running them. All green.', over: false });
+  assert.deepEqual(turnAnswer(events, 'run the tests', 0), { text: 'Running them. All green.', over: false, last: events.at(-1)!.id });
   events.push(row('result', {}), says('A later turn.'));
-  assert.deepEqual(turnAnswer(events, ' run the tests ', 0), { text: 'Running them. All green.', over: true });
+  assert.deepEqual(turnAnswer(events, ' run the tests ', 0), { text: 'Running them. All green.', over: true, last: events.at(-2)!.id });
+  // What came after that answer, and nothing of a sub-agent.
+  assert.equal(writtenSince(events, events.at(-2)!.id), 'A later turn.');
+  assert.equal(writtenSince(events, events[3]!.id), 'Running them. All green. A later turn.');
+  assert.equal(writtenSince(events, events.at(-1)!.id), '');
 });
 
 test('words the mission does not hold yet, or held long before, answer nothing', () => {
@@ -66,7 +70,7 @@ test('words the mission does not hold yet, or held long before, answer nothing',
   assert.equal(turnAnswer(events, 'something else', 0), null);
   assert.equal(turnAnswer(events, 'continue', 2_000), null);
   events.push(user('continue', 3_000));
-  assert.deepEqual(turnAnswer(events, 'continue', 2_000), { text: '', over: false });
+  assert.deepEqual(turnAnswer(events, 'continue', 2_000), { text: '', over: false, last: events.at(-1)!.id });
 });
 
 test('a turn that ends is told to the calls until the package unloads, a cancelled one is not', async () => {

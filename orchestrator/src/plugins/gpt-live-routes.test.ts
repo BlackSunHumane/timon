@@ -1,10 +1,8 @@
 /**
- * `/api/gpt-live/*`: an anonymous caller is refused before anything else, a
- * spoken turn is written only into a mission the caller may talk to, and a
+ * `/api/gpt-live/*`: an anonymous caller is refused before anything else, and a
  * playback report carries no speech. Isolated TIMON_HOME, witness on
  * 127.0.0.1:0.
  */
-import { createTestAccount } from '../../tests/helpers/accounts.js';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,8 +21,6 @@ const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/
 const { registerRoutes, GPT_LIVE_SETTING, DEFAULT_INSTRUCTIONS, voicePrompt } = await import('../../../plugins/gpt-live/src/routes.js');
 const { setSetting } = await import('../settings.js');
 const { SESSION_COOKIE } = await import('../users/session.js');
-const { dbApi } = await import('../db.js');
-const { hashPassword } = await import('../users/password.js');
 const { useTimon } = await import('../../../plugins/gpt-live/src/timon.js');
 const { systemApi } = await import('../../tests/helpers/system-api.js');
 useTimon(await systemApi('gpt-live'));
@@ -114,58 +110,6 @@ test('the voice presents itself as the voice of the mission\'s agent, and says w
 test('the voice prompt forbids claiming work it did not delegate, and expects unrequested results', () => {
   assert.match(DEFAULT_INSTRUCTIONS, /Never say you are looking, checking or doing something unless you delegate it/);
   assert.match(DEFAULT_INSTRUCTIONS, /results can reach you without you asking/);
-});
-
-test('a spoken turn is written into the mission history, without waking its agent', async () => {
-  const me = dbApi.getUserByEmail('admin@example.com')!;
-  const missionId = 'mission-voice-1';
-  dbApi.createMission(missionId, 'demo.agent', 'voice mission', undefined, me.id);
-  const body = { role: 'user', text: '  Où en est le build ?  ', startMs: 1000, endMs: 2400, clientId: 'v_1' }; // french-ok: a spoken sample
-
-  assert.equal((await call('POST', `/api/missions/${missionId}/voice-transcript`, { body })).status, 401);
-  assert.equal((await call('POST', '/api/missions/nope/voice-transcript', { cookie: admin, body })).status, 404);
-  assert.equal((await call('POST', `/api/missions/${missionId}/voice-transcript`, { cookie: admin, body: { role: 'user', text: '   ' } })).status, 400);
-  assert.equal((await call('POST', `/api/missions/${missionId}/voice-transcript`, { cookie: admin, body: { role: 'agent', text: 'x' } })).status, 400);
-  assert.equal(dbApi.listEvents(missionId).length, 0);
-
-  const ok = await call('POST', `/api/missions/${missionId}/voice-transcript`, { cookie: admin, body });
-  assert.equal(ok.status, 201);
-  const events = dbApi.listEvents(missionId);
-  assert.equal(events.length, 1);
-  assert.equal(events[0]!.type, 'voice_transcript');
-  assert.deepEqual(JSON.parse(events[0]!.payload), {
-    type: 'voice_transcript', role: 'user', text: 'Où en est le build ?', start_ms: 1000, end_ms: 2400, client_id: 'v_1', // french-ok: a spoken sample
-  });
-});
-
-test('a voice turn reading out the agent answer is journaled with its relay mark', async () => {
-  const me = dbApi.getUserByEmail('admin@example.com')!;
-  const missionId = 'mission-voice-relay';
-  dbApi.createMission(missionId, 'demo.agent', 'voice mission', undefined, me.id);
-  const url = `/api/missions/${missionId}/voice-transcript`;
-
-  assert.equal((await call('POST', url, { body: { role: 'voice', text: 'Done.', relay: true } })).status, 401);
-  assert.equal((await call('POST', url, { cookie: admin, body: { role: 'voice', text: 'Done.', relay: 'yes' } })).status, 400);
-  assert.equal(dbApi.listEvents(missionId).length, 0);
-
-  assert.equal((await call('POST', url, { cookie: admin, body: { role: 'voice', text: 'Done.', relay: true } })).status, 201);
-  // Only GPT-Live can read an answer out: a user turn never carries the mark.
-  assert.equal((await call('POST', url, { cookie: admin, body: { role: 'user', text: 'Thanks', relay: true } })).status, 201);
-  const [voice, user] = dbApi.listEvents(missionId).map((event) => JSON.parse(event.payload) as { relay?: unknown });
-  assert.equal(voice!.relay, true);
-  assert.equal(user!.relay, undefined);
-});
-
-test('a signed-in user without the right to talk to missions is refused and writes nothing', async () => {
-  const missionId = 'mission-voice-2';
-  dbApi.createMission(missionId, 'demo.agent', 'someone else');
-  createTestAccount(dbApi, { email: 'ada@example.com', name: 'Ada', passwordHash: await hashPassword('ada-secret'), isSuperadmin: false });
-  const login = await call('POST', '/api/auth/login', { body: { email: 'ada@example.com', password: 'ada-secret' } });
-  assert.equal(login.status, 200);
-  const ada = sessionCookie(login.res);
-  const res = await call('POST', `/api/missions/${missionId}/voice-transcript`, { cookie: ada, body: { role: 'voice', text: 'hello' } });
-  assert.ok(res.status === 403 || res.status === 404, `got ${res.status}`);
-  assert.equal(dbApi.listEvents(missionId).length, 0);
 });
 
 test('a playback report is logged for a signed-in person, content-free and bounded', async (t) => {
