@@ -387,11 +387,11 @@ While the conversation runs:
 
 ### Answering the agent's questions by voice
 
-When the agent asks you something during a conversation, or was already waiting when you called, the voice reads its questions one at a time, with their choices. Answer with the name of a choice, its position ("the second one", "the first and the third" when several are allowed), or your own words after "my answer is". The form on screen is ticked as you go, and you can mix voice and mouse.
+When the agent asks you something during a conversation, or was already waiting when you called, the voice reads its questions one at a time, with their choices. Answer with the name of a choice, its position ("the second one"; "the first and the third" or "I tick all three" when several are allowed), or your own words after "my answer is". The form on screen is ticked as you go, and you can mix voice and mouse.
 
 - Say "repeat", "skip", "go back", "change the second one" or "cancel" at any time.
-- Once every question has an answer, the voice reads your answers back. Nothing is sent before you say yes.
-- An answer that is not clear, such as "the first or the second", is never guessed. It goes to the agent as a message, like anything else you say: the form is [set aside](./missions.md#when-the-agent-waits-for-your-answer).
+- Once every question has an answer, the voice reads your answers back. The form is not sent before you say yes.
+- An answer that is not clear, such as "the first or the second", or "both" when there are three choices, is never guessed. It goes to the agent as a message, like anything else you say: the form is [set aside](./missions.md#when-the-agent-waits-for-your-answer). The answers you had already given to its other questions are written under your message, marked as not confirmed.
 
 A permission, a terminal command, a secret or a job plan is never answered by voice. A question you can only answer with a yes or a no (or go and cancel, confirm and refuse) is answered on the screen too, whatever it asks. So is a question that mentions something you cannot take back, such as pushing, merging, publishing, sending, sharing, paying or deleting, whether in the question itself, in one of its choices or in the message above it. The voice says that it waits on the screen, and you decide there. A "yes", a "no", an "OK" or a short order such as "push it" is not passed on to the agent; anything else you say still is.
 
