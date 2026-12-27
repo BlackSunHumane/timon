@@ -179,16 +179,46 @@ test('one live copy, outside the thread that scrolls; the thread says it was ask
   });
 });
 
-test('several cards wait one at a time, oldest first, whatever they are', async () => {
-  const command = ev('permission_request', { id: 'p1', tool_name: 'Bash', input: { command: 'git push' }, tool_use_id: 'tu-p1', shell_command: 'git push', choices: ['allow', 'paste', 'deny'] });
-  await withChat(thread(says('go'), asks('f1'), command, asks('f2')), async (chat) => {
-    assert.ok(chat.dock()!.querySelector('[data-perm-id="f1"]'));
-    assert.match(chat.dock()!.querySelector('[data-waiting-more]')!.textContent ?? '', /2 more waiting/);
-    await chat.live(ev('permission_resolved', { id: 'f1', behavior: 'deny' }));
-    assert.ok(chat.dock()!.querySelector('[data-perm-id="p1"] [data-decision="allow"]'));
+/** The stack from top to bottom, each card with whether it is folded. */
+const stack = () => Array.from(document.querySelectorAll<HTMLElement>('[data-composer-stack] [data-waiting-card]'))
+  .map((card) => `${card.dataset.waitingCard}:${card.dataset.waitingDock}`);
+const header = (id: string) => document.querySelector<HTMLButtonElement>(`[data-waiting-card="${id}"] button[aria-expanded]`)!;
+
+test('every card that waits is in the stack, oldest on top, and folds on its own', async () => {
+  const permission = ev('permission_request', { id: 'p1', tool_name: 'Bash', input: { command: 'git push' }, tool_use_id: 'tu-p1', shell_command: 'git push', choices: ['allow', 'paste', 'deny'] });
+  const command = ev('command_request', { id: 'c1', missionId: 'm1', agent: 'sable', command: 'make install', note: null, project: null, choices: ['allow', 'paste', 'deny'], status: 'pending', createdAt: 1 });
+  await withChat(thread(says('go'), asks('s1'), permission, command, asks('s2')), async (chat) => {
+    assert.deepEqual(stack(), ['s1:open', 'p1:folded', 'c1:folded', 's2:folded'], 'only the oldest is open');
+    assert.match(header('p1').textContent ?? '', /git push/);
+    assert.match(header('c1').textContent ?? '', /make install/);
+    assert.match(header('s2').textContent ?? '', /Which road\?/);
+    assert.equal(document.querySelectorAll('[data-chat-thread] [data-asked-id]').length, 4, 'the thread only says they were asked');
+
+    await chat.click(document.querySelector<HTMLElement>('[data-asked-id="c1"]')!);
+    assert.deepEqual(stack(), ['s1:open', 'p1:folded', 'c1:open', 's2:folded'], 'the line of a card opens that card');
+    await chat.click(header('s1'));
+    assert.deepEqual(stack(), ['s1:folded', 'p1:folded', 'c1:open', 's2:folded']);
+    await chat.reopen();
+    assert.deepEqual(stack(), ['s1:folded', 'p1:folded', 'c1:open', 's2:folded'], 'the chat left and opened again');
+
+    await chat.live(ev('permission_resolved', { id: 's1', behavior: 'deny' }));
+    assert.deepEqual(stack(), ['p1:open', 'c1:open', 's2:folded'], 'the next one takes its place at the top');
+    assert.ok(document.querySelector('[data-chat-thread] [data-perm-id="s1"]'), 'a settled card is back in the thread');
     await chat.live(ev('permission_resolved', { id: 'p1', behavior: 'deny' }));
-    assert.ok(chat.dock()!.querySelector('[data-perm-id="f2"]'));
-    assert.ok(!chat.dock()!.querySelector('[data-waiting-more]'));
+    await chat.live(ev('permission_resolved', { id: 's2', behavior: 'deny' }));
+    assert.deepEqual(stack(), ['c1:open']);
+  });
+});
+
+test('a card whose delay ran out overnight still waits in the stack, until the person writes again', async () => {
+  const expired = ev('permission_expired', { id: 'n1', late_answerable: true });
+  await withChat(thread(says('go'), asks('n1'), expired), async () => {
+    assert.deepEqual(stack(), ['n1:open']);
+  });
+  forgetAllChatMissions();
+  await withChat(thread(says('go'), asks('n1'), expired, says('never mind')), async () => {
+    assert.deepEqual(stack(), []);
+    assert.ok(document.querySelector('[data-chat-thread] [data-perm-id="n1"]'), 'still answerable in its place');
   });
 });
 
