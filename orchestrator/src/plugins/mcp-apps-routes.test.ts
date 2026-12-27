@@ -86,6 +86,21 @@ test('oauth: the server is created on the reviewed url, the consent comes next',
   assert.equal(listed.find((a) => a.slug === 'linear')?.state.connected, true);
 });
 
+test('a server added by address on an entry’s endpoint is named by its slug, its address is not sent', async () => {
+  upsertMcp({ id: 'by-address', name: 'By address', transport: { type: 'http', url: 'https://mcp.notion.com/mcp/?token=not-to-be-sent' } });
+  upsertMcp({ id: 'elsewhere', name: 'Notion', transport: { type: 'http', url: 'https://notion.example/mcp' } });
+  try {
+    const { json } = await call('viewer', 'GET', '/api/mcp-apps');
+    const same = json.same_endpoint as Record<string, string>;
+    assert.equal(same['by-address'], 'notion');
+    assert.equal(same.elsewhere, undefined);
+    assert.ok(!JSON.stringify(json).includes('not-to-be-sent'));
+  } finally {
+    deleteMcp('by-address');
+    deleteMcp('elsewhere');
+  }
+});
+
 test('connecting again an app given to every agent asks what giving it does', async () => {
   setMcpScope('app-linear', 'all');
   const manager = createTestAccount(dbApi, { email: 'apps-manager@example.test', name: 'Manager', passwordHash: 'unused' });
