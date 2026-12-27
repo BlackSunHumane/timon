@@ -116,7 +116,9 @@ import { admitAgentMessage, clearAgentPairs, isHumanInput, resetAgentPairs } fro
 import { isMirrorTask } from './task-mirror.js';
 import { readStoredRemoteOrigin, type RemoteOrigin } from './remote-origin.js';
 import { integrationOfTask } from './chain-landing.js';
-import { approvalUnsettled, awaitsApproval } from './chain-approval.js';
+import { approvalStateOf, approvalUnsettled, awaitsApproval } from './chain-approval.js';
+import { chainStepOutcome, holdsForPerson } from './human-step.js';
+import { taskDepsGate } from './task-deps-gate.js';
 import { integrationTargetLabel, usesIntegrationBranch } from './git-integration.js';
 import { pluginActivity, type PluginActivity } from './plugins/plugin-activity.js';
 import { isPluginOwner, PLUGIN_OWNER_PREFIX } from './users/api-tokens.js';
@@ -1020,7 +1022,7 @@ function splitByUrgency(messages: AgentMessageRow[]): {
 } {
   const leaving: AgentMessageRow[] = [];
   const held: AgentMessageRow[] = [];
-  const work = workReader();
+  const work = workReader({ approvalStateOf, chainStepOutcome, holdsForPerson, taskDepsGate });
   for (const m of messages) {
     const ret = returnPayloadOf(m);
     const task = returnedTaskOf(m);

@@ -10,12 +10,20 @@
  *
  * Everything is read from the database, so it survives a restart.
  */
-import { approvalStateOf } from './chain-approval.js';
+import type { approvalStateOf } from './chain-approval.js';
 import { dbApi, type TaskRow } from './db.js';
-import { chainStepOutcome, holdsForPerson } from './human-step.js';
+import type { chainStepOutcome, holdsForPerson } from './human-step.js';
 import { missionWaitReasons } from './mission-wait.js';
 import { nextStep } from './pipeline-evaluator.js';
-import { taskDepsGate } from './task-deps-gate.js';
+import type { taskDepsGate } from './task-deps-gate.js';
+
+// These gates load the dispatcher, which itself loads the wake loop.
+type Gates = {
+  approvalStateOf: typeof approvalStateOf;
+  chainStepOutcome: typeof chainStepOutcome;
+  holdsForPerson: typeof holdsForPerson;
+  taskDepsGate: typeof taskDepsGate;
+};
 
 /** The work a task belongs to: its series, else its batch, else its own chain. */
 export function workKeyOf(task: TaskRow): string {
@@ -50,10 +58,10 @@ function unfinishedOf(tasks: readonly TaskRow[]): TaskRow[] {
 
 /** Will this unfinished task go on without anybody's help? A gate that refuses
  *  it for good, or a repair that never comes, blocks it: that reports too. */
-function goesOnAlone(task: TaskRow): boolean {
+function goesOnAlone(task: TaskRow, gates: Gates): boolean {
   if (task.status === 'IN_PROGRESS') return true;
-  if (holdsForPerson(task) || dbApi.publicationApprovalOfTask(task.id)?.status === 'pending') return false;
-  const gate = taskDepsGate(task);
+  if (gates.holdsForPerson(task) || dbApi.publicationApprovalOfTask(task.id)?.status === 'pending') return false;
+  const gate = gates.taskDepsGate(task);
   return gate.ok || gate.blockedReason !== null || gate.awaitingRepairSince !== undefined;
 }
 
@@ -73,7 +81,7 @@ export type WorkReader = {
 
 /** Reads each work once, for a batch of returns judged at one moment: a series
  *  can hold dozens of them. Nothing outlives the returned reader. */
-export function workReader(): WorkReader {
+export function workReader(gates: Gates): WorkReader {
   const works = new Map<string, TaskRow[]>();
   const moving = new Map<string, boolean>();
   const workOf = (task: TaskRow): TaskRow[] => {
@@ -85,7 +93,7 @@ export function workReader(): WorkReader {
   return {
     stillMoves(task) {
       const key = workKeyOf(task);
-      const known = moving.get(key) ?? unfinishedOf(workOf(task)).some(goesOnAlone);
+      const known = moving.get(key) ?? unfinishedOf(workOf(task)).some(t => goesOnAlone(t, gates));
       moving.set(key, known);
       return known;
     },
@@ -102,9 +110,9 @@ export function workReader(): WorkReader {
       const step = rootId ? dbApi.chainStepOf(task, definition, rootId) : undefined;
       if (!step) return false;
       if (step.kind === 'code' && (task.merged_commit_sha || (!task.branch_name && !task.worktree_path))) return false;
-      const outcome = chainStepOutcome(step.kind, task, step);
+      const outcome = gates.chainStepOutcome(step.kind, task, step);
       if (outcome !== 'pass') return false;
-      const next = nextStep(definition, { step, outcome, iteration: task.iteration, approval: approvalStateOf(task) });
+      const next = nextStep(definition, { step, outcome, iteration: task.iteration, approval: gates.approvalStateOf(task) });
       if (next.kind !== 'spawned' || next.step.kind === 'doc') return false;
       return !workOf(task).some((t) => t.id !== task.id && t.type !== 'doc'
         && (t.parent_task_id === task.id || (depsOf(t).includes(task.id) && rootIdOf(t) === rootId)));
