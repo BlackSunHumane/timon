@@ -25,6 +25,7 @@ import { TYPE_ICONS } from './card-shell';
 import { AREA_COLUMN, TOUCH_TARGET } from './column';
 import { PluginTypesProvider, usePluginTypes, type PluginTypeChip, type PluginTypesValue } from './head-context';
 import { Piece } from './pieces';
+import { RAISED_CONTROL } from './raised';
 import { useRowScroll } from './row-scroll';
 import { useAreaSources } from './sources';
 import { useNarrow } from './use-narrow';
@@ -76,12 +77,13 @@ function TypeRow({ types }: PluginTypesValue): ReactElement {
               'hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               'aria-[current=page]:bg-foreground aria-[current=page]:font-medium aria-[current=page]:text-background',
               '[.light_&]:shadow-[0_1px_2px_hsl(20_25%_30%/0.05),0_8px_24px_-16px_hsl(20_30%_30%/0.22)]',
+              !chip.current && `${RAISED_CONTROL} dark:text-foreground`,
             )}
           >
             <Icon className="size-4 [@container_(max-width:1120px)]:hidden" aria-hidden />
             {chip.label}
             {/* The names first: the counts leave once the folded search no longer makes room for both. */}
-            {chip.count !== null && <span className="tabular-nums opacity-65 [@container_(max-width:960px)]:hidden">{chip.count}</span>}
+            {chip.count !== null && <span className="tabular-nums opacity-65 dark:opacity-75 [@container_(max-width:960px)]:hidden">{chip.count}</span>}
           </Link>
         );
       })}
