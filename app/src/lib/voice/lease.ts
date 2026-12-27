@@ -104,7 +104,8 @@ export const callFrame = (): CallFrame | null => frame;
 export const callConsentAsk = (): CallConsentAsk | null => ask;
 export const callEars = (): CallEars | null => live?.ears ?? null;
 /** A microphone is held by a call in this window. */
-export const callIsLive = (): boolean => live !== null;
+// Read from the frame, which is what the listeners are told of: a call is announced before `live` holds it.
+export const callIsLive = (): boolean => frame?.live === true;
 
 export function subscribeCall(listener: () => void): () => void {
   listeners.add(listener);

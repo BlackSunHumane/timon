@@ -14,7 +14,7 @@ import { fakeMedia, FakeStream, type FakeTrack } from './call-media.fixture';
 import { consentRequest } from './consent';
 import type { CallCommands, CallView, VoiceEngine, VoiceStartOptions } from './contract';
 import { recordCallDeclarations } from './destination';
-import { callConsentAsk, callEars, callFrame, callHost, callIsLive, hangUpCall, mountCallStage, type CallLease } from './lease';
+import { callConsentAsk, callEars, callFrame, callHost, callIsLive, hangUpCall, mountCallStage, subscribeCall, type CallLease } from './lease';
 
 const ref = { pluginId: 'acme', engineId: 'acme-voice' };
 const commands: CallCommands = { hangUp() {}, setMuted() {}, interrupt() {}, restart() {}, openConversation() {}, requestSize() {} };
@@ -84,6 +84,16 @@ test('no microphone before the answer; closing the card keeps nothing, a no is k
   assert.equal(callConsentAsk(), null);
   assert.equal(media.streams.length, 0);
   assert.equal(callFrame(), null);
+});
+
+test('whoever is told of a call reads it as live at once: the dictation gives the microphone up then', async (t) => {
+  setup(t);
+  const read: boolean[] = [];
+  t.after(subscribeCall(() => { if (callFrame()) read.push(callIsLive()); }));
+  await openAllowed();
+  assert.deepEqual(read, [true]);
+  hangUpCall();
+  assert.equal(callIsLive(), false);
 });
 
 test('muted is silence in the stream and in the blocks, and an engine cannot open it again', async (t) => {
