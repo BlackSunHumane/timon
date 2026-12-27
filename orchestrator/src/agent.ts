@@ -5226,6 +5226,41 @@ export async function steerMission(
   return restartTurnWith(live, cleaned, images, origin, presentation);
 }
 
+/**
+ * How a message would reach a mission right now. `idle`: no turn runs. `stdin`:
+ * a persistent line CLI reads what is written to it between two steps, so as
+ * soon as the tool call in progress returns. `closed`: nothing is read before
+ * the turn ends (one process per turn, or a session that queues its prompts).
+ */
+export function midTurnInput(missionId: string): 'idle' | 'stdin' | 'closed' {
+  const live = running.get(missionId);
+  if (!live?.turnActive) return 'idle';
+  return live.backend.persistentProcess && !live.session?.speaksProtocol ? 'stdin' : 'closed';
+}
+
+/**
+ * Records a person's message whose text the agent reads elsewhere, in the result
+ * of the tool call its turn is waiting on (`form-delivery.ts`): in the thread it
+ * is a message like any other, sent once. False when no turn is there to read it.
+ */
+export function recordMidTurnMessage(
+  missionId: string,
+  text: string,
+  origin?: UserEventOrigin | null,
+  presentation?: PromptPresentation | null,
+): boolean {
+  assertLicensedExecution(licenseState());
+  const mission = dbApi.getMission(missionId);
+  assertAccountMayAct(mission?.owner_user_id);
+  assertMissionProjectOpen(mission);
+  const live = running.get(missionId);
+  if (!live?.turnActive || live.terminationIntent || live.switching) return false;
+  if (backendSwitches.has(missionId) || compactionHook?.isActive(missionId)) return false;
+  logUserInput(live, text.replace(/\n+$/, ''), undefined, origin, presentation);
+  openTurn(missionId, origin, true);
+  return true;
+}
+
 /** How long a steered protocol turn may take to acknowledge its cancel. */
 const STEER_CANCEL_WAIT_MS = 5_000;
 
