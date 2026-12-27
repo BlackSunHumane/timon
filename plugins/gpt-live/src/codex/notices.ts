@@ -102,9 +102,15 @@ export function readNotice(method: string, params: unknown): CodexNotice | null 
 
 export type CodexFailure = 'usage_limit' | 'refused' | 'incompatible' | 'failed';
 
+/**
+ * The words Codex has for an account with nothing left. Never a bare "limit
+ * reached": it also says so of its connections and of its agents.
+ */
+const USAGE = /usage[ _-]?limit|rate[ _-]?limit|spend(?:ing)?[ _-]?(?:cap|limit)|credits?[ _-](?:limit|depleted)|out of credits|quota|too many requests|\b429\b/i;
+
 /** Which sentence the user gets for what the CLI or the service answered. */
 export function classifyFailure(message: string, rpcCode: number | null = null): CodexFailure {
-  if (/usage[ _-]?limit|rate[ _-]?limit|quota|\b429\b/i.test(message)) return 'usage_limit';
+  if (USAGE.test(message)) return 'usage_limit';
   if (/\b40[13]\b|unauthori[sz]ed|forbidden|refused|not (?:allowed|available|eligible|enabled)/i.test(message)) return 'refused';
   if (rpcCode === -32601 || rpcCode === -32602 || /unknown variant|unknown field|missing field|method not found|requires experimentalApi|unexpected argument|unknown feature/i.test(message)) {
     return 'incompatible';

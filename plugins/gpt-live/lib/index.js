@@ -159,7 +159,21 @@ function codexAccounts(userId) {
   });
 }
 var Window = schema((z) => z.object({ usedPercent: z.number(), resetsAt: z.number().positive().nullable().optional() }).nullable().optional());
-var RateLimits = schema((z) => z.object({ rateLimits: z.object({ primary: Window(), secondary: Window() }) }));
+var RateLimits = schema((z) => z.object({
+  ordinaryUsageAllowed: z.boolean().nullable().optional(),
+  rateLimits: z.object({ primary: Window(), secondary: Window(), rateLimitReachedType: z.string().nullable().optional() })
+}));
+function readUsage(answer) {
+  const parsed = RateLimits().safeParse(answer);
+  if (!parsed.success) return null;
+  const { ordinaryUsageAllowed: allowed, rateLimits: { primary, secondary, rateLimitReachedType } } = parsed.data;
+  const windows = [primary, secondary].flatMap((window) => window ? [window.usedPercent] : []);
+  return {
+    // A full window may still be served, on credits: the service says so itself.
+    spent: allowed === false || !!rateLimitReachedType || allowed !== true && windows.some((used) => used >= 100),
+    used: windows.map((used) => `${Math.round(used)}%`).join(" / ") || "not said"
+  };
+}
 function readReopening(answer) {
   const parsed = RateLimits().safeParse(answer);
   if (!parsed.success) return null;
@@ -360,6 +374,10 @@ var maxDuration = () => new VoiceError(
   410,
   apiError("gpt_live_codex_max_duration", "the voice call reached its maximum length")
 );
+var sessionClosed = () => new VoiceError(
+  410,
+  apiError("gpt_live_codex_closed", "the service ended the voice session")
+);
 var stopped = () => new VoiceError(
   410,
   apiError("gpt_live_codex_stopped", "the Codex voice session stopped")
@@ -432,8 +450,9 @@ function readNotice(method, params) {
       return null;
   }
 }
+var USAGE = /usage[ _-]?limit|rate[ _-]?limit|spend(?:ing)?[ _-]?(?:cap|limit)|credits?[ _-](?:limit|depleted)|out of credits|quota|too many requests|\b429\b/i;
 function classifyFailure(message, rpcCode = null) {
-  if (/usage[ _-]?limit|rate[ _-]?limit|quota|\b429\b/i.test(message)) return "usage_limit";
+  if (USAGE.test(message)) return "usage_limit";
   if (/\b40[13]\b|unauthori[sz]ed|forbidden|refused|not (?:allowed|available|eligible|enabled)/i.test(message)) return "refused";
   if (rpcCode === -32601 || rpcCode === -32602 || /unknown variant|unknown field|missing field|method not found|requires experimentalApi|unexpected argument|unknown feature/i.test(message)) {
     return "incompatible";
@@ -504,13 +523,21 @@ function olderThan(version, floor) {
 var AccountAnswer = schema((z) => z.object({ account: z.object({ type: z.string() }).nullable() }));
 var ThreadAnswer = schema((z) => z.object({ thread: z.object({ id: z.string().min(1).max(200) }) }));
 var FAILURES = { usage_limit: usageLimit, refused, incompatible, failed };
+function quoted(message) {
+  const said = message.split("\n")[0].slice(0, 200).replace(/\bBearer\s+\S+|\b(?:sk-|eyJ)[\w.-]+/g, "[hidden]");
+  return said && !said.includes("v=0") ? `: ${said}` : "";
+}
 function toVoiceError(error) {
   if (error instanceof VoiceError) return error;
   const message = error instanceof Error ? error.message : "";
   const kind = classifyFailure(message, error instanceof RpcError ? error.rpcCode : null);
-  const said = message.split("\n")[0].slice(0, 200);
-  console.warn(`[gpt-live] codex call failed (${kind})${said && !said.includes("v=0") ? `: ${said}` : ""}`);
+  console.warn(`[gpt-live] codex call failed (${kind})${quoted(message)}`);
   return FAILURES[kind]();
+}
+function logTrouble(call, what) {
+  const now = Date.now();
+  const since = call.delegatedAt === null ? "" : `, ${now - call.delegatedAt} ms after a request`;
+  console.warn(`[gpt-live] ${Math.round((now - call.startedAt) / 1e3)} s into a call${since}: ${what}`);
 }
 function createCodexVoice(deps) {
   const limits = { ...DEFAULT_LIMITS, ...deps.limits };
@@ -541,11 +568,21 @@ function createCodexVoice(deps) {
   function accounts(userId) {
     return signedIn(userId).map(({ id, label, exhausted, reopensAt }) => ({ id, label, usable: !exhausted, reopensAt }));
   }
-  async function noteReopening(call) {
-    if (!call.account || !call.server || call.ended) return;
+  async function askUsage(call) {
+    if (!call.account || !call.server || call.ended) return null;
     const answer = await call.server.request("account/rateLimits/read", {}, limits.reopeningMs).catch(() => null);
+    const usage = readUsage(answer);
     const reopensAt = readReopening(answer);
-    if (reopensAt !== null) reopenings.set(call.account, reopensAt);
+    if (reopensAt !== null && usage?.spent) reopenings.set(call.account, reopensAt);
+    return usage;
+  }
+  async function letGo(call, failure) {
+    if (call.closing || call.ended) return;
+    call.closing = failure;
+    const usage = await askUsage(call);
+    if (call.ended) return;
+    logTrouble(call, `its account has used ${usage ? `${usage.used}${usage.spent ? ", nothing is left" : ""}` : "an unknown share of its limit"}`);
+    end(call, usage?.spent ? usageLimit() : failure);
   }
   function end(call, reason) {
     if (call.ended) return;
@@ -592,6 +629,7 @@ function createCodexVoice(deps) {
       case "delegation": {
         if (call.delegated.has(notice.id)) return;
         call.delegated.add(notice.id);
+        call.delegatedAt = Date.now();
         call.events.push({ seq: call.events.length + 1, type: "delegation", id: notice.id, request: notice.request });
         deps.changed(call.userId, call.id);
         return;
@@ -604,8 +642,13 @@ function createCodexVoice(deps) {
           call.answer = null;
           return;
         }
-        const kind = classifyFailure(said);
-        end(call, kind === "failed" && notice.kind === "closed" ? stopped() : FAILURES[kind]());
+        const kind = classifyFailure(notice.kind === "closed" ? `${said} ${call.trouble ?? ""}` : said);
+        logTrouble(call, `the session ${notice.kind === "failed" ? "told an error" : "closed"} (${kind})${quoted(said)}`);
+        if (notice.kind === "failed" && kind !== "usage_limit") {
+          call.trouble = said;
+          return;
+        }
+        void letGo(call, kind === "usage_limit" ? usageLimit() : kind === "refused" ? refused() : sessionClosed());
       }
     }
   }
@@ -636,7 +679,10 @@ function createCodexVoice(deps) {
       deps.launcher.spawn(APP_SERVER_ARGS, { cwd: call.home.work, env: { ...voiceEnv(), CODEX_HOME: call.home.dir } }),
       {
         notification: (method, params) => onNotification(call, method, params),
-        exit: () => end(call, stopped())
+        exit: () => {
+          if (call.live && !call.ended) logTrouble(call, "the codex process stopped");
+          end(call, call.closing ?? stopped());
+        }
       }
     );
     call.server = server;
@@ -707,6 +753,9 @@ function createCodexVoice(deps) {
       delegated: /* @__PURE__ */ new Set(),
       unknown: /* @__PURE__ */ new Set(),
       startedAt: 0,
+      delegatedAt: null,
+      trouble: null,
+      closing: null,
       answer: null,
       done: Promise.resolve()
     };
@@ -721,7 +770,7 @@ function createCodexVoice(deps) {
       return sdp;
     } catch (error) {
       const refusal = toVoiceError(error);
-      if (refusal.code === usageLimit().code) await noteReopening(call);
+      if (refusal.code === usageLimit().code) await askUsage(call);
       end(call, failed());
       forget(call);
       throw refusal;
@@ -737,11 +786,14 @@ function createCodexVoice(deps) {
     return { events: call.events.filter((event) => event.seq > after), ended: call.ended };
   }
   async function push(call, text) {
-    if (call.ended || !call.server || !call.threadId) throw callNotFound();
+    if (call.ended || call.closing || !call.server || !call.threadId) throw callNotFound();
     try {
       await call.server.request("thread/realtime/appendSpeech", { threadId: call.threadId, text }, limits.rpcMs);
+      call.trouble = null;
     } catch (error) {
-      throw toVoiceError(error);
+      const failure = toVoiceError(error);
+      if (call.trouble !== null) void letGo(call, failure.code === usageLimit().code ? failure : sessionClosed());
+      throw failure;
     }
   }
   async function speak(userId, callId, text) {
@@ -769,8 +821,10 @@ function createCodexVoice(deps) {
     const now = Date.now();
     for (const call of byUser.values()) {
       if (!call.live) continue;
-      if (now - call.startedAt > limits.maxCallMs) end(call, maxDuration());
-      else if (call.home) returnRefreshedAuth(call.home.dir);
+      if (now - call.startedAt > limits.maxCallMs) {
+        logTrouble(call, "the maximum length is reached");
+        end(call, maxDuration());
+      } else if (call.home) returnRefreshedAuth(call.home.dir);
     }
   }, limits.sweepMs);
   sweep.unref();
@@ -781,7 +835,10 @@ function createCodexVoice(deps) {
   async function dispose() {
     clearInterval(sweep);
     process.off("exit", onProcessExit);
-    for (const call of [...byUser.values()]) end(call, stopped());
+    for (const call of [...byUser.values()]) {
+      if (call.live) logTrouble(call, "the voice plugin stops");
+      end(call, stopped());
+    }
     await settled();
   }
   async function settled() {

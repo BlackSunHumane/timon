@@ -59,6 +59,11 @@ function afterAnswer() {
   if (scenario === 'refresh') refreshAuth();
   if (scenario === 'dies') setTimeout(() => process.exit(1), 30);
   if (scenario === 'closes') notify('thread/realtime/closed', { threadId, reason: 'usage limit reached' });
+  if (scenario === 'drops' || scenario === 'spent') {
+    notify('thread/realtime/error', { threadId, message: 'the stream broke' });
+    notify('thread/realtime/closed', { threadId, reason: 'error' });
+  }
+  if (scenario === 'stumbles') notify('thread/realtime/error', { threadId, message: 'the stream broke' });
 }
 
 function handle(message) {
@@ -79,7 +84,7 @@ function handle(message) {
     case 'account/rateLimits/read':
       if (scenario === 'usage') return;
       ok({ rateLimits: {
-        primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: 4_000_000_000 },
+        primary: { usedPercent: scenario === 'drops' ? 12 : 100, windowDurationMins: 300, resetsAt: 4_000_000_000 },
         secondary: { usedPercent: 40, windowDurationMins: 10_080, resetsAt: 4_100_000_000 },
       } });
       return;

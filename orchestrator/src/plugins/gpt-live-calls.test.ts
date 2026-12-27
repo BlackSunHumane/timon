@@ -271,15 +271,32 @@ for (const [name, scenario, limits, code] of [
   ['the maximum duration', 'ok', { maxCallMs: 100 }, 'gpt_live_codex_max_duration'],
   ['the death of the process', 'dies', {}, 'gpt_live_codex_stopped'],
   ['a session closed for its usage', 'closes', {}, 'gpt_live_codex_usage_limit'],
+  ['a session closed without a word, its account full,', 'spent', {}, 'gpt_live_codex_usage_limit'],
+  ['a session closed without a word, its account not full,', 'drops', {}, 'gpt_live_codex_closed'],
 ] as const) {
-  test(`${name} ends the call and says why`, async () => {
+  test(`${name} ends the call and says why`, async (t) => {
+    const warned: string[] = [];
+    t.mock.method(console, 'warn', (line: string) => { warned.push(line); });
     const r = rig(scenario, limits);
     const { callId } = await r.start('ada');
     await until(() => !alive(r.boots()[0]!.pid) && r.homes().length === 0, 'the end of the call');
     assert.deepEqual(r.voice.poll('ada', callId, 0).ended?.error?.code, code);
+    assert.ok(warned.some((line) => line.includes('into a call')), 'the log says what ended it');
+    assert.ok(!warned.join('\n').includes('v=0'));
     await r.voice.dispose();
   });
 }
+
+test('an error told by a session that does not close is logged, and the call goes on', async (t) => {
+  const warned: string[] = [];
+  t.mock.method(console, 'warn', (line: string) => { warned.push(line); });
+  const r = rig('stumbles');
+  const { callId } = await r.start('ada');
+  await until(() => warned.some((line) => line.includes('the stream broke')), 'the log line');
+  assert.equal(r.voice.poll('ada', callId, 0).ended, null);
+  assert.equal(await r.voice.say(callId, { text: 'Done.', kind: 'answer' }), true);
+  await r.voice.dispose();
+});
 
 test('a process that ignores the hang-up is killed', async () => {
   const r = rig('stubborn');

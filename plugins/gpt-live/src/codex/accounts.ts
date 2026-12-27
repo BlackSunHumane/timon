@@ -39,7 +39,23 @@ export function codexAccounts(userId: string): CodexAccount[] {
 }
 
 const Window = schema((z) => z.object({ usedPercent: z.number(), resetsAt: z.number().positive().nullable().optional() }).nullable().optional());
-const RateLimits = schema((z) => z.object({ rateLimits: z.object({ primary: Window(), secondary: Window() }) }));
+const RateLimits = schema((z) => z.object({
+  ordinaryUsageAllowed: z.boolean().nullable().optional(),
+  rateLimits: z.object({ primary: Window(), secondary: Window(), rateLimitReachedType: z.string().nullable().optional() }),
+}));
+
+/** `account/rateLimits/read`: whether the account has nothing left, `null` when that is not said; `used`, for the log. */
+export function readUsage(answer: unknown): { spent: boolean; used: string } | null {
+  const parsed = RateLimits().safeParse(answer);
+  if (!parsed.success) return null;
+  const { ordinaryUsageAllowed: allowed, rateLimits: { primary, secondary, rateLimitReachedType } } = parsed.data;
+  const windows = [primary, secondary].flatMap((window) => (window ? [window.usedPercent] : []));
+  return {
+    // A full window may still be served, on credits: the service says so itself.
+    spent: allowed === false || !!rateLimitReachedType || (allowed !== true && windows.some((used) => used >= 100)),
+    used: windows.map((used) => `${Math.round(used)}%`).join(' / ') || 'not said',
+  };
+}
 
 /** `account/rateLimits/read`: when the account answers again, `null` when that is not said. */
 export function readReopening(answer: unknown): number | null {
