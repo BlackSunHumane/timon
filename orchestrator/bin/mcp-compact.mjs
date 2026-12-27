@@ -202,6 +202,7 @@ export const TIMON_COMPACT = {
   stop_scope: 'Stop',
   mission_permission_mode_get: 'Read',
   mission_permission_mode_set: 'Set',
+  mission_rename: 'Rename',
   mission_summarize: 'Summarise',
   mission_fork: 'Continue on another agent',
   mission_egress: 'Connections',
