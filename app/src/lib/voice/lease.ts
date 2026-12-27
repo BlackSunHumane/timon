@@ -7,6 +7,7 @@ import { admitEngine, subscribeCallEngines } from './engines';
 import { CallOpenError } from './errors';
 import { openCallMicrophone, type CallMicrophone } from './microphone';
 import { openCallOutput, type CallOutput } from './output';
+import { beginCallQuiet } from './quiet';
 
 /**
  * The one call this window may hold, outside React and outside any page. The
@@ -293,6 +294,7 @@ async function open({ engine, parts = [] }: { engine: EngineRef; parts?: readonl
   let sound: CallOutput | null = null;
   let microphone: CallMicrophone | null = null;
   let freeBrowser: (() => void) | null = null;
+  let endQuiet: (() => void) | null = null;
   let held: Held | null = null;
   try {
     if (live) {
@@ -319,6 +321,8 @@ async function open({ engine, parts = [] }: { engine: EngineRef; parts?: readonl
       if (decision === 'refused') return null;
       if (kept.includes(false)) throw new CallOpenError('unavailable', 'the engine changed while it was being allowed');
     }
+    // Not before the answer: a card left open would keep Timon silent.
+    const quiet = endQuiet = beginCallQuiet();
     const admitted = await admitEngine(user, 'voice', engine);
     if (gone() || admitted === 'refused') return null;
     if (typeof admitted === 'string') throw new CallOpenError(admitted, 'the engine is not ready');
@@ -337,12 +341,13 @@ async function open({ engine, parts = [] }: { engine: EngineRef; parts?: readonl
     output.listening(mic.track);
     const check = () => { if (!allowed()) call.end('released'); };
     const offs = [subscribeCallEngines(check), subscribeCallConsent(check)];
-    call.lease.onEnd(() => { for (const off of offs) off(); });
+    call.lease.onEnd(() => { quiet(); for (const off of offs) off(); });
     return call.lease;
   } finally {
     opening = null;
     offAccount();
     if (!held) {
+      endQuiet?.();
       microphone?.stop();
       sound?.close();
       freeBrowser?.();
