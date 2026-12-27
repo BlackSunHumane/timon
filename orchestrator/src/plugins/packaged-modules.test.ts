@@ -537,3 +537,20 @@ test('the org chart ships switched off, and the option that showed it as a modul
   assert.equal(await state({ ui: true }), 'active');
   assert.equal(await state({ ui: true, enabled: false }), 'disabled');
 });
+
+test('GPT-Live runs with the call package, off without it, and comes back with it', async (t) => {
+  const install = home(t);
+  const daemon = await boot(t, install, allShipped.filter((b) => ['call', 'gpt-live'].includes(manifestOf(b).id)));
+  const states = async () => [(await daemon.record('call'))?.state, (await daemon.record('gpt-live'))?.state];
+  assert.deepEqual(await states(), ['active', 'active']);
+  const claims = daemon.claims('call');
+  assert.ok(claims.length > 0);
+  assert.deepEqual(shippedRoutes(allShipped.find((b) => manifestOf(b).id === 'call')!.dir).map((r) => routeClaimKey(r.method, '/', r.path)).sort(), claims);
+  install.write({ plugins: { call: false } });
+  const [call, voice] = await states();
+  assert.equal(call, 'disabled');
+  assert.notEqual(voice, 'active');
+  assert.match((await daemon.record('gpt-live'))?.error ?? (await daemon.record('gpt-live'))?.reason ?? '', /call/);
+  install.write({});
+  assert.deepEqual(await states(), ['active', 'active']);
+});

@@ -33,7 +33,7 @@ type Entry = {
   message?: { id?: number; method?: string; params?: Record<string, unknown>; error?: unknown };
 };
 
-function rig(scenario = 'ok', limits: Record<string, number> = {}, over: { version?: string | null; authFile?: (user: string) => string } = {}) {
+function rig(scenario = 'ok', limits: Record<string, number> = {}, over: { version?: string | null; authFile?: (user: string) => string } = {}, onEnded?: (callId: string) => void) {
   const dir = mkdtempSync(join(tmpdir(), 'voice-rig-'));
   const log = join(dir, 'log.jsonl');
   const authFile = join(dir, 'auth.json');
@@ -51,6 +51,7 @@ function rig(scenario = 'ok', limits: Record<string, number> = {}, over: { versi
     authFile: over.authFile ?? (() => authFile),
     homeRoot,
     limits: { ...FAST, ...limits },
+    ...(onEnded && { onEnded }),
   });
   const entries = (): Entry[] => existsSync(log)
     ? readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Entry)
@@ -181,43 +182,41 @@ test('a call answers to its owner alone', async () => {
   await r.voice.dispose();
 });
 
-/** A delegation as the page names it, over a mission whose state the test sets. */
-function waiting(missionId = 'm1') {
-  const mission: { answer: { text: string; over: boolean } | null } = { answer: null };
-  return { mission, expected: { missionId, fallback: 'Nothing written.', read: () => mission.answer } };
-}
-
-test('the daemon says a delegated answer at the end of the turn, once even if the page brings it too', async (t) => {
-  t.mock.method(console, 'info', () => {});
+test('what the call package brings is said, or refused so the page may say it', async (t) => {
+  const warned: string[] = [];
+  t.mock.method(console, 'warn', (line: string) => { warned.push(line); });
   const r = rig();
   const { callId } = await r.voice.start('ada', INPUT);
-  const first = waiting();
-  r.voice.expect('ada', callId, 'h1', first.expected);
-  r.voice.turnEnded('m1');
-  first.mission.answer = { text: 'All green.', over: false };
-  r.voice.turnEnded('another');
-  r.voice.turnEnded('m1');
-  r.voice.turnEnded('m1');
-  await r.voice.speak('ada', callId, 'All green, from the page.', 'answer', 'h1');
-  r.voice.expect('ada', callId, 'h1', first.expected);
-  await until(() => r.sent('thread/realtime/appendSpeech').length > 0, 'the answer');
-  assert.deepEqual(r.sent('thread/realtime/appendSpeech'), [{ threadId: 't1', text: 'All green.' }]);
-
-  // The page first: the daemon stays silent. A turn already over is said at once,
-  // with the page's words when the agent wrote nothing.
-  const second = waiting();
-  r.voice.expect('ada', callId, 'h2', second.expected);
-  await r.voice.speak('ada', callId, 'From the page.', 'answer', 'h2');
-  second.mission.answer = { text: 'Again.', over: true };
-  r.voice.turnEnded('m1');
-  const third = waiting();
-  third.mission.answer = { text: '', over: true };
-  r.voice.expect('ada', callId, 'h3', third.expected);
-  await until(() => r.sent('thread/realtime/appendSpeech').length > 2, 'three answers');
-  assert.deepEqual(r.sent('thread/realtime/appendSpeech').map((params) => params.text), ['All green.', 'From the page.', 'Nothing written.']);
-
-  assert.throws(() => r.voice.expect('bob', callId, 'h4', third.expected), { name: 'VoiceError' });
+  assert.equal(await r.voice.say(callId, { text: 'All green.', kind: 'answer' }), true);
+  assert.equal(await r.voice.say(callId, { text: 'Read me as I am.', kind: 'notice' }), true);
+  assert.equal(await r.voice.say(callId, { text: 'Typed meanwhile.', kind: 'note' }), true);
+  assert.equal(await r.voice.say('another', { text: 'x', kind: 'answer' }), false);
+  assert.deepEqual(r.sent('thread/realtime/appendSpeech').map((params) => params.text), ['All green.', 'Read me as I am.']);
+  assert.deepEqual(r.sent('thread/realtime/appendText').map((params) => params.text), ['Typed meanwhile.']);
   assert.throws(() => r.voice.setHidden('bob', callId, true), { name: 'VoiceError' });
+  assert.throws(() => r.voice.delegatedAt('bob', callId, 'h1'), { name: 'VoiceError' });
+  r.voice.stop('ada', callId);
+  assert.equal(await r.voice.say(callId, { text: 'Too late.', kind: 'answer' }), false);
+  await r.voice.dispose();
+  assert.deepEqual(warned, []);
+});
+
+test('a session of the call package lives until that package ends it, whoever polls', async () => {
+  const over: string[] = [];
+  const r = rig('ok', { idleMs: 40, hiddenIdleMs: 40 }, {}, (callId) => over.push(callId));
+  const { callId } = await r.voice.start('ada', INPUT, { callId: 'given', watched: false });
+  assert.equal(callId, 'given');
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.ok(alive(r.boots()[0]!.pid));
+  assert.deepEqual(over, []);
+  r.voice.release('given');
+  r.voice.release('given');
+  await r.voice.settled();
+  assert.equal(alive(r.boots()[0]!.pid), false);
+  assert.deepEqual(over, ['given']);
+  // A call that starts again under the same id is not forgotten with the first.
+  await r.voice.start('ada', INPUT, { callId: 'given', watched: false });
+  assert.equal((await r.voice.poll('ada', 'given', 0)).ended, null);
   await r.voice.dispose();
 });
 

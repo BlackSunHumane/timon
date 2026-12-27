@@ -1,21 +1,27 @@
 /**
  * `/api/gpt-live/codex/*` — the voice session opened through the Codex CLI, on
- * the caller's ChatGPT subscription.
+ * the caller's ChatGPT subscription, as the chat page drives it today. A call
+ * opened here is kept in a registry of its own, made of the call package's
+ * sources; one of that package is served by `engine-routes.ts`.
  *
  * Every route wants a signed-in person (session cookie or paired device)
  * holding `missions:spawn`: a call spends that person's subscription and only
  * a screen with a microphone has a use for it. A call answers to its owner
  * alone, a superadmin included.
  */
+import { randomUUID } from 'node:crypto';
 import type { Request, Response, Router } from 'express';
-import { turnAnswer } from '../../../call/src/answer.js';
+import type { Calls } from '../../../call/src/calls.js';
+import { CallError } from '../../../call/src/errors.js';
 import { schema, timon } from '../timon.js';
 import { GPT_LIVE_SETTING, SessionBody, voicePrompt } from '../routes.js';
 import { MIN_CODEX_VERSION, type CodexVoice } from './calls.js';
 import { callNotFound, failed, VoiceError } from './errors.js';
 
+export const ENGINE = { pluginId: 'gpt-live', engineId: 'gpt-live' };
+
 const CallId = schema((z) => z.string().uuid());
-const EventsQuery = schema((z) => z.object({ after: z.coerce.number().int().min(0).max(1_000_000).default(0) }));
+export const EventsQuery = schema((z) => z.object({ after: z.coerce.number().int().min(0).max(1_000_000).default(0) }));
 const DelegationId = schema((z) => z.string().min(1).max(200));
 const SpeechBody = schema((z) => z.object({
   text: z.string().trim().min(1).max(4_000),
@@ -32,7 +38,7 @@ const DelegationBody = schema((z) => z.object({
 const VisibilityBody = schema((z) => z.object({ hidden: z.boolean() }).strict());
 
 /** The caller's user id, or `null` once the refusal is sent. */
-function caller(req: Request, res: Response): string | null {
+export function caller(req: Request, res: Response): string | null {
   const { forbidden, isPersonAuth, rejectIfDenied, requireAuth } = timon.identity;
   if (!requireAuth(req, res)) return null;
   if (!isPersonAuth(req.auth) || !req.auth.user) {
@@ -43,7 +49,8 @@ function caller(req: Request, res: Response): string | null {
   return req.auth.user.id;
 }
 
-function refuse(res: Response, error: unknown): void {
+export function refuse(res: Response, thrown: unknown): void {
+  const error = thrown instanceof CallError ? callNotFound() : thrown;
   if (error instanceof VoiceError) {
     res.status(error.status).json(error.body);
     return;
@@ -52,14 +59,14 @@ function refuse(res: Response, error: unknown): void {
   res.status(500).json(failed().body);
 }
 
-function callId(req: Request, res: Response): string | null {
+export function callId(req: Request, res: Response): string | null {
   const parsed = CallId().safeParse(req.params.id);
   if (parsed.success) return parsed.data;
   refuse(res, callNotFound());
   return null;
 }
 
-export function registerCodexRoutes(router: Router, voice: CodexVoice): void {
+export function registerCodexRoutes(router: Router, voice: CodexVoice, calls: Calls): void {
   const { apiError } = timon.kit;
   router.get('/api/gpt-live/codex/status', async (req: Request, res: Response) => {
     const userId = caller(req, res);
@@ -79,7 +86,9 @@ export function registerCodexRoutes(router: Router, voice: CodexVoice): void {
     if (!timon.settings.settingBool(GPT_LIVE_SETTING)) { res.status(409).json(apiError('gpt_live_disabled', 'GPT-Live is disabled')); return; }
     const { sdp, instructions, history = [] } = parsed.data;
     try {
-      res.status(201).json(await voice.start(userId, { sdp, prompt: voicePrompt(instructions), history }));
+      const id = randomUUID();
+      calls.start(req, userId, { engine: ENGINE, id, replace: true });
+      res.status(201).json(await voice.start(userId, { sdp, prompt: voicePrompt(instructions), history }, { callId: id }));
     } catch (error) {
       refuse(res, error);
     }
@@ -108,7 +117,10 @@ export function registerCodexRoutes(router: Router, voice: CodexVoice): void {
     const parsed = SpeechBody().safeParse(req.body ?? {});
     if (!parsed.success) { res.status(400).json(apiError('gpt_live_session_invalid', 'a text (4000 characters max) and a kind are required')); return; }
     try {
-      await voice.speak(userId, id, parsed.data.text, parsed.data.kind, parsed.data.delegationId);
+      const { text, kind, delegationId } = parsed.data;
+      const say = () => voice.speak(userId, id, text, kind);
+      if (kind === 'answer' && delegationId !== undefined) await calls.bring(userId, id, delegationId, say);
+      else await say();
       res.status(204).end();
     } catch (error) {
       refuse(res, error);
@@ -129,14 +141,12 @@ export function registerCodexRoutes(router: Router, voice: CodexVoice): void {
     // Someone else's mission and a missing one get the same answer.
     if (!timon.missions.get(viewer, missionId)) { res.status(404).json(apiError('mission_not_found', 'mission not found')); return; }
     try {
-      voice.expect(userId, id, delegationId, {
-        missionId,
-        fallback,
+      calls.expect(userId, id, delegationId, {
         // Asked again at delivery: access may be withdrawn during a call.
-        read: (since) => {
-          const events = timon.missions.events(viewer, missionId);
-          return events && turnAnswer(events, request, since);
-        },
+        conversation: { missionId, events: () => timon.missions.events(viewer, missionId) },
+        text: request,
+        fallback,
+        askedAt: voice.delegatedAt(userId, id, delegationId),
       });
       res.status(204).end();
     } catch (error) {
@@ -153,6 +163,7 @@ export function registerCodexRoutes(router: Router, voice: CodexVoice): void {
     if (!parsed.success) { res.status(400).json(apiError('gpt_live_session_invalid', 'hidden must be a boolean')); return; }
     try {
       voice.setHidden(userId, id, parsed.data.hidden);
+      calls.setHidden(userId, id, parsed.data.hidden);
       res.status(204).end();
     } catch (error) {
       refuse(res, error);
