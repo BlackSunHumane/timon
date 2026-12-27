@@ -1460,6 +1460,7 @@
       "taskBlocked": "Tarefa bloqueada",
       "taskReturn": "Atualização da tarefa",
       "missionReturn": "Retorno da missão",
+      "agentNote": "Nota para o agente",
       "agentMessage": "Mensagem do agente"
     },
     "returnCard": {

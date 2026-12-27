@@ -1460,6 +1460,7 @@
       "taskBlocked": "Taak geblokkeerd",
       "taskReturn": "Taakupdate",
       "missionReturn": "Missieterugkoppeling",
+      "agentNote": "Bericht aan de agent",
       "agentMessage": "Agentbericht"
     },
     "returnCard": {

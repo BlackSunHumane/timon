@@ -1585,6 +1585,7 @@
       "taskBlocked": "Tâche bloquée",
       "taskReturn": "Suivi de tâche",
       "missionReturn": "Retour de mission",
+      "agentNote": "Note pour l'agent",
       "agentMessage": "Message d'agent"
     },
     "returnCard": {
