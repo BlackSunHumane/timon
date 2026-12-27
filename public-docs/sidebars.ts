@@ -39,6 +39,7 @@ const sidebars: SidebarsConfig = {
         "usage/connectors",
         "usage/secrets",
         "usage/missions",
+        "usage/jobs",
         "usage/browser-recording",
         "usage/browser-annotations",
         "usage/computer-use",
