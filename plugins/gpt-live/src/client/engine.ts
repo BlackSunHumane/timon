@@ -7,7 +7,7 @@
  * spoken turns are written are the call's business, not this file's.
  */
 import type { VoiceEngine, VoiceEngineEvent, VoiceEngineSession, VoiceErrorCode, VoiceStartOptions } from '@timon/system';
-import { closeSession, openSession, readStatus, sayInSession, watchSession, type Api, type CodexStatus } from './daemon.js';
+import { closeSession, openSession, readAccounts, readStatus, sayInSession, watchSession, type Api, type CodexStatus } from './daemon.js';
 import { createDelegationGate, readChannelEvent, type Speaker } from './events.js';
 import { missionFacts } from './facts.js';
 import { t } from './strings.js';
@@ -40,6 +40,7 @@ const ERRORS: Readonly<Record<string, VoiceErrorCode>> = {
   gpt_live_codex_cli_outdated: 'needs-setup',
   gpt_live_codex_no_account: 'needs-setup',
   gpt_live_codex_signed_out: 'needs-setup',
+  gpt_live_codex_account_unavailable: 'account',
   gpt_live_codex_usage_limit: 'quota',
   gpt_live_codex_refused: 'unavailable',
   gpt_live_codex_incompatible: 'unsupported',
@@ -85,7 +86,7 @@ type Reading = { started: boolean; since: number; done(result: 'said' | 'interru
 
 /** One session, from the click to the hang-up. */
 async function startSession(api: Api, options: VoiceStartOptions): Promise<VoiceEngineSession> {
-  const { callId, microphone, output, signal, onEvent } = options;
+  const { callId, account, microphone, output, signal, onEvent } = options;
   const peer = new RTCPeerConnection();
   const watching = new AbortController();
   const gate = createDelegationGate();
@@ -234,10 +235,15 @@ async function startSession(api: Api, options: VoiceStartOptions): Promise<Voice
       // How a voice behaves in Timon is in the prompt the daemon opens the session with: `brief` would say it twice.
       instructions: `The user's interface language is ${options.language ?? 'unknown'}.\n${missionFacts(options.context?.facts ?? {})}\n${OPENING}`,
       history: history.at(-1)?.role === 'user' ? [...history, HANDLED] : history,
+      ...(account === null ? {} : { account }),
     }, signal);
     if (over) throw new Error('the call ended while it was opening');
     if (!opened.ok) {
-      emit({ type: 'error', code: errorOf(opened.code), message: opened.code || 'the session did not open', fatal: true });
+      // Refused, it holds nothing: a hang-up sent now could reach the next attempt of the same call.
+      gone = opened.code !== '';
+      // Signed out since it was listed: with another account, there is nothing to set up.
+      const code = account !== null && opened.code === 'gpt_live_codex_signed_out' ? 'account' : errorOf(opened.code);
+      emit({ type: 'error', code, message: opened.code || 'the session did not open', fatal: true });
       throw new Error(opened.code || 'the session did not open');
     }
     void watchSession(api, callId, {
@@ -295,6 +301,11 @@ export function createEngine(api: Api): VoiceEngine {
       if (!status) return { state: 'unavailable', reason: t('codexUnavailable') };
       if (!status.enabled) return { state: 'needs-setup', reason: t('disabled') };
       return status.state === 'ready' ? { state: 'ready' } : { state: 'needs-setup', reason: statusLine(status) };
+    },
+    async accounts() {
+      return (await readAccounts(api)).map(({ id, label, usable, reopensAt }) => ({
+        id, label: label ?? t('hostAccount'), usable, ...(reopensAt === null ? {} : { reopensAt }),
+      }));
     },
     start: (options) => startSession(api, options),
   };

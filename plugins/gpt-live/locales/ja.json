@@ -10,6 +10,7 @@
   "codexCliMissing": "このコンピューターに Codex CLI がインストールされていません。",
   "codexCliOutdated": "Codex {version} は古すぎます。{required} 以降に更新してください。",
   "codexNoAccount": "利用できる Codex アカウントがありません。",
+  "hostAccount": "このコンピューターのサインイン",
   "codexSignedOut": "Codex が ChatGPT でサインインしていません。",
   "codexReady": "準備完了：ChatGPT のサインインを使用します（Codex {version}）。",
   "disabled": "GPT-Live は設定でオフになっています。"

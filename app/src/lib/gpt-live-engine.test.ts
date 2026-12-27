@@ -24,7 +24,7 @@ const until = async (condition: () => boolean, what: string) => {
   assert.fail(`never happened: ${what}`);
 };
 
-async function setup(t: TestContext, opts: { status?: unknown; open?: () => Response; say?: () => Response } = {}) {
+async function setup(t: TestContext, opts: { status?: unknown; accounts?: () => Response; open?: () => Response; say?: () => Response } = {}) {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('', { url: 'http://localhost/' });
   const install = (key: string, value: unknown) => {
@@ -44,6 +44,7 @@ async function setup(t: TestContext, opts: { status?: unknown; open?: () => Resp
   const engine = createEngine(async (path, init = {}) => {
     sent.push({ url: path, method: init.method ?? 'GET', body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined, keepalive: init.keepalive });
     if (path === 'status') return Response.json(opts.status ?? READY);
+    if (path === 'accounts') return opts.accounts?.() ?? Response.json({ accounts: [] });
     if (path.includes('/events?')) return new Promise<Response>((resolve) => { answerPoll = resolve; });
     if (path.endsWith('/say')) return opts.say?.() ?? new Response(null, { status: 204 });
     return init.method === 'POST' ? opts.open?.() ?? Response.json({ sdp: 'answer' }, { status: 201 }) : new Response(null, { status: 204 });
@@ -54,8 +55,8 @@ async function setup(t: TestContext, opts: { status?: unknown; open?: () => Resp
   const abort = new AbortController();
   t.after(() => abort.abort());
   const microphone = { id: 'mic' };
-  const start = (context: VoiceStartOptions['context'] = null) => engine.start({
-    callId: 'call/1', language: 'fr', brief: '', context, signal: abort.signal, onEvent: (event) => { events.push(event); },
+  const start = (context: VoiceStartOptions['context'] = null, account: string | null = null) => engine.start({
+    callId: 'call/1', account, language: 'fr', brief: '', context, signal: abort.signal, onEvent: (event) => { events.push(event); },
     microphone: { stream: { getAudioTracks: () => [microphone] } as unknown as MediaStream, onPcm: () => () => {} },
     output: { attach: (_stream, stats) => { attached.push({ stats }); return () => { detached += 1; }; }, play() {}, flush() {}, drained: async () => {} },
   });
@@ -109,6 +110,40 @@ test('a session opens on the call it is given, with the history handled and what
   assert.deepEqual(history.map((message) => message.role), ['user', 'assistant']);
   assert.deepEqual(page.link().added, [page.microphone], 'the microphone is the one it was given');
   assert.equal(typeof page.attached[0]?.stats, 'function');
+});
+
+test('the accounts are named as in Timon, the computer\'s own in the person\'s language, and a call goes on the one it is given', async (t) => {
+  const page = await setup(t, { accounts: () => Response.json({ accounts: [
+    { id: 'codex', label: null, usable: false, reopensAt: 1_900_000_000_000 }, { id: 'codex@b', label: 'Spare', usable: true, reopensAt: null },
+  ] }) });
+  assert.deepEqual(await page.engine.accounts!(), [
+    { id: 'codex', label: 'This computer\'s sign-in', usable: false, reopensAt: 1_900_000_000_000 }, { id: 'codex@b', label: 'Spare', usable: true },
+  ]);
+  await page.start(null, 'codex@b');
+  const { account } = page.sent.find((call) => call.method === 'POST')!.body as { account?: string };
+  assert.equal(account, 'codex@b');
+  const usual = await setup(t);
+  await usual.start();
+  assert.ok(!('account' in (usual.sent[0]!.body as object)));
+  await assert.rejects((await setup(t, { accounts: () => new Response(null, { status: 500 }) })).engine.accounts!());
+});
+
+test('a refused account says so and leaves the call to the next attempt: no hang-up follows', async (t) => {
+  const refusals = [
+    ['gpt_live_codex_usage_limit', 'codex@b', 'quota'], ['gpt_live_codex_account_unavailable', 'codex@b', 'account'],
+    ['gpt_live_codex_signed_out', 'codex@b', 'account'], ['gpt_live_codex_signed_out', null, 'needs-setup'],
+  ] as const;
+  for (const [code, account, expected] of refusals) {
+    const page = await setup(t, { open: () => Response.json({ error: 'x', code }, { status: 409 }) });
+    await assert.rejects(page.start(null, account));
+    assert.deepEqual(page.events, [{ type: 'error', code: expected, message: code, fatal: true }]);
+    assert.equal(page.link().closed, true);
+    assert.ok(!page.sent.some((call) => call.method === 'DELETE'), code);
+  }
+  // An answer that was lost: the daemon may hold a session.
+  const lost = await setup(t, { open: () => new Response(null, { status: 502 }) });
+  await assert.rejects(lost.start());
+  assert.ok(lost.sent.some((call) => call.method === 'DELETE'));
 });
 
 test('a recorded exchange: turns, one request whoever announces it, and no turn for words that came late', async (t) => {
