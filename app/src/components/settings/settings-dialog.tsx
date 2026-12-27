@@ -454,7 +454,7 @@ function SettingsPanel({ onClose, unsavedRef }: { onClose: () => void; unsavedRe
         {/* The body fades out at the dialog's foot, like the Kanban columns,
             instead of slicing a thumbnail or a card through the middle; the
             deeper bottom padding lets the last section scroll clear of it. */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-4 [mask-image:linear-gradient(to_bottom,#000_calc(100%-28px),transparent)] md:px-8 md:pb-9 md:pt-5">
+        <div key={target.dictationEngine} className="min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-4 [mask-image:linear-gradient(to_bottom,#000_calc(100%-28px),transparent)] md:px-8 md:pb-9 md:pt-5">
           <div
             id="settings-tabpanel"
             role={searching ? undefined : 'tabpanel'}
@@ -486,6 +486,7 @@ function SettingsPanel({ onClose, unsavedRef }: { onClose: () => void; unsavedRe
               <NativeSettingsContext.Provider value={{ resourceMemory, refresh: load, includeAdvanced }}>
                 <TabContent
                   tab={resolved.tab}
+                  dictationEngine={target.dictationEngine}
                   rows={resolved.tab.kind === 'plugin'
                     ? []
                     : (resolved.tab.keys ?? []).flatMap((key) => byKey.get(key) ?? [])}
@@ -563,6 +564,7 @@ function DevicePushIntro(): ReactElement | null {
 
 function TabContent({
   tab,
+  dictationEngine,
   rows,
   drafts,
   saving,
@@ -572,6 +574,7 @@ function TabContent({
   onPluginsChanged,
 }: {
   tab: SettingsTab;
+  dictationEngine?: string;
   rows: Setting[];
   drafts: Record<string, string>;
   saving: string | null;
@@ -580,6 +583,7 @@ function TabContent({
   superadmin: boolean;
   onPluginsChanged: () => Promise<void>;
 }): ReactElement | null {
+  const { open, select } = useSettingsNavigation();
   if (tab.kind === 'plugin') {
     // The webhooks belong to the host: a plugin's own section cannot hide them.
     return tab.origin === 'occupant'
@@ -600,16 +604,25 @@ function TabContent({
         );
       case 'voice':
         return (
-          <div className="space-y-6">
-            {grafts}
-            <section className="max-w-2xl space-y-2" aria-labelledby="dictation-title">
-              <h3 id="dictation-title" className="text-[13px] font-semibold tracking-[-0.01em]">{t('voiceSettings.title')}</h3>
-              <div className="flex flex-col gap-4 rounded-xl bg-panel p-4">
-                <DictationEnginesSettings />
-                <VoiceDictationSettings />
+          <DictationEnginesSettings
+            navigation={{
+              requested: dictationEngine,
+              open: (id) => open({ category: 'interface', tab: 'voice', dictationEngine: id }),
+              back: () => select({ category: 'interface', tab: 'voice' }),
+            }}
+            overview={(controls) => (
+              <div className="space-y-6">
+                {grafts}
+                <section className="max-w-2xl space-y-2" aria-labelledby="dictation-title">
+                  <h3 id="dictation-title" className="text-[13px] font-semibold tracking-[-0.01em]">{t('voiceSettings.title')}</h3>
+                  <div className="flex flex-col gap-4 rounded-xl bg-panel p-4">
+                    {controls}
+                    <VoiceDictationSettings />
+                  </div>
+                </section>
               </div>
-            </section>
-          </div>
+            )}
+          />
         );
       case 'webui':
         return (

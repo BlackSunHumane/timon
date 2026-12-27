@@ -901,6 +901,14 @@
         "type": "export",
         "since": 40
       },
+      "useDictationSettingsPage": {
+        "type": "export",
+        "since": 40
+      },
+      "useSettingsOpen": {
+        "type": "export",
+        "since": 40
+      },
       "onCallStart": {
         "type": "export",
         "since": 40

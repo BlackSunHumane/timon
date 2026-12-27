@@ -70,7 +70,9 @@ Your choice can only make a model wait longer, never faster: a slow model never 
 
 ## Speech models
 
-When Timon's local engine is selected or in use, **Models** shows the model for the current language and any downloads or errors. Choose **Manage** to open the catalog, import a local model or choose a model per language. You can close the dialog and follow download progress on the **Models** row.
+When Timon's local engine is selected or in use, **Models** shows the model for the current language and any downloads or errors. Choose **Manage** to open **Speech models** inside Settings. From there you can browse the catalog, import a local model or choose a model per language.
+
+Select **Voice** above the catalog to return to the overview, or use your browser's Back button after opening **Manage**. Downloads continue and the **Models** row shows their progress. The direct link for the local engine uses `?settings=interface/voice/local`.
 
 The catalog groups models under **Installed**, **Available**, **From plugins** and **Your models**. Each card gives the model's size, the memory it needs, its languages and its licence, with buttons to **Download**, pause, resume or **Delete** it. A model of a gigabyte or more asks once more, with its size and memory, before the download starts.
 

@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useReducer, useState, type ComponentType, type ReactElement } from 'react';
+import { useEffect, useReducer, useState, type ReactElement } from 'react';
+import { Mic } from 'lucide-react';
 
+import { Breadcrumb } from '@/components/provider-page/provider-page';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
@@ -11,6 +13,7 @@ import {
 import { decideEngineConsent, engineConsent, forgetEngineConsent, subscribeEngineConsent, type EngineConsent } from '@/lib/dictation/consent';
 import { dictationPluginLabel, engineDestination, isProductEngine, voiceDestinationLine } from '@/lib/dictation/destination';
 import { dictationEngines, subscribeDictationEngines, type RegisteredEngine } from '@/lib/dictation/engines';
+import { DictationSettingsPageProvider } from '@/lib/dictation/settings-page';
 import { choiceGone, choiceLabel, currentDictationRoute, routeEngineId, webSpeechOffered } from '@/lib/dictation/recognition';
 import { t } from '@/lib/i18n';
 import { pluginsSynced, subscribePluginSync } from '@/lib/plugin-host/loader';
@@ -20,8 +23,17 @@ import { slotEntries } from '@/lib/plugin-host/slots';
 
 import { presentEngineConsent, useActiveMachineName } from './engine-consent-card';
 
+type VoiceNavigation = {
+  requested?: string;
+  open: (engineId: string) => void;
+  back: () => void;
+};
+
 /** Choosing opens the consent card but never grants microphone access by itself. */
-export function DictationEnginesSettings(): ReactElement | null {
+export function DictationEnginesSettings({ navigation, overview }: {
+  navigation: VoiceNavigation;
+  overview: (controls: ReactElement) => ReactElement;
+}): ReactElement | null {
   const [, repaint] = useReducer((n: number) => n + 1, 0);
   const [mounted, setMounted] = useState(false);
   const machine = useActiveMachineName();
@@ -42,6 +54,26 @@ export function DictationEnginesSettings(): ReactElement | null {
   }, []);
   if (!mounted) return null;
   const engines = dictationEngines();
+  // A bookmarked page does not select its engine or grant it microphone access.
+  const page = engines.find(({ engine }) => engine.id === navigation.requested);
+  if (page?.engine.settingsPageTitle) {
+    const title = page.engine.settingsPageTitle;
+    return (
+      <div className="max-w-2xl space-y-6 [overflow-wrap:anywhere]">
+        <Breadcrumb root={t('settingsDialog.tab.interface.voice')} name={title} onBack={navigation.back} />
+        <header className="flex items-center gap-4">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-muted">
+            <Mic className="size-7" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1 space-y-1">
+            <h3 className="m-0 break-words text-lg font-semibold">{title}</h3>
+            <p className="truncate text-xs text-muted-foreground">{page.engine.label}</p>
+          </div>
+        </header>
+        <EnginePanel key={engineKey(page.pluginId, page.engine.id)} entry={page} navigation={navigation} isOpen />
+      </div>
+    );
+  }
   const choice = dictationChoice();
   const resetFrom = dictationChoiceResetFrom();
   const route = currentDictationRoute();
@@ -63,7 +95,7 @@ export function DictationEnginesSettings(): ReactElement | null {
     }
   };
 
-  return (
+  const controls = (
     <>
       {resetFrom ? (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-500/10 p-3">
@@ -117,9 +149,10 @@ export function DictationEnginesSettings(): ReactElement | null {
           <p role="status" className="text-xs text-muted-foreground">{t('dictation.choice.chosenUnavailable')}</p>
         ) : null}
       </div>
-      {active ? <EnginePanel key={engineKey(active.pluginId, active.engine.id)} pluginId={active.pluginId} Panel={active.Panel} /> : null}
+      {active ? <EnginePanel key={engineKey(active.pluginId, active.engine.id)} entry={active} navigation={navigation} /> : null}
     </>
   );
+  return overview(controls);
 }
 
 function engineKey(pluginId: string, engineId: string): string {
@@ -154,10 +187,21 @@ function EngineDetails({ entry: { pluginId, engine }, machine, inUse }: {
  * the SDK advised before the panel was painted here) keeps it there only,
  * rather than twice.
  */
-function EnginePanel({ pluginId, Panel }: { pluginId: string; Panel: ComponentType }): ReactElement | null {
+function EnginePanel({ entry: { pluginId, engine, Panel }, navigation, isOpen = false }: {
+  entry: RegisteredEngine;
+  navigation: VoiceNavigation;
+  isOpen?: boolean;
+}): ReactElement | null {
   const grafted = slotEntries(settingsSlotForGroup('Voice')).some((entry) => entry.pluginId === pluginId && entry.Component === Panel);
-  if (grafted) return null;
-  return <PluginBoundary pluginId={pluginId}><Panel /></PluginBoundary>;
+  if (!isOpen && grafted) return null;
+  const page = engine.settingsPageTitle
+    ? { isOpen, open: () => navigation.open(engine.id), back: navigation.back }
+    : null;
+  return (
+    <PluginBoundary pluginId={pluginId}>
+      <DictationSettingsPageProvider value={page}><Panel /></DictationSettingsPageProvider>
+    </PluginBoundary>
+  );
 }
 
 function ConsentLine({ pluginId, engineId, consent, machine }: {

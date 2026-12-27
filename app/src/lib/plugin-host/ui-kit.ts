@@ -14,6 +14,9 @@
  * CONTRACT, and every export added to it can never be removed (see
  * `docs/SDK-COMPAT.md`).
  */
+import { useSyncExternalStore } from 'react';
+import { settingsOverlayOpen, subscribeSettingsOverlay } from '@/lib/secondary-poll';
+import { useDictationSettingsPage } from '@/lib/dictation/settings-page';
 import { HUD_SURFACE } from '@/components/cockpit/hud-surface';
 import { AnchoredPopover } from '@/components/anchored-popover';
 import { Dialog, DialogPortal, DialogOverlay, DialogTrigger, DialogClose, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -122,6 +125,11 @@ import { ProjectSignalAction, ProjectSignalLine } from '@/components/project-sig
 import { useWidgetAttention, useWidgetCount, useWidgetInFront, useWidgetMenu } from '@/components/widget-host/widget-self';
 import { onAccountSwitch } from '@/lib/account-change';
 import { useStandaloneApp } from '@/components/standalone/standalone-app-context';
+
+/** A floating card can step aside while Settings owns the screen. */
+export function useSettingsOpen(): boolean {
+  return useSyncExternalStore(subscribeSettingsOverlay, settingsOverlayOpen, () => false);
+}
 
 /** What `@timon/ui` exposes. One object, so `platform-globals` and the served
  *  module cannot list different members. */
@@ -313,6 +321,7 @@ export const UI_KIT = {
   // screen, its status, `refresh` and `back`; the frame the product's sections use, and
   // its row (a title and a status at the left, one action and a "…" menu at the right).
   useProviderPage, ProviderSection, ProviderSettingRow,
+  useDictationSettingsPage, useSettingsOpen,
   // One provider's row (client API 16, `providers.row`): the provider it is painted for, how
   // to open its page, the surface's action; and the host, to paint rows of your own.
   useProviderRow, ProviderRow,
@@ -346,5 +355,5 @@ export {
   HUD_SURFACE, Input, NativeViewCover, onCallStart, parseApiError, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t, Tile, Tooltip,
   TooltipContent, TooltipProvider, TooltipTrigger, useBackendCatalog, useJobDialog, useKanbanCard, usePipelineEditor, useProjectSettings,
   usePublishDialog, usePullRequestDialog, useTodoForm, useTodoItem, useTodoOpener, useWidgetAttention, useWidgetCount, useWidgetInFront,
-  useWidgetMenu,
+  useWidgetMenu, useDictationSettingsPage,
 };

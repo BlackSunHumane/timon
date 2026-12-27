@@ -138,10 +138,17 @@ async function mount(options: {
   const { resetVoiceSettingsCache, updateVoiceSettings } = await import('./voice-settings');
   resetVoiceSettingsCache();
   const { LocalDictationSettings } = await import('./local-dictation-settings');
+  const { DictationSettingsPageProvider } = await import('@/lib/dictation/settings-page');
+  function Panel() {
+    const [isOpen, setOpen] = React.useState(false);
+    return React.createElement(DictationSettingsPageProvider, {
+      value: { isOpen, open: () => setOpen(true), back: () => setOpen(false) },
+    }, React.createElement(LocalDictationSettings));
+  }
   const { LocalModelConsentCard } = await import('./consent-card');
   const root = createRoot(document.getElementById('root')!);
   await React.act(async () => {
-    root.render(options.card ? React.createElement(LocalModelConsentCard, { onClose: () => {} }) : React.createElement(LocalDictationSettings));
+    root.render(options.card ? React.createElement(LocalModelConsentCard, { onClose: () => {} }) : React.createElement(Panel));
   });
   for (let i = 0; i < 3; i += 1) await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 
@@ -161,7 +168,8 @@ async function mount(options: {
   const manage = async () => {
     await click(options.locale === 'fr' ? 'Gérer' : 'Manage');
     await settle();
-    assert.ok(document.querySelector('[role="dialog"]'));
+    assert.equal(document.querySelector('[role="dialog"], #dictation-language'), null);
+    assert.ok(document.querySelector('#root details'));
   };
   const unmount = async () => { await React.act(async () => { root.unmount(); }); dom.window.close(); resetVoiceSettingsCache(); };
   return {
@@ -232,6 +240,17 @@ test('the catalog: size, memory, languages and licence of each model; a plugin\'
   } finally { await pane.unmount(); }
 });
 
+test('deleting a model stays on the catalog page', async () => {
+  const pane = await mount();
+  try {
+    await pane.manage();
+    await pane.click('Delete');
+    assert.deepEqual(pane.calls, [`cancel:${PARAKEET_ID}`, `delete:${PARAKEET_ID}`]);
+    assert.equal(document.querySelector('[role="dialog"]'), null);
+    assert.ok(document.querySelector('#root details'));
+  } finally { await pane.unmount(); }
+});
+
 test('an import the desktop cannot place asks for the kind of model, then picks the folder again with the answer', async () => {
   const pane = await mount({
     importAnswers: [
@@ -242,6 +261,7 @@ test('an import the desktop cannot place asks for the kind of model, then picks 
   try {
     await pane.manage();
     await pane.click('Add a local model…');
+    assert.equal(document.querySelector('[role="dialog"]'), null);
     assert.match(pane.text(), /Which kind of model does this folder hold\?/);
     const pickAgain = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Choose the folder again');
     assert.equal(pickAgain?.disabled, true);
@@ -280,6 +300,7 @@ test('Cohere, the precise model: its tier, 2.9 GB, 3.6 GB of memory at peak; Dow
 
     await pane.click(/^Télécharger 2,9\sGo$/);
     assert.deepEqual(pane.calls, [], 'the first click only asks');
+    assert.equal(document.querySelector('[role="dialog"]'), null);
     assert.match(pane.text(), /Cohere Transcribe 03-2026 \(14 languages\) pèse 2,9\sGo\. Il se télécharge une seule fois et demande jusqu'à 3,6\sGo de RAM pendant la dictée\./);
     await pane.click('Annuler');
     assert.deepEqual(pane.calls, []);

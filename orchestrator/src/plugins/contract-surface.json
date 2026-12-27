@@ -4279,6 +4279,7 @@
       "members": {
         "id": "string",
         "label": "string",
+        "settingsPageTitle?": "string | undefined",
         "languages": "DictationLanguages",
         "interim": "DictationInterim",
         "availability": "() => Promise<DictationAvailability>",
@@ -4511,6 +4512,7 @@
       "members": {
         "id": "string",
         "label": "string",
+        "settingsPageTitle?": "string | undefined",
         "languages": "DictationLanguages",
         "interim": "DictationInterim",
         "availability": "() => Promise<DictationAvailability>",
