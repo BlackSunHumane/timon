@@ -6,24 +6,30 @@
   "type": "module",
   "main": "lib/index.js",
   "exports": {
-    ".": "./lib/index.js"
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js"
   },
   "files": ["lib", "icon.svg", "README.md"],
   "scripts": {
     "build": "node ../../scripts/build-package.mjs .",
-    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json"
+    "typecheck": "node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.json && node ../../orchestrator/node_modules/typescript/bin/tsc -p tsconfig.client.json"
   },
   "timon": {
     "id": "call",
     "apiVersion": 40,
     "categories": ["voice"],
-    "kind": ["behavior"],
+    "kind": ["behavior", "overlay"],
     "label": "Voice calls",
     "description": "Keeps a spoken conversation with an agent, whichever voice engine carries it.",
     "author": "Timon",
     "icon": "icon.svg",
-    "permissions": [],
+    "permissions": ["call:bubble"],
     "system": ["events", "http", "identity", "kit", "missions", "settings", "voice"],
+    "client": {
+      "slots": ["call.bubble", "settings.voice"],
+      "external": ["react", "@timon/ui", "@timon/system"],
+      "mode": "esm"
+    },
     "license": {
       "required": false
     }

@@ -2,7 +2,7 @@ import { captureErrorCode, tapPcm } from '../dictation/audio-capture';
 import { systemMicrophone } from '../dictation/microphone';
 import type { VoiceMicrophone } from './contract';
 import { CallOpenError } from './errors';
-import { meter, type Meter } from './meter';
+import { meter, sphereEar, type Meter } from './meter';
 
 /**
  * The microphone of a call: opened, muted and stopped by Timon. An engine is
@@ -19,6 +19,8 @@ export type CallMicrophone = {
   setMuted(muted: boolean): void;
   /** 0 to 1. */
   level(): number;
+  /** What the sphere draws the person from. Silent while muted. */
+  readonly ear: AnalyserNode;
   stop(): void;
 };
 
@@ -107,6 +109,8 @@ export async function openCallMicrophone(context: AudioContext, onLost: () => vo
   }
   for (const each of tracks) each.addEventListener('ended', lost);
   level = meter(context, stream);
+  const ear = sphereEar(context);
+  level.node.connect(ear);
 
   const deliver = (chunk: Float32Array) => {
     if (stopped) return;
@@ -119,6 +123,7 @@ export async function openCallMicrophone(context: AudioContext, onLost: () => vo
 
   return {
     track,
+    ear,
     face: Object.freeze({
       stream,
       onPcm(listener: (pcm: Float32Array) => void) {

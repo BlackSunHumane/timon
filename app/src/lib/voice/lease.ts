@@ -1,4 +1,5 @@
 import { currentAccount, onAccountSwitch } from '../account-change';
+import type { PlaybackReport } from './call-device';
 import { callConsentItems, subscribeCallConsent, type CallConsentItem } from './consent';
 import type { BubbleSize, CallCommands, CallView, VoiceEngine, VoiceMicrophone, VoiceOutput } from './contract';
 import type { EngineRef } from './declaration';
@@ -31,6 +32,8 @@ export type CallLease = {
    */
   publish(view: CallView, commands: CallCommands, draftKey?: string | null): void;
   onEnd(listener: (reason: CallLeaseEnd) => void): () => void;
+  /** How the device played the voice: numbers and fixed words, at the first fault and at the end. */
+  onPlayback(listener: (report: PlaybackReport) => void): () => void;
   release(): void;
 };
 
@@ -73,7 +76,9 @@ const LOCK = 'timon.call';
 const QUIET = () => ({ person: 0, voice: 0 });
 
 let stage: CallStage | null = null;
-type Held = { readonly lease: CallLease; end(reason: CallLeaseEnd): void; hear(): void };
+/** What the sphere draws a call from. */
+export type CallEars = { readonly person: AnalyserNode; readonly voice: AnalyserNode };
+type Held = { readonly lease: CallLease; readonly ears: CallEars; end(reason: CallLeaseEnd): void; hear(): void };
 let live: Held | null = null;
 /** A frame the person sized keeps its size in the next call of the page. */
 let size: BubbleSize | null = null;
@@ -97,8 +102,10 @@ function safely(action: () => void): void {
 
 export const callFrame = (): CallFrame | null => frame;
 export const callConsentAsk = (): CallConsentAsk | null => ask;
+export const callEars = (): CallEars | null => live?.ears ?? null;
 /** A microphone is held by a call in this window. */
-export const callIsLive = (): boolean => live !== null;
+// Read from the frame, which is what the listeners are told of: a call is announced before `live` holds it.
+export const callIsLive = (): boolean => frame?.live === true;
 
 export function subscribeCall(listener: () => void): () => void {
   listeners.add(listener);
@@ -158,7 +165,7 @@ async function takeBrowser(confirm: () => Promise<boolean>, onTaken: () => void)
 }
 
 /** An engine that also stops with the lease, when it was started with another signal, and starts on a whole microphone. */
-function boundTo(lease: AbortSignal, engine: VoiceEngine, microphone: CallMicrophone): VoiceEngine {
+function boundTo(lease: AbortSignal, engine: VoiceEngine, microphone: CallMicrophone, output: CallOutput): VoiceEngine {
   return {
     ...engine,
     async start(options) {
@@ -170,7 +177,14 @@ function boundTo(lease: AbortSignal, engine: VoiceEngine, microphone: CallMicrop
       lease.addEventListener('abort', abort, { once: true });
       options.signal.addEventListener('abort', abort, { once: true });
       try {
-        return await engine.start({ ...options, signal: controller.signal });
+        return await engine.start({
+          ...options,
+          signal: controller.signal,
+          onEvent(event) {
+            if (event.type === 'spoken') output.spoke();
+            options.onEvent(event);
+          },
+        });
       } catch (error) {
         release();
         throw error;
@@ -181,6 +195,7 @@ function boundTo(lease: AbortSignal, engine: VoiceEngine, microphone: CallMicrop
 
 function hold(parts: {
   engine: VoiceEngine; service: string; microphone: CallMicrophone; output: CallOutput; freeBrowser(): void;
+  playback: Set<(report: PlaybackReport) => void>;
 }): Held {
   const { microphone, output } = parts;
   const controller = new AbortController();
@@ -222,7 +237,7 @@ function hold(parts: {
   const lease: CallLease = Object.freeze({
     microphone: microphone.face,
     output: output.face,
-    engine: boundTo(controller.signal, parts.engine, microphone),
+    engine: boundTo(controller.signal, parts.engine, microphone, output),
     signal: controller.signal,
     setMuted(muted: boolean) {
       if (over) return;
@@ -241,6 +256,10 @@ function hold(parts: {
       endListeners.add(listener);
       return () => { endListeners.delete(listener); };
     },
+    onPlayback(listener: (report: PlaybackReport) => void) {
+      parts.playback.add(listener);
+      return () => { parts.playback.delete(listener); };
+    },
     release() { end('released'); },
   });
 
@@ -258,7 +277,7 @@ function hold(parts: {
     () => window.removeEventListener('beforeunload', warn),
     onAccountSwitch(() => end('signed-out')),
   );
-  return { lease, end, hear: output.hear };
+  return { lease, end, hear: output.hear, ears: { person: microphone.ear, voice: output.ear } };
 }
 
 async function open({ engine, parts = [] }: { engine: EngineRef; parts?: readonly EngineRef[] }): Promise<CallLease | null> {
@@ -282,9 +301,11 @@ async function open({ engine, parts = [] }: { engine: EngineRef; parts?: readonl
       live?.end('replaced');
     }
     let hangUp = () => { attempt.abort(); };
+    const playback = new Set<(report: PlaybackReport) => void>();
     const output = sound = openCallOutput({
       onSilent: (silent) => { if (held && frame && live === held) setFrame({ ...frame, silent }); },
       hangUp: () => hangUp(),
+      onReport: (report) => { for (const listener of [...playback]) safely(() => listener(report)); },
     });
 
     const items = callConsentItems(user, engine, parts);
@@ -311,7 +332,7 @@ async function open({ engine, parts = [] }: { engine: EngineRef; parts?: readonl
     if (gone() || !allowed()) return null;
 
     const service = [...new Set(items.map((item) => item.service))].join(' + ');
-    const call = held = live = hold({ engine: admitted.engine, service, microphone: mic, output, freeBrowser });
+    const call = held = live = hold({ engine: admitted.engine, service, microphone: mic, output, freeBrowser, playback });
     hangUp = () => call.end('hung-up');
     output.listening(mic.track);
     const check = () => { if (!allowed()) call.end('released'); };

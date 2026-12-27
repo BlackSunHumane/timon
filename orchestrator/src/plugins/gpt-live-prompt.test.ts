@@ -1,0 +1,50 @@
+/** What the GPT-Live voice is told when a call opens. */
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-gpt-live-'));
+
+const { DEFAULT_INSTRUCTIONS, voicePace, voicePrompt } = await import('../../../plugins/gpt-live/src/prompt.js');
+const { setSetting } = await import('../settings.js');
+const { useTimon } = await import('../../../plugins/gpt-live/src/timon.js');
+const { systemApi } = await import('../../tests/helpers/system-api.js');
+useTimon(await systemApi('gpt-live'));
+
+test('the voice prompt carries the three delegation labels OpenAI trains on', () => {
+  for (const label of ['Delegation policy:', 'Backend tools:', 'Delegate to the backend when:', 'Do not delegate to the backend when:']) {
+    assert.ok(DEFAULT_INSTRUCTIONS.includes(label), label);
+  }
+  assert.ok(DEFAULT_INSTRUCTIONS.includes('Do not guess the result while waiting.'));
+});
+
+test('the pace setting words the prompt the next call opens with, answers read out included', () => {
+  assert.doesNotMatch(DEFAULT_INSTRUCTIONS, /unhurried|pace/);
+  assert.equal(voicePace(), 'normal');
+  for (const [pace, words] of [['normal', 'natural and lively'], ['calm', 'pace: calm'], ['fast', 'pace: fast']] as const) {
+    assert.deepEqual(setSetting('TIMON_GPT_LIVE_PACE', pace), { ok: true });
+    assert.equal(voicePace(), pace);
+    const prompt = voicePrompt('Speak French.');
+    assert.ok(prompt.startsWith(DEFAULT_INSTRUCTIONS));
+    assert.ok(prompt.includes(words), pace);
+    assert.equal(prompt.match(/Speaking pace:/g)?.length, 1);
+    assert.match(prompt, /including when you read out or sum up the backend agent's answers/);
+    assert.ok(prompt.endsWith('Speak French.'));
+  }
+  assert.equal(setSetting('TIMON_GPT_LIVE_PACE', 'warp').ok, false);
+});
+
+test('the voice presents itself as the voice of the mission\'s agent, and says what it is when asked', () => {
+  assert.match(DEFAULT_INSTRUCTIONS, /voice of Timon for the agent of the user's current mission/);
+  assert.match(DEFAULT_INSTRUCTIONS, /Never call yourself ChatGPT/);
+  assert.match(DEFAULT_INSTRUCTIONS, /Do not offer to do the work yourself/);
+  assert.match(DEFAULT_INSTRUCTIONS, /What they do not say, you do not know/);
+  assert.match(voicePrompt(), /you are a voice provided by OpenAI through Codex\./);
+});
+
+test('the voice prompt forbids claiming work it did not delegate, and expects unrequested results', () => {
+  assert.match(DEFAULT_INSTRUCTIONS, /Never say you are looking, checking or doing something unless you delegate it/);
+  assert.match(DEFAULT_INSTRUCTIONS, /results can reach you without you asking/);
+});

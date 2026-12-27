@@ -1,301 +1,11 @@
-// ../call/src/timon.ts
-var timon;
-function useTimon(api) {
-  timon = api;
-}
-
-// ../call/src/answer.ts
-function followTurnEnds(voice) {
-  const onEvent = (event) => {
-    if (event.kind !== "turn_complete" || event.outcome === "cancelled") return;
-    try {
-      voice.turnEnded(event.missionId);
-    } catch {
-      console.warn("[call] an answer could not be read for the voice");
-    }
-  };
-  timon.events.on(onEvent);
-}
-var MAX_SPOKEN_CHARS = 1400;
-var CODE = " (code shown in the chat) ";
-var ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", "#39": "'", nbsp: " " };
-function plain(markdown) {
-  const spans = [];
-  const text = markdown.replace(/^ {0,3}(```|~~~)[^\n]*(?:\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S])))/gm, CODE).replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_, __, code) => `\0${spans.push(code) - 1}\0`).replace(/<!--[\s\S]*?-->/g, "").replace(/^ {0,3}\[[^\]]+\]:\s+\S.*$/gm, "").replace(/!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])/g, "").replace(/\[([^\]]*)\](?:\((?:[^()]|\([^)]*\))*\)|\[[^\]]*\])/g, "$1").replace(/<((?:https?|mailto):[^>\s]+)>/g, "$1").replace(/<\/?[a-zA-Z][^>\n]*>/g, "").replace(/^[ \t]*\|?[ \t:]*-{3,}[-| \t:]*$/gm, "").replace(/^[ \t]*(?:=+|([-*_])(?:[ \t]*\1){2,})[ \t]*$/gm, "").replace(/^[ \t]*(?:>[ \t]?)+/gm, "").replace(/^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/gm, "$1").replace(/^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?/gm, "").replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (_, row) => row.replace(/\|/g, " ")).replace(/(\*\*|~~)(?=\S)([\s\S]*?\S)\1/g, "$2").replace(/(?<![\p{L}\p{N}])__(?=\S)([\s\S]*?\S)__(?![\p{L}\p{N}])/gu, "$1").replace(/(?<![\\*])\*(?=[^\s*])([^*\n]*?[^\s*\\])\*/g, "$1").replace(/(?<![\p{L}\p{N}\\])_(?=\S)([^\n]*?\S)_(?![\p{L}\p{N}])/gu, "$1").replace(/\\([\\`*_{}[\]()#+\-.!|>~])/g, "$1").replace(/&(amp|lt|gt|quot|apos|#39|nbsp);/g, (_, name) => ENTITIES[name]);
-  return text.replace(/\u0000(\d+)\u0000/g, (_, index) => spans[Number(index)] ?? "");
-}
-function spokenMarkdown(markdown) {
-  const text = plain(markdown).replace(/\s+/g, " ").trim();
-  if (text.length <= MAX_SPOKEN_CHARS) return text;
-  const cut = text.slice(0, MAX_SPOKEN_CHARS);
-  const sentence = cut.lastIndexOf(". ");
-  return `${sentence > MAX_SPOKEN_CHARS / 2 ? cut.slice(0, sentence + 1) : cut}… (the rest is in the chat)`;
-}
-function object(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
-}
-function payload(row) {
-  try {
-    return object(JSON.parse(row.payload));
-  } catch {
-    return {};
-  }
-}
-function textBlocks(content) {
-  if (typeof content === "string") return [content];
-  if (!Array.isArray(content)) return [];
-  return content.map(object).filter((block) => block.type === "text" && typeof block.text === "string").map((block) => block.text);
-}
-function turnAnswer(events, request, since) {
-  const wanted = request.trim();
-  let anchor = -1;
-  for (let i = events.length - 1; i >= 0; i -= 1) {
-    const row = events[i];
-    if (row.timestamp < since) break;
-    if (row.type !== "user") continue;
-    const p = payload(row);
-    if (p.parent_tool_use_id) continue;
-    if (textBlocks(object(p.message).content).join("\n").includes(wanted)) {
-      anchor = i;
-      break;
-    }
-  }
-  if (anchor < 0) return null;
-  const written = [];
-  for (const row of events.slice(anchor + 1)) {
-    if (row.type !== "assistant" && row.type !== "result") continue;
-    const p = payload(row);
-    if (p.parent_tool_use_id) continue;
-    if (row.type === "result") {
-      if (p.timon_retry !== void 0 && p.timon_retry !== null || p.timon_steered === true) continue;
-      return { text: spokenMarkdown(written.join("\n")), over: true, last: row.id };
-    }
-    written.push(...agentTexts(p));
-  }
-  return { text: spokenMarkdown(written.join("\n")), over: false, last: lastEvent(events) };
-}
-function agentTexts(p) {
-  return textBlocks(object(p.message).content).filter((text) => text.trim() !== "");
-}
-function lastEvent(events) {
-  return events?.at(-1)?.id ?? 0;
-}
-function writtenSince(events, after) {
-  return spokenMarkdown(events.filter((row) => row.id > after && row.type === "assistant").map(payload).filter((p) => !p.parent_tool_use_id).flatMap(agentTexts).join("\n"));
-}
-
-// ../call/src/calls.ts
-import { randomUUID } from "node:crypto";
-
-// ../call/src/errors.ts
-var apiError = (...args) => timon.kit.apiError(...args);
-var CallError = class extends Error {
-  constructor(status, body) {
-    super(body.error);
-    this.status = status;
-    this.body = body;
-    this.name = "CallError";
-  }
-  status;
-  body;
-};
-var callNotFound = () => new CallError(
-  404,
-  apiError("call_not_found", "no such voice call")
-);
-var callInProgress = () => new CallError(
-  409,
-  apiError("call_in_progress", "another voice call of yours is in progress")
-);
-
-// ../call/src/calls.ts
-var DEFAULT_LIMITS = {
-  pollWaitMs: 5e3,
-  idleMs: 45e3,
-  hiddenIdleMs: 10 * 6e4,
-  sweepMs: 5e3,
-  retainMs: 6e4
-};
-var MAX_PENDING = 20;
-var ASKED_SLACK_MS = 5e3;
-function createCalls(deps) {
-  const limits = { ...DEFAULT_LIMITS, ...deps.limits };
-  const calls = /* @__PURE__ */ new Map();
-  const byUser = /* @__PURE__ */ new Map();
-  function wake(call) {
-    for (const resolve2 of [...call.waiters]) resolve2();
-  }
-  function end(call, reason) {
-    if (call.ended) return;
-    call.ended = reason;
-    if (byUser.get(call.userId) === call) byUser.delete(call.userId);
-    call.pending.clear();
-    deps.voice.end(call.id);
-    wake(call);
-    setTimeout(() => calls.delete(call.id), limits.retainMs).unref();
-  }
-  function start(request, userId, input) {
-    const previous = byUser.get(userId);
-    if (previous && !input.replace) throw callInProgress();
-    const id = input.id ?? randomUUID();
-    if (previous) end(previous, "replaced");
-    if (!deps.voice.begin(request, id, input.engine.pluginId, input.engine.engineId)) throw new Error("the call could not begin");
-    const call = {
-      id,
-      userId,
-      ended: null,
-      events: [],
-      pending: /* @__PURE__ */ new Map(),
-      answers: /* @__PURE__ */ new Map(),
-      conversation: null,
-      heard: 0,
-      notes: 0,
-      hidden: false,
-      lastSeen: Date.now(),
-      waiters: /* @__PURE__ */ new Set()
-    };
-    if (input.conversation) follow(call, input.conversation);
-    calls.set(id, call);
-    byUser.set(userId, call);
-    return id;
-  }
-  function follow(call, conversation) {
-    if (deps.notes === false) return;
-    if (call.conversation?.missionId !== conversation.missionId) call.heard = lastEvent(conversation.events());
-    call.conversation = conversation;
-  }
-  function owned(userId, callId2) {
-    const call = calls.get(callId2);
-    if (!call || call.userId !== userId) throw callNotFound();
-    return call;
-  }
-  function liveCall(userId, callId2) {
-    const call = owned(userId, callId2);
-    if (call.ended) throw callNotFound();
-    return call;
-  }
-  async function tell(call, utterance) {
-    const said = await deps.voice.answer(call.id, utterance);
-    if (call.ended) return said;
-    call.events.push({ seq: call.events.length + 1, type: "utterance", utterance, said });
-    wake(call);
-    return said;
-  }
-  function deliver(call, requestId, asked, text) {
-    call.pending.delete(requestId);
-    call.answers.set(requestId, "taken");
-    void tell(call, { id: requestId, kind: "answer", text: text || asked.fallback }).then((said) => {
-      if (said) console.info(`[call] answer sent to the voice by the daemon (page ${call.hidden ? "hidden" : "visible"})`);
-      else call.answers.set(requestId, "refused");
-    });
-  }
-  function read(asked) {
-    const events = asked.conversation.events();
-    return events && turnAnswer(events, asked.text, asked.askedAt - ASKED_SLACK_MS);
-  }
-  function expect(userId, callId2, requestId, asked) {
-    const call = liveCall(userId, callId2);
-    if (call.answers.has(requestId)) return;
-    follow(call, asked.conversation);
-    if (!call.pending.has(requestId) && call.pending.size >= MAX_PENDING) {
-      call.pending.delete(call.pending.keys().next().value);
-    }
-    call.pending.set(requestId, asked);
-    const answer = read(asked);
-    if (answer?.over) {
-      heard(call, asked, answer.last);
-      deliver(call, requestId, asked, answer.text);
-    }
-  }
-  function heard(call, asked, last) {
-    if (call.conversation?.missionId === asked.conversation.missionId) call.heard = Math.max(call.heard, last);
-  }
-  async function bring(userId, callId2, requestId, say) {
-    const call = liveCall(userId, callId2);
-    if (call.answers.get(requestId) === "taken") return;
-    call.answers.set(requestId, "taken");
-    call.pending.delete(requestId);
-    try {
-      await say();
-    } catch (error) {
-      call.answers.set(requestId, "refused");
-      throw error;
-    }
-  }
-  function turnEnded(missionId) {
-    for (const call of [...byUser.values()]) {
-      const waiting = [...call.pending].filter(([, asked]) => asked.conversation.missionId === missionId);
-      for (const [requestId, asked] of waiting) {
-        const answer = read(asked);
-        if (!answer) continue;
-        heard(call, asked, answer.last);
-        deliver(call, requestId, asked, answer.text);
-        break;
-      }
-      if (waiting.length === 0 && call.conversation?.missionId === missionId) note(call, call.conversation);
-    }
-  }
-  function note(call, conversation) {
-    const events = conversation.events();
-    if (!events) return;
-    const text = writtenSince(events, call.heard);
-    call.heard = lastEvent(events);
-    if (text) void tell(call, { id: `note-${call.notes += 1}`, kind: "note", text });
-  }
-  async function poll(userId, callId2, after) {
-    const call = owned(userId, callId2);
-    call.lastSeen = Date.now();
-    const fresh = () => call.events.filter((event) => event.seq > after);
-    if (!call.ended && fresh().length === 0) {
-      await new Promise((resolve2) => {
-        const done = () => {
-          clearTimeout(timer);
-          call.waiters.delete(done);
-          resolve2();
-        };
-        const timer = setTimeout(done, limits.pollWaitMs);
-        call.waiters.add(done);
-      });
-    }
-    return { events: fresh(), ended: call.ended };
-  }
-  function setHidden(userId, callId2, hidden) {
-    const call = liveCall(userId, callId2);
-    call.hidden = hidden;
-    call.lastSeen = Date.now();
-  }
-  function stop(userId, callId2) {
-    end(owned(userId, callId2), "hung-up");
-  }
-  function engineEnded(callId2) {
-    const call = calls.get(callId2);
-    if (call) end(call, "stopped");
-  }
-  const sweep = setInterval(() => {
-    const now = Date.now();
-    for (const call of [...byUser.values()]) {
-      if (now - call.lastSeen > (call.hidden ? limits.hiddenIdleMs : limits.idleMs)) end(call, "expired");
-    }
-  }, limits.sweepMs);
-  sweep.unref();
-  function dispose() {
-    clearInterval(sweep);
-    for (const call of [...byUser.values()]) end(call, "stopped");
-  }
-  return { start, expect, bring, turnEnded, poll, setHidden, stop, engineEnded, dispose };
-}
-
-// src/codex/calls.ts
-import { randomUUID as randomUUID3 } from "node:crypto";
-
 // src/timon.ts
-var timon2;
+var timon;
 function schema(build) {
   let built = null;
-  return () => (built ??= { value: build(timon2.kit.z) }).value;
+  return () => (built ??= { value: build(timon.kit.z) }).value;
 }
-function useTimon2(api) {
-  timon2 = api;
+function useTimon(api) {
+  timon = api;
 }
 
 // src/codex/app-server.ts
@@ -368,8 +78,8 @@ var AppServer = class {
     this.closing = true;
     this.failPending();
     this.child.stdin?.end();
-    timon2.host.stopProcessGroup(this.child, "SIGTERM");
-    this.killTimer = setTimeout(() => timon2.host.stopProcessGroup(this.child, "SIGKILL"), KILL_AFTER_MS);
+    timon.host.stopProcessGroup(this.child, "SIGTERM");
+    this.killTimer = setTimeout(() => timon.host.stopProcessGroup(this.child, "SIGKILL"), KILL_AFTER_MS);
     this.killTimer.unref();
   }
   write(message) {
@@ -431,7 +141,7 @@ var AppServer = class {
 };
 
 // src/codex/errors.ts
-var apiError2 = (...args) => timon2.kit.apiError(...args);
+var apiError = (...args) => timon.kit.apiError(...args);
 var VoiceError = class extends Error {
   constructor(status, body) {
     super(body.error);
@@ -447,51 +157,47 @@ var VoiceError = class extends Error {
 };
 var cliMissing = () => new VoiceError(
   409,
-  apiError2("gpt_live_codex_cli_missing", "the Codex CLI is not installed")
+  apiError("gpt_live_codex_cli_missing", "the Codex CLI is not installed")
 );
 var cliOutdated = (required) => new VoiceError(
   409,
-  apiError2("gpt_live_codex_cli_outdated", `the Codex CLI must be ${required} or newer`, { required })
+  apiError("gpt_live_codex_cli_outdated", `the Codex CLI must be ${required} or newer`, { required })
 );
 var signedOut = () => new VoiceError(
   409,
-  apiError2("gpt_live_codex_signed_out", "Codex is not signed in with ChatGPT")
+  apiError("gpt_live_codex_signed_out", "Codex is not signed in with ChatGPT")
 );
 var noAccount = () => new VoiceError(
   409,
-  apiError2("gpt_live_codex_no_account", "no Codex account is usable by this user")
+  apiError("gpt_live_codex_no_account", "no Codex account is usable by this user")
 );
 var usageLimit = () => new VoiceError(
   429,
-  apiError2("gpt_live_codex_usage_limit", "the ChatGPT usage limit is reached")
+  apiError("gpt_live_codex_usage_limit", "the ChatGPT usage limit is reached")
 );
 var refused = () => new VoiceError(
   502,
-  apiError2("gpt_live_codex_refused", "the service refused the voice session")
+  apiError("gpt_live_codex_refused", "the service refused the voice session")
 );
 var incompatible = () => new VoiceError(
   502,
-  apiError2("gpt_live_codex_incompatible", "this version of the Codex CLI does not support the voice session")
+  apiError("gpt_live_codex_incompatible", "this version of the Codex CLI does not support the voice session")
 );
 var failed = () => new VoiceError(
   502,
-  apiError2("gpt_live_codex_failed", "the Codex voice session did not work")
+  apiError("gpt_live_codex_failed", "the Codex voice session did not work")
 );
-var callNotFound2 = () => new VoiceError(
+var callNotFound = () => new VoiceError(
   404,
-  apiError2("gpt_live_codex_call_not_found", "no such voice call")
-);
-var expired = () => new VoiceError(
-  410,
-  apiError2("gpt_live_codex_expired", "the page stopped asking for the call")
+  apiError("gpt_live_codex_call_not_found", "no such voice call")
 );
 var maxDuration = () => new VoiceError(
   410,
-  apiError2("gpt_live_codex_max_duration", "the voice call reached its maximum length")
+  apiError("gpt_live_codex_max_duration", "the voice call reached its maximum length")
 );
 var stopped = () => new VoiceError(
   410,
-  apiError2("gpt_live_codex_stopped", "the Codex voice session stopped")
+  apiError("gpt_live_codex_stopped", "the Codex voice session stopped")
 );
 
 // src/codex/home.ts
@@ -509,7 +215,7 @@ import {
   symlinkSync,
   writeFileSync
 } from "node:fs";
-import { randomUUID as randomUUID2 } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 var AUTH_FILE = "auth.json";
@@ -521,7 +227,7 @@ var AuthJson = schema((z) => z.object({
   last_refresh: z.string().nullable().optional()
 }).passthrough());
 function codexAuthFile(userId) {
-  const dir = timon2.backends.signInFolder("codex", userId) ?? resolve(process.env.CODEX_AUTH_DIR || join(homedir(), ".codex"));
+  const dir = timon.backends.signInFolder("codex", userId) ?? resolve(process.env.CODEX_AUTH_DIR || join(homedir(), ".codex"));
   return join(dir, AUTH_FILE);
 }
 function readAuth(path) {
@@ -567,9 +273,9 @@ var CONFIG_TOML = [
   ""
 ].join("\n");
 function createVoiceHome(root, authFile) {
-  const { ensurePrivateDir } = timon2.host;
+  const { ensurePrivateDir } = timon.host;
   ensurePrivateDir(root);
-  const dir = ensurePrivateDir(join(root, randomUUID2()));
+  const dir = ensurePrivateDir(join(root, randomUUID()));
   const work = join(dir, "work");
   mkdirSync(work, { mode: 448 });
   writeFileSync(join(dir, "config.toml"), CONFIG_TOML, { mode: 384 });
@@ -601,7 +307,7 @@ function returnRefreshedAuth(dir) {
   const theirsAt = Date.parse(theirs.json.last_refresh ?? "");
   const newer = Number.isFinite(mineAt) && Number.isFinite(theirsAt) ? mineAt > theirsAt : statSync(dest).mtimeMs > statSync(source).mtimeMs;
   if (!newer) return true;
-  const temporary = `${source}.${randomUUID2()}.tmp`;
+  const temporary = `${source}.${randomUUID()}.tmp`;
   try {
     writeFileSync(temporary, mine.bytes, { mode: 384 });
     renameSync(temporary, source);
@@ -715,10 +421,8 @@ var APP_SERVER_ARGS = ["app-server", ...DISABLED_FEATURES.flatMap((feature) => [
 var DEVELOPER_INSTRUCTIONS = "This thread only hosts a voice conversation. Never do any work: no tool, no command, no file. The client does the work elsewhere.";
 var MAX_INITIAL_ITEMS = 128;
 var MAX_INITIAL_BYTES = 24e3;
-var DEFAULT_LIMITS2 = {
+var DEFAULT_LIMITS = {
   pollWaitMs: 5e3,
-  idleMs: 45e3,
-  hiddenIdleMs: 10 * 6e4,
   maxCallMs: 30 * 6e4,
   sweepMs: 5e3,
   rpcMs: 2e4,
@@ -726,7 +430,7 @@ var DEFAULT_LIMITS2 = {
   retainMs: 6e4
 };
 function voiceEnv(source = process.env) {
-  const env = timon2.host.systemEnv(source);
+  const env = timon.host.systemEnv(source);
   for (const key of Object.keys(env)) if (/^(TIMON|OPENAI|ANTHROPIC|CODEX)_/i.test(key)) delete env[key];
   return env;
 }
@@ -734,14 +438,14 @@ function hostCodexLauncher() {
   return {
     async version() {
       try {
-        const answer = await timon2.host.getHost().execAsync("codex", ["--version"], { env: voiceEnv(), timeout: 5e3 });
+        const answer = await timon.host.getHost().execAsync("codex", ["--version"], { env: voiceEnv(), timeout: 5e3 });
         return answer.code === 0 ? answer.stdout : null;
       } catch {
         return null;
       }
     },
     // A group of its own on POSIX, so ending a call ends what the CLI started.
-    spawn: (args, options) => timon2.host.getHost().spawn("codex", args, {
+    spawn: (args, options) => timon.host.getHost().spawn("codex", args, {
       ...options,
       stdio: ["pipe", "pipe", "pipe"],
       detached: process.platform !== "win32"
@@ -782,7 +486,7 @@ function toVoiceError(error) {
   return FAILURES[kind]();
 }
 function createCodexVoice(deps) {
-  const limits = { ...DEFAULT_LIMITS2, ...deps.limits };
+  const limits = { ...DEFAULT_LIMITS, ...deps.limits };
   const calls = /* @__PURE__ */ new Map();
   const byUser = /* @__PURE__ */ new Map();
   const ending = /* @__PURE__ */ new Set();
@@ -796,7 +500,7 @@ function createCodexVoice(deps) {
     try {
       authFile = deps.authFile(userId);
     } catch (error) {
-      if (error instanceof timon2.backends.BackendAccountError) return { state: "no_account" };
+      if (error instanceof timon.backends.BackendAccountError) return { state: "no_account" };
       throw error;
     }
     return isChatGptSignIn(authFile) ? { state: "ready", version } : { state: "signed_out" };
@@ -825,7 +529,6 @@ function createCodexVoice(deps) {
     call.done = finished;
     void finished.finally(() => ending.delete(finished));
     setTimeout(() => forget(call), limits.retainMs).unref();
-    deps.onEnded?.(call.id);
   }
   function forget(call) {
     if (calls.get(call.id) === call) calls.delete(call.id);
@@ -849,7 +552,7 @@ function createCodexVoice(deps) {
         return;
       case "delegation": {
         if (call.delegated.has(notice.id)) return;
-        call.delegated.set(notice.id, Date.now());
+        call.delegated.add(notice.id);
         call.events.push({ seq: call.events.length + 1, type: "delegation", id: notice.id, request: notice.request });
         wake(call);
         return;
@@ -945,11 +648,11 @@ function createCodexVoice(deps) {
       clearTimeout(timer);
     }
   }
-  async function start(userId, input, { callId: callId2 = randomUUID3(), watched = true } = {}) {
+  async function start(userId, callId, input) {
     const previous = byUser.get(userId);
     if (previous) end(previous, null);
     const call = {
-      id: callId2,
+      id: callId,
       userId,
       server: null,
       home: null,
@@ -957,12 +660,9 @@ function createCodexVoice(deps) {
       live: false,
       ended: null,
       events: [],
-      delegated: /* @__PURE__ */ new Map(),
-      hidden: false,
-      watched,
+      delegated: /* @__PURE__ */ new Set(),
       waiters: /* @__PURE__ */ new Set(),
       unknown: /* @__PURE__ */ new Set(),
-      lastSeen: 0,
       startedAt: 0,
       answer: null,
       done: Promise.resolve()
@@ -973,22 +673,21 @@ function createCodexVoice(deps) {
       const sdp = await open(call, input);
       if (call.ended) throw new Error("the call ended while it was starting");
       call.live = true;
-      call.startedAt = call.lastSeen = Date.now();
-      return { callId: call.id, sdp };
+      call.startedAt = Date.now();
+      return sdp;
     } catch (error) {
       end(call, failed());
       forget(call);
       throw toVoiceError(error);
     }
   }
-  function owned(userId, callId2) {
-    const call = calls.get(callId2);
-    if (!call || call.userId !== userId) throw callNotFound2();
+  function owned(userId, callId) {
+    const call = calls.get(callId);
+    if (!call || call.userId !== userId) throw callNotFound();
     return call;
   }
-  async function poll(userId, callId2, after) {
-    const call = owned(userId, callId2);
-    call.lastSeen = Date.now();
+  async function poll(userId, callId, after) {
+    const call = owned(userId, callId);
     const fresh = () => call.events.filter((event) => event.seq > after);
     if (!call.ended && fresh().length === 0) {
       await new Promise((resolve2) => {
@@ -1003,58 +702,40 @@ function createCodexVoice(deps) {
     }
     return { events: fresh(), ended: call.ended };
   }
-  function liveCall(userId, callId2) {
-    const call = owned(userId, callId2);
-    if (call.ended) throw callNotFound2();
-    return call;
-  }
-  async function push(call, text, kind) {
-    if (call.ended || !call.server || !call.threadId) throw callNotFound2();
+  async function push(call, text) {
+    if (call.ended || !call.server || !call.threadId) throw callNotFound();
     try {
-      if (kind === "answer") {
-        await call.server.request("thread/realtime/appendSpeech", { threadId: call.threadId, text }, limits.rpcMs);
-      } else {
-        await call.server.request("thread/realtime/appendText", { threadId: call.threadId, text, role: "developer" }, limits.rpcMs);
-      }
+      await call.server.request("thread/realtime/appendSpeech", { threadId: call.threadId, text }, limits.rpcMs);
     } catch (error) {
       throw toVoiceError(error);
     }
   }
-  async function speak(userId, callId2, text, kind) {
-    await push(owned(userId, callId2), text, kind);
+  async function speak(userId, callId, text) {
+    await push(owned(userId, callId), text);
   }
-  async function say(callId2, { text, kind }) {
-    const call = calls.get(callId2);
+  async function say(callId, { text }) {
+    const call = calls.get(callId);
     if (!call || call.ended) return false;
     try {
-      await push(call, text, kind === "note" ? "note" : "answer");
+      await push(call, text);
       return true;
     } catch {
       console.warn("[gpt-live] the voice did not take an answer");
       return false;
     }
   }
-  function delegatedAt(userId, callId2, delegationId) {
-    return liveCall(userId, callId2).delegated.get(delegationId) ?? Date.now();
+  function stop(userId, callId) {
+    end(owned(userId, callId), null);
   }
-  function setHidden(userId, callId2, hidden) {
-    const call = liveCall(userId, callId2);
-    call.hidden = hidden;
-    call.lastSeen = Date.now();
-  }
-  function stop(userId, callId2) {
-    end(owned(userId, callId2), null);
-  }
-  function release(callId2) {
-    const call = calls.get(callId2);
+  function release(callId) {
+    const call = calls.get(callId);
     if (call) end(call, null);
   }
   const sweep = setInterval(() => {
     const now = Date.now();
     for (const call of byUser.values()) {
       if (!call.live) continue;
-      if (call.watched && now - call.lastSeen > (call.hidden ? limits.hiddenIdleMs : limits.idleMs)) end(call, expired());
-      else if (now - call.startedAt > limits.maxCallMs) end(call, maxDuration());
+      if (now - call.startedAt > limits.maxCallMs) end(call, maxDuration());
       else if (call.home) returnRefreshedAuth(call.home.dir);
     }
   }, limits.sweepMs);
@@ -1072,11 +753,10 @@ function createCodexVoice(deps) {
   async function settled() {
     await Promise.all([...ending]);
   }
-  return { status, start, poll, speak, say, delegatedAt, setHidden, stop, release, dispose, settled };
+  return { status, start, poll, speak, say, stop, release, dispose, settled };
 }
 
-// src/routes.ts
-var GPT_LIVE_SETTING = "TIMON_GPT_LIVE_ENABLED";
+// src/prompt.ts
 var GPT_LIVE_PACE_SETTING = "TIMON_GPT_LIVE_PACE";
 var DEFAULT_INSTRUCTIONS = `You are the voice of Timon for the agent of the user's current mission. You speak for that agent; you are not it. Speak warmly and naturally, clearly and concisely.
 The real work is done by a backend agent that runs in the user's current conversation, with the user's files, projects and memory.
@@ -1126,7 +806,7 @@ var PACE_INSTRUCTIONS = {
 };
 var PACE_HOLDS = "Hold this pace for everything you say, all the way through, including when you read out or sum up the backend agent's answers.";
 function voicePace() {
-  const value = timon2.settings.settingStr(GPT_LIVE_PACE_SETTING);
+  const value = timon.settings.settingStr(GPT_LIVE_PACE_SETTING);
   return value === "calm" || value === "fast" ? value : "normal";
 }
 function voicePrompt(extra) {
@@ -1139,7 +819,12 @@ ${PACE_INSTRUCTIONS[voicePace()]} ${PACE_HOLDS}`;
 
 ${extra}` : base;
 }
+
+// src/routes.ts
+var GPT_LIVE_SETTING = "TIMON_GPT_LIVE_ENABLED";
 var MAX_HISTORY_MESSAGES = 40;
+var CallId = schema((z) => z.string().uuid());
+var EventsQuery = schema((z) => z.object({ after: z.coerce.number().int().min(0).max(1e6).default(0) }));
 var HistoryMessage = schema((z) => z.object({
   role: z.enum(["user", "assistant"]),
   text: z.string().trim().min(1).max(4e3)
@@ -1152,108 +837,12 @@ var SessionBody = schema((z) => z.object({
    *  the thread instead of starting blank. */
   history: z.array(HistoryMessage()).max(MAX_HISTORY_MESSAGES).optional()
 }));
-var AudioRoute = schema((z) => z.enum(["default", "speakerphone", "earpiece", "wired", "bluetooth", "usb", "other"]));
-var SphereReport = schema((z) => z.object({
-  images: z.number().int().min(0).max(1e8),
-  fps: z.number().min(0).max(1e3),
-  worstMs: z.number().min(0).max(864e5),
-  slowShare: z.number().min(0).max(1),
-  rung: z.number().int().min(0).max(20),
-  targetFps: z.number().min(0).max(1e3),
-  drawMs: z.number().min(0).max(864e5),
-  longTasks: z.number().int().min(0).max(1e8).nullable(),
-  longTaskMs: z.number().min(0).max(864e5).nullable()
-}).strict());
-var PlaybackReport = schema((z) => z.object({
-  when: z.enum(["anomaly", "end"]),
-  /** Sent by a page still open from an older version: accepted, never required. */
-  source: z.enum(["api_key", "codex"]).optional(),
-  verdict: z.enum(["nothing_received", "received_not_played", "played"]),
-  refusal: z.enum(["NotAllowedError", "NotSupportedError", "other"]).nullable(),
-  attached: z.boolean(),
-  paused: z.boolean(),
-  muted: z.boolean(),
-  silenced: z.boolean(),
-  readyState: z.number().int().min(0).max(4),
-  advancing: z.boolean(),
-  trackMuted: z.boolean(),
-  bytes: z.number().int().min(0).max(1e12),
-  energy: z.number().min(0).max(1e9).nullable(),
-  spoke: z.boolean(),
-  blocked: z.boolean(),
-  seconds: z.number().int().min(0).max(86400),
-  mic: AudioRoute(),
-  inputs: z.array(AudioRoute()).max(12),
-  sink: z.enum(["default", "chosen"]),
-  visibility: z.enum(["visible", "hidden"]),
-  /** Null when the sphere never drew; absent from a page older than it. */
-  sphere: SphereReport().nullable().optional(),
-  /** What went on while the page was off screen, over all such periods. */
-  hidden: z.object({
-    periods: z.number().int().min(1).max(1e4),
-    seconds: z.number().int().min(0).max(86400),
-    /** Longest time the page ran nothing: large when the phone froze it. */
-    longestGap: z.number().int().min(0).max(86400),
-    /** Sound received from the network and played by the player meanwhile. */
-    bytes: z.number().int().min(0).max(1e12),
-    energy: z.number().min(0).max(1e9).nullable(),
-    playedSeconds: z.number().int().min(0).max(86400),
-    micMuted: z.boolean()
-  }).strict().optional()
-}).strict());
-var REPORTS_PER_MINUTE = 10;
-function registerRoutes(router) {
-  const { apiError: apiError3 } = timon2.kit;
-  const { settingBool } = timon2.settings;
-  const { forbidden, isPersonAuth, rejectIfDenied, requireAuth } = timon2.identity;
-  router.get("/api/gpt-live/status", (req, res) => {
-    if (!requireAuth(req, res)) return;
-    res.json({ enabled: settingBool(GPT_LIVE_SETTING), pace: voicePace() });
-  });
-  const reports = /* @__PURE__ */ new Map();
-  router.post("/api/gpt-live/diagnostics", (req, res) => {
-    if (!requireAuth(req, res)) return;
-    if (!isPersonAuth(req.auth) || !req.auth.user) {
-      forbidden(req, res, { kind: "account_required", reason: "a voice call is for a signed-in person" });
-      return;
-    }
-    if (rejectIfDenied(req, res, "missions:spawn")) return;
-    const parsed = PlaybackReport().safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json(apiError3("gpt_live_session_invalid", "not a playback report"));
-      return;
-    }
-    const now = Date.now();
-    const seen = reports.get(req.auth.user.id);
-    const window = seen && now - seen.since < 6e4 ? seen : { since: now, count: 0 };
-    window.count += 1;
-    reports.set(req.auth.user.id, window);
-    if (window.count <= REPORTS_PER_MINUTE) console.info(`[gpt-live] playback: ${JSON.stringify(parsed.data)}`);
-    res.status(204).end();
-  });
-}
-
-// src/codex/routes.ts
-import { randomUUID as randomUUID4 } from "node:crypto";
-var ENGINE = { pluginId: "gpt-live", engineId: "gpt-live" };
-var CallId = schema((z) => z.string().uuid());
-var EventsQuery = schema((z) => z.object({ after: z.coerce.number().int().min(0).max(1e6).default(0) }));
-var DelegationId = schema((z) => z.string().min(1).max(200));
-var SpeechBody = schema((z) => z.object({
+var SayBody = schema((z) => z.object({
   text: z.string().trim().min(1).max(4e3),
-  kind: z.enum(["answer", "note"]),
-  /** The delegation this answers: said once, whether the page or the daemon brings it. */
-  delegationId: DelegationId().optional()
-}));
-var DelegationBody = schema((z) => z.object({
-  delegationId: DelegationId(),
-  missionId: z.string().min(1).max(100),
-  request: z.string().trim().min(1).max(2e4),
-  fallback: z.string().trim().min(1).max(500)
+  kind: z.enum(["answer", "note", "notice"])
 }).strict());
-var VisibilityBody = schema((z) => z.object({ hidden: z.boolean() }).strict());
 function caller(req, res) {
-  const { forbidden, isPersonAuth, rejectIfDenied, requireAuth } = timon2.identity;
+  const { forbidden, isPersonAuth, rejectIfDenied, requireAuth } = timon.identity;
   if (!requireAuth(req, res)) return null;
   if (!isPersonAuth(req.auth) || !req.auth.user) {
     forbidden(req, res, { kind: "account_required", reason: "a voice call is for a signed-in person" });
@@ -1262,8 +851,7 @@ function caller(req, res) {
   if (rejectIfDenied(req, res, "missions:spawn")) return null;
   return req.auth.user.id;
 }
-function refuse(res, thrown) {
-  const error = thrown instanceof CallError ? callNotFound2() : thrown;
+function refuse(res, error) {
   if (error instanceof VoiceError) {
     res.status(error.status).json(error.body);
     return;
@@ -1271,162 +859,26 @@ function refuse(res, thrown) {
   console.warn(`[gpt-live] codex route failed: ${error instanceof Error ? error.name : "error"}`);
   res.status(500).json(failed().body);
 }
-function callId(req, res) {
-  const parsed = CallId().safeParse(req.params.id);
-  if (parsed.success) return parsed.data;
-  refuse(res, callNotFound2());
-  return null;
-}
-function registerCodexRoutes(router, voice, calls) {
-  const { apiError: apiError3 } = timon2.kit;
-  router.get("/api/gpt-live/codex/status", async (req, res) => {
-    const userId = caller(req, res);
-    if (!userId) return;
-    try {
-      res.json({ ...await voice.status(userId), required: MIN_CODEX_VERSION });
-    } catch (error) {
-      refuse(res, error);
-    }
-  });
-  router.post("/api/gpt-live/codex/calls", async (req, res) => {
-    const userId = caller(req, res);
-    if (!userId) return;
-    const parsed = SessionBody().safeParse(req.body ?? {});
-    if (!parsed.success) {
-      res.status(400).json(apiError3("gpt_live_session_invalid", "an SDP offer is required, with at most 40 history messages"));
-      return;
-    }
-    if (!timon2.settings.settingBool(GPT_LIVE_SETTING)) {
-      res.status(409).json(apiError3("gpt_live_disabled", "GPT-Live is disabled"));
-      return;
-    }
-    const { sdp, instructions, history = [] } = parsed.data;
-    try {
-      const id = randomUUID4();
-      calls.start(req, userId, { engine: ENGINE, id, replace: true });
-      res.status(201).json(await voice.start(userId, { sdp, prompt: voicePrompt(instructions), history }, { callId: id }));
-    } catch (error) {
-      refuse(res, error);
-    }
-  });
-  router.get("/api/gpt-live/codex/calls/:id/events", async (req, res) => {
-    const userId = caller(req, res);
-    if (!userId) return;
-    const id = callId(req, res);
-    if (!id) return;
-    const query = EventsQuery().safeParse(req.query);
-    if (!query.success) {
-      res.status(400).json(apiError3("gpt_live_session_invalid", "after must be a positive integer"));
-      return;
-    }
-    try {
-      res.json(await voice.poll(userId, id, query.data.after));
-    } catch (error) {
-      refuse(res, error);
-    }
-  });
-  router.post("/api/gpt-live/codex/calls/:id/speech", async (req, res) => {
-    const userId = caller(req, res);
-    if (!userId) return;
-    const id = callId(req, res);
-    if (!id) return;
-    const parsed = SpeechBody().safeParse(req.body ?? {});
-    if (!parsed.success) {
-      res.status(400).json(apiError3("gpt_live_session_invalid", "a text (4000 characters max) and a kind are required"));
-      return;
-    }
-    try {
-      const { text, kind, delegationId } = parsed.data;
-      const say = () => voice.speak(userId, id, text, kind);
-      if (kind === "answer" && delegationId !== void 0) await calls.bring(userId, id, delegationId, say);
-      else await say();
-      res.status(204).end();
-    } catch (error) {
-      refuse(res, error);
-    }
-  });
-  router.post("/api/gpt-live/codex/calls/:id/delegations", (req, res) => {
-    const userId = caller(req, res);
-    if (!userId) return;
-    const id = callId(req, res);
-    if (!id) return;
-    const parsed = DelegationBody().safeParse(req.body ?? {});
-    if (!parsed.success) {
-      res.status(400).json(apiError3("gpt_live_session_invalid", "a delegation, its mission, its request and a fallback text are required"));
-      return;
-    }
-    const { delegationId, missionId, request, fallback } = parsed.data;
-    const viewer = timon2.identity.viewerFromRequest(req);
-    if (!timon2.missions.get(viewer, missionId)) {
-      res.status(404).json(apiError3("mission_not_found", "mission not found"));
-      return;
-    }
-    try {
-      calls.expect(userId, id, delegationId, {
-        // Asked again at delivery: access may be withdrawn during a call.
-        conversation: { missionId, events: () => timon2.missions.events(viewer, missionId) },
-        text: request,
-        fallback,
-        askedAt: voice.delegatedAt(userId, id, delegationId)
-      });
-      res.status(204).end();
-    } catch (error) {
-      refuse(res, error);
-    }
-  });
-  router.post("/api/gpt-live/codex/calls/:id/visibility", (req, res) => {
-    const userId = caller(req, res);
-    if (!userId) return;
-    const id = callId(req, res);
-    if (!id) return;
-    const parsed = VisibilityBody().safeParse(req.body ?? {});
-    if (!parsed.success) {
-      res.status(400).json(apiError3("gpt_live_session_invalid", "hidden must be a boolean"));
-      return;
-    }
-    try {
-      voice.setHidden(userId, id, parsed.data.hidden);
-      calls.setHidden(userId, id, parsed.data.hidden);
-      res.status(204).end();
-    } catch (error) {
-      refuse(res, error);
-    }
-  });
-  router.delete("/api/gpt-live/codex/calls/:id", (req, res) => {
-    const userId = caller(req, res);
-    if (!userId) return;
-    const id = callId(req, res);
-    if (!id) return;
-    try {
-      voice.stop(userId, id);
-      res.status(204).end();
-    } catch (error) {
-      refuse(res, error);
-    }
-  });
-}
-
-// src/codex/engine-routes.ts
-var SayBody = schema((z) => z.object({
-  text: z.string().trim().min(1).max(4e3),
-  kind: z.enum(["answer", "note", "notice"])
-}).strict());
-function registerEngineRoutes(router, voice, ownsCall) {
-  const apiError3 = timon2.kit.apiError;
+function registerRoutes(router, voice, ownsCall) {
+  const apiError2 = timon.kit.apiError;
   function owner(req, res) {
     const userId = caller(req, res);
     if (!userId) return null;
-    const id = callId(req, res);
-    if (!id) return null;
-    if (ownsCall(req, id)) return { userId, id };
-    refuse(res, callNotFound2());
+    const id = CallId().safeParse(req.params.id);
+    if (id.success && ownsCall(req, id.data)) return { userId, id: id.data };
+    refuse(res, callNotFound());
     return null;
   }
   router.get("/status", async (req, res) => {
     const userId = caller(req, res);
     if (!userId) return;
     try {
-      res.json({ ...await voice.status(userId), required: MIN_CODEX_VERSION });
+      res.json({
+        ...await voice.status(userId),
+        required: MIN_CODEX_VERSION,
+        enabled: timon.settings.settingBool(GPT_LIVE_SETTING),
+        pace: voicePace()
+      });
     } catch (error) {
       refuse(res, error);
     }
@@ -1436,17 +888,16 @@ function registerEngineRoutes(router, voice, ownsCall) {
     if (!call) return;
     const parsed = SessionBody().safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json(apiError3("gpt_live_session_invalid", "an SDP offer is required, with at most 40 history messages"));
+      res.status(400).json(apiError2("gpt_live_session_invalid", "an SDP offer is required, with at most 40 history messages"));
       return;
     }
-    if (!timon2.settings.settingBool(GPT_LIVE_SETTING)) {
-      res.status(409).json(apiError3("gpt_live_disabled", "GPT-Live is disabled"));
+    if (!timon.settings.settingBool(GPT_LIVE_SETTING)) {
+      res.status(409).json(apiError2("gpt_live_disabled", "GPT-Live is disabled"));
       return;
     }
     const { sdp, instructions, history = [] } = parsed.data;
     try {
-      const started = await voice.start(call.userId, { sdp, prompt: voicePrompt(instructions), history }, { callId: call.id, watched: false });
-      res.status(201).json({ sdp: started.sdp });
+      res.status(201).json({ sdp: await voice.start(call.userId, call.id, { sdp, prompt: voicePrompt(instructions), history }) });
     } catch (error) {
       refuse(res, error);
     }
@@ -1456,7 +907,7 @@ function registerEngineRoutes(router, voice, ownsCall) {
     if (!call) return;
     const query = EventsQuery().safeParse(req.query);
     if (!query.success) {
-      res.status(400).json(apiError3("gpt_live_session_invalid", "after must be a positive integer"));
+      res.status(400).json(apiError2("gpt_live_session_invalid", "after must be a positive integer"));
       return;
     }
     try {
@@ -1470,11 +921,11 @@ function registerEngineRoutes(router, voice, ownsCall) {
     if (!call) return;
     const parsed = SayBody().safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json(apiError3("gpt_live_session_invalid", "a text (4000 characters max) and a kind are required"));
+      res.status(400).json(apiError2("gpt_live_session_invalid", "a text (4000 characters max) and a kind are required"));
       return;
     }
     try {
-      await voice.speak(call.userId, call.id, parsed.data.text, parsed.data.kind === "note" ? "note" : "answer");
+      await voice.speak(call.userId, call.id, parsed.data.text);
       res.status(204).end();
     } catch (error) {
       refuse(res, error);
@@ -1493,31 +944,18 @@ function registerEngineRoutes(router, voice, ownsCall) {
 }
 
 // src/index.ts
+var ENGINE_ID = "gpt-live";
 function apply(ctx) {
-  useTimon2(ctx.timon);
   useTimon(ctx.timon);
-  const calls = createCalls({
-    voice: ctx.timon.voice,
-    notes: false,
-    limits: { idleMs: Infinity, hiddenIdleMs: Infinity }
-  });
   const voice = createCodexVoice({
     launcher: hostCodexLauncher(),
     authFile: codexAuthFile,
-    homeRoot: ctx.timon.host.homeFolder("voice-runs"),
-    onEnded: calls.engineEnded
+    homeRoot: ctx.timon.host.homeFolder("voice-runs")
   });
-  const router = ctx.timon.http.router();
-  registerRoutes(router);
-  registerCodexRoutes(router, voice, calls);
-  registerEngineRoutes(ctx.router(), voice, ctx.voice.ownsCall);
-  ctx.voice.onAnswer(ENGINE.engineId, voice.say);
+  registerRoutes(ctx.router(), voice, ctx.voice.ownsCall);
+  ctx.voice.onAnswer(ENGINE_ID, voice.say);
   ctx.voice.onCallEnded(voice.release);
-  ctx.effect(() => () => {
-    calls.dispose();
-    return voice.dispose();
-  });
-  followTurnEnds(calls);
+  ctx.effect(() => () => voice.dispose());
 }
 export {
   apply

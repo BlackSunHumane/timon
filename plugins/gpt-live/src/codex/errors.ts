@@ -48,9 +48,6 @@ export const failed = (): VoiceError => new VoiceError(502,
 export const callNotFound = (): VoiceError => new VoiceError(404,
   apiError('gpt_live_codex_call_not_found', 'no such voice call'));
 
-export const expired = (): VoiceError => new VoiceError(410,
-  apiError('gpt_live_codex_expired', 'the page stopped asking for the call'));
-
 export const maxDuration = (): VoiceError => new VoiceError(410,
   apiError('gpt_live_codex_max_duration', 'the voice call reached its maximum length'));
 

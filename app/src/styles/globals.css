@@ -910,9 +910,6 @@ html[data-timon-vt='onboarding']::view-transition-new(root) { animation: timon-o
    Each part that fades is named: with `:has()` in front, a target that could be
    any element (`> :not(…)`) had the browser restyle the whole page at every
    letter typed, call or no call. */
-/* The sphere reaches below a short composer: unclipped, that made the column
-   scrollable and focusing the field slid the whole chat up. */
-[data-chat-shell]:has(> [data-voice-stage]) { overflow: clip; }
 [data-composer-dock] [data-voice-fade],
 [data-voice-stage] { transition: opacity 0.3s ease; }
 [data-voice-call='quiet']:not(:has(:focus-visible, [aria-expanded='true'])):not(:has(:hover):not(:has([data-voice-keep]:hover)))
@@ -921,8 +918,9 @@ html[data-timon-vt='onboarding']::view-transition-new(root) { animation: timon-o
    `transition-colors` it already has. */
 [data-voice-call='quiet']:not(:has(:focus-visible, [aria-expanded='true'])):not(:has(:hover):not(:has([data-voice-keep]:hover)))
   [data-voice-surface] { background-color: hsl(var(--card) / 0.15); border-color: transparent; }
-[data-chat-shell]:has([data-voice-call='writing'], [data-voice-call] :is(:focus-visible, [aria-expanded='true'])) [data-voice-stage],
-[data-chat-shell]:has([data-voice-call] :hover):not(:has([data-voice-keep]:hover)) [data-voice-stage] { opacity: 0.22; }
+/* The sphere is not in the chat: the call is laid over the page. */
+body:has([data-voice-call='writing'], [data-voice-call] :is(:focus-visible, [aria-expanded='true'])) [data-voice-stage],
+body:has([data-voice-call] :hover):not(:has([data-voice-keep]:hover)) [data-voice-stage] { opacity: 0.22; }
 @media (prefers-reduced-motion: reduce) {
   [data-composer-dock] [data-voice-fade],
   [data-voice-stage],

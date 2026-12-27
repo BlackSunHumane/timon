@@ -1,0 +1,50 @@
+{
+  "settingsTitle": "Chamadas de voz",
+  "engine": "Motor de voz",
+  "engineAuto": "Automático",
+  "engineGone": "{engine} (não está mais instalado)",
+  "noEngine": "Nenhum motor de voz instalado.",
+  "refused": "Você não permitiu {engine} nas suas chamadas.",
+  "openSettings": "Configurações de voz",
+  "consentRefused": "{engine} não é permitido nas suas chamadas",
+  "consentGranted": "{engine} é permitido nas suas chamadas",
+  "consentAgain": "Perguntar de novo",
+  "mute": "Silenciar o microfone",
+  "unmute": "Reativar o microfone",
+  "openConversation": "Abrir a conversa",
+  "restart": "Ligar de novo",
+  "phase": {
+    "connecting": "Conectando…",
+    "reconnecting": "Reconectando…",
+    "ended": "Chamada encerrada"
+  },
+  "activity": {
+    "listening": "Ouvindo",
+    "hearing": "Ouvindo você",
+    "working": "Trabalhando nisso",
+    "speaking": "Falando"
+  },
+  "didNotCatch": "Não entendi. Você pode repetir?",
+  "noWrittenAnswer": "O agente terminou sem uma resposta escrita.",
+  "stillLoading": "A conversa ainda está carregando. Tente de novo em instantes.",
+  "notLoaded": "Não foi possível carregar a conversa, então nada foi enviado.",
+  "tooMany": "Já há pedidos demais esperando. Tente de novo quando um terminar.",
+  "requestFailed": "Não foi possível enviar o pedido.",
+  "sendUnconfirmed": "Envio não confirmado. Confira a conversa antes de repetir o pedido.",
+  "answerUnconfirmed": "Pedido enviado. Talvez a resposta não seja lida em voz alta. Confira a conversa.",
+  "notOpened": "Não foi possível iniciar a chamada.",
+  "microphoneLost": "O microfone foi desconectado.",
+  "endedLimit": "A chamada atingiu a duração máxima.",
+  "dropped": "A chamada foi interrompida.",
+  "replaced": "A chamada foi assumida por outra janela ou dispositivo.",
+  "problem": {
+    "unavailable": "O motor de voz não está disponível.",
+    "needs-setup": "O motor de voz ainda não foi configurado.",
+    "busy": "Outra chamada já está começando.",
+    "denied": "O acesso ao microfone foi negado.",
+    "quota": "O limite de uso do serviço de voz foi atingido.",
+    "network": "Não é possível acessar o serviço de voz.",
+    "crashed": "O motor de voz parou de funcionar.",
+    "unsupported": "O motor de voz não funciona com esta versão."
+  }
+}

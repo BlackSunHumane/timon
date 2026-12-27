@@ -373,7 +373,8 @@ export function openCallDevice(opts: {
       keepAwake();
       if (attached) play();
     },
-    close(): void {
+    /** `silence` cuts the sound: after the measure, which a stopped player would falsify, and before anybody is told. */
+    close(silence: () => void = () => {}): void {
       if (closed) return;
       // A call that ends off screen: what is known of it is told.
       if (away?.until === null) noteGap(now());
@@ -381,7 +382,9 @@ export function openCallDevice(opts: {
       settle();
       // The summary of a call that had sound to play, sent whatever happened:
       // "played but not heard" cannot be seen from the page.
-      if (attached || spoke) opts.send(report('end'));
+      const summary = attached || spoke ? report('end') : null;
+      silence();
+      if (summary) opts.send(summary);
       closed = true;
       withdraw();
       setBlocked(false);

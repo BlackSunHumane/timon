@@ -1,0 +1,50 @@
+{
+  "settingsTitle": "Sprachanrufe",
+  "engine": "Sprach-Engine",
+  "engineAuto": "Automatisch",
+  "engineGone": "{engine} (nicht mehr installiert)",
+  "noEngine": "Es ist keine Sprach-Engine installiert.",
+  "refused": "Du hast {engine} in deinen Anrufen nicht erlaubt.",
+  "openSettings": "Spracheinstellungen",
+  "consentRefused": "{engine} ist in deinen Anrufen nicht erlaubt",
+  "consentGranted": "{engine} ist in deinen Anrufen erlaubt",
+  "consentAgain": "Erneut fragen",
+  "mute": "Mikrofon stummschalten",
+  "unmute": "Mikrofon wieder einschalten",
+  "openConversation": "Unterhaltung öffnen",
+  "restart": "Erneut anrufen",
+  "phase": {
+    "connecting": "Verbindung wird aufgebaut…",
+    "reconnecting": "Verbindung wird wiederhergestellt…",
+    "ended": "Anruf beendet"
+  },
+  "activity": {
+    "listening": "Hört zu",
+    "hearing": "Hört dich",
+    "working": "Arbeitet daran",
+    "speaking": "Spricht"
+  },
+  "didNotCatch": "Das habe ich nicht verstanden. Kannst du es wiederholen?",
+  "noWrittenAnswer": "Der Agent hat ohne schriftliche Antwort abgeschlossen.",
+  "stillLoading": "Die Unterhaltung wird noch geladen. Versuche es gleich noch einmal.",
+  "notLoaded": "Die Unterhaltung konnte nicht geladen werden, es wurde nichts gesendet.",
+  "tooMany": "Es warten schon zu viele Anfragen. Versuche es erneut, sobald eine erledigt ist.",
+  "requestFailed": "Die Anfrage konnte nicht gesendet werden.",
+  "sendUnconfirmed": "Versand nicht bestätigt. Prüfe das Gespräch, bevor du deine Anfrage wiederholst.",
+  "answerUnconfirmed": "Anfrage gesendet. Die Antwort wird möglicherweise nicht vorgelesen. Sieh im Gespräch nach.",
+  "notOpened": "Der Anruf konnte nicht gestartet werden.",
+  "microphoneLost": "Das Mikrofon wurde getrennt.",
+  "endedLimit": "Der Anruf hat seine maximale Dauer erreicht.",
+  "dropped": "Der Anruf wurde unterbrochen.",
+  "replaced": "Der Anruf wurde von einem anderen Fenster oder Gerät übernommen.",
+  "problem": {
+    "unavailable": "Die Sprach-Engine ist nicht verfügbar.",
+    "needs-setup": "Die Sprach-Engine ist noch nicht eingerichtet.",
+    "busy": "Ein anderer Anruf wird bereits gestartet.",
+    "denied": "Der Zugriff auf das Mikrofon wurde verweigert.",
+    "quota": "Das Nutzungslimit des Sprachdienstes ist erreicht.",
+    "network": "Der Sprachdienst ist nicht erreichbar.",
+    "crashed": "Die Sprach-Engine funktioniert nicht mehr.",
+    "unsupported": "Die Sprach-Engine funktioniert nicht mit dieser Version."
+  }
+}

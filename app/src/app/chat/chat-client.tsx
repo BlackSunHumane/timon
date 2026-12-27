@@ -252,13 +252,10 @@ import {
   belowHistoryFloor, CHAT_FIRST_PAGE, contextWindowsWithShortKeys, cursorAfterPage, historyPageUrl, mergeOlderMessages,
   needsWholePage, NO_HISTORY, OLDER_PAGES_MAX, parseHistoryEvents, parseHistoryPrelude, type HistoryCursor, type HistoryEvent,
 } from '@/lib/chat-history-page';
-import { turnText, type VoiceSpeaker, type VoiceTurn } from '@/lib/gpt-live/bridge';
-import { delegationAnswer, relayStep, type RelayReader, type UndelegatedWatch } from '@/lib/gpt-live/relay';
-import { voiceBubble, withJournaled, withLiveTurns, withoutDelegated } from '@/lib/gpt-live/thread';
-import { useGptLiveStatus } from '@/lib/gpt-live/status';
-import { useGptLive, type LiveHistoryMessage } from '@/lib/gpt-live/use-gpt-live';
-import { GptLiveSilent } from '@/components/chat/gpt-live-silent';
-import { GptLiveStage } from '@/components/chat/gpt-live-stage';
+import { useCallDock } from '@/lib/voice/dock';
+import { callIsLive, subscribeCall } from '@/lib/voice/lease';
+import { voiceBubble, withJournaled, withLiveTurns, withoutTurns, type CallSpeaker } from '@/lib/voice/thread';
+import { hasUnsentCall, useChatCall, useDraftKey } from './use-chat-call';
 import { openAgentEditor } from '@/components/agent-editor/agent-editor-modal';
 import { HumanFace, humanSpeaker, parseMissionOwner } from '@/components/chat/human-speaker';
 import type { MissionOwner } from '@/components/chat/chat-types';
@@ -664,27 +661,35 @@ type Msg = {
   compaction?: CompactionTraceView;
   /** Where a rewind cut the thread (role === 'notice', docs/specs/rewind.md). */
   rewindMark?: boolean;
-  /** A turn of a GPT-Live voice conversation: `user` = the user's words as
-   *  transcribed (role `user`), `voice` = what GPT-Live said (role `agent`).
-   *  Never merged with the agent's own bubbles. */
-  voice?: VoiceSpeaker;
-};
-
-/** GPT-Live bubbles in the chat, most recent last, for the session's
- *  startup context. */
-const LIVE_HISTORY_MESSAGES = 20;
-const LIVE_HISTORY_CHARS = 1500;
-
-/** A streamed agent bubble holds its prose as markdown in `text`, not in
- *  `content`: the relay and the session history both render it before
- *  reading it, or the voice hears nothing until a reload fills `content`. */
-const LIVE_RELAY_READER: RelayReader = {
-  markdown: (text) => agentTextHtml(text, currentHighlighterVersion()),
-  plain: (html) => new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '',
+  /** A turn of a voice call: `user` = the user's words as transcribed (role
+   *  `user`), `voice` = what the voice said (role `agent`). Never merged with
+   *  the agent's own bubbles. */
+  voice?: CallSpeaker;
+  /** The voice engine of that call, as its journal names it. */
+  voiceEngine?: string;
 };
 
 function voiceBubbleHtml(text: string): string {
   return `<p>${escapeHtml(text.replace(/\s+/g, ' ').trim())}</p>`;
+}
+
+/** Who the voice of a turn was: a journal written before several engines existed names none. */
+const voiceName = (msg: Pick<Msg, 'voiceEngine'>): string => msg.voiceEngine ?? 'GPT-Live';
+
+/** The part of a new mission's body that says who answers, and from where. */
+function launchChoices({ model, backend, effort, fresh, sessionId }: {
+  model: string | null; backend: string | null; effort: string | null; fresh: boolean; sessionId: string | null;
+}): Record<string, unknown> {
+  return {
+    ...(model ? { model_override: model } : {}),
+    ...(backend ? { backend_override: backend } : {}),
+    ...(effort ? { reasoning_effort: effort } : {}),
+    // explicit null → orchestrator skips --resume entirely.
+    // A session id pinpoints the one we want to continue (could be older than
+    // the agent's globally-latest if user navigated to a specific mission).
+    // Neither: omit → orchestrator falls back to agent's most-recent session.
+    ...(fresh ? { resume_session_id: null } : sessionId ? { resume_session_id: sessionId } : {}),
+  };
 }
 
 
@@ -1529,6 +1534,10 @@ export function ChatClient({
    *  Cleared by the next bind (picking it again retries) and by "New
    *  conversation". */
   const bindFailed = useRef<string | null>(null);
+  /** Names this conversation for a voice call while it has no mission. */
+  const { draftKey, renew: renewDraftKey } = useDraftKey(agentId, currentMissionId, sendReady);
+  /** Draws again the spoken turns of the call with this conversation. */
+  const redrawCall = useRef<() => void>(() => {});
   // A draft belongs to the conversation on screen: the bound mission, or the
   // pinned or requested one while binding, else the agent's not-yet-started
   // conversation. The page reads the draft when it acts (send, dictation) and
@@ -1598,17 +1607,6 @@ export function ChatClient({
   const audioStreamRef = useRef<MediaStream | null>(null);
   const audioFrameRef = useRef<number | null>(null);
   const audioSessionRef = useRef(0);
-  /** Words of a GPT-Live turn, read once by `send` instead of the draft. */
-  const voiceTurnText = useRef<string | null>(null);
-  /** Spoken exchanges the agent never heard, sent along with that turn. */
-  const voiceTurnContext = useRef<string>('');
-  /** The thread a GPT-Live session writes into. `id` is null while the thread
-   *  has no mission yet (it gets one at the first delegation). Replaced on
-   *  every start and dropped when the user leaves the thread, so late turns
-   *  of a closing session never land in another conversation. */
-  const liveThread = useRef<{ id: string | null } | null>(null);
-  const journalQueue = useRef<Array<{ turn: VoiceTurn; thread: { id: string | null } }>>([]);
-  const gptLiveStopRef = useRef<() => void>(() => {});
   const stopAudioVisualiser = useCallback(() => {
     visualiseurDemandeRef.current = false;
     setVisualiseurActif(false);
@@ -3183,8 +3181,8 @@ export function ChatClient({
         activeStream.current = null;
         activeMissionId.current = null;
         hideQueue();
-        liveThread.current = null;
-        gptLiveStopRef.current();
+        // The first conversation of the page is the one a call begun meanwhile is with.
+        if (sendReadyRef.current) renewDraftKey();
         resetThread();
         // The answer being written in the conversation left is not this one's.
         resetStream();
@@ -3380,7 +3378,10 @@ export function ChatClient({
       return bound;
     } finally {
       clearTimeout(timeout);
-      if (bindInFlight.current === mine) bindInFlight.current = null;
+      if (bindInFlight.current === mine) {
+        bindInFlight.current = null;
+        redrawCall.current();
+      }
     }
   }, [bindMissionNow]);
 
@@ -3406,8 +3407,7 @@ export function ChatClient({
     // in the browser under its id and come back with it, never sent into the
     // next mission out of their context.
     hideQueue();
-    liveThread.current = null;
-    gptLiveStopRef.current();
+    renewDraftKey();
     seenEvents.current = new Set();
     turnSeq.current = 0;
     resetStream();
@@ -3444,7 +3444,9 @@ export function ChatClient({
   // was skipped and the view stayed on the old conversation.
   useEffect(() => {
     const target = chatOpening(hostAgentId, missionParam);
-    if (initialFresh && !missionParam) {
+    if (!missionParam && (initialFresh || hasUnsentCall(hostAgentId))) {
+      // Back to a call whose conversation has nothing written yet.
+      if (activeMissionId.current) newConversation();
       setMissionAgent(null);
       freshStart.current = true;
       markConversationShown();
@@ -3927,18 +3929,20 @@ export function ChatClient({
     // the stream just stops dead, and a response truncated mid-sentence
     // becomes indistinguishable from a crash — even on replay, days
     // later.
-    // A spoken GPT-Live turn, written by the journal route. Not a `user`
+    // A turn of a voice call, written by the journal route. Not a `user`
     // event: it opens no agent turn and raises no "thinking" indicator. The
     // live bubble already on screen carries the same id — keep it.
     if (meta.type === 'voice_transcript') {
-      const p = payload as { role?: unknown; text?: unknown; client_id?: unknown; relay?: unknown };
+      const p = payload as { role?: unknown; text?: unknown; client_id?: unknown; relay?: unknown; engine?: unknown };
       if ((p.role !== 'user' && p.role !== 'voice') || typeof p.text !== 'string' || !p.text.trim()) return;
-      // GPT-Live reading out an agent answer the thread already shows.
+      // The voice reading out an agent answer the thread already shows.
       if (p.relay === true) return;
-      const speaker: VoiceSpeaker = p.role;
+      const speaker: CallSpeaker = p.role;
       const id = typeof p.client_id === 'string' && p.client_id ? p.client_id : crypto.randomUUID();
       const content = voiceBubbleHtml(p.text);
-      setMessages((m) => withJournaled(m, id, content, () => ({ ...voiceBubble(id, speaker, content), t: fmtTimeAt(meta.timestamp) })));
+      setMessages((m) => withJournaled(m, id, content, () => ({
+        ...voiceBubble(id, speaker, content), t: fmtTimeAt(meta.timestamp), ...(typeof p.engine === 'string' && p.engine ? { voiceEngine: p.engine } : {}),
+      })));
       return;
     }
     // The provider retries on its own (TODO #459): the turn goes on, one line
@@ -5340,10 +5344,26 @@ export function ChatClient({
     }
   }, [stopping, turnResumable]);
 
+  /** The conversation on screen just got its mission. */
+  const showStartedMission = (missionId: string) => {
+    activeMissionId.current = missionId;
+    pinMissionInUrl(missionId, agentId);
+    contextSent.current = true;
+    // The LLM chosen at spawn becomes the mission's: the composer's
+    // selector takes over on these same values.
+    setMissionBackend(pendingBackendOverride ?? missionBackend);
+    setMissionModel(pendingModelOverride ?? missionModel);
+    setMissionReasoningEffort(pendingReasoningEffort ?? missionReasoningEffort);
+    setCurrentMissionId(missionId);
+    freshStart.current = false;
+    openStream(missionId);
+    refreshMissions();
+  };
+
   const send = useCallback(async (mode?: WorkingEnterMode) => {
     // Before the conversation and its agent are known, a send would spawn a
     // new mission instead of writing into the one opening. The draft stays in
-    // the field; a retry, edit or voice turn asked for meanwhile is dropped,
+    // the field; a retry or an edit asked for meanwhile is dropped,
     // or the next Enter would send its text in place of the draft. The same
     // while the rail switches conversation: no mission is bound meanwhile.
     // And after that conversation failed to load: it is the one on screen.
@@ -5351,13 +5371,9 @@ export function ChatClient({
     if (loading || bindFailed.current !== null) {
       editedTurn.current = null;
       replayTurnText.current = null;
-      voiceTurnText.current = null;
-      voiceTurnContext.current = '';
       toast(i18n(loading ? 'chatPage.sendWhenLoaded' : 'chatPage.sendNotLoaded'));
       return;
     }
-    // A GPT-Live turn arrives here with its own words: it must leave the
-    // draft and its attachments exactly where the user left them.
     // Retry after the provider gave up (TODO #459): the same words again, with
     // the draft and its attachments left where the user left them.
     // An edited message goes the same way, with the original's images.
@@ -5365,21 +5381,12 @@ export function ChatClient({
     editedTurn.current = null;
     const replay = edited?.text ?? replayTurnText.current;
     replayTurnText.current = null;
-    const spoken = replay === null ? voiceTurnText.current : null;
-    voiceTurnText.current = null;
-    const voiceContext = spoken === null ? '' : voiceTurnContext.current;
-    voiceTurnContext.current = '';
-    // A delegated turn always says it came by voice: the agent then answers
-    // in a form that can be read aloud.
-    const voiceFields: Record<string, unknown> = spoken === null
-      ? {}
-      : { voiceContext: voiceContext || 'No earlier spoken exchange in this session.' };
-    const keepDraft = spoken !== null || replay !== null;
+    const keepDraft = replay !== null;
     // What another surface deposited for this conversation goes with the
     // draft (TODO #468): its text after the user's words, its images with
     // theirs.
     const boxed = keepDraft ? [] : listPendingAttachments(draftOwner);
-    const draftText = keepDraft ? (replay ?? spoken ?? '') : textWithQuotes(composerDraft.get(), quotes);
+    const draftText = replay !== null ? replay : textWithQuotes(composerDraft.get(), quotes);
     const fromBox = attachmentsForTurn(draftText.trim(), boxed);
     const txt = fromBox.text;
     const imgs: PendingImage[] = edited ? edited.images.map((image) => ({
@@ -5399,7 +5406,7 @@ export function ChatClient({
       })),
     ];
     const files = keepDraft ? [] : pendingFiles;
-    // A spoken or replayed turn is not the one the user armed the reply for.
+    // A replayed turn is not the one the user armed the reply for.
     const replyTo = keepDraft ? null : replyRef.current;
     // Allow attachment-only turns (empty txt but at least one image or file).
     if (!txt && imgs.length === 0 && files.length === 0) return;
@@ -5435,7 +5442,7 @@ export function ChatClient({
     // The agent is working (TODO #488): the message either redirects the turn
     // now or waits for its end, as the user chose — never a parallel turn.
     const workingMid = activeMissionId.current;
-    if (mode && thinking && workingMid && replay === null && spoken === null) {
+    if (mode && thinking && workingMid && replay === null) {
       const queueIt = (notice: string): void => {
         setQueue(enqueue(queuedTurns.current, { txt, imgs, files, reply: replyTo }));
         setMessages((m) => [
@@ -5507,7 +5514,7 @@ export function ChatClient({
     };
     const spawnBody = (): Record<string, unknown> => {
       const body: Record<string, unknown> = {
-        agent: agentId, input: outbound, ...attachmentFields(files), ...voiceFields,
+        agent: agentId, input: outbound, ...attachmentFields(files),
       };
       if (imgs.length) {
         body.images = imgs.map((i) => ({ media_type: i.mediaType, data: i.base64 }));
@@ -5524,30 +5531,14 @@ export function ChatClient({
       // without a word, all while keeping the codex thread's
       // resume_session_id — hence a silent downgrade AND an impossible
       // resume.
-      if (spawnModelOverride) {
-        body.model_override = spawnModelOverride;
-      }
-      if (spawnBackendOverride) {
-        body.backend_override = spawnBackendOverride;
-      }
-      if (spawnEffortOverride) {
-        body.reasoning_effort = spawnEffortOverride;
-      }
-      if (freshStart.current) {
-        // explicit null → orchestrator skips --resume entirely
-        body.resume_session_id = null;
-      } else if (currentSessionId) {
-        // pinpoint the session we want to continue (could be older than the
-        // agent's globally-latest if user navigated to a specific mission)
-        body.resume_session_id = currentSessionId;
-      }
-      // else: omit → orchestrator falls back to agent's most-recent session
-      return body;
+      return Object.assign(body, launchChoices({
+        model: spawnModelOverride, backend: spawnBackendOverride, effort: spawnEffortOverride, fresh: freshStart.current, sessionId: currentSessionId,
+      }));
     };
 
     const sendBody = (): Record<string, unknown> => {
       const body: Record<string, unknown> = {
-        input: outbound + '\n', ...attachmentFields(files), ...voiceFields, ...replyField(replyTo),
+        input: outbound + '\n', ...attachmentFields(files), ...replyField(replyTo),
       };
       if (imgs.length) {
         body.images = imgs.map((i) => ({ media_type: i.mediaType, data: i.base64 }));
@@ -5565,18 +5556,7 @@ export function ChatClient({
         if (!res.ok) throw new Error(await spawnFailure(res));
         const j = await res.json();
         noteSkippedAttachments(j);
-        activeMissionId.current = j.mission_id;
-        pinMissionInUrl(j.mission_id, agentId);
-        contextSent.current = true;
-        // The LLM chosen at spawn becomes the mission's: the composer's
-        // selector takes over on these same values.
-        setMissionBackend(spawnBackendOverride);
-        setMissionModel(spawnModelOverride);
-        setMissionReasoningEffort(spawnEffortOverride);
-        setCurrentMissionId(j.mission_id);
-        freshStart.current = false;
-        openStream(j.mission_id);
-        refreshMissions();
+        showStartedMission(j.mission_id);
       } else {
         const mid = activeMissionId.current;
         const postSend = () => fetch(
@@ -5770,6 +5750,10 @@ export function ChatClient({
       clearDictationTimers();
       recognitionRef.current?.stop();
       stopAudioVisualiser();
+      return;
+    }
+    if (callIsLive()) {
+      toast.error(i18n('voiceCall.dictationBlocked'));
       return;
     }
     if (dictationUnavailable) {
@@ -6020,16 +6004,6 @@ export function ChatClient({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [recording, chatFocused, clearDictationTimers, stopAudioVisualiser, setInput]);
 
-  // ── GPT-Live: the voice carries the conversation, the mission does the work.
-  // Each delegation becomes an ordinary turn of this mission; its answer goes
-  // back to GPT-Live once the turn ends. Oldest delegation answered first.
-  const { status: gptLiveStatus } = useGptLiveStatus();
-  const liveDelegations = useRef<{ id: string; before: Set<string>; started: boolean }[]>([]);
-  // A turn nobody delegated (typed message, ask_user answer, wake) whose
-  // answer GPT-Live must still hear.
-  const undelegatedTurn = useRef<UndelegatedWatch>(null);
-  const messagesRef = useRef(messages);
-  messagesRef.current = messages;
   const sendRef = useRef(send);
   sendRef.current = send;
   /** Retry button of an exhausted retry line: the last human message again,
@@ -6047,152 +6021,64 @@ export function ChatClient({
     if (msg.role === 'user') break;
     if (msg.retryLine) { retryableLineId = msg.retryLine.state === 'exhausted' ? msg.id : null; break; }
   }
-  // Spoken turns wait in `journalQueue` until their thread has a mission to
-  // write into: a conversation opened by voice has none before its first
-  // delegation.
-  const journalBusy = useRef(false);
-  const flushJournal = useCallback(async () => {
-    if (journalBusy.current) return;
-    journalBusy.current = true;
-    try {
-      while (journalQueue.current.length > 0) {
-        const { turn, thread } = journalQueue.current[0]!;
-        if (!thread.id && thread === liveThread.current) thread.id = activeMissionId.current;
-        const missionId = thread.id;
-        if (!missionId) {
-          // Still waiting for its mission, or its thread was left unsaved.
-          if (thread === liveThread.current) return;
-          journalQueue.current.shift();
-          continue;
-        }
-        try {
-          await fetch(`/api/ui/missions/${encodeURIComponent(missionId)}/voice-transcript`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
-              role: turn.speaker,
-              text: turnText(turn).slice(0, 4000),
-              clientId: turn.id,
-              ...(turn.relay ? { relay: true } : {}),
-              ...(turn.startMs !== null ? { startMs: turn.startMs } : {}),
-              ...(turn.endMs !== null ? { endMs: turn.endMs } : {}),
-            }),
-          });
-        } catch { /* the bubble stays on screen; losing one journal line beats blocking the rest */ }
-        journalQueue.current.shift();
-      }
-    } finally {
-      journalBusy.current = false;
-    }
-  }, []);
-  useEffect(() => { if (currentMissionId) void flushJournal(); }, [currentMissionId, flushJournal]);
-
-  const liveHistory = useCallback((): LiveHistoryMessage[] => {
-    const out: LiveHistoryMessage[] = [];
-    const thread = messagesRef.current;
-    // From the end: only the last messages are sent, and the agent's ones
-    // are converted from markdown here — not the whole thread for twenty.
-    for (let i = thread.length - 1; i >= 0 && out.length < LIVE_HISTORY_MESSAGES; i--) {
-      const message = thread[i]!;
-      if (message.role !== 'user' && message.role !== 'agent') continue;
-      // A peer agent's injected turn is not the user speaking.
-      if (message.role === 'user' && message.origin) continue;
-      const html = message.content + (message.text ? LIVE_RELAY_READER.markdown(message.text) : '');
-      const text = LIVE_RELAY_READER.plain(html).replace(/\s+/g, ' ').trim().slice(0, LIVE_HISTORY_CHARS);
-      if (text) out.push({ role: message.role === 'user' ? 'user' : 'assistant', text });
-    }
-    return out.reverse();
-  }, []);
-
-  const gptLive = useGptLive({
-    onDelegation: ({ id, request, context, consumed, over }) => {
-      // Before the chat can send, `send` would drop the turn while the
-      // delegation stayed queued, and the next typed turn's answer would be
-      // read aloud as its reply: GPT-Live is told at once instead.
-      const loading = !sendReadyRef.current || bindInFlight.current !== null;
-      if (loading || bindFailed.current !== null) {
-        const refusal = i18n(loading ? 'chatPage.sendWhenLoaded' : 'chatPage.sendNotLoaded');
-        toast(refusal);
-        gptLive.reply(id, refusal, false);
-        return;
-      }
-      // The request becomes the mission's user message: its live bubbles go,
-      // or the thread would show the same words twice.
-      setMessages((m) => withoutDelegated(m, { consumed, over }));
-      undelegatedTurn.current = null;
-      liveDelegations.current.push({
-        id,
-        before: new Set(messagesRef.current.map((message) => message.id)),
-        started: false,
-      });
-      voiceTurnText.current = request;
-      voiceTurnContext.current = context;
-      return sendRef.current();
-    },
-    onJournal: (turns) => {
-      const thread = liveThread.current;
-      if (!thread) return;
-      journalQueue.current.push(...turns.map((turn) => ({ turn, thread })));
-      void flushJournal();
-    },
-    // Live bubbles: every turn still open or held is drawn in the thread as it
-    // is heard, at the place it began; the journal echo lands on the same id.
-    onTurns: (visible) => setMessages((m) => withLiveTurns(m, visible, voiceBubbleHtml,
-      (bubble) => ({ ...bubble, t: fmtTimeAt(Date.now()) }))),
-    history: liveHistory,
-    // Only an explicit model is stated, and the backend's own name rather than
-    // the account's label.
-    facts: () => ({
-      agent: agentShown,
+  // ── The voice call of this conversation. It lives outside the page: here it
+  // is told what the conversation is, and its turns are drawn in the thread.
+  const { call, mine: callHere, redraw } = useChatCall({
+    who: {
+      agent: agentId,
+      label: agentShown,
+      missionId: currentMissionId,
+      draftKey,
+      // Only an explicit model is stated, and the backend's own name rather
+      // than the account's label.
       backend: backendLabel(backendCatalog, asBackend(effBackend.split('@')[0])),
       model: (currentMissionId ? missionModel : pendingModelOverride) ?? agent.model ?? undefined,
-    }),
+      launch: launchChoices({
+        model: pendingModelOverride ?? missionModel, backend: pendingBackendOverride ?? missionBackend,
+        effort: pendingReasoningEffort ?? missionReasoningEffort, fresh: freshStart.current, sessionId: currentSessionId,
+      }),
+      prefix: contextPrefix && !contextSent.current ? contextPrefix : '',
+      // A conversation the page could not read is not written into behind the
+      // person; one still opening would get a mission of its own.
+      blocked: currentMissionId === null ? (sendReady ? null : 'loading') : bindFailed.current === currentMissionId ? 'failed' : null,
+    },
+    loaded: () => bindInFlight.current === null && (activeMissionId.current !== null || sendReadyRef.current),
+    // Every turn still open or held is drawn as it is heard, at the place it
+    // began; the journal echo lands on the same id.
+    onTurns: (turns) => setMessages((m) => withLiveTurns(m, turns, voiceBubbleHtml,
+      (bubble) => ({ ...bubble, t: fmtTimeAt(Date.now()), voiceEngine: call?.engine }))),
+    onDelegated: (ids) => {
+      setMessages((m) => withoutTurns(m, ids));
+    },
+    onSent: (missionId) => {
+      contextSent.current = true;
+      stickToBottom.current = true;
+      if (activeMissionId.current === null) showStartedMission(missionId);
+      else if (activeMissionId.current === missionId && streamIsClosed(activeStream.current)) {
+        openStream(missionId);
+        refreshMissions();
+      }
+    },
   });
-  const { reply: gptLiveReply, inform: gptLiveInform, expect: gptLiveExpect, state: gptLiveState, start: gptLiveStart, stop: gptLiveStop, turns: gptLiveTurns } = gptLive;
-  gptLiveStopRef.current = gptLiveStop;
-
+  redrawCall.current = redraw;
+  const callDock = useCallDock({ missionId: currentMissionId, draftKey });
+  // One microphone at a time: a call beginning ends the dictation, which keeps
+  // what it wrote.
   useEffect(() => {
-    // The daemon is named the mission at once: a locked phone may freeze this
-    // page before the answer, and the daemon then takes it to the voice.
-    const mission = activeMissionId.current;
-    if (mission) for (const item of liveDelegations.current) gptLiveExpect(item.id, mission, i18n('chatSurface.noWrittenAnswer'));
-    const head = liveDelegations.current[0];
-    if (!head) return;
-    if (thinking) { head.started = true; return; }
-    if (!head.started) return;
-    liveDelegations.current.shift();
-    undelegatedTurn.current = null;
-    const text = delegationAnswer(messages, head.before, LIVE_RELAY_READER);
-    gptLiveReply(head.id, text || i18n('chatSurface.noWrittenAnswer'), !!text);
-  }, [thinking, messages, currentMissionId, gptLiveReply, gptLiveExpect]);
-
-  useEffect(() => {
-    const step = relayStep(undelegatedTurn.current, {
-      live: gptLiveState === 'live',
-      thinking,
-      delegationPending: liveDelegations.current.length > 0,
-      messages,
-    }, LIVE_RELAY_READER);
-    undelegatedTurn.current = step.watch;
-    if (step.relay) gptLiveInform(step.relay);
-  }, [thinking, messages, gptLiveState, gptLiveInform]);
-
-  useEffect(() => {
-    if (gptLive.error) toast.error(gptLive.error);
-  }, [gptLive.error]);
-
-  const toggleGptLive = useCallback(() => {
-    if (gptLiveState !== 'idle') { gptLiveStop(); return; }
-    liveDelegations.current = [];
-    undelegatedTurn.current = null;
-    liveThread.current = { id: activeMissionId.current };
-    void gptLiveStart();
-  }, [gptLiveState, gptLiveStop, gptLiveStart]);
-
-  // What a call lacks on this computer, the click says.
-  const composerGptLive = gptLiveStatus?.enabled
-    ? { state: gptLiveState, toggle: toggleGptLive }
-    : null;
+    if (!recording) return;
+    const yieldToCall = () => {
+      // A call publishes several times before the render that ends `recording`.
+      const recognition = recognitionRef.current;
+      if (!callIsLive() || !recognition || manualStopRef.current) return;
+      manualStopRef.current = true;
+      clearDictationTimers();
+      recognition.stop();
+      stopAudioVisualiser();
+      toast(i18n('voiceCall.dictationStopped'));
+    };
+    yieldToCall();
+    return subscribeCall(yieldToCall);
+  }, [recording, clearDictationTimers, stopAudioVisualiser]);
 
   /** In-flight tools = tool_use whose tool_result hasn't arrived yet, in
    *  the last agent bubble.
@@ -6980,16 +6866,10 @@ export function ChatClient({
 
 
 
-          {gptLive.silent && <GptLiveSilent onHear={gptLive.hear} />}
-
-          {gptLiveState !== 'idle' && (
-            <GptLiveStage
-              turns={gptLiveTurns}
-              streams={gptLive.streams}
-              waiting={thinking && liveDelegations.current.length > 0}
-              compact={dense}
-            />
-          )}
+          {/* The call of this conversation covers this place: as high as the
+              strip that says the microphone is open, no higher, or it would
+              not fit a low window. */}
+          {callHere && <div ref={callDock} data-call-dock="" className={cn('mx-auto h-9 w-full shrink-0', dense ? 'max-w-full' : 'max-w-3xl')} />}
 
           {/* The input, its satellites and the limits banner now live in
               `components/chat/composer.tsx`. What the page used to pass it
@@ -7047,7 +6927,7 @@ export function ChatClient({
               audioLevels,
               visualizerActive: visualiseurActif,
               missionCwd,
-              gptLive: composerGptLive,
+              call,
               thinking,
               stopping,
               turnResumable,
@@ -7938,7 +7818,7 @@ function MessageBody({
               isUser ? 'text-primary' : 'text-foreground',
             )}
           >
-            {isUser ? (human?.name.trim() || 'you') : sender ? sender.label : msg.voice === 'voice' ? 'GPT-Live' : (
+            {isUser ? (human?.name.trim() || 'you') : sender ? sender.label : msg.voice === 'voice' ? voiceName(msg) : (
               <button
                 type="button"
                 onClick={() => openAgentEditor({ agent: agentName })}
@@ -7952,10 +7832,10 @@ function MessageBody({
           {msg.voice && (
             <span
               className="inline-flex items-center gap-1 rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 tabular-nums text-[10px] lowercase text-primary"
-              title={i18n(msg.voice === 'user' ? 'gptLive.voiceUserHint' : 'gptLive.voiceAgentHint')}
+              title={i18n(msg.voice === 'user' ? 'voiceCall.userHint' : 'voiceCall.agentHint', { engine: voiceName(msg) })}
             >
               {msg.voice === 'user' ? <Mic className="size-3" aria-hidden /> : <Volume2 className="size-3" aria-hidden />}
-              {i18n('gptLive.voiceTag')}
+              {i18n('voiceCall.tag')}
             </span>
           )}
           {sender && msg.origin && (
@@ -8041,7 +7921,7 @@ function MessageBody({
           {msg.reply && <ReplyQuote reply={msg.reply} />}
           {html && (
             <div
-              data-chat-quote-source={sender?.label ?? (msg.role === 'agent' ? (msg.voice === 'voice' ? 'GPT-Live' : agentShown) : undefined)}
+              data-chat-quote-source={sender?.label ?? (msg.role === 'agent' ? (msg.voice === 'voice' ? voiceName(msg) : agentShown) : undefined)}
               dangerouslySetInnerHTML={{ __html: html }}
             />
           )}

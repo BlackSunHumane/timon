@@ -1,0 +1,50 @@
+{
+  "settingsTitle": "Spraakoproepen",
+  "engine": "Spraakengine",
+  "engineAuto": "Automatisch",
+  "engineGone": "{engine} (niet meer geïnstalleerd)",
+  "noEngine": "Er is geen spraakengine geïnstalleerd.",
+  "refused": "Je hebt {engine} niet toegestaan in je oproepen.",
+  "openSettings": "Steminstellingen",
+  "consentRefused": "{engine} is niet toegestaan in je oproepen",
+  "consentGranted": "{engine} is toegestaan in je oproepen",
+  "consentAgain": "Opnieuw vragen",
+  "mute": "Microfoon dempen",
+  "unmute": "Microfoon weer aanzetten",
+  "openConversation": "Gesprek openen",
+  "restart": "Opnieuw bellen",
+  "phase": {
+    "connecting": "Verbinden…",
+    "reconnecting": "Opnieuw verbinden…",
+    "ended": "Oproep beëindigd"
+  },
+  "activity": {
+    "listening": "Luistert",
+    "hearing": "Hoort je",
+    "working": "Is ermee bezig",
+    "speaking": "Spreekt"
+  },
+  "didNotCatch": "Dat heb ik niet verstaan. Kun je het herhalen?",
+  "noWrittenAnswer": "De agent is klaar zonder geschreven antwoord.",
+  "stillLoading": "Het gesprek wordt nog geladen. Probeer het zo opnieuw.",
+  "notLoaded": "Het gesprek kon niet worden geladen, er is niets verzonden.",
+  "tooMany": "Er wachten al te veel verzoeken. Probeer het opnieuw als er een klaar is.",
+  "requestFailed": "Het verzoek kon niet worden verzonden.",
+  "sendUnconfirmed": "Verzending niet bevestigd. Controleer het gesprek voordat je je verzoek herhaalt.",
+  "answerUnconfirmed": "Verzoek verzonden. Het antwoord wordt mogelijk niet voorgelezen. Kijk in het gesprek.",
+  "notOpened": "De oproep kon niet starten.",
+  "microphoneLost": "De microfoon is losgekoppeld.",
+  "endedLimit": "De oproep heeft de maximale duur bereikt.",
+  "dropped": "De oproep is onderbroken.",
+  "replaced": "De oproep is overgenomen door een ander venster of apparaat.",
+  "problem": {
+    "unavailable": "De spraakengine is niet beschikbaar.",
+    "needs-setup": "De spraakengine is nog niet ingesteld.",
+    "busy": "Er wordt al een andere oproep gestart.",
+    "denied": "Toegang tot de microfoon is geweigerd.",
+    "quota": "De gebruikslimiet van de spraakdienst is bereikt.",
+    "network": "De spraakdienst is niet bereikbaar.",
+    "crashed": "De spraakengine werkt niet meer.",
+    "unsupported": "De spraakengine werkt niet met deze versie."
+  }
+}

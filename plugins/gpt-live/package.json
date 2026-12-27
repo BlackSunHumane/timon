@@ -25,7 +25,7 @@
     "icon": "icon.svg",
     "permissions": ["voice:engine"],
     "requires": { "call": "0.1.0" },
-    "system": ["backends", "events", "host", "http", "identity", "kit", "missions", "settings", "voice"],
+    "system": ["backends", "host", "identity", "kit", "settings"],
     "voice": {
       "engines": [
         { "id": "gpt-live", "runtime": "page", "egress": "daemon", "webrtc": "OpenAI", "context": "history" }

@@ -50,7 +50,6 @@ export type Asked = {
 
 export type StartCall = {
   engine: { pluginId: string; engineId: string };
-  id?: string;
   /** Told, as notes, what its agent writes without being asked by voice. */
   conversation?: Conversation;
   /** Ends the person's call in progress instead of refusing the new one. */
@@ -68,8 +67,10 @@ type Call = {
   ended: CallEndReason | null;
   events: CallEvent[];
   pending: Map<string, Asked>;
-  /** `taken`: said, or being said. `refused`: whoever took it could not say it, the page may. */
-  answers: Map<string, 'taken' | 'refused'>;
+  /** Requests whose answer went to the engine: the page says the ones it did not take. */
+  answered: Map<string, 'answer' | 'note'>;
+  /** Result events already covered by a note before the page registered the request. */
+  noted: Set<number>;
   conversation: Conversation | null;
   /** Last event of that mission the voice knows of. */
   heard: number;
@@ -84,8 +85,6 @@ export type Calls = ReturnType<typeof createCalls>;
 export type CallsDeps = {
   voice: Voice;
   limits?: Partial<CallLimits>;
-  /** `false`: the page tells the voice itself what no spoken request asked for. */
-  notes?: boolean;
 };
 
 export function createCalls(deps: CallsDeps) {
@@ -112,11 +111,11 @@ export function createCalls(deps: CallsDeps) {
   function start(request: unknown, userId: string, input: StartCall): string {
     const previous = byUser.get(userId);
     if (previous && !input.replace) throw callInProgress();
-    const id = input.id ?? randomUUID();
+    const id = randomUUID();
     if (previous) end(previous, 'replaced');
     if (!deps.voice.begin(request, id, input.engine.pluginId, input.engine.engineId)) throw new Error('the call could not begin');
     const call: Call = {
-      id, userId, ended: null, events: [], pending: new Map(), answers: new Map(), conversation: null, heard: 0,
+      id, userId, ended: null, events: [], pending: new Map(), answered: new Map(), noted: new Set(), conversation: null, heard: 0,
       notes: 0, hidden: false, lastSeen: Date.now(), waiters: new Set(),
     };
     if (input.conversation) follow(call, input.conversation);
@@ -126,9 +125,20 @@ export function createCalls(deps: CallsDeps) {
   }
 
   function follow(call: Call, conversation: Conversation): void {
-    if (deps.notes === false) return;
     if (call.conversation?.missionId !== conversation.missionId) call.heard = lastEvent(conversation.events());
     call.conversation = conversation;
+  }
+
+  /**
+   * The thread of the call became a mission without a spoken request: a message
+   * was typed in it. Nothing it holds was heard, a turn already over included.
+   */
+  function join(userId: string, callId: string, conversation: Conversation): void {
+    const call = liveCall(userId, callId);
+    if (call.conversation?.missionId === conversation.missionId) return;
+    call.conversation = conversation;
+    call.heard = 0;
+    if (conversation.events()?.some((event) => event.type === 'result')) note(call, conversation);
   }
 
   /** The call, for its owner alone: another person's looks like none. */
@@ -155,10 +165,9 @@ export function createCalls(deps: CallsDeps) {
 
   function deliver(call: Call, requestId: string, asked: Asked, text: string): void {
     call.pending.delete(requestId);
-    call.answers.set(requestId, 'taken');
+    call.answered.set(requestId, 'answer');
     void tell(call, { id: requestId, kind: 'answer', text: text || asked.fallback }).then((said) => {
       if (said) console.info(`[call] answer sent to the voice by the daemon (page ${call.hidden ? 'hidden' : 'visible'})`);
-      else call.answers.set(requestId, 'refused');
     });
   }
 
@@ -168,38 +177,33 @@ export function createCalls(deps: CallsDeps) {
   }
 
   /** The page names the mission working on a request: its answer goes to the voice at the end of the turn. */
-  function expect(userId: string, callId: string, requestId: string, asked: Asked): void {
+  function expect(userId: string, callId: string, requestId: string, asked: Asked): 'answer' | 'note' {
     const call = liveCall(userId, callId);
-    if (call.answers.has(requestId)) return;
+    // The page can lose the acknowledgement and register again, even after
+    // another request. Keep the original mission, time and place in the queue.
+    const previous = call.answered.get(requestId);
+    if (previous) return previous;
+    if (call.pending.has(requestId)) return 'answer';
+    const answer = read(asked);
+    if (answer?.over && call.noted.has(answer.last)) {
+      call.answered.set(requestId, 'note');
+      return 'note';
+    }
     follow(call, asked.conversation);
-    if (!call.pending.has(requestId) && call.pending.size >= MAX_PENDING) {
+    if (call.pending.size >= MAX_PENDING) {
       call.pending.delete(call.pending.keys().next().value!);
     }
     call.pending.set(requestId, asked);
     // A turn already over when the page names it: no end of turn is coming.
-    const answer = read(asked);
     if (answer?.over) {
       heard(call, asked, answer.last);
       deliver(call, requestId, asked, answer.text);
     }
+    return 'answer';
   }
 
   function heard(call: Call, asked: Asked, last: number): void {
     if (call.conversation?.missionId === asked.conversation.missionId) call.heard = Math.max(call.heard, last);
-  }
-
-  /** An answer the page brings itself, through `say`: nothing when the daemon has it already. */
-  async function bring(userId: string, callId: string, requestId: string, say: () => Promise<void>): Promise<void> {
-    const call = liveCall(userId, callId);
-    if (call.answers.get(requestId) === 'taken') return;
-    call.answers.set(requestId, 'taken');
-    call.pending.delete(requestId);
-    try {
-      await say();
-    } catch (error) {
-      call.answers.set(requestId, 'refused');
-      throw error;
-    }
   }
 
   /** A turn of `missionId` ended: it answers the oldest request it holds, one per turn, else it is a note. */
@@ -223,6 +227,11 @@ export function createCalls(deps: CallsDeps) {
     const events = conversation.events();
     if (!events) return;
     const text = writtenSince(events, call.heard);
+    if (text) {
+      for (const row of events) {
+        if (row.id > call.heard && row.type === 'result') call.noted.add(row.id);
+      }
+    }
     call.heard = lastEvent(events);
     if (text) void tell(call, { id: `note-${call.notes += 1}`, kind: 'note', text });
   }
@@ -257,12 +266,6 @@ export function createCalls(deps: CallsDeps) {
     end(owned(userId, callId), 'hung-up');
   }
 
-  /** The engine ended the call by itself. */
-  function engineEnded(callId: string): void {
-    const call = calls.get(callId);
-    if (call) end(call, 'stopped');
-  }
-
   const sweep = setInterval(() => {
     const now = Date.now();
     for (const call of [...byUser.values()]) {
@@ -276,5 +279,5 @@ export function createCalls(deps: CallsDeps) {
     for (const call of [...byUser.values()]) end(call, 'stopped');
   }
 
-  return { start, expect, bring, turnEnded, poll, setHidden, stop, engineEnded, dispose };
+  return { start, join, expect, turnEnded, poll, setHidden, stop, dispose };
 }

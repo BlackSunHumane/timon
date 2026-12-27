@@ -11,15 +11,20 @@ Where an engine puts its sound. Timon plays it, so it can cut it.
 
 ### attach()
 
-> **attach**(`stream`): () => `void`
+> **attach**(`stream`, `stats?`): () => `void`
 
-A remote WebRTC track. Returns the way out.
+A remote WebRTC track. Returns the way out. `stats`, the peer's `getStats`:
+with it Timon tells a link that delivers nothing from a device that plays nothing.
 
 #### Parameters
 
 ##### stream
 
 `MediaStream`
+
+##### stats?
+
+() => `Promise`\<`RTCStatsReport`\>
 
 #### Returns
 

@@ -17,7 +17,7 @@ export type VoiceMicrophone = {
 };
 
 export type VoiceOutput = {
-  attach(stream: MediaStream): () => void;
+  attach(stream: MediaStream, stats?: () => Promise<RTCStatsReport>): () => void;
   play(pcm: Float32Array, sampleRate: number): void;
   flush(): void;
   drained(): Promise<void>;
