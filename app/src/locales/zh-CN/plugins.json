@@ -206,6 +206,10 @@
         "label": "知识库",
         "description": "Obsidian 知识库：在控制台中显示关系图，并提供 /brain 圆盘入口。"
       },
+      "call": {
+        "label": "语音通话",
+        "description": "无论使用哪种语音引擎，都由它维持与智能体的语音对话。GPT-Live 需要它。"
+      },
       "gpt-live": {
         "label": "GPT-Live 语音",
         "description": "由 OpenAI GPT-Live 提供支持，可在任务会话中进行实时语音对话。"

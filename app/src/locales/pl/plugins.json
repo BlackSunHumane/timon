@@ -536,6 +536,10 @@
         "label": "Sejf",
         "description": "Sejf Obsidian: kafelek grafu w kokpicie i dysk /brain."
       },
+      "call": {
+        "label": "Rozmowy głosowe",
+        "description": "Prowadzi rozmowę głosową z agentem, niezależnie od silnika głosowego. GPT-Live tego wymaga."
+      },
       "gpt-live": {
         "label": "Głos GPT-Live",
         "description": "Rozmowa głosowa na żywo z misją, napędzana przez OpenAI GPT-Live."

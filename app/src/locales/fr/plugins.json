@@ -305,6 +305,10 @@
         "label": "Vault",
         "description": "Affiche vos notes Obsidian sous forme de graphe."
       },
+      "call": {
+        "label": "Appels vocaux",
+        "description": "Tient une conversation à voix haute avec un agent, quel que soit le moteur vocal. GPT-Live en a besoin."
+      },
       "gpt-live": {
         "label": "Voix GPT-Live",
         "description": "Parlez de vive voix avec une mission, via OpenAI GPT-Live."
