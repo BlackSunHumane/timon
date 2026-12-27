@@ -9,7 +9,7 @@ import {
   subscribeCallConsent, subscribeCallEngines, type AccountChoice, type VoiceAccount,
 } from '@timon/system';
 import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SlotKeyed } from '@timon/ui';
-import { whenText } from './accounts.js';
+import { firstReopening, planAccounts, whenText } from './accounts.js';
 import { CHANGED } from './engine.js';
 import { t } from './strings.js';
 
@@ -22,14 +22,22 @@ function RowLabel({ label, status }: { label: string; status?: string }): ReactE
   return (
     <div className="min-w-0">
       <p className="text-[13px] font-medium leading-snug">{label}</p>
-      {status && <p role="status" title={status} className="mt-0.5 truncate text-[12px] leading-snug text-muted-foreground">{status}</p>}
+      {status && <p role="status" className="mt-0.5 break-words text-[12px] leading-snug text-muted-foreground">{status}</p>}
     </div>
   );
 }
 
-/** Only exceptions need a visible status. Keep the fallback rules on the picker. */
-function accountInfo(choice: AccountChoice | null, chosen: VoiceAccount | undefined): { status?: string; hint: string } {
-  if (!choice) return { hint: t('accountAutoHint') };
+function accountInfo(accounts: readonly VoiceAccount[], choice: AccountChoice | null, chosen: VoiceAccount | undefined): { status?: string; hint: string } {
+  if (!choice) {
+    // The call also tries exhausted accounts last, in case the service has reopened them.
+    if (!accounts.some(account => account.usable)) {
+      const at = firstReopening(accounts);
+      const status = at ? t('accountLimited', { when: whenText(at) }) : t('accountNone');
+      return { status, hint: status };
+    }
+    const first = planAccounts(accounts, null).attempts[0]!;
+    return { status: t('accountAutomatic', { account: first.label! }), hint: t('accountAutoHint') };
+  }
   if (!chosen) return { status: t('accountMissing'), hint: t('accountGone', { account: choice.label }) };
   if (chosen.usable) return { hint: t('accountChosenHint') };
   if (!chosen.reopensAt) return { status: t('accountOffline'), hint: t('accountUnavailable') };
@@ -46,18 +54,24 @@ function AccountRow({ user, engine }: { user: string; engine: ReturnType<typeof 
   latest.current = engine;
   const id = idOf(engine);
   useEffect(() => {
-    let left = false;
-    const read = () => { void latest.current.accounts().then((listed) => { if (!left) setAccounts(listed ?? []); }); };
+    let revision = 0;
+    const read = () => {
+      const current = ++revision;
+      void latest.current.accounts({ forSettings: true }).then((listed) => {
+        if (current === revision) setAccounts(listed ?? []);
+      });
+    };
     read();
     // Its package may have been turned on, or signed in, on this very page.
     window.addEventListener(CHANGED, read);
-    return () => { left = true; window.removeEventListener(CHANGED, read); };
+    return () => { revision++; window.removeEventListener(CHANGED, read); };
   }, [id]);
   if (accounts.length < 2) return null;
 
   const choice = chosenAccount(user, engine);
   const chosen = accounts.find((account) => account.id === choice?.id);
-  const { status, hint } = accountInfo(choice, chosen);
+  const label = engine.accountProvider ? t('accountForCalls', { provider: engine.accountProvider }) : t('account');
+  const { status, hint } = accountInfo(accounts, choice, chosen);
   const choose = (value: string) => {
     const picked = accounts.find((account) => PICKED + account.id === value);
     if (value !== AUTO && !picked) return;
@@ -65,16 +79,20 @@ function AccountRow({ user, engine }: { user: string; engine: ReturnType<typeof 
     repaint((n) => n + 1);
   };
   return (
-    <div className="flex items-center justify-between gap-3">
-      <RowLabel label={t('account')} status={status} />
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <RowLabel label={label} status={status} />
       <span id={hintId} hidden>{hint}</span>
       <Select value={choice ? PICKED + choice.id : AUTO} onValueChange={choose}>
-        <SelectTrigger className="h-7 w-40 max-w-[60%] shrink-0 text-[12px]" aria-label={t('account')} aria-describedby={hintId} title={hint}>
-          <SelectValue />
+        <SelectTrigger className="h-7 w-40 max-w-full shrink-0 text-[12px]" aria-label={label} aria-describedby={hintId} title={hint}>
+          <SelectValue>{chosen?.label ?? choice?.label ?? t('engineAuto')}</SelectValue>
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className="max-w-[calc(100vw-2rem)]">
           <SelectItem value={AUTO}>{t('engineAuto')}</SelectItem>
-          {accounts.map((account) => <SelectItem key={account.id} value={PICKED + account.id}>{account.label}</SelectItem>)}
+          {accounts.map((account) => (
+            <SelectItem key={account.id} value={PICKED + account.id} className="break-all">
+              {account.label}{account.detail && account.detail !== account.label && <span className="opacity-75"> · {account.detail}</span>}
+            </SelectItem>
+          ))}
           {choice && !chosen && <SelectItem value={PICKED + choice.id} disabled>{choice.label}</SelectItem>}
         </SelectContent>
       </Select>
@@ -108,7 +126,7 @@ export function settingsOf(choiceChanged: () => void): () => ReactElement | null
     return (
       <section className="max-w-2xl">
         <h3 className="text-[13px] font-semibold tracking-[-0.01em]">{t('settingsTitle')}</h3>
-        <div className="mt-2 space-y-4 rounded-lg bg-card p-4 shadow-elev-1">
+        <div className="mt-2 space-y-4 rounded-xl bg-panel p-4">
           {engines.length === 0 && !gone && <p role="status" className="text-[13px] leading-snug text-muted-foreground">{t('noEngine')}</p>}
           {(engines.length > 1 || gone) && (
             <div className="flex items-center justify-between gap-3">

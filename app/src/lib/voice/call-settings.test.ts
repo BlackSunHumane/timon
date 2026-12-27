@@ -12,7 +12,7 @@ import type { VoiceAccount } from './contract';
 
 const engineRef = (engineId: string) => ({ pluginId: 'acme', engineId });
 
-async function pane(t: TestContext, engines: string[], accounts: Record<string, VoiceAccount[]> = {}) {
+async function pane(t: TestContext, engines: string[], accounts: Record<string, VoiceAccount[]> = {}, accountProvider?: string) {
   const { JSDOM } = await import('jsdom');
   const { window } = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const browser = window as unknown as Record<string, unknown>;
@@ -50,7 +50,7 @@ async function pane(t: TestContext, engines: string[], accounts: Record<string, 
     leave.push(slots.register({ slot: 'voice.engine', pluginId: 'acme', key: id, voice: {
       id, label: `Acme ${id}`, languages: { codes: [], mode: 'auto' }, capabilities: { bargeIn: true, verbatim: true },
       availability: async () => ({ state: 'ready' }), start: async () => ({ say: async () => 'said', interrupt() {}, stop() {} }),
-      ...(accounts[id] ? { accounts: async () => accounts[id]! } : {}),
+      ...(accounts[id] ? { accountProvider, accounts: async () => accounts[id]! } : {}),
     } }, () => React.createElement('p', null, `Settings of ${id}`)));
   }
   announceAccount('rom');
@@ -127,6 +127,7 @@ test('the account row shows only with a choice to make, and the choice is this p
     await screen.until(() => rows().length > 0, 'the row');
     assert.equal(rows().length, 1, 'one account, or an engine without accounts, is no choice');
     assert.match(rows()[0]!.textContent ?? '', /Automatic/);
+    assert.match(screen.text(), /Uses Home · Switches accounts at the limit/);
     assert.match(screen.text(), /Your usual account\. If it has reached its limit, the next one takes over\./);
 
     await screen.press(rows()[0]!, 'ArrowDown');
@@ -138,6 +139,28 @@ test('the account row shows only with a choice to make, and the choice is this p
     assert.equal(chosenAccount('rom', engineRef('two')), null);
     assert.equal(chosenAccount('ana', engineRef('one')), null);
     assert.match(screen.text(), /If it has reached its limit, another of your accounts takes over\./);
+  } finally {
+    chooseAccount('rom', engineRef('one'), null);
+    await screen.close();
+  }
+});
+
+test('the picker names the provider, skips a limited account and keeps the sign-in detail out of storage', async (t) => {
+  const { chooseAccount, chosenAccount } = await import('./choice');
+  const screen = await pane(t, ['one'], {
+    one: [{ ...home, usable: false }, { ...work, detail: 'work@example.org' }],
+  }, 'Acme');
+  try {
+    await screen.until(() => screen.text().includes('Uses Work'), 'the first usable account');
+    const picker = screen.document.querySelector('[role="combobox"][aria-label="Acme account for calls"]');
+    assert.ok(picker);
+    await screen.press(picker, 'ArrowDown');
+    const options = () => Array.from(screen.document.querySelectorAll('[role="option"]'));
+    await screen.until(() => options().length === 3, 'the accounts');
+    assert.equal(options()[2]!.textContent, 'Work · work@example.org');
+    await screen.press(options()[2]!, 'Enter');
+    assert.deepEqual(chosenAccount('rom', engineRef('one')), { id: 'work', label: 'Work' });
+    assert.doesNotMatch(JSON.stringify(localStorage), /work@example/);
   } finally {
     chooseAccount('rom', engineRef('one'), null);
     await screen.close();

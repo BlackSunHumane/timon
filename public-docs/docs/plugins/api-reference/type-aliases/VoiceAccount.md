@@ -9,6 +9,14 @@ One of the person's own accounts an engine can run on.
 
 ## Properties
 
+### detail?
+
+> `readonly` `optional` **detail?**: `string`
+
+Settings only. A plan or identity already visible to this person, up to 254 characters. Never stored with the choice.
+
+***
+
 ### id
 
 > `readonly` **id**: `string`

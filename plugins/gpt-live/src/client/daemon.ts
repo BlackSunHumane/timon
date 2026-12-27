@@ -43,6 +43,27 @@ export async function readAccounts(api: Api): Promise<CodexAccount[]> {
   return (await res.json() as { accounts: CodexAccount[] }).accounts;
 }
 
+/** Providers already filters identities for this viewer. A grant to call is not a grant to see an address. */
+export async function accountDetails(): Promise<Map<string, string>> {
+  const details = new Map<string, string>();
+  try {
+    const res = await fetch('/api/ui/providers/overview/provider-codex', { cache: 'no-store', signal: AbortSignal.timeout(2_000) });
+    if (!res.ok) return details;
+    const { provider } = await res.json() as { provider: { connection: {
+      host?: { backend: string; identity: string | null } | null;
+      accounts: { instance: string; identity?: string | null }[];
+    } } };
+    const { host, accounts } = provider.connection;
+    if (host?.identity) details.set(host.backend, host.identity);
+    for (const account of accounts) {
+      if (account.identity) details.set(account.instance, account.identity);
+    }
+  } catch {
+    // Keep the picker usable if the optional provider overview is slow or unavailable.
+  }
+  return details;
+}
+
 const json = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 const call = (id: string): string => `calls/${encodeURIComponent(id)}`;
 

@@ -10,7 +10,7 @@
   "codexCliMissing": "这台电脑上未安装 Codex CLI。",
   "codexCliOutdated": "Codex {version} 版本过旧：请更新到 {required} 或更高版本。",
   "codexNoAccount": "您没有可用的 Codex 账号。",
-  "hostAccount": "这台电脑的登录",
+  "hostAccount": "此电脑上的 Codex",
   "codexSignedOut": "Codex 尚未使用 ChatGPT 登录。",
   "codexReady": "已就绪：使用您的 ChatGPT 登录（Codex {version}）。",
   "disabled": "GPT-Live 已在设置中关闭。"

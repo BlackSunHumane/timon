@@ -7,7 +7,7 @@
  * spoken turns are written are the call's business, not this file's.
  */
 import type { VoiceEngine, VoiceEngineEvent, VoiceEngineSession, VoiceErrorCode, VoiceStartOptions } from '@timon/system';
-import { closeSession, openSession, readAccounts, readStatus, reportTrouble, sayInSession, watchSession, type Api, type CodexStatus, type Realtime } from './daemon.js';
+import { accountDetails, closeSession, openSession, readAccounts, readStatus, reportTrouble, sayInSession, watchSession, type Api, type CodexStatus, type Realtime } from './daemon.js';
 import { createDelegationGate, readChannelEvent, type Speaker } from './events.js';
 import { missionFacts } from './facts.js';
 import { t } from './strings.js';
@@ -299,6 +299,7 @@ export function createEngine(api: Api, realtime: Realtime): VoiceEngine {
   return {
     id: 'gpt-live',
     label: 'GPT-Live',
+    accountProvider: 'ChatGPT',
     languages: { codes: [], mode: 'auto' },
     capabilities: { bargeIn: true, verbatim: false },
     async availability() {
@@ -308,9 +309,11 @@ export function createEngine(api: Api, realtime: Realtime): VoiceEngine {
       if (!status.enabled) return { state: 'needs-setup', reason: t('disabled') };
       return status.state === 'ready' ? { state: 'ready' } : { state: 'needs-setup', reason: statusLine(status) };
     },
-    async accounts() {
-      return (await readAccounts(api)).map(({ id, label, usable, reopensAt }) => ({
-        id, label: label ?? t('hostAccount'), usable, ...(reopensAt === null ? {} : { reopensAt }),
+    async accounts(options) {
+      const listed = await readAccounts(api);
+      const details = options?.forSettings && listed.length > 1 ? await accountDetails() : null;
+      return listed.map(({ id, label, usable, reopensAt }) => ({
+        id, label: label ?? t('hostAccount'), detail: details?.get(id), usable, ...(reopensAt === null ? {} : { reopensAt }),
       }));
     },
     start: (options) => startSession(api, realtime, options),
