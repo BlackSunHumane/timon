@@ -75,10 +75,10 @@ test('a delegation takes the held and open user turns; they are never journaled'
   assert.deepEqual(settled.journal.map(turnText), ['Je lance ça.']);
 });
 
-test('a second delegation with nothing new heard reuses the last request', () => {
+test('a second delegation with nothing new heard cannot repeat the last request', () => {
   const first = takeDelegation(play([['user', 'Lance les tests', 0]]).state);
   const second = takeDelegation(first.state);
-  assert.equal(second.request, 'Lance les tests');
+  assert.equal(second.request, '');
   assert.deepEqual(second.consumed, []);
   assert.equal(takeDelegation(emptyTranscript()).request, '');
 });

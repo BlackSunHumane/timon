@@ -30,6 +30,8 @@
   "notLoaded": "Nie udało się wczytać rozmowy, więc nic nie wysłano.",
   "tooMany": "Zbyt wiele próśb już czeka. Spróbuj ponownie, gdy któraś się zakończy.",
   "requestFailed": "Nie udało się wysłać prośby.",
+  "sendUnconfirmed": "Brak potwierdzenia wysłania. Sprawdź rozmowę, zanim powtórzysz prośbę.",
+  "answerUnconfirmed": "Prośba wysłana. Odpowiedź może nie zostać odczytana na głos. Sprawdź rozmowę.",
   "notOpened": "Nie udało się rozpocząć rozmowy.",
   "microphoneLost": "Mikrofon został odłączony.",
   "endedLimit": "Rozmowa osiągnęła maksymalną długość.",

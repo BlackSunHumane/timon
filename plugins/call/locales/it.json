@@ -30,6 +30,8 @@
   "notLoaded": "Non è stato possibile caricare la conversazione: non è stato inviato nulla.",
   "tooMany": "Ci sono già troppe richieste in attesa. Riprova quando una sarà conclusa.",
   "requestFailed": "Non è stato possibile inviare la richiesta.",
+  "sendUnconfirmed": "Invio non confermato. Controlla la conversazione prima di ripetere la richiesta.",
+  "answerUnconfirmed": "Richiesta inviata. La risposta potrebbe non essere letta ad alta voce. Controlla la conversazione.",
   "notOpened": "Non è stato possibile avviare la chiamata.",
   "microphoneLost": "Il microfono è stato scollegato.",
   "endedLimit": "La chiamata ha raggiunto la durata massima.",

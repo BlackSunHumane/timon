@@ -30,6 +30,8 @@
   "notLoaded": "Het gesprek kon niet worden geladen, er is niets verzonden.",
   "tooMany": "Er wachten al te veel verzoeken. Probeer het opnieuw als er een klaar is.",
   "requestFailed": "Het verzoek kon niet worden verzonden.",
+  "sendUnconfirmed": "Verzending niet bevestigd. Controleer het gesprek voordat je je verzoek herhaalt.",
+  "answerUnconfirmed": "Verzoek verzonden. Het antwoord wordt mogelijk niet voorgelezen. Kijk in het gesprek.",
   "notOpened": "De oproep kon niet starten.",
   "microphoneLost": "De microfoon is losgekoppeld.",
   "endedLimit": "De oproep heeft de maximale duur bereikt.",

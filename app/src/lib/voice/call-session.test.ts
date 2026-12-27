@@ -167,7 +167,7 @@ test('an agent in the middle of a turn: the request waits on screen, and is sent
   let busy = true;
   const voice = puppet();
   const page = await callRig(t, voice.engine, {
-    answer: ({ url }) => (url.endsWith('/send') && busy ? Response.json({ error: 'busy', code: 'turn_active' }, { status: 409 }) : undefined),
+    answer: ({ url }) => (url.endsWith('/send') && busy ? Response.json({ error: 'busy', code: 'turn_in_progress' }, { status: 409 }) : undefined),
   });
   await page.live();
   voice.heard('Run the tests');
@@ -197,17 +197,139 @@ test('a mission that is gone gets no replacement behind the person',async (t) =>
   await page.until(() => page.screen().length === 1, 'the words, kept');
 });
 
-test('a request whose answer was lost is not sent twice', async (t) => {
-  const other = puppet();
-  const lost = await callRig(t, other.engine, {
-    answer: ({ url }) => (url.endsWith('/send') ? Promise.reject(new TypeError('network')) : undefined),
-    history: [{ id: 9, type: 'user', timestamp: Date.now() + 60_000, payload: { message: { content: 'Run the tests' } } }],
+test('a missing working directory is a refusal, even though its status is also 409', async (t) => {
+  const voice = puppet();
+  const page = await callRig(t, voice.engine, {
+    answer: ({ url }) => url.endsWith('/send') ? Response.json({ code: 'cwd_unusable', error: 'missing' }, { status: 409 }) : undefined,
   });
-  await lost.live();
-  other.heard('Run the tests');
-  other.tell({ type: 'request', requestId: 'r1', text: null });
-  await lost.until(() => lost.posted('/requests').length === 1, 'the request found in the mission');
-  assert.equal(lost.posted('/send').length, 1);
+  await page.live();
+  voice.heard('Run the tests');
+  voice.tell({ type: 'request', requestId: 'r1', text: null });
+  await page.until(() => page.toasts.length === 1, 'the refusal');
+  assert.equal(page.posted('/send').length, 1);
+  assert.equal(page.view()?.pendingRequests, 0);
+});
+
+for (const outcome of ['new message', 'read failed', 'empty', 'old message', 'missing baseline'] as const) {
+  test(`a lost send is never repeated when checking the mission: ${outcome}`, async (t) => {
+    const voice = puppet();
+    const text = 'Run the tests';
+    const old = { id: 9, type: 'user', timestamp: Date.now() + 60_000, payload: { message: { content: text } } };
+    const fresh = { ...old, id: 10, timestamp: Date.now() - 10_000, payload: { message: { content: text + '\n\n<voice_conversation>context' } } };
+    let sent = false;
+    const page = await callRig(t, voice.engine, {
+      answer: ({ url, method }) => {
+        if (url.endsWith('/send')) {
+          sent = true;
+          return Promise.reject(new TypeError('network'));
+        }
+        if (method !== 'GET' || !url.startsWith('/api/ui/missions/')) return;
+        if (url.endsWith('?tail=300')) return Response.json({ events: [] });
+        if (!sent && outcome === 'missing baseline') return new Response(null, { status: 503 });
+        if (sent && outcome === 'read failed') return Promise.reject(new TypeError('offline'));
+        if (outcome === 'empty') return Response.json({ events: [] });
+        return Response.json({ events: sent && outcome !== 'old message' ? [old, fresh] : [old] });
+      },
+    });
+    await page.live();
+    voice.heard(text);
+    voice.tell({ type: 'request', requestId: 'r1', text: null });
+    if (outcome === 'new message') {
+      await page.until(() => page.posted('/requests').length === 1, 'the new event despite a slow daemon clock');
+      assert.equal(page.view()?.pendingRequests, 1);
+      assert.deepEqual(page.toasts, []);
+      assert.deepEqual(page.posted('/voice-transcript'), []);
+    } else {
+      await page.until(() => page.toasts.length === 1, 'the warning');
+      assert.match(page.toasts[0]!, /not confirmed.*Check the conversation before repeating/);
+      assert.equal(voice.state.said.at(-1)?.text, page.toasts[0]);
+      assert.equal(page.view()?.pendingRequests, 0);
+      assert.deepEqual(page.posted('/requests'), []);
+      assert.deepEqual(page.screen(), ['user: Run the tests']);
+    }
+    assert.equal(page.posted('/send').length, 1);
+    assert.deepEqual(page.posted('/api/ui/missions'), []);
+  });
+}
+
+test('a lost first send never creates another mission and keeps words supplied only by the engine', async (t) => {
+  const voice = puppet();
+  const page = await callRig(t, voice.engine, {
+    answer: ({ url }) => url === '/api/ui/missions' ? new Response(null, { status: 504 }) : undefined,
+  });
+  await page.live({ ...WHO, missionId: null });
+  voice.tell({ type: 'request', requestId: 'r1', text: 'Run the tests' });
+  await page.until(() => page.toasts.length === 1, 'the warning');
+  assert.match(page.toasts[0]!, /not confirmed/);
+  assert.deepEqual(page.screen(), ['user: Run the tests']);
+  assert.equal(page.posted('/api/ui/missions').length, 1);
+  assert.deepEqual(page.posted('/requests'), []);
+});
+
+for (const succeeds of [true, false]) {
+  test(`only answer registration is retried on a new conversation, retry succeeds: ${succeeds}`, async (t) => {
+    const voice = puppet();
+    let attempts = 0;
+    const page = await callRig(t, voice.engine, {
+      answer: ({ url }) => {
+        if (!url.endsWith('/requests')) return;
+        if (++attempts === 1) return Promise.reject(new TypeError('offline'));
+        return succeeds ? undefined : new Response(null, { status: 503 });
+      },
+    });
+    await page.live({ ...WHO, missionId: null });
+    voice.heard('Run the tests');
+    voice.tell({ type: 'request', requestId: 'r1', text: null });
+    await page.until(() => attempts === 2, 'the second registration');
+    const [first, retry] = page.posted('/requests');
+    assert.deepEqual(retry, { ...first, askedMsAgo: retry!.askedMsAgo });
+    assert.ok(Number(retry!.askedMsAgo) > Number(first!.askedMsAgo));
+    assert.equal(page.posted('/api/ui/missions').length, 1);
+    assert.deepEqual(page.posted('/send'), []);
+    if (succeeds) {
+      assert.equal(page.view()?.pendingRequests, 1);
+      await page.poll({ events: [{ seq: 1, utterance: { id: 'r1', kind: 'answer', text: 'Done' }, said: false }] });
+      assert.deepEqual(voice.state.said.map(({ text }) => text), ['Done']);
+      assert.deepEqual(page.toasts, []);
+    } else {
+      await page.until(() => page.view()?.problem != null, 'the bubble warning');
+      assert.match(page.view()!.problem!.message, /Request sent.*Check the conversation/);
+      assert.deepEqual(page.toasts, [page.view()!.problem!.message]);
+      assert.notEqual(page.view()?.activity, 'working');
+      assert.deepEqual(page.posted('/voice-transcript'), []);
+    }
+    assert.equal(page.view()?.pendingRequests, 0);
+  });
+}
+
+test('when the daemon already sent the answer as a note the page stops waiting without saying it again', async (t) => {
+  const voice = puppet();
+  const page = await callRig(t, voice.engine, {
+    answer: ({ url }) => url.endsWith('/requests') ? Response.json({ noted: true }) : undefined,
+  });
+  await page.live();
+  voice.tell({ type: 'request', requestId: 'r1', text: 'Run the tests' });
+  await page.until(() => page.posted('/requests').length === 1 && page.view()?.pendingRequests === 0, 'the note acknowledgement');
+  await page.poll({ events: [{ seq: 1, utterance: { id: 'note-1', kind: 'note', text: 'Done' }, said: false }] });
+  assert.deepEqual(voice.state.said.map(({ text }) => text), ['Done']);
+  assert.deepEqual(page.toasts, []);
+});
+
+test('an answer received despite a lost acknowledgement stops the registration retry', async (t) => {
+  const voice = puppet();
+  const page = await callRig(t, voice.engine, {
+    answer: ({ url }) => url.endsWith('/requests') ? Promise.reject(new TypeError('offline')) : undefined,
+  });
+  await page.live();
+  voice.tell({ type: 'request', requestId: 'r1', text: 'Run the tests' });
+  await page.until(() => page.posted('/requests').length === 1, 'the registration');
+  await page.poll({ events: [{ seq: 1, utterance: { id: 'r1', kind: 'answer', text: 'Done' }, said: true }] });
+  await page.wait(1_100);
+  assert.equal(page.posted('/requests').length, 1);
+  assert.equal(page.view()?.pendingRequests, 0);
+  assert.equal(page.view()?.problem, null);
+  assert.deepEqual(page.toasts, []);
+  assert.equal(page.posted('/send').length, 1);
 });
 
 test('a thread without a mission: the first request starts it, with the choices of the page, and what was said before follows', async (t) => {

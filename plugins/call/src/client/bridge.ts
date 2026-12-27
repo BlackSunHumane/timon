@@ -68,9 +68,6 @@ export type VoiceTranscript = {
   aside: VoiceTurn[];
   /** Journaled turns since the last delegation: the agent never heard them. */
   recent: VoiceTurn[];
-  /** Request of the previous delegation, reused when the engine delegates
-   *  twice on one utterance (a correction, a follow-up). */
-  lastRequest: string;
   /** An agent answer was handed to the voice and the user has not spoken
    *  since: whatever it says now is that answer read aloud. */
   relaying: boolean;
@@ -87,7 +84,7 @@ export type Step = { state: VoiceTranscript; journal: VoiceTurn[] };
 
 export function emptyTranscript(): VoiceTranscript {
   return {
-    open: { user: null, voice: null }, held: [], aside: [], recent: [], lastRequest: '',
+    open: { user: null, voice: null }, held: [], aside: [], recent: [],
     relaying: false, heardUntil: null, noise: '',
   };
 }
@@ -391,7 +388,7 @@ export function takeDelegation(state: VoiceTranscript, announced = ''): Delegati
   const consumed = closed.held.filter((turn) => turn.speaker === 'user');
   const heard = consumed.map(turnText).filter(Boolean).join(' ');
   const whole = wholeRequest(heard, withoutNoises(announced).trim());
-  const request = whole.request.replace(ORPHAN_PUNCTUATION, '') || state.lastRequest;
+  const request = whole.request.replace(ORPHAN_PUNCTUATION, '');
   const from = consumed[0]?.startMs ?? null;
   const over: VoiceTurn[] = [];
   const anchor = (turn: VoiceTurn): VoiceTurn => {
@@ -410,7 +407,6 @@ export function takeDelegation(state: VoiceTranscript, announced = ''): Delegati
       held: closed.held.filter((turn) => turn.speaker === 'voice').map(anchor),
       aside: closed.aside.map(anchor),
       recent: [],
-      lastRequest: request,
     },
     request,
     context: [voiceContext(closed.recent), whole.asHeard && `User (as heard): ${whole.asHeard}`].filter(Boolean).join('\n'),

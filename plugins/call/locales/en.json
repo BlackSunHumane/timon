@@ -30,6 +30,8 @@
   "notLoaded": "The conversation could not be loaded, so nothing was sent.",
   "tooMany": "Too many requests are already waiting. Try again once one is done.",
   "requestFailed": "The request could not be sent.",
+  "sendUnconfirmed": "Delivery not confirmed. Check the conversation before repeating your request.",
+  "answerUnconfirmed": "Request sent. I may not read the reply aloud. Check the conversation.",
   "notOpened": "The call could not start.",
   "microphoneLost": "The microphone was disconnected.",
   "endedLimit": "The call reached its maximum length.",

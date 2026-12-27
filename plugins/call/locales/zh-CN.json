@@ -30,6 +30,8 @@
   "notLoaded": "无法加载对话,因此没有发送任何内容。",
   "tooMany": "等待中的请求过多,请等其中一个完成后再试。",
   "requestFailed": "无法发送请求。",
+  "sendUnconfirmed": "无法确认是否已发送。请先查看对话，再决定是否重复请求。",
+  "answerUnconfirmed": "请求已发送。回复可能不会朗读，请查看对话。",
   "notOpened": "无法开始通话。",
   "microphoneLost": "麦克风已断开。",
   "endedLimit": "通话已达到最长时长。",

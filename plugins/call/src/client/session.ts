@@ -45,7 +45,7 @@ export type SessionHost = {
   event(event: CallControlEvent): void;
   /** The microphone is shut, everything is stopped. */
   over(): void;
-  /** Could not open: nothing of it is on screen to say why. */
+  /** Opening or sending failed. The person may be away from the conversation. */
   failed(message: string): void;
   restart(who: CallInterlocutor): void;
 };
@@ -75,6 +75,7 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
   let callId: string | null = null;
   let startedAt: number | null = null;
   let problem: CallView['problem'] = null;
+  let requestProblem: { id: string; problem: CallView['problem'] } | null = null;
   let notices = 0;
   /** What an engine says of who is talking. Without it, the words say it. */
   let person: boolean | null = null;
@@ -104,12 +105,12 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     const next: CallView = {
       phase: state ?? 'ended', activity: activity(), muted: false, startedAt,
       interlocutor: { agent, label: name, missionId }, engine: { id: engineId, label },
-      turns: bubble, pendingRequests: pending.size, problem,
+      turns: bubble, pendingRequests: pending.size, problem: problem ?? requestProblem?.problem ?? null,
     };
     // `turns` keeps its identity while no word changed.
     const same = painted && painted.phase === next.phase && painted.activity === next.activity && painted.startedAt === startedAt
       && painted.interlocutor.missionId === missionId && painted.interlocutor.label === name && painted.turns === next.turns
-      && painted.pendingRequests === next.pendingRequests && painted.problem === problem;
+      && painted.pendingRequests === next.pendingRequests && painted.problem === next.problem;
     if (same || !lease) return;
     painted = next;
     lease.publish(next, commands, draftKey);
@@ -154,7 +155,17 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     sent(asked, missionId, sentAt) {
       const fallback = pending.get(asked.id);
       if (callId && !over() && fallback !== undefined) {
-        expectAnswer(callId, { requestId: asked.id, missionId, text: asked.text, fallback, askedMsAgo: Date.now() - sentAt });
+        const registration = { requestId: asked.id, missionId, text: asked.text, fallback };
+        const waiting = () => !over() && pending.has(asked.id);
+        void expectAnswer(callId, registration, sentAt, waiting).catch(() => null).then((kind) => {
+          // A reply may have beaten both acknowledgements back to this page.
+          if (kind === 'answer' || over() || !pending.delete(asked.id)) return;
+          if (kind === 'note') { paint(); return; }
+          const message = t('answerUnconfirmed');
+          requestProblem = { id: asked.id, problem: { code: 'network', message } };
+          paint();
+          host.failed(message);
+        });
       }
       host.viewChanged();
       host.event({ type: 'sent', missionId, draftKey: thread.who().draftKey });
@@ -164,7 +175,10 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     },
     failed(asked, why) {
       pending.delete(asked.id);
-      thread.write(asked.consumed);
+      // Some engines provide the words only with the request.
+      thread.write(asked.consumed.length ? asked.consumed : [{
+        id: newTurnId(), speaker: 'user', text: asked.text, lastAt: Date.now(), startMs: null, endMs: null,
+      }]);
       host.turnsChanged();
       host.failed(why);
       if (over()) return;
@@ -177,7 +191,10 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     if (seen.has(id)) return;
     seen.add(id);
     const { state: next, request, context, consumed, over: said } = takeDelegation(transcript, announced ?? '');
-    if (request) pending.set(id, t('noWrittenAnswer'));
+    if (request) {
+      requestProblem = null;
+      pending.set(id, t('noWrittenAnswer'));
+    }
     // Out of the words being said before their bubbles go: they would come back.
     apply({ state: next, journal: [] });
     flushScreen();
@@ -196,6 +213,7 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
   const answered = (utterance: VoiceUtterance, said: boolean) => {
     const written = utterance.text !== pending.get(utterance.id);
     pending.delete(utterance.id);
+    if (requestProblem?.id === utterance.id) requestProblem = null;
     // What the voice says next is the agent's text read aloud: the thread has it already.
     if (written) apply(startRelay(transcript));
     if (!said) say(utterance);

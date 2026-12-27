@@ -30,6 +30,8 @@
   "notLoaded": "Não foi possível carregar a conversa, então nada foi enviado.",
   "tooMany": "Já há pedidos demais esperando. Tente de novo quando um terminar.",
   "requestFailed": "Não foi possível enviar o pedido.",
+  "sendUnconfirmed": "Envio não confirmado. Confira a conversa antes de repetir o pedido.",
+  "answerUnconfirmed": "Pedido enviado. Talvez a resposta não seja lida em voz alta. Confira a conversa.",
   "notOpened": "Não foi possível iniciar a chamada.",
   "microphoneLost": "O microfone foi desconectado.",
   "endedLimit": "A chamada atingiu a duração máxima.",

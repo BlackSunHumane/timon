@@ -23,8 +23,11 @@ async function request(url: string, init: RequestInit): Promise<Response | null>
   try { return await fetch(url, init); } catch { return null; }
 }
 
-const post = (url: string, body: unknown, keepalive = false): Promise<Response | null> =>
-  request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), ...(keepalive ? { keepalive } : {}) });
+const post = (url: string, body: unknown, keepalive = false, signal?: AbortSignal): Promise<Response | null> =>
+  request(url, {
+    method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    ...(signal ? { signal } : {}), ...(keepalive ? { keepalive } : {}),
+  });
 
 export const bodyOf = async (res: Response): Promise<Record<string, unknown>> => {
   const body: unknown = await res.clone().json().catch(() => null);
@@ -64,8 +67,20 @@ export function tellPlayback(report: PlaybackReport): void {
 }
 
 /** Names the mission working on a request: its answer is then said even if this page is frozen. */
-export function expectAnswer(callId: string, asked: { requestId: string; missionId: string; text: string; fallback: string; askedMsAgo: number }): void {
-  void post(`${call(callId)}/requests`, { ...asked, text: asked.text.slice(0, 20_000) }, true);
+export async function expectAnswer(
+  callId: string, asked: { requestId: string; missionId: string; text: string; fallback: string }, sentAt: number, waiting: () => boolean,
+): Promise<'answer' | 'note' | null> {
+  // Only the registration is idempotent. Include the wait in the age of the
+  // message in case only the second registration reaches the daemon.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+    if (!waiting()) return null;
+    const body = { ...asked, text: asked.text.slice(0, 20_000), askedMsAgo: Math.max(0, Date.now() - sentAt) };
+    const res = await post(`${call(callId)}/requests`, body, true, AbortSignal.timeout(8_000));
+    if (res?.status === 204) return 'answer';
+    if (res?.status === 200 && (await bodyOf(res)).noted === true) return 'note';
+  }
+  return null;
 }
 
 /** `spoken`: a request of the voice always says it came by voice, the agent then answers in a form that can be read aloud. */
@@ -88,13 +103,13 @@ export async function writeTurn(missionId: string, turn: VoiceTurn, engine: stri
   return res !== null;
 }
 
-type Row = { type?: unknown; timestamp?: unknown; payload?: unknown };
+type Row = { id?: unknown; type?: unknown; payload?: unknown };
 type Payload = Record<string, unknown>;
 
-async function readEvents(missionId: string, tail: number): Promise<Row[]> {
-  const res = await request(`${mission(missionId)}?tail=${tail}`, { cache: 'no-store' });
+async function readEvents(missionId: string, tail: number): Promise<Row[] | null> {
+  const res = await request(`${mission(missionId)}?tail=${tail}`, { cache: 'no-store', signal: AbortSignal.timeout(3_000) });
   const { events } = res?.ok ? await bodyOf(res) : {};
-  return Array.isArray(events) ? events as Row[] : [];
+  return Array.isArray(events) && events.every((row: unknown) => row !== null && typeof row === 'object') ? events as Row[] : null;
 }
 
 function payloadOf({ payload }: Row): Payload {
@@ -116,7 +131,7 @@ export type History = readonly { role: 'user' | 'assistant'; text: string }[];
 /** The last messages of the conversation: the person's, the agent's, and what was already said aloud. */
 export async function readHistory(missionId: string): Promise<History> {
   const history: Array<{ role: 'user' | 'assistant'; text: string }> = [];
-  for (const row of await readEvents(missionId, HISTORY_EVENTS)) {
+  for (const row of await readEvents(missionId, HISTORY_EVENTS) ?? []) {
     const payload = payloadOf(row);
     // A sub-agent's words, and a turn another agent posted, are not this conversation's.
     if (payload.parent_tool_use_id || (row.type === 'user' && payload.origin)) continue;
@@ -128,10 +143,26 @@ export async function readHistory(missionId: string): Promise<History> {
   return history.slice(-HISTORY_MESSAGES);
 }
 
-/** Whether the mission holds a message carrying `text`, no older than `since`: for a post whose answer was lost. */
-export async function holdsMessage(missionId: string, text: string, since: number): Promise<boolean> {
-  return (await readEvents(missionId, 50)).some((row) => row.type === 'user' && typeof row.timestamp === 'number' && row.timestamp >= since
-    && wordsOf(payloadOf(row)).includes(text.trim()));
+/** A missing baseline cannot rule out a previous identical request. */
+export async function lastEventId(missionId: string): Promise<number | null> {
+  const rows = await readEvents(missionId, 1);
+  if (!rows) return null;
+  if (!rows.length) return 0;
+  const id = rows.at(-1)?.id;
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+/** The mission and the browser need not agree on the time. */
+export async function holdsMessage(missionId: string, input: string, after: number): Promise<boolean | null> {
+  const rows = await readEvents(missionId, 50);
+  if (!rows) return null;
+  return rows.some((row) => {
+    if (row.type !== 'user' || typeof row.id !== 'number' || row.id <= after) return false;
+    const payload = payloadOf(row);
+    if (payload.origin || payload.parent_tool_use_id) return false;
+    // The spoken context appended to a message can itself quote the request.
+    return wordsOf(payload).split('\n\n<voice_conversation>', 1)[0]!.trim() === input.trim();
+  });
 }
 
 export type CallEvent = { seq: number; utterance: VoiceUtterance; said: boolean };

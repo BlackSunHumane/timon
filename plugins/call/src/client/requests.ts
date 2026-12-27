@@ -6,7 +6,7 @@
  */
 import { apiErrorMessage } from '@timon/system';
 import type { VoiceTurn } from './bridge.js';
-import { bodyOf, holdsMessage, sendRequest, startMission } from './daemon.js';
+import { bodyOf, holdsMessage, lastEventId, sendRequest, startMission } from './daemon.js';
 import { t } from './strings.js';
 import type { Thread } from './thread.js';
 
@@ -21,8 +21,6 @@ const BUSY_RETRY_MS = 2_000;
 const BUSY_MS = 30 * 60_000;
 /** A mission found without its process: it is being replaced. */
 const REPLACED_MS = 1_500;
-/** A message is not older than this before it was sent: two clocks. */
-const CLOCK_SLACK_MS = 5_000;
 
 export type Asked = {
   readonly id: string;
@@ -66,35 +64,40 @@ export function createRequests(thread: Thread, host: RequestsHost) {
     if (blocked) return { why: t(blocked === 'loading' ? 'stillLoading' : 'notLoaded') };
 
     const giveUpAt = Date.now() + BUSY_MS;
-    let again = 1;
+    let waitedForReplacement = false;
     for (;;) {
       const who = thread.who();
       const { missionId } = who;
       const input = who.prefix ? `${who.prefix}\n\n${item.text}` : item.text;
+      // What was said before it is written before it.
+      if (missionId) await thread.settled(WRITTEN_MS);
+      const before = missionId ? await lastEventId(missionId) : null;
       // Taken off the thread before its message comes back in it, or both would show.
       host.delegated([...item.consumed, ...item.over].map((turn) => turn.id));
       show(item, false);
-      // What was said before it is written before it.
-      if (missionId) await thread.settled(WRITTEN_MS);
       const at = Date.now();
       const res = missionId ? await sendRequest(missionId, input, item.context) : await startMission(who, input, item.context);
       if (res?.ok) {
         const started = missionId ?? (await bodyOf(res)).mission_id;
-        return typeof started === 'string' ? { missionId: started, at } : { why: t('requestFailed') };
+        return typeof started === 'string' && started ? { missionId: started, at } : { why: t('sendUnconfirmed') };
       }
-      if (!res) {
-        if (!missionId || again <= 0) return { why: t('requestFailed') };
-        again -= 1;
-        // The answer was lost, maybe not the message.
-        await pause(REPLACED_MS);
-        if (await holdsMessage(missionId, item.text, at - CLOCK_SLACK_MS)) return { missionId, at };
-        continue;
+      if (!res || res.status >= 500 || res.status === 408) {
+        // Even a successful read without the message cannot prove the agent
+        // did not get it. Only a definite refusal below allows another POST.
+        if (missionId && before !== null) {
+          await pause(WRITTEN_MS);
+          if (await holdsMessage(missionId, input, before)) return { missionId, at };
+        }
+        return { why: t('sendUnconfirmed') };
       }
       show(item, true);
       const body = await bodyOf(res);
-      if (missionId && res.status === 409 && Date.now() < giveUpAt) { await pause(BUSY_RETRY_MS); continue; }
-      if (missionId && res.status === 404 && body.code !== 'mission_not_found' && again > 0) {
-        again -= 1;
+      if (missionId && res.status === 409 && body.code === 'turn_in_progress' && Date.now() < giveUpAt) {
+        await pause(BUSY_RETRY_MS);
+        continue;
+      }
+      if (missionId && res.status === 404 && body.code === 'mission_not_running' && !waitedForReplacement) {
+        waitedForReplacement = true;
         await pause(REPLACED_MS);
         continue;
       }

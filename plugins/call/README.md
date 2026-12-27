@@ -33,6 +33,12 @@ message. The page then names it here, and the answer goes to the engine at the
 end of the turn, even with the page frozen. When the engine's daemon half does
 not say it, the page is told to.
 
+If the send acknowledgement is lost, the page looks for a matching message
+after the last event it saw before sending. It never resends on uncertainty.
+Only the separate answer registration can be retried after a lost response,
+with the same request ID. If the reply already went out as a note, the daemon
+acknowledges it and the page stops waiting.
+
 It is built on the system API (`ctx.timon`), which only packages signed by
 Timon receive: do not start a plugin of yours from it, see `examples/`.
 

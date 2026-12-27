@@ -151,6 +151,8 @@ var de_default = {
   notLoaded: "Die Unterhaltung konnte nicht geladen werden, es wurde nichts gesendet.",
   tooMany: "Es warten schon zu viele Anfragen. Versuche es erneut, sobald eine erledigt ist.",
   requestFailed: "Die Anfrage konnte nicht gesendet werden.",
+  sendUnconfirmed: "Versand nicht bestätigt. Prüfe das Gespräch, bevor du deine Anfrage wiederholst.",
+  answerUnconfirmed: "Anfrage gesendet. Die Antwort wird möglicherweise nicht vorgelesen. Sieh im Gespräch nach.",
   notOpened: "Der Anruf konnte nicht gestartet werden.",
   microphoneLost: "Das Mikrofon wurde getrennt.",
   endedLimit: "Der Anruf hat seine maximale Dauer erreicht.",
@@ -201,6 +203,8 @@ var en_default = {
   notLoaded: "The conversation could not be loaded, so nothing was sent.",
   tooMany: "Too many requests are already waiting. Try again once one is done.",
   requestFailed: "The request could not be sent.",
+  sendUnconfirmed: "Delivery not confirmed. Check the conversation before repeating your request.",
+  answerUnconfirmed: "Request sent. I may not read the reply aloud. Check the conversation.",
   notOpened: "The call could not start.",
   microphoneLost: "The microphone was disconnected.",
   endedLimit: "The call reached its maximum length.",
@@ -251,6 +255,8 @@ var es_default = {
   notLoaded: "No se pudo cargar la conversación, así que no se envió nada.",
   tooMany: "Ya hay demasiadas peticiones en espera. Inténtalo cuando termine alguna.",
   requestFailed: "No se pudo enviar la petición.",
+  sendUnconfirmed: "Envío sin confirmar. Revisa la conversación antes de repetir tu petición.",
+  answerUnconfirmed: "Petición enviada. Es posible que la respuesta no se lea en voz alta. Consulta la conversación.",
   notOpened: "No se pudo iniciar la llamada.",
   microphoneLost: "El micrófono se desconectó.",
   endedLimit: "La llamada alcanzó su duración máxima.",
@@ -301,6 +307,8 @@ var fr_default = {
   notLoaded: "La conversation n’a pas pu être chargée : rien n’a été envoyé.",
   tooMany: "Trop de demandes attendent déjà. Réessayez quand l’une d’elles sera terminée.",
   requestFailed: "La demande n’a pas pu être envoyée.",
+  sendUnconfirmed: "Envoi non confirmé. Vérifiez la conversation avant de répéter votre demande.",
+  answerUnconfirmed: "Demande envoyée. La réponse risque de ne pas être lue à voix haute. Consultez la conversation.",
   notOpened: "L’appel n’a pas pu démarrer.",
   microphoneLost: "Le micro a été débranché.",
   endedLimit: "L’appel a atteint sa durée maximale.",
@@ -351,6 +359,8 @@ var it_default = {
   notLoaded: "Non è stato possibile caricare la conversazione: non è stato inviato nulla.",
   tooMany: "Ci sono già troppe richieste in attesa. Riprova quando una sarà conclusa.",
   requestFailed: "Non è stato possibile inviare la richiesta.",
+  sendUnconfirmed: "Invio non confermato. Controlla la conversazione prima di ripetere la richiesta.",
+  answerUnconfirmed: "Richiesta inviata. La risposta potrebbe non essere letta ad alta voce. Controlla la conversazione.",
   notOpened: "Non è stato possibile avviare la chiamata.",
   microphoneLost: "Il microfono è stato scollegato.",
   endedLimit: "La chiamata ha raggiunto la durata massima.",
@@ -401,6 +411,8 @@ var ja_default = {
   notLoaded: "会話を読み込めなかったため、何も送信していません。",
   tooMany: "待機中の依頼が多すぎます。いずれかが終わってからもう一度お試しください。",
   requestFailed: "依頼を送信できませんでした。",
+  sendUnconfirmed: "送信を確認できません。依頼を繰り返す前に会話を確認してください。",
+  answerUnconfirmed: "依頼を送信しました。回答が読み上げられない場合があります。会話を確認してください。",
   notOpened: "通話を開始できませんでした。",
   microphoneLost: "マイクが切断されました。",
   endedLimit: "通話が最大時間に達しました。",
@@ -451,6 +463,8 @@ var ko_default = {
   notLoaded: "대화를 불러오지 못해 아무것도 보내지 않았습니다.",
   tooMany: "이미 대기 중인 요청이 너무 많습니다. 하나가 끝나면 다시 시도하세요.",
   requestFailed: "요청을 보내지 못했습니다.",
+  sendUnconfirmed: "전송 여부를 확인할 수 없습니다. 요청을 반복하기 전에 대화를 확인하세요.",
+  answerUnconfirmed: "요청을 보냈습니다. 답변이 음성으로 재생되지 않을 수 있으니 대화를 확인하세요.",
   notOpened: "통화를 시작하지 못했습니다.",
   microphoneLost: "마이크 연결이 끊어졌습니다.",
   endedLimit: "통화가 최대 시간에 도달했습니다.",
@@ -501,6 +515,8 @@ var nl_default = {
   notLoaded: "Het gesprek kon niet worden geladen, er is niets verzonden.",
   tooMany: "Er wachten al te veel verzoeken. Probeer het opnieuw als er een klaar is.",
   requestFailed: "Het verzoek kon niet worden verzonden.",
+  sendUnconfirmed: "Verzending niet bevestigd. Controleer het gesprek voordat je je verzoek herhaalt.",
+  answerUnconfirmed: "Verzoek verzonden. Het antwoord wordt mogelijk niet voorgelezen. Kijk in het gesprek.",
   notOpened: "De oproep kon niet starten.",
   microphoneLost: "De microfoon is losgekoppeld.",
   endedLimit: "De oproep heeft de maximale duur bereikt.",
@@ -551,6 +567,8 @@ var pl_default = {
   notLoaded: "Nie udało się wczytać rozmowy, więc nic nie wysłano.",
   tooMany: "Zbyt wiele próśb już czeka. Spróbuj ponownie, gdy któraś się zakończy.",
   requestFailed: "Nie udało się wysłać prośby.",
+  sendUnconfirmed: "Brak potwierdzenia wysłania. Sprawdź rozmowę, zanim powtórzysz prośbę.",
+  answerUnconfirmed: "Prośba wysłana. Odpowiedź może nie zostać odczytana na głos. Sprawdź rozmowę.",
   notOpened: "Nie udało się rozpocząć rozmowy.",
   microphoneLost: "Mikrofon został odłączony.",
   endedLimit: "Rozmowa osiągnęła maksymalną długość.",
@@ -601,6 +619,8 @@ var pt_BR_default = {
   notLoaded: "Não foi possível carregar a conversa, então nada foi enviado.",
   tooMany: "Já há pedidos demais esperando. Tente de novo quando um terminar.",
   requestFailed: "Não foi possível enviar o pedido.",
+  sendUnconfirmed: "Envio não confirmado. Confira a conversa antes de repetir o pedido.",
+  answerUnconfirmed: "Pedido enviado. Talvez a resposta não seja lida em voz alta. Confira a conversa.",
   notOpened: "Não foi possível iniciar a chamada.",
   microphoneLost: "O microfone foi desconectado.",
   endedLimit: "A chamada atingiu a duração máxima.",
@@ -651,6 +671,8 @@ var zh_CN_default = {
   notLoaded: "无法加载对话,因此没有发送任何内容。",
   tooMany: "等待中的请求过多,请等其中一个完成后再试。",
   requestFailed: "无法发送请求。",
+  sendUnconfirmed: "无法确认是否已发送。请先查看对话，再决定是否重复请求。",
+  answerUnconfirmed: "请求已发送。回复可能不会朗读，请查看对话。",
   notOpened: "无法开始通话。",
   microphoneLost: "麦克风已断开。",
   endedLimit: "通话已达到最长时长。",
@@ -867,7 +889,6 @@ function emptyTranscript() {
     held: [],
     aside: [],
     recent: [],
-    lastRequest: "",
     relaying: false,
     heardUntil: null,
     noise: ""
@@ -1073,7 +1094,7 @@ function takeDelegation(state, announced = "") {
   const consumed = closed.held.filter((turn) => turn.speaker === "user");
   const heard = consumed.map(turnText).filter(Boolean).join(" ");
   const whole = wholeRequest(heard, withoutNoises(announced).trim());
-  const request2 = whole.request.replace(ORPHAN_PUNCTUATION, "") || state.lastRequest;
+  const request2 = whole.request.replace(ORPHAN_PUNCTUATION, "");
   const from = consumed[0]?.startMs ?? null;
   const over = [];
   const anchor = (turn) => {
@@ -1090,8 +1111,7 @@ function takeDelegation(state, announced = "") {
       open: { user: null, voice: voice ? anchor(voice) : null },
       held: closed.held.filter((turn) => turn.speaker === "voice").map(anchor),
       aside: closed.aside.map(anchor),
-      recent: [],
-      lastRequest: request2
+      recent: []
     },
     request: request2,
     context: [voiceContext(closed.recent), whole.asHeard && `User (as heard): ${whole.asHeard}`].filter(Boolean).join("\n"),
@@ -1128,7 +1148,14 @@ async function request(url, init) {
     return null;
   }
 }
-var post = (url, body, keepalive = false) => request(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), ...keepalive ? { keepalive } : {} });
+var post = (url, body, keepalive = false, signal) => request(url, {
+  method: "POST",
+  redirect: "error",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+  ...signal ? { signal } : {},
+  ...keepalive ? { keepalive } : {}
+});
 var bodyOf = async (res) => {
   const body = await res.clone().json().catch(() => null);
   return body !== null && typeof body === "object" ? body : {};
@@ -1156,8 +1183,16 @@ function tellConversation(callId, missionId) {
 function tellPlayback(report) {
   void post("/api/ui/call/diagnostics", report, true);
 }
-function expectAnswer(callId, asked) {
-  void post(`${call(callId)}/requests`, { ...asked, text: asked.text.slice(0, 2e4) }, true);
+async function expectAnswer(callId, asked, sentAt, waiting) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (attempt) await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+    if (!waiting()) return null;
+    const body = { ...asked, text: asked.text.slice(0, 2e4), askedMsAgo: Math.max(0, Date.now() - sentAt) };
+    const res = await post(`${call(callId)}/requests`, body, true, AbortSignal.timeout(8e3));
+    if (res?.status === 204) return "answer";
+    if (res?.status === 200 && (await bodyOf(res)).noted === true) return "note";
+  }
+  return null;
 }
 function sendRequest(missionId, input, context) {
   return post(`${mission(missionId)}/send`, { input: `${input}
@@ -1179,9 +1214,9 @@ async function writeTurn(missionId, turn, engine) {
   return res !== null;
 }
 async function readEvents(missionId, tail) {
-  const res = await request(`${mission(missionId)}?tail=${tail}`, { cache: "no-store" });
+  const res = await request(`${mission(missionId)}?tail=${tail}`, { cache: "no-store", signal: AbortSignal.timeout(3e3) });
   const { events } = res?.ok ? await bodyOf(res) : {};
-  return Array.isArray(events) ? events : [];
+  return Array.isArray(events) && events.every((row) => row !== null && typeof row === "object") ? events : null;
 }
 function payloadOf({ payload }) {
   let value = payload;
@@ -1202,7 +1237,7 @@ function wordsOf(payload) {
 }
 async function readHistory(missionId) {
   const history = [];
-  for (const row of await readEvents(missionId, HISTORY_EVENTS)) {
+  for (const row of await readEvents(missionId, HISTORY_EVENTS) ?? []) {
     const payload = payloadOf(row);
     if (payload.parent_tool_use_id || row.type === "user" && payload.origin) continue;
     const spoken = row.type === "voice_transcript" && payload.relay !== true && typeof payload.text === "string" ? payload.text : null;
@@ -1212,8 +1247,22 @@ async function readHistory(missionId) {
   }
   return history.slice(-HISTORY_MESSAGES);
 }
-async function holdsMessage(missionId, text, since) {
-  return (await readEvents(missionId, 50)).some((row) => row.type === "user" && typeof row.timestamp === "number" && row.timestamp >= since && wordsOf(payloadOf(row)).includes(text.trim()));
+async function lastEventId(missionId) {
+  const rows = await readEvents(missionId, 1);
+  if (!rows) return null;
+  if (!rows.length) return 0;
+  const id = rows.at(-1)?.id;
+  return typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+async function holdsMessage(missionId, input, after) {
+  const rows = await readEvents(missionId, 50);
+  if (!rows) return null;
+  return rows.some((row) => {
+    if (row.type !== "user" || typeof row.id !== "number" || row.id <= after) return false;
+    const payload = payloadOf(row);
+    if (payload.origin || payload.parent_tool_use_id) return false;
+    return wordsOf(payload).split("\n\n<voice_conversation>", 1)[0].trim() === input.trim();
+  });
 }
 async function watchCall(callId, handlers, signal, retryMs = RETRY_MS) {
   let after = 0;
@@ -1336,7 +1385,6 @@ var LOADING_MS = 2e4;
 var BUSY_RETRY_MS = 2e3;
 var BUSY_MS = 30 * 6e4;
 var REPLACED_MS = 1500;
-var CLOCK_SLACK_MS = 5e3;
 var pause = (ms) => new Promise((resolve) => {
   setTimeout(resolve, ms);
 });
@@ -1354,37 +1402,38 @@ function createRequests(thread, host) {
     const { blocked } = thread.who();
     if (blocked) return { why: t(blocked === "loading" ? "stillLoading" : "notLoaded") };
     const giveUpAt = Date.now() + BUSY_MS;
-    let again = 1;
+    let waitedForReplacement = false;
     for (; ; ) {
       const who = thread.who();
       const { missionId } = who;
       const input = who.prefix ? `${who.prefix}
 
 ${item.text}` : item.text;
+      if (missionId) await thread.settled(WRITTEN_MS);
+      const before = missionId ? await lastEventId(missionId) : null;
       host.delegated([...item.consumed, ...item.over].map((turn) => turn.id));
       show(item, false);
-      if (missionId) await thread.settled(WRITTEN_MS);
       const at = Date.now();
       const res = missionId ? await sendRequest(missionId, input, item.context) : await startMission(who, input, item.context);
       if (res?.ok) {
         const started = missionId ?? (await bodyOf(res)).mission_id;
-        return typeof started === "string" ? { missionId: started, at } : { why: t("requestFailed") };
+        return typeof started === "string" && started ? { missionId: started, at } : { why: t("sendUnconfirmed") };
       }
-      if (!res) {
-        if (!missionId || again <= 0) return { why: t("requestFailed") };
-        again -= 1;
-        await pause(REPLACED_MS);
-        if (await holdsMessage(missionId, item.text, at - CLOCK_SLACK_MS)) return { missionId, at };
-        continue;
+      if (!res || res.status >= 500 || res.status === 408) {
+        if (missionId && before !== null) {
+          await pause(WRITTEN_MS);
+          if (await holdsMessage(missionId, input, before)) return { missionId, at };
+        }
+        return { why: t("sendUnconfirmed") };
       }
       show(item, true);
       const body = await bodyOf(res);
-      if (missionId && res.status === 409 && Date.now() < giveUpAt) {
+      if (missionId && res.status === 409 && body.code === "turn_in_progress" && Date.now() < giveUpAt) {
         await pause(BUSY_RETRY_MS);
         continue;
       }
-      if (missionId && res.status === 404 && body.code !== "mission_not_found" && again > 0) {
-        again -= 1;
+      if (missionId && res.status === 404 && body.code === "mission_not_running" && !waitedForReplacement) {
+        waitedForReplacement = true;
         await pause(REPLACED_MS);
         continue;
       }
@@ -1545,6 +1594,7 @@ function createSession(engine, start, host) {
   let callId = null;
   let startedAt = null;
   let problem = null;
+  let requestProblem = null;
   let notices = 0;
   let person = null;
   let voice = null;
@@ -1576,9 +1626,9 @@ function createSession(engine, start, host) {
       engine: { id: engineId, label },
       turns: bubble,
       pendingRequests: pending.size,
-      problem
+      problem: problem ?? requestProblem?.problem ?? null
     };
-    const same = painted && painted.phase === next.phase && painted.activity === next.activity && painted.startedAt === startedAt && painted.interlocutor.missionId === missionId && painted.interlocutor.label === name && painted.turns === next.turns && painted.pendingRequests === next.pendingRequests && painted.problem === problem;
+    const same = painted && painted.phase === next.phase && painted.activity === next.activity && painted.startedAt === startedAt && painted.interlocutor.missionId === missionId && painted.interlocutor.label === name && painted.turns === next.turns && painted.pendingRequests === next.pendingRequests && painted.problem === next.problem;
     if (same || !lease) return;
     painted = next;
     lease.publish(next, commands, draftKey);
@@ -1622,7 +1672,19 @@ function createSession(engine, start, host) {
     sent(asked, missionId, sentAt) {
       const fallback = pending.get(asked.id);
       if (callId && !over() && fallback !== void 0) {
-        expectAnswer(callId, { requestId: asked.id, missionId, text: asked.text, fallback, askedMsAgo: Date.now() - sentAt });
+        const registration = { requestId: asked.id, missionId, text: asked.text, fallback };
+        const waiting = () => !over() && pending.has(asked.id);
+        void expectAnswer(callId, registration, sentAt, waiting).catch(() => null).then((kind) => {
+          if (kind === "answer" || over() || !pending.delete(asked.id)) return;
+          if (kind === "note") {
+            paint();
+            return;
+          }
+          const message = t("answerUnconfirmed");
+          requestProblem = { id: asked.id, problem: { code: "network", message } };
+          paint();
+          host.failed(message);
+        });
       }
       host.viewChanged();
       host.event({ type: "sent", missionId, draftKey: thread.who().draftKey });
@@ -1632,7 +1694,14 @@ function createSession(engine, start, host) {
     },
     failed(asked, why) {
       pending.delete(asked.id);
-      thread.write(asked.consumed);
+      thread.write(asked.consumed.length ? asked.consumed : [{
+        id: newTurnId(),
+        speaker: "user",
+        text: asked.text,
+        lastAt: Date.now(),
+        startMs: null,
+        endMs: null
+      }]);
       host.turnsChanged();
       host.failed(why);
       if (over()) return;
@@ -1645,7 +1714,10 @@ function createSession(engine, start, host) {
     if (seen.has(id)) return;
     seen.add(id);
     const { state: next, request: request2, context, consumed, over: said } = takeDelegation(transcript, announced ?? "");
-    if (request2) pending.set(id, t("noWrittenAnswer"));
+    if (request2) {
+      requestProblem = null;
+      pending.set(id, t("noWrittenAnswer"));
+    }
     apply2({ state: next, journal: [] });
     flushScreen();
     if (!request2) {
@@ -1663,6 +1735,7 @@ function createSession(engine, start, host) {
   const answered = (utterance, said) => {
     const written = utterance.text !== pending.get(utterance.id);
     pending.delete(utterance.id);
+    if (requestProblem?.id === utterance.id) requestProblem = null;
     if (written) apply2(startRelay(transcript));
     if (!said) say(utterance);
     paint();

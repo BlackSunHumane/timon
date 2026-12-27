@@ -383,6 +383,10 @@ While the conversation runs:
 - The whole spoken exchange is written into the conversation as it happens, in bubbles tagged **voice**: your words as transcribed, and what GPT-Live said. They stay in the mission's history and come back when you reopen it.
 - When GPT-Live hands a request over, the agent also receives the recent spoken exchanges, so it knows what "that" refers to. GPT-Live in turn starts each conversation with the latest messages of the chat.
 
+If the connection drops while you send a request, Timon checks the conversation without sending the request again. If you see **Delivery not confirmed**, check for a message to the agent or a reply before repeating yourself. A **voice** bubble alone only shows what Timon heard.
+
+If Timon confirms delivery but warns that the reply may not be read aloud, look for the written answer in the conversation. You do not need to ask again.
+
 The conversation goes on when you open another page of Timon or another mission. It stays with the agent you called: a small window shows who it is, what is happening and the last words, and takes you back to the conversation. Move it by its top strip. That strip is there for as long as the microphone is open, above the message box when you are in the conversation: it says whether the microphone is on, and holds the button that hangs up.
 
 Click the conversation button again, or hang up from the strip, to end the conversation. The microphone is released as soon as it ends. Dictation and a voice conversation never share the microphone: starting a conversation stops a dictation, which keeps what it wrote, and dictation waits for the end of the conversation.

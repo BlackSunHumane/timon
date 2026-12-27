@@ -30,6 +30,8 @@
   "notLoaded": "Die Unterhaltung konnte nicht geladen werden, es wurde nichts gesendet.",
   "tooMany": "Es warten schon zu viele Anfragen. Versuche es erneut, sobald eine erledigt ist.",
   "requestFailed": "Die Anfrage konnte nicht gesendet werden.",
+  "sendUnconfirmed": "Versand nicht bestätigt. Prüfe das Gespräch, bevor du deine Anfrage wiederholst.",
+  "answerUnconfirmed": "Anfrage gesendet. Die Antwort wird möglicherweise nicht vorgelesen. Sieh im Gespräch nach.",
   "notOpened": "Der Anruf konnte nicht gestartet werden.",
   "microphoneLost": "Das Mikrofon wurde getrennt.",
   "endedLimit": "Der Anruf hat seine maximale Dauer erreicht.",

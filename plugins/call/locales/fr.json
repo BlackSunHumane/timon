@@ -30,6 +30,8 @@
   "notLoaded": "La conversation n’a pas pu être chargée : rien n’a été envoyé.",
   "tooMany": "Trop de demandes attendent déjà. Réessayez quand l’une d’elles sera terminée.",
   "requestFailed": "La demande n’a pas pu être envoyée.",
+  "sendUnconfirmed": "Envoi non confirmé. Vérifiez la conversation avant de répéter votre demande.",
+  "answerUnconfirmed": "Demande envoyée. La réponse risque de ne pas être lue à voix haute. Consultez la conversation.",
   "notOpened": "L’appel n’a pas pu démarrer.",
   "microphoneLost": "Le micro a été débranché.",
   "endedLimit": "L’appel a atteint sa durée maximale.",
