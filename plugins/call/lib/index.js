@@ -180,6 +180,13 @@ function createCalls(deps) {
     if (call.conversation?.missionId !== conversation2.missionId) call.heard = lastEvent(conversation2.events());
     call.conversation = conversation2;
   }
+  function join(userId, callId2, conversation2) {
+    const call = liveCall(userId, callId2);
+    if (deps.notes === false || call.conversation?.missionId === conversation2.missionId) return;
+    call.conversation = conversation2;
+    call.heard = 0;
+    if (conversation2.events()?.some((event) => event.type === "result")) note(call, conversation2);
+  }
   function owned(userId, callId2) {
     const call = calls.get(callId2);
     if (!call || call.userId !== userId) throw callNotFound();
@@ -298,7 +305,7 @@ function createCalls(deps) {
     clearInterval(sweep);
     for (const call of [...byUser.values()]) end(call, "stopped");
   }
-  return { start, expect, bring, turnEnded, poll, setHidden, stop, engineEnded, dispose };
+  return { start, join, expect, bring, turnEnded, poll, setHidden, stop, engineEnded, dispose };
 }
 
 // src/playback.ts
@@ -391,6 +398,7 @@ var StartBody = schema((z) => z.object({
   /** The person agreed to end their call in progress. */
   replace: z.boolean().optional()
 }).strict());
+var ConversationBody = schema((z) => z.object({ missionId: MissionId() }).strict());
 var RequestBody = schema((z) => z.object({
   requestId: z.string().min(1).max(200),
   missionId: MissionId(),
@@ -454,6 +462,11 @@ function registerRoutes(router, calls) {
       ...missionId === void 0 ? {} : { conversation: conversation(req, missionId) }
     });
     res.status(201).json({ callId: id });
+  }));
+  router.post("/api/call/:id/conversation", guarded((req, res, userId) => {
+    const id = callId(req);
+    calls.join(userId, id, conversation(req, valid(ConversationBody().safeParse(req.body ?? {}), "a mission is required").missionId));
+    res.status(204).end();
   }));
   router.post("/api/call/:id/requests", guarded((req, res, userId) => {
     const id = callId(req);

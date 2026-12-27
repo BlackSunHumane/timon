@@ -94,6 +94,7 @@ const asks = (missionId: string, extra: Record<string, unknown> = {}) =>
 const ROUTES: Array<[string, string, unknown?]> = [
   ['GET', '/api/call/status'],
   ['POST', '/api/call', { engine }],
+  ['POST', `/api/call/${ID}/conversation`, { missionId: 'eve-mission' }],
   ['POST', `/api/call/${ID}/requests`, asks('eve-mission')],
   ['GET', `/api/call/${ID}/events`],
   ['POST', `/api/call/${ID}/visibility`, { hidden: true }],
@@ -170,6 +171,24 @@ test('a request is answered from a mission the caller may read, and from no othe
   assert.deepEqual(json, {
     events: [{ seq: 1, type: 'utterance', utterance: { id: 'r1', kind: 'answer', text: 'All green.' }, said: false }], ended: null,
   });
+  await call('DELETE', url, { cookie: eve.cookie });
+});
+
+test('a call joins the mission its thread became, when the caller may read it', async () => {
+  const started = await call('POST', '/api/call', { cookie: eve.cookie, body: { engine } });
+  const url = `/api/call/${started.json?.callId as string}`;
+  const joins = (body: unknown) => call('POST', `${url}/conversation`, { cookie: eve.cookie, body });
+  const hidden = await joins({ missionId: 'private-mission' });
+  assert.deepEqual([hidden.status, hidden.json?.code], [404, 'mission_not_found']);
+  assert.equal((await joins({})).status, 400);
+
+  dbApi.createMission('typed-mission', 'demo.agent', 'typed', undefined, eve.id);
+  assert.equal((await joins({ missionId: 'typed-mission' })).status, 204);
+  dbApi.insertEvent('typed-mission', 'user', { type: 'user', message: { role: 'user', content: 'hello' } });
+  dbApi.insertEvent('typed-mission', 'assistant', { type: 'assistant', message: { content: [{ type: 'text', text: 'Hello, Eve.' }] } });
+  calls.turnEnded('typed-mission');
+  const { json } = await call('GET', `${url}/events`, { cookie: eve.cookie });
+  assert.deepEqual((json?.events as Array<{ utterance: unknown }>).map((event) => event.utterance), [{ id: 'note-1', kind: 'note', text: 'Hello, Eve.' }]);
   await call('DELETE', url, { cookie: eve.cookie });
 });
 

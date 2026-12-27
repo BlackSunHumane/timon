@@ -131,6 +131,18 @@ export function createCalls(deps: CallsDeps) {
     call.conversation = conversation;
   }
 
+  /**
+   * The thread of the call became a mission without a spoken request: a message
+   * was typed in it. Nothing it holds was heard, a turn already over included.
+   */
+  function join(userId: string, callId: string, conversation: Conversation): void {
+    const call = liveCall(userId, callId);
+    if (deps.notes === false || call.conversation?.missionId === conversation.missionId) return;
+    call.conversation = conversation;
+    call.heard = 0;
+    if (conversation.events()?.some((event) => event.type === 'result')) note(call, conversation);
+  }
+
   /** The call, for its owner alone: another person's looks like none. */
   function owned(userId: string, callId: string): Call {
     const call = calls.get(callId);
@@ -276,5 +288,5 @@ export function createCalls(deps: CallsDeps) {
     for (const call of [...byUser.values()]) end(call, 'stopped');
   }
 
-  return { start, expect, bring, turnEnded, poll, setHidden, stop, engineEnded, dispose };
+  return { start, join, expect, bring, turnEnded, poll, setHidden, stop, engineEnded, dispose };
 }

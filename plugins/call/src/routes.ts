@@ -47,6 +47,7 @@ const StartBody = schema((z) => z.object({
   /** The person agreed to end their call in progress. */
   replace: z.boolean().optional(),
 }).strict());
+const ConversationBody = schema((z) => z.object({ missionId: MissionId() }).strict());
 const RequestBody = schema((z) => z.object({
   requestId: z.string().min(1).max(200),
   missionId: MissionId(),
@@ -120,6 +121,12 @@ export function registerRoutes(router: Router, calls: Calls): void {
       engine, replace, ...(missionId === undefined ? {} : { conversation: conversation(req, missionId) }),
     });
     res.status(201).json({ callId: id });
+  }));
+
+  router.post('/api/call/:id/conversation', guarded((req, res, userId) => {
+    const id = callId(req);
+    calls.join(userId, id, conversation(req, valid(ConversationBody().safeParse(req.body ?? {}), 'a mission is required').missionId));
+    res.status(204).end();
   }));
 
   // The page posts the message to the mission itself, then names it here: a

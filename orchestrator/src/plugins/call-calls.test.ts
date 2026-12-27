@@ -64,6 +64,26 @@ const request = (m: Mission, text: string) => ({ conversation: m.conversation, t
 const settle = () => new Promise((resolve) => setTimeout(resolve, 15));
 const refused = (code: string) => (error: unknown) => error instanceof CallError && error.body.code === code;
 
+test('a thread that becomes a mission during the call has its first answer told, already over or not', (t) => {
+  const { calls, said, start } = rig(t);
+  const id = start('ada');
+  const quick = mission();
+  quick.asked('typed first');
+  quick.turn('Done already.');
+  calls.join('ada', id, quick.conversation);
+  calls.join('ada', id, quick.conversation);
+  assert.deepEqual(said, ['note: Done already.']);
+
+  const slow = mission('m2');
+  slow.asked('typed too');
+  calls.join('ada', id, slow.conversation);
+  assert.equal(said.length, 1);
+  slow.turn('Done later.');
+  calls.turnEnded('m2');
+  assert.deepEqual(said, ['note: Done already.', 'note: Done later.']);
+  assert.throws(() => calls.join('bob', id, slow.conversation), refused('call_not_found'));
+});
+
 test('the answer goes to the engine at the end of the turn, and the page is told it was said', async (t) => {
   const { calls, said, start } = rig(t);
   const m = mission();
