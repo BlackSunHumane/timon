@@ -97,6 +97,8 @@
     "all": "all|all of them|every one|everything",
     "allOf": "2=both|2=both of them|all #|all # of them|all the #|all of the #|the # of them",
     "amount": "the #|these #|those #",
+    "partly": "almost|nearly|half|hardly|apart from|aside from|besides|other than|excluding|minus|others|rest|didn t|haven t|hasn t|hadn t|wasn t|weren t|aren t|doesn t|can t|cannot|couldn t|won t|wouldn t|shouldn t",
+    "but": "but|however",
     "also": "also|too|as well|plus",
     "own": "my answer is|i would say|none of them|none of those|none of these|something else|another answer|in my own words|neither|other",
     "agent": "tell the agent|ask the agent|for the agent",

@@ -97,6 +97,8 @@
     "all": "wszystkie|wszystko",
     "allOf": "2=oba|2=obie|2=obydwa|2=obydwie|wszystkie #|te #|3=cała trójka|3=całą trójkę",
     "amount": "",
+    "partly": "prawie|niemal|poza|z wyjątkiem|za wyjątkiem|nic|inne|reszta|resztę",
+    "but": "ale|lecz|jednak",
     "also": "też|także|również|plus",
     "own": "moja odpowiedź to|powiedziałbym|powiedziałabym|żadne z nich|żadna z nich|żaden z nich|żadne|coś innego|inna odpowiedź|własnymi słowami",
     "agent": "powiedz agentowi|zapytaj agenta|dla agenta",

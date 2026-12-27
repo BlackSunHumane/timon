@@ -792,6 +792,8 @@ function lexicon(languages) {
     agent: list("agent"),
     asks: list("asks"),
     not: list("not"),
+    partly: list("partly"),
+    but: list("but"),
     filler: list("filler"),
     last: list("last"),
     recommended: list("recommended"),
@@ -903,6 +905,7 @@ function positions(text, count, words2) {
 
 // src/client/form-reader.ts
 var MESSAGE_WORDS = 5;
+var ROOM_AROUND_ALL = 5;
 var unclear = { kind: "unclear" };
 var PARENTHESES = /[(（[][^)）\]]*[)）\]]/g;
 function labelText(label, words2) {
@@ -980,6 +983,43 @@ function readChange(said, questions, words2, named) {
   if (left > 0 || about.length > 1) return named ? null : unclear;
   return named ? null : { kind: "change", question: questions.length === 1 ? 0 : null };
 }
+function asksAfterFiller(text, said, words2) {
+  const tokens = said.split(" ");
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (asks(text, tokens.slice(i).join(" "), words2)) return true;
+    if (!words2.filler.includes(tokens[i])) return false;
+  }
+  return false;
+}
+function readEvery(text, said, question, lexicon2) {
+  const options = question.options ?? [];
+  if (question.multiSelect !== true || options.length === 0) return null;
+  const words2 = { ...lexicon2, filler: lexicon2.choosing };
+  const number = amountSaid(said, words2.allOf, options.length, words2);
+  if (number && number.count !== options.length) return null;
+  const phrase = number?.phrase ?? words2.all.find((one) => find(said, one) >= 0);
+  if (!phrase || options.some((option) => find(fold(option.label), phrase) >= 0)) return null;
+  const at = find(said, phrase);
+  const before = said.slice(0, at).trim();
+  const after = said.slice(at + phrase.length).trim();
+  const rest = `${before} ${after}`.trim();
+  const but = words2.but.some((one) => {
+    const from = find(after, one);
+    return from >= 0 && after.slice(from + one.length).trim() !== "";
+  });
+  if (but || strip(rest, words2.partly).found) return { kind: "unclear", most: true };
+  if (strip(rest, words2.not).found || strip(rest, words2.recommended).found) return null;
+  if (positions(rest, options.length, words2) || words2.cardinals.slice(1).some((variants) => strip(rest, variants).found) || strip(before, words2.cardinals[0] ?? []).found) return null;
+  const labels = labelsSaid(rest, options, words2);
+  const named = /* @__PURE__ */ new Set([...labels.map((hit) => hit.choice), ...wordsSaid(strip(rest, labels.map((hit) => hit.form)).rest, options, words2).choices]);
+  if (named.size > 0 && named.size < options.length) {
+    return number ? { kind: "unclear", most: true } : null;
+  }
+  if (asksAfterFiller(text, said, words2)) return { kind: "other" };
+  if (named.size === 0 && residue(rest, words2) > ROOM_AROUND_ALL) return null;
+  if (!number && strip(after, words2.filler).rest.split(" ").filter(Boolean).length > 1) return null;
+  return { kind: "pick", choices: options.map((_, i) => i), add: false };
+}
 function readChoice(text, said, question, lexicon2) {
   const words2 = { ...lexicon2, filler: lexicon2.choosing };
   const options = question.options ?? [];
@@ -988,6 +1028,8 @@ function readChoice(text, said, question, lexicon2) {
   const whole = labelsSaid(said, options, words2);
   const all = amountSaid(said, words2.allOf, options.length, words2);
   if (all?.count === options.length && residue(all.rest, words2) === 0 && !strip(all.rest, words2.not).found && !whole.some((hit) => find(hit.form, all.phrase) >= 0)) return everyOne;
+  const every = readEvery(text, said, question, lexicon2);
+  if (every) return every;
   const beside = strip(said, whole.map((hit) => hit.form)).rest;
   const named = wordsSaid(beside, options, words2);
   const choices = new Set(whole.map((hit) => hit.choice));
@@ -1028,8 +1070,8 @@ function readChoice(text, said, question, lexicon2) {
     }
   }
   if (choices.size === 0) {
-    const every = strip(said, words2.all);
-    return every.found && residue(every.rest, words2) <= 1 && !strip(every.rest, words2.not).found ? everyOne : null;
+    const every2 = strip(said, words2.all);
+    return every2.found && residue(every2.rest, words2) <= 1 && !strip(every2.rest, words2.not).found ? everyOne : null;
   }
   if (asks(text, said, words2) && residue(rest, words2) > 0) return { kind: "other" };
   if (strip(rest, words2.not).found) return unclear;
@@ -1062,7 +1104,7 @@ function readAnswer(text, questions, index, words2) {
   const own = strip(said, words2.own);
   if (own.found) return residue(own.rest, words2) > 0 ? { kind: "text" } : { kind: "dictate" };
   const change = readChange(said, questions, words2, false);
-  if (change && !(change.kind === "unclear" && labelsSaid(said, options, words2).length > 0)) return change;
+  if (change && !(change.kind === "unclear" && (labelsSaid(said, options, words2).length > 0 || readEvery(text, said, question, words2)?.kind === "pick"))) return change;
   for (const list of [words2.yes, words2.no]) {
     if (!saysOnly(fold(text), list, words2)) continue;
     const matching = options.flatMap((option, i) => list.includes(fold(option.label).split(" ")[0]) || spokenForms(option.label, words2).some((form) => list.includes(form)) ? [i] : []);
@@ -1123,7 +1165,10 @@ function triesToAnswer(text, questions, words2, message = "") {
   if (yes && residue(said, words2) < MESSAGE_WORDS) return true;
   const agreed = words2.any.ok.find((phrase) => find(said, phrase) === 0);
   if (agreed !== void 0 && residue(withoutMentions(said.slice(agreed.length).trim(), words2.risky), words2.any) <= 1) return true;
-  return ordersIt(said, questions, words2, message) || questions.some((_, i) => readAnswer(text, questions, i, words2).kind === "pick");
+  return ordersIt(said, questions, words2, message) || questions.some((_, i) => {
+    const reading = readAnswer(text, questions, i, words2);
+    return reading.kind === "pick" || reading.kind === "unclear" && reading.most === true;
+  });
 }
 
 // src/client/form-dialogue.ts
@@ -1623,6 +1668,8 @@ var de_default = {
     all: "alle|alles|sämtliche",
     allOf: "2=beide|2=alle beide|2=die beiden|alle #|alle die #|sämtliche #",
     amount: "die #|diese #",
+    partly: "fast|beinahe|halb|bis auf|abgesehen von|ausgenommen|nichts|keins|keiner|keines|anderen|rest",
+    but: "aber|jedoch",
     also: "auch|außerdem|dazu|zusätzlich",
     own: "meine antwort ist|ich würde sagen|keine davon|keines davon|keins davon|keiner davon|etwas anderes|eine andere antwort|mit eigenen worten|weder noch",
     agent: "sag dem agenten|frag den agenten|für den agenten",
@@ -1738,6 +1785,8 @@ var en_default = {
     all: "all|all of them|every one|everything",
     allOf: "2=both|2=both of them|all #|all # of them|all the #|all of the #|the # of them",
     amount: "the #|these #|those #",
+    partly: "almost|nearly|half|hardly|apart from|aside from|besides|other than|excluding|minus|others|rest|didn t|haven t|hasn t|hadn t|wasn t|weren t|aren t|doesn t|can t|cannot|couldn t|won t|wouldn t|shouldn t",
+    but: "but|however",
     also: "also|too|as well|plus",
     own: "my answer is|i would say|none of them|none of those|none of these|something else|another answer|in my own words|neither|other",
     agent: "tell the agent|ask the agent|for the agent",
@@ -1853,6 +1902,8 @@ var es_default = {
     all: "todas|todos|todo",
     allOf: "2=ambas|2=ambos|las #|los #|todas las #|todos los #",
     amount: "",
+    partly: "casi|medio|menos|aparte de|quitando|a excepción|excluyendo|tampoco|nada|demás|resto",
+    but: "pero|sin embargo",
     also: "también|además|más",
     own: "mi respuesta es|yo diría|ninguna|ninguno|ninguna de ellas|otra cosa|otra respuesta|con mis palabras|ni una ni otra",
     agent: "dile al agente|pregúntale al agente|para el agente",
@@ -1968,6 +2019,8 @@ var fr_default = {
     all: "tous|toutes|tout",
     allOf: "les #|tous les #|toutes les #|ces #",
     amount: "",
+    partly: "presque|quasiment|à moitié|à part|excepté|hormis|hors|à l’exception|autres|reste",
+    but: "mais|cependant|par contre",
     also: "aussi|également|en plus|plus",
     own: "ma réponse est|ma réponse c’est|je dirais|aucun|aucune|aucun des deux|aucune des deux|autre chose|une autre réponse|avec mes mots|ni l’un ni l’autre|autre",
     agent: "dis à l’agent|dis-lui|demande à l’agent|demande-lui|pour l’agent",
@@ -2083,6 +2136,8 @@ var it_default = {
     all: "tutte|tutti|tutto",
     allOf: "2=entrambe|2=entrambi|le #|i #|tutte #|tutti #|tutte e #|tutti e #|tutte le #|tutti i #",
     amount: "",
+    partly: "quasi|a parte|meno|escluso|esclusa|ad eccezione|niente|altri|altre|resto",
+    but: "ma|però|tuttavia",
     also: "anche|inoltre|più",
     own: "la mia risposta è|io direi|direi|nessuna di queste|nessuno di questi|nessuna|nessuno|qualcos’altro|un’altra risposta|con parole mie|altro",
     agent: "di’ all’agente|chiedi all’agente|per l’agente",
@@ -2198,6 +2253,8 @@ var ja_default = {
     all: "全部|すべて|全て",
     allOf: "2=両方|2=どちらも|#つとも|#個とも|#つ全部|#個全部|#つすべて|#つ全て|全部で#つ|全部#つ",
     amount: "#つ|#個",
+    partly: "ほとんど|ほぼ|除いて|除く|抜き|ない|ません|他|残り|ですか|ますか|ましたか",
+    but: "でも|けど|けれど|しかし|ただ",
     also: "それから|さらに|加えて",
     own: "私の答えは|どれでもない|どれでもありません|どちらでもない|他の答え|ほかの答え|別の答え|自分の言葉で",
     agent: "エージェントに伝えて|エージェントに聞いて",
@@ -2313,6 +2370,8 @@ var ko_default = {
     all: "전부|모두|다요",
     allOf: "2=둘 다|2=두 개 다|2=두 개 모두|2=두 개 전부|3=셋 다|3=세 개 다|3=세 개 모두|3=세 개 전부|4=넷 다|4=네 개 다|4=네 개 모두|4=네 개 전부|5=다섯 다|5=다섯 개 다|5=다섯 개 모두|5=다섯 개 전부|#개 다|#개 모두|#개 전부",
     amount: "#개|2=두 개|3=세 개|4=네 개|5=다섯 개",
+    partly: "거의|아직|안|못|않|없|외에|나머지|나요|까요",
+    but: "하지만|그런데|근데|지만",
     also: "그리고 또|추가로|또한",
     own: "제 답은|내 답은|그중에 없어|둘 다 아니|다른 답|다른 거|제 말로",
     agent: "에이전트에게 전해|에이전트에게 물어",
@@ -2428,6 +2487,8 @@ var nl_default = {
     all: "alle|allemaal|alles",
     allOf: "2=allebei|2=beide|alle #|alle de #|de # allemaal",
     amount: "de #|die #|deze #",
+    partly: "bijna|half|na|op een na|afgezien van|uitgezonderd|met uitzondering|niets|andere|rest",
+    but: "maar|echter",
     also: "ook|daarnaast|bovendien|plus",
     own: "mijn antwoord is|ik zou zeggen|geen van die|geen van deze|geen van beide|geen van allen|iets anders|een ander antwoord|in mijn eigen woorden",
     agent: "zeg tegen de agent|vraag de agent|voor de agent",
@@ -2543,6 +2604,8 @@ var pl_default = {
     all: "wszystkie|wszystko",
     allOf: "2=oba|2=obie|2=obydwa|2=obydwie|wszystkie #|te #|3=cała trójka|3=całą trójkę",
     amount: "",
+    partly: "prawie|niemal|poza|z wyjątkiem|za wyjątkiem|nic|inne|reszta|resztę",
+    but: "ale|lecz|jednak",
     also: "też|także|również|plus",
     own: "moja odpowiedź to|powiedziałbym|powiedziałabym|żadne z nich|żadna z nich|żaden z nich|żadne|coś innego|inna odpowiedź|własnymi słowami",
     agent: "powiedz agentowi|zapytaj agenta|dla agenta",
@@ -2658,6 +2721,8 @@ var pt_BR_default = {
     all: "todas|todos|tudo",
     allOf: "2=ambas|2=ambos|as #|os #|todas as #|todos os #",
     amount: "",
+    partly: "quase|fora|tirando|com exceção|a não ser|nada|outras|outros|resto",
+    but: "mas|porém|só que",
     also: "também|além disso|mais",
     own: "minha resposta é|eu diria|nenhuma delas|nenhum deles|nenhuma|nenhum|outra coisa|outra resposta|com minhas palavras",
     agent: "diz ao agente|fala para o agente|pergunta ao agente|para o agente",
@@ -2773,6 +2838,8 @@ var zh_CN_default = {
     all: "全部|所有|都要|都选|全选|全都",
     allOf: "2=两个都|2=两个全|2=这两个|2=两项都|#个都|#个全|#项都|全部#个|这#个",
     amount: "#个|2=两个",
+    partly: "没|不|未|几乎|差不多|除|以外|之外|其他|其余|剩下|吗",
+    but: "但是|但|可是|不过",
     also: "还有|另外|也要",
     own: "我的回答是|都不是|都不选|别的答案|其他答案|用我自己的话",
     agent: "告诉代理|问代理|告诉智能体|问智能体",

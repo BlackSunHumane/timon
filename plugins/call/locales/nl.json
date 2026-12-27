@@ -97,6 +97,8 @@
     "all": "alle|allemaal|alles",
     "allOf": "2=allebei|2=beide|alle #|alle de #|de # allemaal",
     "amount": "de #|die #|deze #",
+    "partly": "bijna|half|na|op een na|afgezien van|uitgezonderd|met uitzondering|niets|andere|rest",
+    "but": "maar|echter",
     "also": "ook|daarnaast|bovendien|plus",
     "own": "mijn antwoord is|ik zou zeggen|geen van die|geen van deze|geen van beide|geen van allen|iets anders|een ander antwoord|in mijn eigen woorden",
     "agent": "zeg tegen de agent|vraag de agent|voor de agent",

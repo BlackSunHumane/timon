@@ -97,6 +97,8 @@
     "all": "alle|alles|sämtliche",
     "allOf": "2=beide|2=alle beide|2=die beiden|alle #|alle die #|sämtliche #",
     "amount": "die #|diese #",
+    "partly": "fast|beinahe|halb|bis auf|abgesehen von|ausgenommen|nichts|keins|keiner|keines|anderen|rest",
+    "but": "aber|jedoch",
     "also": "auch|außerdem|dazu|zusätzlich",
     "own": "meine antwort ist|ich würde sagen|keine davon|keines davon|keins davon|keiner davon|etwas anderes|eine andere antwort|mit eigenen worten|weder noch",
     "agent": "sag dem agenten|frag den agenten|für den agenten",
