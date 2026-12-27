@@ -65,7 +65,7 @@ function Gesture({ gesture }: { gesture: SpaceGesture }): ReactElement {
 export function SpaceNav({ model }: { model: SpaceModel }): ReactElement {
   const { views, sectionLabel, sections, gestures } = model;
   return (
-    <nav className="mt-3 flex min-h-0 flex-1 flex-col gap-px">
+    <nav className="flex min-h-0 flex-1 flex-col gap-px">
       <div className="flex flex-col gap-px">
         {views.map((entry) => <Entry key={entry.id} entry={entry} />)}
       </div>

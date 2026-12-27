@@ -124,7 +124,7 @@ export type { PoleRecord } from '@/app/agents/agents-client';
 export { useAgentsContentClass } from '@/app/agents/agents-widget-rails';
 export { dropConfirmText, dropDoneText } from '@/app/agents/drop-confirm';
 export { setProjectPole } from '@/app/agents/hierarchy-actions';
-export { useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS } from '@/app/agents/view-search-shortcut';
+export { useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS } from '@/lib/view-search-shortcut';
 export { deleteWorkspaceAfterConfirm } from '@/app/agents/workspace-directory';
 export { WorkspaceMenuSlot } from '@/app/agents/workspace-menu';
 export { AGENTS_STRUCTURE_CHANGED_EVENT } from '@/lib/agents-actions';

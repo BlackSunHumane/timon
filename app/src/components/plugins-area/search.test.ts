@@ -89,8 +89,21 @@ test('the types: each counts what answers the words and leads to its own results
   assert.match(chip(html, 'ai'), /href="\/plugins\/search\?q=notes&amp;type=ai"/);
 });
 
-test('neither on a plugin\'s page', () => {
-  assert.equal(paint(AreaHead, sources(), { pathname: '/plugins/catalog/acme-notes', query: '' }), '');
+test('no type on a plugin\'s page, the search alone', () => {
+  const html = paint(AreaHead, sources(), { pathname: '/plugins/catalog/acme-notes', query: '' });
+  assert.deepEqual(chips(html), []);
+  assert.match(html, /type="search"/);
+});
+
+test('the search stands in the head of every view, once, and no more in the side column', () => {
+  for (const pathname of ['/plugins', '/plugins/installed', '/plugins/modules', '/plugins/connectors', '/plugins/skills/import', '/plugins/catalog/acme-notes']) {
+    const at = { pathname, query: '' };
+    const head = paint(AreaHead, sources(), at);
+    assert.equal(head.match(/type="search"/g)?.length, 1, pathname);
+    assert.match(head, /aria-keyshortcuts="[^"]*Control\+F[^"]*Control\+K/);
+    assert.doesNotMatch(head, /<kbd/, 'the server does not know the machine: no shortcut to correct afterwards');
+    assert.doesNotMatch(paint(PluginsSidebar, sources(), at), /type="search"/, pathname);
+  }
 });
 
 test('one list for plugins, connectors and skills', () => {
@@ -129,7 +142,7 @@ test('a slow source says it is slow', () => {
 test('an account limited to skills sees no plugin nor connector', () => {
   const value = sources({ offered: ['skills'] });
   const head = paint(AreaHead, value, { pathname: '/plugins/skills', query: '' });
-  assert.equal(head, '', 'one type only: nothing to choose');
+  assert.deepEqual(chips(head), [], 'one type only: nothing to choose');
 });
 
 test('an account without the plugins sees connectors and skills, no plugin, no modules', () => {
