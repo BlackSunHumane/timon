@@ -155,6 +155,19 @@ test('usage is optional and editable without applying to the partner program', a
   });
 });
 
+test('a failed usage read is distinct from an unanswered question and leaves a sent application visible', async () => {
+  await renderStep(async (r) => {
+    assert.match(r.host.textContent ?? '', /Couldn’t load your answer/);
+    assert.doesNotMatch(r.host.textContent ?? '', /Optional/);
+    assert.ok(r.host.querySelector('[data-agency-offer="subscribed"]'));
+    assert.deepEqual(writes(r.calls, '/api/ui/onboarding/usage-kind'), []);
+  }, (c) => {
+    if (c.url.endsWith('/usage-kind')) return Response.json({}, { status: 503 });
+    if (c.url.endsWith('/partners/lead')) return Response.json({ ...NO_OFFER, state: 'subscribed' });
+    return undefined;
+  });
+});
+
 test('a refused change preserves the saved selection', async () => {
   await renderStep(async (r) => {
     await choose(r, 'agency');

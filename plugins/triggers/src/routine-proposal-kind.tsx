@@ -91,6 +91,7 @@ async function applyRoutine(): Promise<ApplyResult> {
 export function routineProposalRenderer(plugin: string): ProposalKindRenderer {
   return {
     Preview: scopedToPackage(plugin, RoutinePreview),
+    replacementKey: (payload) => payload && typeof payload === 'object' && 'routineId' in payload ? text(payload.routineId) : null,
     apply: applyRoutine,
     applyLabel: 'routineProposal.turnOn',
     labels: {
@@ -102,6 +103,7 @@ export function routineProposalRenderer(plugin: string): ProposalKindRenderer {
       dismiss: 'routineProposal.notNow',
       stale: 'routineProposal.stale',
       forbidden: 'routineProposal.forbidden',
+      policyRefused: 'routineProposal.policyRefused',
     },
   };
 }

@@ -17,7 +17,7 @@ type IdentityCardProps = {
   name: string;
   onName: (name: string) => void;
   onSurprise: () => void;
-  onLook: (look: AgentLook) => void;
+  onLook: (choice: Pick<AgentLook, 'shape'> | Pick<AgentLook, 'color'>) => void;
   jump: number;
   disabled: boolean;
 };
@@ -52,7 +52,7 @@ export function IdentityCard({ look, name, onName, onSurprise, onLook, jump, dis
         {SHAPES.map((shape) => (
           <button key={shape} type="button" disabled={disabled} data-shape={shape}
             aria-label={t(shapeLabelKey(shape))} aria-pressed={look.shape === shape}
-            onClick={() => onLook({ ...look, shape })}
+            onClick={() => onLook({ shape })}
             className="grid aspect-square place-items-center rounded-xl bg-card hover:bg-muted aria-pressed:ring-2 aria-pressed:ring-primary">
             <AgentMascotHost look={{ ...look, shape, acc: 'none' }} size={32} shadow={false} fit />
           </button>
@@ -62,7 +62,7 @@ export function IdentityCard({ look, name, onName, onSurprise, onLook, jump, dis
         {COLORS.map((color) => (
           <button key={color} type="button" disabled={disabled} data-color={color}
             aria-label={t(furLabelKey(color))} aria-pressed={look.color === color}
-            onClick={() => onLook({ ...look, color })}
+            onClick={() => onLook({ color })}
             className="group grid h-10 place-items-center rounded-full">
             <span className="size-6 rounded-full transition-transform group-hover:scale-110 group-aria-pressed:ring-2 group-aria-pressed:ring-foreground group-aria-pressed:ring-offset-2 group-aria-pressed:ring-offset-background sm:size-8"
               style={{ backgroundColor: color }} />

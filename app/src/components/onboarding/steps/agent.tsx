@@ -34,7 +34,10 @@ export function AgentStep(): ReactElement {
       const name = state.named && state.name && !SEED_NAMES.has(state.name.toLowerCase())
         ? state.name : randomName(poolRef.current, '');
       const saved = isAgentLook(state.look) ? normalizeAgentLook(state.look) : null;
-      setDraft((d) => ({ ...d, name: d.name || name, customLook: d.customLook ?? saved }));
+      setDraft((d) => ({
+        ...d, name: d.name || name,
+        customLook: saved ? { shape: saved.shape, color: saved.color, eyes: saved.eyes, ...d.customLook } : d.customLook,
+      }));
     });
     return () => {
       live = false;
@@ -95,7 +98,7 @@ export function AgentStep(): ReactElement {
         disabled={busy}
         onName={(name) => { setDraft({ ...draft, name }); setError(null); }}
         onSurprise={() => { setDraft(surprise(draft, pool)); setError(null); bounce(); }}
-        onLook={(customLook) => setDraft({ ...draft, customLook })}
+        onLook={(choice) => setDraft((d) => ({ ...d, customLook: { ...d.customLook, ...choice } }))}
       />
       <Button type="button" size="lg" className="mt-6 h-auto min-h-12 w-full max-w-sm whitespace-normal rounded-2xl font-semibold [overflow-wrap:anywhere]" data-create disabled={busy} onClick={() => { void create(); }}>
         {busy
