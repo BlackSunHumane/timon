@@ -6,20 +6,32 @@ import { meter, type Meter } from './meter';
 
 /**
  * The microphone of a call: opened, muted and stopped by Timon. An engine is
- * handed `face` and nothing else, so what the guard strip says holds whatever
- * the engine does with the stream it was given.
+ * handed `face` and nothing else: it may stop, silence or take out the tracks
+ * of that stream, the guard strip still tells the truth about them. A clone is
+ * out of reach: it is another track, which neither the mute nor the end of the
+ * call touches.
  */
 export type CallMicrophone = {
   readonly face: VoiceMicrophone;
   readonly track: MediaStreamTrack;
+  /** For the engine that starts now: undoes what the one before did to the stream. The mute stays. */
+  renew(): void;
   setMuted(muted: boolean): void;
   /** 0 to 1. */
   level(): number;
   stop(): void;
 };
 
-/** An engine may silence the track it holds. Only Timon may open one the person muted. */
-function guardEnabled(track: MediaStreamTrack): (muted: boolean) => void {
+type HeldTrack = { setMuted(muted: boolean): void; renew(): void; stop(): void };
+
+/**
+ * An engine may silence the track it holds. Only Timon may open one the person
+ * muted, or stop one: a browser says nothing of a track stopped by script, and
+ * the call would go on with a dead microphone shown as open.
+ */
+function holdTrack(track: MediaStreamTrack): HeldTrack {
+  const nativeStop = track.stop;
+  Object.defineProperty(track, 'stop', { configurable: false, writable: false, value: () => {} });
   let muted = false;
   let wanted = track.enabled;
   let native: PropertyDescriptor | undefined;
@@ -39,7 +51,11 @@ function guardEnabled(track: MediaStreamTrack): (muted: boolean) => void {
       set: (value: unknown) => { wanted = value === true; apply(); },
     });
   }
-  return (next) => { muted = next; apply(); };
+  return {
+    setMuted(next) { muted = next; apply(); },
+    renew() { wanted = true; apply(); },
+    stop() { nativeStop.call(track); },
+  };
 }
 
 /** `context` is the call's: made in the click, so a phone lets it run. */
@@ -59,7 +75,12 @@ export async function openCallMicrophone(context: AudioContext, onLost: () => vo
   const track = tracks[0];
   let stopped = false;
   let muted = false;
-  const mutes = tracks.map(guardEnabled);
+  const held = tracks.map(holdTrack);
+  /** The stream with its tracks: an engine may have taken one out. Adding one it holds does nothing. */
+  const whole = () => {
+    for (const each of tracks) stream.addTrack(each);
+    return stream;
+  };
   const listeners = new Set<(pcm: Float32Array) => void>();
   let tap: Promise<{ stop(): unknown }> | null = null;
   let level: Meter | null = null;
@@ -67,13 +88,12 @@ export async function openCallMicrophone(context: AudioContext, onLost: () => vo
   const stop = () => {
     if (stopped) return;
     stopped = true;
-    for (const each of stream.getTracks()) {
-      each.removeEventListener('ended', lost);
-      each.stop();
-    }
+    for (const each of tracks) each.removeEventListener('ended', lost);
+    // Those opened here, not those the stream holds by now.
+    for (const each of held) each.stop();
     listeners.clear();
     level?.stop();
-    void tap?.then((held) => { held.stop(); }, () => {});
+    void tap?.then((tapped) => { tapped.stop(); }, () => {});
   };
   function lost(): void {
     if (stopped) return;
@@ -104,15 +124,20 @@ export async function openCallMicrophone(context: AudioContext, onLost: () => vo
       onPcm(listener: (pcm: Float32Array) => void) {
         if (stopped) return () => {};
         listeners.add(listener);
-        tap ??= tapPcm(context, stream, deliver);
+        tap ??= tapPcm(context, whole(), deliver);
         // Nothing to hear with: the call must not look like it listens.
         tap.catch((error: unknown) => { console.warn('[voice] the microphone could not be read', error); lost(); });
         return () => { listeners.delete(listener); };
       },
     }),
+    renew() {
+      if (stopped) return;
+      whole();
+      for (const each of held) each.renew();
+    },
     setMuted(next) {
       muted = next;
-      for (const mute of mutes) mute(next);
+      for (const each of held) each.setMuted(next);
     },
     level: () => (stopped || muted ? 0 : level?.read() ?? 0),
     stop,

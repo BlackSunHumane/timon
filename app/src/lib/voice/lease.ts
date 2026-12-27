@@ -157,8 +157,8 @@ async function takeBrowser(confirm: () => Promise<boolean>, onTaken: () => void)
   return await confirm() ? hold({ steal: true }) : null;
 }
 
-/** An engine that also stops with the lease, when it was started with another signal. */
-function boundTo(lease: AbortSignal, engine: VoiceEngine): VoiceEngine {
+/** An engine that also stops with the lease, when it was started with another signal, and starts on a whole microphone. */
+function boundTo(lease: AbortSignal, engine: VoiceEngine, microphone: CallMicrophone): VoiceEngine {
   return {
     ...engine,
     async start(options) {
@@ -166,6 +166,7 @@ function boundTo(lease: AbortSignal, engine: VoiceEngine): VoiceEngine {
       const abort = () => { controller.abort(); };
       const release = () => { lease.removeEventListener('abort', abort); options.signal.removeEventListener('abort', abort); };
       if (lease.aborted || options.signal.aborted) throw new Error('Call ended');
+      microphone.renew();
       lease.addEventListener('abort', abort, { once: true });
       options.signal.addEventListener('abort', abort, { once: true });
       try {
@@ -221,7 +222,7 @@ function hold(parts: {
   const lease: CallLease = Object.freeze({
     microphone: microphone.face,
     output: output.face,
-    engine: boundTo(controller.signal, parts.engine),
+    engine: boundTo(controller.signal, parts.engine, microphone),
     signal: controller.signal,
     setMuted(muted: boolean) {
       if (over) return;

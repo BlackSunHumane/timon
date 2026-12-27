@@ -15,10 +15,14 @@ export class FakeTrack extends EventTarget {
 }
 
 export class FakeStream {
-  readonly tracks: FakeTrack[];
-  constructor(tracks: FakeTrack[] = [new FakeTrack()]) { this.tracks = tracks; }
-  getTracks() { return this.tracks; }
-  getAudioTracks() { return this.tracks; }
+  /** What the device opened, whatever the stream still holds. */
+  readonly tracks: readonly FakeTrack[];
+  readonly #held: Set<FakeTrack>;
+  constructor(tracks: readonly FakeTrack[] = [new FakeTrack()]) { this.tracks = tracks; this.#held = new Set(tracks); }
+  getTracks() { return [...this.#held]; }
+  getAudioTracks() { return [...this.#held]; }
+  addTrack(track: FakeTrack) { this.#held.add(track); }
+  removeTrack(track: FakeTrack) { this.#held.delete(track); }
 }
 
 class FakeNode {

@@ -109,6 +109,35 @@ test('muted is silence in the stream and in the blocks, and an engine cannot ope
   assert.deepEqual(heard, [0.5, 0]);
 });
 
+test('an engine that stops, silences or takes out the track leaves the call its microphone, and hanging up still ends it', async (t) => {
+  const { track } = setup(t);
+  const lease = await openAllowed();
+  const { stream } = lease.microphone;
+  const mine = stream.getAudioTracks()[0]!;
+  await lease.engine.start(options(lease));
+  // What an engine does on its way out.
+  mine.enabled = false;
+  mine.stop();
+  stream.removeTrack(mine);
+  assert.equal(track().readyState, 'live');
+  assert.equal(callIsLive(), true);
+  // The next one, on the same call, hears the person.
+  await lease.engine.start(options(lease));
+  assert.deepEqual(stream.getAudioTracks(), [mine]);
+  assert.equal(track().audible, true);
+  // Whole again, but never against the mute.
+  mine.enabled = false;
+  lease.setMuted(true);
+  await lease.engine.start(options(lease));
+  assert.equal(track().audible, false);
+  lease.setMuted(false);
+  assert.equal(track().audible, true);
+
+  stream.removeTrack(mine);
+  hangUpCall();
+  assert.equal(track().readyState, 'ended');
+});
+
 test('hanging up cuts the microphone and the sound whatever the engine and the plugin do', async (t) => {
   const seen: string[] = [];
   let release = () => {};
