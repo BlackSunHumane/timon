@@ -19,8 +19,9 @@ import {
   playSound,
   restoreCustomSound,
   soundTriggerOf,
+  stopNotificationSounds,
   subscribeNotificationSoundPrefs
-} from "/api/ui/plugin-bundles/notifications/client-chunk-MT3XGT2U.js";
+} from "/api/ui/plugin-bundles/notifications/client-chunk-GQPSUXCP.js";
 import {
   Bell,
   Check,
@@ -396,7 +397,7 @@ function BellWidget({ orientation, compact, handle, ...props }) {
 
 // src/sounds.ts
 import { sseOn as sseOn2, toast } from "@timon/system";
-import { callInProgress } from "@timon/ui";
+import { callInProgress, onCallStart } from "@timon/ui";
 
 // src/sound-behavior.ts
 var STREAM_EVENTS = ["task_started", "task_done", "task_blocked", "event", "mission_turn_done"];
@@ -412,7 +413,8 @@ function startNotificationSounds(deps) {
     if (!alive || !deps.canPlay()) return;
     if (!await claimSound(trigger.key, trigger.event, deps.claimEnv())) return;
     if (await deps.inCall()) return;
-    if (alive) deps.play(setting.sound, prefs.volume, trigger.event);
+    if (!alive || !deps.play(setting.sound, prefs.volume, trigger.event)) return;
+    if (await deps.inCall()) deps.stop();
   };
   const toast2 = async (trigger, prefs) => {
     if (trigger.event !== "taskStarted" || !prefs.taskStartedToast) return;
@@ -431,9 +433,11 @@ function startNotificationSounds(deps) {
   const stops = STREAM_EVENTS.map((type) => deps.on(type, (event) => {
     if (typeof event.data === "string") void handle(type, event.data);
   }));
+  stops.push(deps.onCallStart(deps.stop));
   return () => {
     alive = false;
     for (const stop of stops) stop();
+    deps.stop();
   };
 }
 
@@ -457,7 +461,9 @@ function playNotificationSounds() {
       visible: () => typeof document === "undefined" || document.visibilityState === "visible",
       claimEnv: browserClaimEnv,
       inCall: callInProgress,
+      onCallStart,
       play: playSound,
+      stop: stopNotificationSounds,
       toast: (title) => {
         toast(t("notifications.sounds.toast.taskStarted"), title ? { description: title } : void 0);
       },
@@ -475,7 +481,7 @@ function playNotificationSounds() {
 var ROUTE = "/notifications";
 var PICTO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>';
 var Page = lazy(() => import("/api/ui/plugin-bundles/notifications/client-notifications-page-OJYMSVNE.js").then((m) => ({ default: m.NotificationsPage })));
-var Sounds = lazy(() => import("/api/ui/plugin-bundles/notifications/client-notification-sound-settings-XGI3AYFH.js").then((m) => ({ default: m.NotificationSoundSettings })));
+var Sounds = lazy(() => import("/api/ui/plugin-bundles/notifications/client-notification-sound-settings-AUMWJCKZ.js").then((m) => ({ default: m.NotificationSoundSettings })));
 var NotificationsPage = () => /* @__PURE__ */ createElement6(Suspense, { fallback: null }, /* @__PURE__ */ createElement6(Page, null));
 var SoundSettings = () => /* @__PURE__ */ createElement6(Suspense, { fallback: null }, /* @__PURE__ */ createElement6(Sounds, null));
 function apply(ctx) {

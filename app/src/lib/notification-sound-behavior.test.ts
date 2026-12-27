@@ -12,12 +12,16 @@ import type * as Player from '../../../plugins/notifications/src/notification-so
 import type * as Behavior from '../../../plugins/notifications/src/sound-behavior';
 import { packagePart } from './package-client-test-dom';
 import { fakeBrowserLocks } from './voice/browser-locks.fixture';
-import { beginCallQuiet, callInProgress, CALL_QUIET_LOCK } from './voice/quiet';
+import type * as Quiet from './voice/quiet';
+import { beginCallQuiet, callInProgress, CALL_QUIET_LOCK, onCallStart } from './voice/quiet';
 
 let HIDDEN_TAB_DELAY_MS: typeof Player.HIDDEN_TAB_DELAY_MS;
 let startNotificationSounds: typeof Behavior.startNotificationSounds;
+let player: typeof Player;
 before(async () => {
-  ({ HIDDEN_TAB_DELAY_MS, startNotificationSounds } = await packagePart<typeof Player & typeof Behavior>('notifications', ['notification-sound-player.ts', 'sound-behavior.ts']));
+  const part = await packagePart<typeof Player & typeof Behavior>('notifications', ['notification-sound-player.ts', 'sound-behavior.ts']);
+  ({ HIDDEN_TAB_DELAY_MS, startNotificationSounds } = part);
+  player = part;
 });
 type SoundBehaviorDeps = Behavior.SoundBehaviorDeps;
 
@@ -65,7 +69,9 @@ function tab(
     visible: () => opts.visible ?? true,
     claimEnv: () => ({ storage, locks: null, now: opts.clock ?? (() => Date.now()) }),
     inCall: opts.inCall ?? (async () => false),
+    onCallStart: () => () => {},
     play: (sound, volume) => { played.push([sound, volume]); return true; },
+    stop: () => {},
     toast: (title) => { toasts.push(title); },
     wait: async (ms) => { waits.push(ms); },
   };
@@ -160,7 +166,9 @@ test('the event travels with the sound, so an imported file is the event\'s own'
     visible: () => true,
     claimEnv: () => ({ storage: sharedStorage(), locks: null, now: () => Date.now() }),
     inCall: async () => false,
+    onCallStart: () => () => {},
     play: (sound, _volume, event) => { seen.push([sound, event]); return true; },
+    stop: () => {},
     toast: () => {},
     wait: async () => {},
   };
@@ -285,6 +293,156 @@ test('a call that begins while a hidden tab waits its turn keeps it silent', asy
   await settle();
   assert.equal(calls, 2);
   assert.deepEqual(hidden.played, []);
+});
+
+type Source = { onended: (() => void) | null; stopped: boolean; connected: boolean };
+
+/** The real player over a fake audio device: this tab plays, and its preview button works. */
+async function audibleTab(t: TestContext) {
+  const sources: Source[] = [];
+  class FakeAudioContext {
+    state = 'running';
+    sampleRate = 8000;
+    destination = {};
+    createBuffer = (_channels: number, length: number) => ({ getChannelData: () => new Float32Array(length) });
+    createGain = () => ({ gain: { value: 0 }, connect: (next: unknown) => next });
+    // The longest file a person may import.
+    decodeAudioData = async () => ({ duration: player.CUSTOM_MAX_SECONDS });
+    createBufferSource = () => {
+      const source: Source = { onended: null, stopped: false, connected: false };
+      sources.push(source);
+      return Object.assign(source, {
+        buffer: null,
+        connect: (next: unknown) => { source.connected = true; return next; },
+        disconnect: () => { source.connected = false; },
+        start: () => {},
+        stop: () => { source.stopped = true; },
+      });
+    };
+  }
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', { value: { AudioContext: FakeAudioContext }, configurable: true });
+  player.resetNotificationSoundPlayerForTest();
+  t.after(() => {
+    player.resetNotificationSoundPlayerForTest();
+    if (saved) Object.defineProperty(globalThis, 'window', saved);
+    else delete (globalThis as { window?: unknown }).window;
+  });
+  assert.equal((await player.loadCustomSound('taskDone', new ArrayBuffer(8))).ok, true);
+
+  const stream = fakeStream();
+  const storage = sharedStorage();
+  let now = 0;
+  const stop = startNotificationSounds({
+    on: stream.on,
+    prefs: () => readNotificationSoundPrefs({ events: { taskDone: { sound: 'custom' } } }),
+    canPlay: player.audioUnlocked,
+    visible: () => true,
+    claimEnv: () => ({ storage, locks: null, now: () => (now += 10_000) }),
+    inCall: callInProgress,
+    onCallStart,
+    play: player.playSound,
+    stop: player.stopNotificationSounds,
+    toast: () => {},
+    wait: async () => {},
+  });
+  t.after(stop);
+  const ring = async (taskId: string): Promise<Source> => {
+    stream.emit('task_done', { kind: 'task_done', taskId });
+    await settle();
+    return sources.at(-1)!;
+  };
+  const preview = (): Source => {
+    player.previewSound('bell', 60);
+    return sources.at(-1)!;
+  };
+  return { ring, preview, stop };
+}
+
+/** The same module, as another tab of this browser loads it. */
+const quietOfAnotherTab = (): typeof Quiet => {
+  const file = require.resolve('./voice/quiet');
+  const mine = require.cache[file];
+  delete require.cache[file];
+  try {
+    return require(file) as typeof Quiet;
+  } finally {
+    require.cache[file] = mine;
+  }
+};
+
+const until = async (reached: () => boolean): Promise<void> => {
+  for (let i = 0; i < 200 && !reached(); i += 1) await new Promise((resolve) => { setTimeout(resolve, 5); });
+};
+
+for (const place of ['this tab', 'another tab'] as const) {
+  test(`a long sound already playing is cut when a call begins to connect in ${place}, a preview is not`, async (t) => {
+    browserOf(t);
+    const begin = place === 'this tab' ? beginCallQuiet : quietOfAnotherTab().beginCallQuiet;
+    assert.equal(begin === beginCallQuiet, place === 'this tab', 'another tab has a state of its own');
+    const { ring, preview } = await audibleTab(t);
+    const before = preview();
+    const long = await ring('long');
+    assert.notEqual(long, before);
+    assert.deepEqual([long.stopped, long.connected], [false, true]);
+
+    const end = begin();
+    t.after(end);
+    await until(() => long.stopped);
+    assert.deepEqual([long.stopped, long.connected], [true, false]);
+    const during = preview();
+    await settle();
+    assert.deepEqual([before.stopped, during.stopped], [false, false], 'the person asked for these');
+
+    end();
+    await settle();
+    const next = await ring('next');
+    assert.notEqual(next, during, 'the sounds are back');
+    assert.equal(next.stopped, false);
+  });
+}
+
+test('a sound that starts just as a call begins is cut, and so is one whose plugin stops', async (t) => {
+  const stream = fakeStream();
+  let asked = 0;
+  const log: string[] = [];
+  const stop = startNotificationSounds({
+    on: stream.on,
+    prefs: () => DEFAULT_NOTIFICATION_SOUND_PREFS,
+    canPlay: () => true,
+    visible: () => true,
+    claimEnv: () => ({ storage: sharedStorage(), locks: null, now: () => 0 }),
+    // No call before the sound, one right after it.
+    inCall: async () => (asked += 1) > 2,
+    onCallStart: () => () => { log.push('left'); },
+    play: () => { log.push('play'); return true; },
+    stop: () => { log.push('stop'); },
+    toast: () => {},
+    wait: async () => {},
+  });
+  t.after(stop);
+  stream.emit('task_done', { kind: 'task_done', taskId: 'race' });
+  await settle();
+  assert.deepEqual(log, ['play', 'stop']);
+  stop();
+  assert.deepEqual(log, ['play', 'stop', 'left', 'stop']);
+});
+
+test('a call start reaches every listener of the browser once, and none that left', async (t) => {
+  browserOf(t);
+  const other = quietOfAnotherTab();
+  const heard = { here: 0, there: 0, left: 0 };
+  // One by one: a channel left open by a failure would keep this file from ending.
+  t.after(onCallStart(() => { throw new Error('a plugin of its own'); }));
+  t.after(onCallStart(() => { heard.here += 1; }));
+  t.after(other.onCallStart(() => { heard.there += 1; }));
+  onCallStart(() => { heard.left += 1; })();
+  t.mock.method(console, 'error', () => {});
+  const end = beginCallQuiet();
+  t.after(end);
+  await until(() => heard.there > 0);
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  assert.deepEqual(heard, { here: 1, there: 1, left: 0 });
 });
 
 test('a browser without locks, or whose locks fail, keeps its sounds', async (t) => {

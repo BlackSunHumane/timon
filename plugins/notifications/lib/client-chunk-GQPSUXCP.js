@@ -200,6 +200,17 @@ function volumeGain(volume) {
   const v = Math.min(100, Math.max(0, volume)) / 100;
   return v * v;
 }
+var playing = /* @__PURE__ */ new Set();
+function stopNotificationSounds() {
+  for (const source of playing) {
+    try {
+      source.stop();
+      source.disconnect();
+    } catch {
+    }
+  }
+  playing.clear();
+}
 function startBuffer(ctx, buffer, volume) {
   const source = ctx.createBufferSource();
   source.buffer = buffer;
@@ -207,6 +218,7 @@ function startBuffer(ctx, buffer, volume) {
   gain.gain.value = volumeGain(volume);
   source.connect(gain).connect(ctx.destination);
   source.start();
+  return source;
 }
 function start(ctx, id, volume) {
   let buffer = buffers.get(id);
@@ -216,7 +228,7 @@ function start(ctx, id, volume) {
     buffer.getChannelData(0).set(samples);
     buffers.set(id, buffer);
   }
-  startBuffer(ctx, buffer, volume);
+  return startBuffer(ctx, buffer, volume);
 }
 async function loadCustomSound(event, bytes) {
   const ctx = ensureContext();
@@ -237,33 +249,37 @@ function forgetCustomSound(event) {
 function hasCustomSound(event) {
   return customBuffers.has(event);
 }
-function playSound(choice, volume, event) {
-  if (!context || context.state !== "running") return false;
+function startSound(choice, volume, event) {
+  if (!context || context.state !== "running") return null;
   try {
     if (choice === CUSTOM_SOUND) {
       const custom = event ? customBuffers.get(event) : void 0;
-      if (custom) {
-        startBuffer(context, custom, volume);
-        return true;
-      }
-      start(context, event ? DEFAULT_NOTIFICATION_SOUND_PREFS.events[event].sound : "chime", volume);
-      return true;
+      if (custom) return startBuffer(context, custom, volume);
+      return start(context, event ? DEFAULT_NOTIFICATION_SOUND_PREFS.events[event].sound : "chime", volume);
     }
-    start(context, choice, volume);
-    return true;
+    return start(context, choice, volume);
   } catch {
-    return false;
+    return null;
   }
+}
+function playSound(choice, volume, event) {
+  const source = startSound(choice, volume, event);
+  if (!source) return false;
+  playing.add(source);
+  source.onended = () => {
+    playing.delete(source);
+  };
+  return true;
 }
 function previewSound(id, volume, event) {
   const ctx = ensureContext();
   if (!ctx) return;
   if (ctx.state === "running") {
-    playSound(id, volume, event);
+    startSound(id, volume, event);
     return;
   }
   void ctx.resume().then(() => {
-    playSound(id, volume, event);
+    startSound(id, volume, event);
   }).catch(() => {
   });
 }
@@ -479,6 +495,7 @@ export {
   CUSTOM_MAX_SECONDS,
   audioUnlocked,
   installAudioUnlock,
+  stopNotificationSounds,
   playSound,
   previewSound,
   HIDDEN_TAB_DELAY_MS,
