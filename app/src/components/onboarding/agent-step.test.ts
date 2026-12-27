@@ -154,7 +154,7 @@ test('one screen opens on custom and keeps its drawn name across all five jobs',
     assert.equal(r.host.querySelectorAll('button[data-shape]').length, 7);
     assert.equal(r.host.querySelectorAll('button[data-color]').length, 8);
     assert.equal(r.host.querySelectorAll('[data-surprise]').length, 1);
-    assert.equal(r.host.querySelector('[data-view], [data-recommended], [data-customise], [data-model], code'), null);
+    assert.ok(!r.host.querySelector('[data-view], [data-recommended], [data-customise], [data-model], code'));
     assert.doesNotMatch(r.host.textContent ?? '', /opus|permission|profile/i);
     assert.ok(!r.calls.some((c) => /profile|catalog|skills|mcp/.test(c.url)));
     for (const [preset, acc] of Object.entries({ assist: 'clipboard', code: 'coffee', watch: 'telescope', write: 'quill', custom: 'none' })) {
