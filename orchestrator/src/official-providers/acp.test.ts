@@ -162,6 +162,12 @@ test('skipPermissions: only when switched on, only in Bypass permissions, never 
   }
   assert.equal(ANTIGRAVITY_SKIP_PERMISSIONS_FLAG, '--dangerously-skip-permissions');
   assert.deepEqual(antigravityLaunchArgs(spawnOf('bypassPermissions', true), true), [], 'a daemon one-shot never approves its own tools');
+  // Denied tools hold only while agy asks Timon: the flag is never passed over them.
+  const denying = (disallowed: string[]) => ({ cfg: { permission_mode: 'bypassPermissions', disallowed_tools: disallowed } });
+  assert.deepEqual(antigravityLaunchArgs(denying(['Bash']), true), []);
+  assert.deepEqual(antigravityLaunchArgs(denying(['mcp__timon-browser__*']), true), []);
+  assert.deepEqual(antigravityLaunchArgs(denying([]), true), [ANTIGRAVITY_SKIP_PERMISSIONS_FLAG]);
+  assert.deepEqual(antigravityLaunchArgs(denying(['', '  ']), true), [ANTIGRAVITY_SKIP_PERMISSIONS_FLAG], 'blank entries deny nothing');
   type Ctx = Parameters<typeof skipPermissionsOn>[0];
   const settings = (value: unknown) => ({ settings: { get: (key: string) => (key === 'skipPermissions' ? value : undefined) } }) as unknown as Ctx;
   assert.equal(skipPermissionsOn(settings(undefined)), false);
@@ -178,6 +184,7 @@ test('skipPermissions: only when switched on, only in Bypass permissions, never 
   dbApi.pluginKvSet('provider-acp', '@settings/skipPermissions', 'true');
   try {
     assert.deepEqual((await buildUnderSeal('antigravity', opts({}, { permission_mode: 'bypassPermissions' }))).args, ['acp', ANTIGRAVITY_SKIP_PERMISSIONS_FLAG]);
+    assert.deepEqual((await buildUnderSeal('antigravity', opts({}, { permission_mode: 'bypassPermissions', disallowed_tools: ['Bash'] }))).args, ['acp']);
     assert.deepEqual((await buildUnderSeal('antigravity', opts({}, { permission_mode: 'acceptEdits' }))).args, ['acp']);
     assert.deepEqual((await buildUnderSeal('opencode', opts({}, { permission_mode: 'bypassPermissions' }))).args, ['acp'], 'Antigravity alone');
   } finally {
