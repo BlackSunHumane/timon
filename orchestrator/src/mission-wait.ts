@@ -163,10 +163,12 @@ export function turnOpensDebt(m: Pick<MissionRow, 'id' | 'return_owed'>): boolea
 }
 
 /** Did the mission's pilot write this input? It is a new instruction whoever
- *  opened the turn it lands in. Its answer to a question of the mission is not. */
+ *  opened the turn it lands in. Its answer to a question of the mission is not.
+ *  A digest of several senders carries the name of none, so its messages tell. */
 export function instructedByPilot(m: Pick<MissionRow, 'parent_agent'>, origin: UserEventOrigin | null | undefined): boolean {
-  return !!m.parent_agent && origin?.from?.toLowerCase() === m.parent_agent.toLowerCase()
-    && origin.turn_retry === undefined && !bringsOwnResults(origin.message_ids ?? []);
+  if (!m.parent_agent || !origin || origin.turn_retry !== undefined) return false;
+  if (origin.message_ids?.length) return !!pilotInstructions.get(JSON.stringify(origin.message_ids), m.parent_agent, WAKE_SENDER);
+  return origin.from?.toLowerCase() === m.parent_agent.toLowerCase();
 }
 
 /** Does the mission owe its pilot a return? A row from before `return_owed`
@@ -241,6 +243,12 @@ const ownResults = db.prepare(`
 `).pluck();
 
 function bringsOwnResults(messageIds: readonly unknown[]): boolean {
+// A notification in plain text makes OWN_RESULT null, hence `IS NOT TRUE`.
+const pilotInstructions = db.prepare(`
+  SELECT 1 FROM agent_messages WHERE id IN (SELECT value FROM json_each(?))
+    AND from_agent = ? COLLATE NOCASE AND ${OWN_RESULT} IS NOT TRUE LIMIT 1
+`).pluck();
+
   return messageIds.length > 0 && ownResults.get(JSON.stringify(messageIds), WAKE_SENDER) === messageIds.length;
 }
 

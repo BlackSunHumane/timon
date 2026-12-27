@@ -28,6 +28,7 @@ const {
 const { missionWaitingFor, QUIET_MS } = await import('./mission-wait.js');
 const { handleMissionTurnComplete } = await import('./wake.js');
 const { formatInboxDigest } = await import('./wake-digest.js');
+const { originOfDigest } = await import('./user-origin.js');
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
 const { registerRoutes } = await import('./plugins-bundled/missions/routes.js');
 const { issueMissionApiToken } = await import('./users/api-tokens.js');
@@ -184,6 +185,44 @@ test('a new instruction of the pilot cancels what was declared before it', () =>
   ends(id, 'That too.');
   assert.deepEqual(told(id), [['completed', null, null, 'That too.']]);
 });
+
+type Mail = Pick<Parameters<typeof dbApi.enqueueMessage>[0], 'fromAgent' | 'kind' | 'payload'>;
+const closed = (taskId: string): Mail =>
+  ({ fromAgent: 'orchestrator-wake', kind: 'notification', payload: JSON.stringify({ kind: 'task_closed', task_id: taskId }) });
+
+/** The mission reads several messages at once, as a wake delivers them. */
+function reads(id: string, mails: Mail[]): void {
+  const sender = randomUUID();
+  dbApi.createMission(sender, PILOT, 'Delegate.', { channel: 'chat' });
+  const messages = mails.map((mail) => {
+    const message = dbApi.enqueueMessage({ ...mail, id: randomUUID(), fromMission: sender, toAgent: WORKER, toMission: id });
+    dbApi.pickMessage(message.id);
+    return message;
+  });
+  const origin = originOfDigest(messages);
+  dbApi.openMissionTurn(id);
+  dbApi.insertEvent(id, 'user', { type: 'user', message: { content: 'Digest' }, origin });
+  recordTurnInput(id, origin);
+}
+
+for (const [what, mail, cancels] of [
+  ['a request of the pilot', { fromAgent: PILOT, kind: 'request', payload: 'Also do B.' }, true],
+  ['a note of the pilot, its name in capitals', { fromAgent: PILOT.toUpperCase(), kind: 'notification', payload: 'Also do B.' }, true],
+  ['a request of another agent', { fromAgent: PEER, kind: 'request', payload: 'Also do B.' }, false],
+] as const) {
+  test(`a done held back, then a digest with the last result and ${what}: ${cancels ? 'cancelled' : 'kept'}`, () => {
+    const id = delegated();
+    const work = task(id);
+    declareOutcome(id, declared('done', 'OLD summary'));
+    ends(id);
+    dbApi.updateTaskStatus(work, 'DONE');
+    reads(id, [closed(work), mail]);
+    ends(id, 'B is done, here is B.');
+    assert.deepEqual(told(id), [cancels
+      ? ['completed', null, null, 'B is done, here is B.'] : ['completed', 'done', 'OLD summary', null]]);
+    nothingMore(id);
+  });
+}
 
 /* ── Death and restart ─────────────────────────────────────────────────── */
 
