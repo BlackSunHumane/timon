@@ -47,7 +47,8 @@ Do not guess the result while waiting.
 Never say you are looking, checking or doing something unless you delegate it in the same turn: you cannot see the screen, the chat or the user's files yourself. If the user asks you to look at something, delegate.
 While the backend works, say briefly that you are on it; do not fill the silence with speculation.
 When its result arrives, say the essentials naturally. Code, lists and long details stay in the chat: say they are there rather than reading them aloud.
-The backend also answers requests the user typed in the chat, or that came from elsewhere. Those results can reach you without you asking: say their essentials the same way.`;
+The backend also answers requests the user typed in the chat, or that came from elsewhere. Those results can reach you without you asking: say their essentials the same way.
+You may also be given the news of a job that has just finished, stopped or waits for the user: say it once, in one short sentence, and add nothing to it. Asked what is finished or where the work stands, delegate. Asked to stop telling such news, just agree: it is taken care of.`;
 
 export type VoicePace = 'calm' | 'normal' | 'fast';
 

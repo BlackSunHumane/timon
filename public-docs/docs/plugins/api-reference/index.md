@@ -242,6 +242,7 @@ contexts are distinct; import these contracts as types in plugin code.
 - [PluginIntegrationReceiptStatus](type-aliases/PluginIntegrationReceiptStatus.md)
 - [PluginIntegrationSchema](type-aliases/PluginIntegrationSchema.md)
 - [PluginIslandsProposalInput](type-aliases/PluginIslandsProposalInput.md)
+- [PluginJobSettledEvent](type-aliases/PluginJobSettledEvent.md)
 - [PluginJsonObject](type-aliases/PluginJsonObject.md)
 - [PluginJsonValue](type-aliases/PluginJsonValue.md)
 - [PluginKanbanPipeline](type-aliases/PluginKanbanPipeline.md)

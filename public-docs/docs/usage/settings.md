@@ -402,11 +402,13 @@ Click the conversation button again, or hang up from the sun's controls, to end 
 
 [Notification sounds](notifications.md#sounds) stay off from the moment the conversation connects until it ends, in every tab and window of the same browser, even while your microphone is muted. The notifications themselves still arrive, and the sounds you missed are not played afterwards.
 
+The voice tells you instead when a job started from this conversation is finished, blocked, or waiting for you: "The floating sphere is finished and merged." It waits until nobody is speaking, groups the jobs that end close together into one sentence, and does not repeat what the agent has already told you. If the agent comes back later to a job you have heard about, the voice only says what is new. You hear about a job as a whole, not about its review or its merge. Jobs from your other conversations, and those that ended before the call, are not mentioned. Say "stop telling me" to hear no more of them until the end of the call. To know where the work stands, ask "what is finished?": the agent answers.
+
 The voice speaks for the agent of the mission: it does not do the work itself. Ask it who is working and it names the agent, its backend and its model as they were when the conversation opened.
 
 On a phone, the screen stays on during a conversation where the browser allows it. Do not lock it: with the screen locked, the voice may stop reaching the phone, which is what happened when we tried on Android. It can be heard again once the phone is unlocked, and the agent's written answers are in the chat. A call left in the background without a sign ends after 10 minutes, and Timon says so when you come back to a call that ended. Timon also announces the call to the system, with a hang-up button where the phone shows one.
 
-If the voice arrives but the device does not play it, **Turn on sound** appears in the strip, or next to the sun on another page.
+If the voice arrives but the device does not play it, **Turn on sound** appears next to the sun.
 
 :::tip No sound on Android: check the call volume
 While the microphone is open, a phone can treat the conversation as a phone call. On Android, **call volume** is often a separate setting from **media volume**: turn it up in the phone's sound settings, or with the volume buttons during the conversation. The sound may also go to a connected Bluetooth or wired headset.

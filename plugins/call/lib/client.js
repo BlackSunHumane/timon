@@ -283,6 +283,10 @@ function startRelay(state) {
   const step = close(state, "voice");
   return { state: { ...step.state, relaying: true }, journal: step.journal };
 }
+function endRelay(state) {
+  const step = close(state, "voice");
+  return { state: { ...step.state, relaying: false }, journal: step.journal };
+}
 function publishAnswered(state, now) {
   const block = state.open.user;
   if (!block) return state;
@@ -439,6 +443,17 @@ function tellHidden(callId, hidden) {
 }
 function tellConversation(callId, missionId) {
   void post(`${call(callId)}/conversation`, { missionId });
+}
+async function takeNews(callId, again) {
+  const res = await post(`${call(callId)}/news`, { again });
+  const { news } = res?.ok ? await bodyOf(res) : {};
+  return Array.isArray(news) ? news : [];
+}
+async function giveBackNews(callId) {
+  return (await request(`${call(callId)}/news`, { method: "PUT", keepalive: true }))?.ok ?? false;
+}
+function muteNews(callId) {
+  void request(`${call(callId)}/news`, { method: "DELETE", keepalive: true });
 }
 function tellPlayback(report) {
   void post("/api/ui/call/diagnostics", report, true);
@@ -707,8 +722,65 @@ function createHearing(newId, now = Date.now) {
   };
 }
 
-// src/client/requests.ts
-import { apiErrorMessage } from "@timon/system";
+// src/client/news.ts
+import { formatList } from "@timon/ui";
+
+// src/client/quiet.ts
+var plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").toLowerCase().replace(/[’ʼ`]/g, "'").replace(/[^\p{L}\p{N}']+/gu, " ").trim();
+var QUIET = [
+  // en
+  /\b(?:stop|quit) (?:telling|announcing|notifying|updating|informing)(?: me| us)?(?: (?:it|that|this|about (?:it|that|this|them)|all that|these things|every time|each time|any ?more|now|please|thanks|thank you))*$/,
+  /\b(?:(?:stop|quit) (?:telling|notifying|updating|informing) (?:me|us)|no need to (?:tell|notify|update|inform) (?:me|us)|(?:don't|do not) (?:tell|notify|update|inform) (?:me|us) (?:when|what|which|about|every|each|any ?more))\b.*\b(?:finish\w*|done|over|complet\w*|merged|blocked|jobs?|tasks?|news)\b/,
+  /^(?:(?:ok|okay|please|and|so|now|no) )*(?:stop|quit|no more) (?:(?:with|announcing|the|these|those|your|all|finished) )*(?:(?:jobs?|tasks?) )?(?:jobs|tasks|announcements|notifications|updates|news)(?: (?:now|please|thanks|thank you|any ?more|for now|during (?:the|this) call))*$/,
+  // fr
+  /\b(?:arrete[sz]?|cesse[sz]?|(?:pas|plus) (?:la peine|besoin)) de (?:me |m'|nous )?(?:l'|les? |en )?(?:dire|prevenir|annoncer|avertir|informer|notifier|tenir au courant)(?: (?:ca|cela|tout|a chaque fois|maintenant|s'il te plait|s'il vous plait|stp|merci))*$/,
+  /\b(?:arrete[sz]?|cesse[sz]?|(?:pas|plus) (?:la peine|besoin)) de (?:me |m'|nous )(?:dire|prevenir|annoncer|avertir|informer|notifier|tenir au courant)\b.*\b(?:fini\w*|termin\w*|fusionn\w*|bloqu\w*|taches?|travaux|nouvelles)\b/,
+  /\bne (?:me |m'|nous )(?:le |l'|les )?(?:dis|dites|previens|prevenez|annonce[sz]?|avertis|avertissez|informe[sz]?) plus\b/,
+  /^(?:(?:ok|bon|et|non|allez|s'il te plait|s'il vous plait) )*(?:(?:arrete[sz]?|stop|coupe[sz]?) (?:avec )?(?:les |ces |tes |vos )?|plus (?:de |d'))(?:annonces|notifications|nouvelles)(?: (?:maintenant|merci|s'il te plait|s'il vous plait|stp|pendant l'appel))*$/,
+  // de
+  /\bhor(?:en sie)? (?:bitte )?auf (?:mir |mich |uns )?(?:das |alles |immer |standig )*(?:zu sagen|bescheid zu (?:sagen|geben)|zu informieren|zu benachrichtigen|anzukundigen)\b/,
+  /\b(?:sag|sagen sie|gib|geben sie|melde|informiere?|benachrichtige?) (?:mir|mich|uns) (?:bitte )?nicht mehr\b/,
+  /^(?:(?:ok|okay|gut|bitte|und|nein) )*(?:keine|stopp?e? die) (?:ansagen|ankundigungen|benachrichtigungen|meldungen)(?: (?:mehr|bitte|danke|jetzt))*$/,
+  // es
+  /\b(?:deja|deje|para|pare) de (?:decirme|avisarme|anunciar(?:me)?|informarme|notificarme)(?: (?:eso|esto|todo|cada vez|ya|ahora|por favor|gracias))*$/,
+  /\b(?:deja|deje|para|pare) de (?:decirme|avisarme|anunciarme|informarme|notificarme)\b.*\b(?:termin\w*|acab\w*|list[oa]s?|fusion\w*|bloque\w*|tareas?|trabajos?|noticias)\b/,
+  /\bno me (?:digas|diga|avises|avise|anuncies|anuncie|informes|informe) mas\b/,
+  // it
+  /\bsmett(?:i|a|ila|etela|ete) di (?:dirmi|avvisarmi|annunciar(?:mi|e)|informarmi|notificarmi)(?: (?:questo|tutto|ogni volta|adesso|ora|per favore|grazie))*$/,
+  /\bsmett(?:i|a|ila|etela|ete) di (?:dirmi|avvisarmi|annunciarmi|informarmi|notificarmi)\b.*\b(?:finit\w*|terminat\w*|pront\w*|bloccat\w*|lavor\w*|attivita|compit\w*|notizie)\b/,
+  /\bnon (?:mi dire|dirmi|avvisarmi|mi avvisare|annunciarmi|informarmi) piu\b/,
+  // pt
+  /\b(?:para|pare|deixa|deixe) de (?:me )?(?:dizer|avisar|anunciar|informar|notificar)(?: me)?(?: (?:isso|isto|tudo|toda vez|agora|por favor|obrigad[oa]))*$/,
+  /\b(?:para|pare|deixa|deixe) de (?:me (?:dizer|avisar|anunciar|informar|notificar)|(?:dizer|avisar|anunciar|informar|notificar) me)\b.*\b(?:termin\w*|acab\w*|pront\w*|conclui\w*|bloque\w*|tarefas?|trabalhos?|novidades|noticias)\b/,
+  /\bnao me (?:diga|digas|avise|avises|anuncie|informe) mais\b/,
+  // nl
+  /\b(?:stop|hou op) (?:met|er mee) (?:het )?(?:me |mij |ons )?(?:te )?(?:vertellen|zeggen|melden|aankondigen|informeren)(?: (?:dat|dit|het|nu|alsjeblieft|graag|bedankt))*$/,
+  /\b(?:vertel|zeg|meld) (?:me|mij|ons|het me|het) niet meer\b/,
+  /^(?:(?:ok|oke|goed|en|nee|graag) )*(?:geen|stop met de) (?:meldingen|aankondigingen|berichten)(?: (?:meer|nu|graag|alsjeblieft|bedankt))*$/,
+  // pl
+  /\bprzestan(?:cie)? (?:mi |mnie |nam )?(?:mowic|informowac|powiadamiac|oglaszac)(?: (?:o tym|tego|to|za kazdym razem|teraz|prosze|dziekuje))*$/,
+  /\bprzestan(?:cie)? (?:mi |mnie |nam )(?:mowic|informowac|powiadamiac|oglaszac)\b.*(?:skoncz|zakoncz|gotow|zablokow|zadan|prac|nowosc)/,
+  /\bnie (?:mow|informuj|powiadamiaj) (?:mi|mnie|nas) (?:juz|wiecej)\b/,
+  // ja
+  /(?:知らせ|報告し?|通知し?|言わ|教え)(?:なくて(?:も)?いい|ないで|るのを?やめて|しなくて(?:も)?いい)(?:です|ください|よ|ね)*$/,
+  /(?:報告|通知|お知らせ|アナウンス)(?:は|を)?(?: )?(?:もう)?(?:いらない|いりません|不要|止めて|やめて|しなくていい)(?:です|ください|よ|ね)*$/,
+  // ko
+  /(?:알려 ?주지|말해 ?주지|말하지|알리지|보고하지|안내하지) ?(?:마|않아도)\S*(?: \S+)?$/,
+  /(?:알림|보고|안내)(?:은|는|을|를)? ?(?:그만|필요 ?없|꺼)\S*$/,
+  // zh
+  /(?:别|不要|不用|不必|停止)(?:再)?(?:告诉我|通知我|提醒我|汇报|播报|报告)(?:了|任务|进度|消息|吧|谢谢| )*$/
+];
+var sentences = (text) => text.split(/(?<=[.!?…])\s+|(?<=[。！？])/u).map(plain).filter(Boolean);
+var MAX_WORDS = 16;
+var MAX_UNSPACED = 30;
+var UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+var short = (sentence) => UNSPACED.test(sentence) ? sentence.length <= MAX_UNSPACED : sentence.split(" ").length <= MAX_WORDS;
+var asksIt = (sentence) => short(sentence) && QUIET.some((said) => said.test(sentence));
+function asksForQuiet(text) {
+  const all = sentences(text);
+  const quiet = all.filter(asksIt).length;
+  return { asked: quiet > 0, only: quiet > 0 && quiet === all.length };
+}
 
 // src/client/strings.ts
 import { createTranslator } from "@timon/ui";
@@ -733,6 +805,19 @@ var de_default = {
   consentRefused: "{engine} ist in deinen Anrufen nicht erlaubt",
   consentGranted: "{engine} ist in deinen Anrufen erlaubt",
   consentAgain: "Erneut fragen",
+  news: {
+    sentence: "{news}.",
+    done: "{jobs} {count, plural, one {ist} other {sind}} fertig",
+    merged: "{jobs} {count, plural, one {ist} other {sind}} fertig und zusammengeführt",
+    blocked: "{jobs} {count, plural, one {ist} other {sind}} blockiert",
+    failed: "{jobs} {count, plural, one {ist} other {sind}} fehlgeschlagen",
+    needsDecision: "{jobs} {count, plural, one {braucht} other {brauchen}} eine Entscheidung",
+    needsPerson: "{jobs} {count, plural, one {wartet} other {warten}} auf dich",
+    others: "{count, plural, one {eine weitere Aufgabe} other {# weitere Aufgaben}}",
+    untitled: "{count, plural, one {eine Aufgabe aus diesem Gespräch} other {# Aufgaben aus diesem Gespräch}}",
+    again: "Zu dem, was ich dir schon gesagt habe:",
+    muted: "In Ordnung, bis zum Ende des Anrufs melde ich keine Aufgaben mehr."
+  },
   didNotCatch: "Das habe ich nicht verstanden. Kannst du es wiederholen?",
   noWrittenAnswer: "Der Agent hat ohne schriftliche Antwort abgeschlossen.",
   stillLoading: "Die Unterhaltung wird noch geladen. Versuche es gleich noch einmal.",
@@ -779,6 +864,19 @@ var en_default = {
   consentRefused: "{engine} is not allowed in your calls",
   consentGranted: "{engine} is allowed in your calls",
   consentAgain: "Ask again",
+  news: {
+    sentence: "{news}.",
+    done: "{jobs} {count, plural, one {is} other {are}} finished",
+    merged: "{jobs} {count, plural, one {is} other {are}} finished and merged",
+    blocked: "{jobs} {count, plural, one {is} other {are}} blocked",
+    failed: "{jobs} {count, plural, one {has} other {have}} failed",
+    needsDecision: "{jobs} {count, plural, one {needs} other {need}} a decision",
+    needsPerson: "{jobs} {count, plural, one {is} other {are}} waiting for you",
+    others: "{count, plural, one {another job} other {# other jobs}}",
+    untitled: "{count, plural, one {a job from this conversation} other {# jobs from this conversation}}",
+    again: "About what I already told you:",
+    muted: "OK, no more job news until the end of the call."
+  },
   didNotCatch: "I did not catch that. Could you say it again?",
   noWrittenAnswer: "The agent finished without a written answer.",
   stillLoading: "The conversation is still loading. Try again in a moment.",
@@ -825,6 +923,19 @@ var es_default = {
   consentRefused: "{engine} no está permitido en tus llamadas",
   consentGranted: "{engine} está permitido en tus llamadas",
   consentAgain: "Volver a preguntar",
+  news: {
+    sentence: "{news}.",
+    done: "{jobs} {count, plural, one {ha terminado} other {han terminado}}",
+    merged: "{jobs} {count, plural, one {ha terminado} other {han terminado}}, con la fusión hecha",
+    blocked: "{count, plural, other {hay un bloqueo en}} {jobs}",
+    failed: "{jobs} {count, plural, one {ha fallado} other {han fallado}}",
+    needsDecision: "{jobs} {count, plural, one {necesita} other {necesitan}} una decisión",
+    needsPerson: "{jobs} {count, plural, one {te espera} other {te esperan}}",
+    others: "{count, plural, one {otra tarea} other {# tareas más}}",
+    untitled: "{count, plural, one {una tarea de esta conversación} other {# tareas de esta conversación}}",
+    again: "Sobre lo que ya te he dicho:",
+    muted: "De acuerdo, no anunciaré más tareas hasta el final de la llamada."
+  },
   didNotCatch: "No te he entendido. ¿Puedes repetirlo?",
   noWrittenAnswer: "El agente terminó sin una respuesta escrita.",
   stillLoading: "La conversación aún se está cargando. Inténtalo de nuevo en un momento.",
@@ -871,6 +982,19 @@ var fr_default = {
   consentRefused: "{engine} n’est pas autorisé dans vos appels",
   consentGranted: "{engine} est autorisé dans vos appels",
   consentAgain: "Redemander",
+  news: {
+    sentence: "{news}.",
+    done: "{count, plural, other {c’est terminé pour}} {jobs}",
+    merged: "{count, plural, other {c’est terminé et fusionné pour}} {jobs}",
+    blocked: "{count, plural, other {c’est bloqué pour}} {jobs}",
+    failed: "{count, plural, other {c’est un échec pour}} {jobs}",
+    needsDecision: "{count, plural, other {il faut une décision pour}} {jobs}",
+    needsPerson: "{count, plural, other {on vous attend pour}} {jobs}",
+    others: "{count, plural, one {un autre travail} other {# autres travaux}}",
+    untitled: "{count, plural, one {un travail de cette conversation} other {# travaux de cette conversation}}",
+    again: "À propos de ce que je vous ai déjà annoncé :",
+    muted: "D’accord, je n’annonce plus rien jusqu’à la fin de l’appel."
+  },
   didNotCatch: "Je n’ai pas compris. Pouvez-vous répéter ?",
   noWrittenAnswer: "L'agent a terminé sans réponse écrite.",
   stillLoading: "La conversation est encore en cours de chargement. Réessayez dans un instant.",
@@ -917,6 +1041,19 @@ var it_default = {
   consentRefused: "{engine} non è consentito nelle tue chiamate",
   consentGranted: "{engine} è consentito nelle tue chiamate",
   consentAgain: "Chiedi di nuovo",
+  news: {
+    sentence: "{news}.",
+    done: "{count, plural, other {il lavoro è finito per}} {jobs}",
+    merged: "{count, plural, other {il lavoro è finito e integrato per}} {jobs}",
+    blocked: "{count, plural, other {il lavoro è bloccato per}} {jobs}",
+    failed: "{count, plural, other {il lavoro non è riuscito per}} {jobs}",
+    needsDecision: "{count, plural, other {serve una decisione per}} {jobs}",
+    needsPerson: "{count, plural, other {si aspetta te per}} {jobs}",
+    others: "{count, plural, one {un’altra attività} other {altre # attività}}",
+    untitled: "{count, plural, one {un’attività di questa conversazione} other {# attività di questa conversazione}}",
+    again: "A proposito di quello che ti ho già detto:",
+    muted: "Va bene, non annuncio più nulla fino alla fine della chiamata."
+  },
   didNotCatch: "Non ho capito. Puoi ripetere?",
   noWrittenAnswer: "L’agente ha terminato senza una risposta scritta.",
   stillLoading: "La conversazione è ancora in caricamento. Riprova tra un momento.",
@@ -963,6 +1100,19 @@ var ja_default = {
   consentRefused: "{engine} は通話で許可されていません",
   consentGranted: "{engine} は通話で許可されています",
   consentAgain: "もう一度確認する",
+  news: {
+    sentence: "{news}。",
+    done: "{jobs}{count, plural, other {が完了しました}}",
+    merged: "{jobs}{count, plural, other {が完了し、マージされました}}",
+    blocked: "{jobs}{count, plural, other {が止まっています}}",
+    failed: "{jobs}{count, plural, other {が失敗しました}}",
+    needsDecision: "{jobs}{count, plural, other {には判断が必要です}}",
+    needsPerson: "{jobs}{count, plural, other {があなたの対応を待っています}}",
+    others: "{count, plural, other {ほか#件の作業}}",
+    untitled: "{count, plural, other {この会話の作業#件}}",
+    again: "すでにお伝えした件についてです。",
+    muted: "わかりました。この通話が終わるまで、作業のお知らせはしません。"
+  },
   didNotCatch: "聞き取れませんでした。もう一度お願いします。",
   noWrittenAnswer: "エージェントは文章での回答なしで完了しました。",
   stillLoading: "会話を読み込んでいます。少し待ってからもう一度お試しください。",
@@ -1009,6 +1159,19 @@ var ko_default = {
   consentRefused: "{engine}이(가) 통화에서 허용되지 않음",
   consentGranted: "{engine}이(가) 통화에서 허용됨",
   consentAgain: "다시 묻기",
+  news: {
+    sentence: "{news}.",
+    done: "{jobs} {count, plural, other {작업이 끝났습니다}}",
+    merged: "{jobs} {count, plural, other {작업이 끝나고 병합되었습니다}}",
+    blocked: "{jobs} {count, plural, other {작업이 막혀 있습니다}}",
+    failed: "{jobs} {count, plural, other {작업이 실패했습니다}}",
+    needsDecision: "{jobs} {count, plural, other {작업에 결정이 필요합니다}}",
+    needsPerson: "{jobs} {count, plural, other {작업이 사용자의 확인을 기다리고 있습니다}}",
+    others: "{count, plural, other {그 외 #건의}}",
+    untitled: "{count, plural, other {이 대화에서 시작한 #건의}}",
+    again: "이미 말씀드린 내용에 대해 덧붙이면:",
+    muted: "알겠습니다. 통화가 끝날 때까지 작업 소식을 알리지 않겠습니다."
+  },
   didNotCatch: "잘 듣지 못했습니다. 다시 말씀해 주시겠어요?",
   noWrittenAnswer: "에이전트가 글로 된 답변 없이 작업을 마쳤습니다.",
   stillLoading: "대화를 아직 불러오는 중입니다. 잠시 후 다시 시도하세요.",
@@ -1055,6 +1218,19 @@ var nl_default = {
   consentRefused: "{engine} is niet toegestaan in je oproepen",
   consentGranted: "{engine} is toegestaan in je oproepen",
   consentAgain: "Opnieuw vragen",
+  news: {
+    sentence: "{news}.",
+    done: "{jobs} {count, plural, one {is} other {zijn}} klaar",
+    merged: "{jobs} {count, plural, one {is} other {zijn}} klaar en samengevoegd",
+    blocked: "{jobs} {count, plural, one {is} other {zijn}} geblokkeerd",
+    failed: "{jobs} {count, plural, one {is} other {zijn}} mislukt",
+    needsDecision: "voor {jobs} {count, plural, other {is een beslissing nodig}}",
+    needsPerson: "{jobs} {count, plural, one {wacht} other {wachten}} op jou",
+    others: "{count, plural, one {nog een taak} other {nog # taken}}",
+    untitled: "{count, plural, one {een taak uit dit gesprek} other {# taken uit dit gesprek}}",
+    again: "Over wat ik je al vertelde:",
+    muted: "Goed, ik meld geen taken meer tot het einde van het gesprek."
+  },
   didNotCatch: "Dat heb ik niet verstaan. Kun je het herhalen?",
   noWrittenAnswer: "De agent is klaar zonder geschreven antwoord.",
   stillLoading: "Het gesprek wordt nog geladen. Probeer het zo opnieuw.",
@@ -1101,6 +1277,19 @@ var pl_default = {
   consentRefused: "{engine} nie ma zgody na udział w rozmowach",
   consentGranted: "{engine} ma zgodę na udział w rozmowach",
   consentAgain: "Zapytaj ponownie",
+  news: {
+    sentence: "{news}.",
+    done: "{count, plural, other {zakończono:}} {jobs}",
+    merged: "{count, plural, other {zakończono i scalono:}} {jobs}",
+    blocked: "{count, plural, other {zablokowane:}} {jobs}",
+    failed: "{count, plural, other {nie powiodło się:}} {jobs}",
+    needsDecision: "{count, plural, other {potrzebna decyzja:}} {jobs}",
+    needsPerson: "{count, plural, other {czeka na ciebie:}} {jobs}",
+    others: "{count, plural, one {jeszcze jedno zadanie} few {jeszcze # zadania} many {jeszcze # zadań} other {jeszcze # zadania}}",
+    untitled: "{count, plural, one {zadanie z tej rozmowy} few {# zadania z tej rozmowy} many {# zadań z tej rozmowy} other {# zadania z tej rozmowy}}",
+    again: "W sprawie, o której była już mowa:",
+    muted: "Dobrze, do końca rozmowy nie będzie więcej wiadomości o zadaniach."
+  },
   didNotCatch: "Nie zrozumiałem. Czy możesz powtórzyć?",
   noWrittenAnswer: "Agent zakończył bez pisemnej odpowiedzi.",
   stillLoading: "Rozmowa wciąż się wczytuje. Spróbuj ponownie za chwilę.",
@@ -1147,6 +1336,19 @@ var pt_BR_default = {
   consentRefused: "{engine} não é permitido nas suas chamadas",
   consentGranted: "{engine} é permitido nas suas chamadas",
   consentAgain: "Perguntar de novo",
+  news: {
+    sentence: "{news}.",
+    done: "o trabalho em {jobs} {count, plural, other {terminou}}",
+    merged: "o trabalho em {jobs} {count, plural, other {terminou e foi integrado}}",
+    blocked: "o trabalho em {jobs} {count, plural, other {está bloqueado}}",
+    failed: "o trabalho em {jobs} {count, plural, other {falhou}}",
+    needsDecision: "{count, plural, other {é preciso uma decisão sobre}} {jobs}",
+    needsPerson: "{jobs} {count, plural, one {espera} other {esperam}} por você",
+    others: "{count, plural, one {mais uma tarefa} other {mais # tarefas}}",
+    untitled: "{count, plural, one {uma tarefa desta conversa} other {# tarefas desta conversa}}",
+    again: "Sobre o que eu já disse:",
+    muted: "Certo, não vou anunciar mais tarefas até o fim da chamada."
+  },
   didNotCatch: "Não entendi. Você pode repetir?",
   noWrittenAnswer: "O agente terminou sem uma resposta escrita.",
   stillLoading: "A conversa ainda está carregando. Tente de novo em instantes.",
@@ -1193,6 +1395,19 @@ var zh_CN_default = {
   consentRefused: "通话中不允许使用 {engine}",
   consentGranted: "通话中允许使用 {engine}",
   consentAgain: "重新询问",
+  news: {
+    sentence: "{news}。",
+    done: "{jobs}{count, plural, other {已完成}}",
+    merged: "{jobs}{count, plural, other {已完成并合并}}",
+    blocked: "{jobs}{count, plural, other {遇到阻碍}}",
+    failed: "{jobs}{count, plural, other {失败了}}",
+    needsDecision: "{jobs}{count, plural, other {需要做出决定}}",
+    needsPerson: "{jobs}{count, plural, other {在等你处理}}",
+    others: "{count, plural, other {另外 # 项任务}}",
+    untitled: "{count, plural, other {本次对话的 # 项任务}}",
+    again: "关于我刚才说过的事:",
+    muted: "好的,通话结束前不再播报任务消息。"
+  },
   didNotCatch: "我没听清,可以再说一遍吗?",
   noWrittenAnswer: "智能体已完成,但没有书面回复。",
   stillLoading: "对话仍在加载,请稍后再试。",
@@ -1222,7 +1437,120 @@ var zh_CN_default = {
 // src/client/strings.ts
 var t = createTranslator({ de: de_default, en: en_default, es: es_default, fr: fr_default, it: it_default, ja: ja_default, ko: ko_default, nl: nl_default, pl: pl_default, "pt-BR": pt_BR_default, "zh-CN": zh_CN_default });
 
+// src/client/news.ts
+var QUIET_MS = 1500;
+var GATHER_MS = 2e3;
+var GATHER_MAX_MS = 8e3;
+var ANSWER_MS = 2e4;
+var START_MS = 3e3;
+var MAX_TITLES = 3;
+var KINDS = ["merged", "done", "needsPerson", "needsDecision", "blocked", "failed"];
+var kindOf = ({ outcome, merged }) => {
+  if (outcome === "done") return merged ? "merged" : "done";
+  if (outcome === "needs_person") return "needsPerson";
+  return outcome === "needs_decision" ? "needsDecision" : outcome;
+};
+function jobs(news) {
+  const titles = news.flatMap(({ title }) => title ?? []).slice(0, MAX_TITLES);
+  const rest = news.length - titles.length;
+  if (rest === 0) return formatList(titles);
+  return formatList([...titles, t(titles.length > 0 ? "news.others" : "news.untitled", { count: rest })]);
+}
+function newsSentence(news) {
+  const clauses = KINDS.flatMap((kind) => {
+    const same = news.filter((one) => kindOf(one) === kind);
+    return same.length > 0 ? [t(`news.${kind}`, { jobs: jobs(same), count: same.length })] : [];
+  });
+  const sentence = t("news.sentence", { news: formatList(clauses) });
+  const summary = news.length === 1 ? news[0].summary : null;
+  return `${sentence.charAt(0).toLocaleUpperCase()}${sentence.slice(1)}${summary ? ` ${summary}` : ""}`;
+}
+function createCallNews(host, now = Date.now) {
+  let first = null;
+  let last = 0;
+  let quietSince = null;
+  let taking = false;
+  let muted = false;
+  let ready = [];
+  const words2 = /* @__PURE__ */ new Map();
+  const mute = () => {
+    if (muted) return false;
+    muted = true;
+    first = null;
+    ready = [];
+    host.mute();
+    return true;
+  };
+  const say = () => {
+    const news = ready;
+    ready = [];
+    quietSince = now() + START_MS;
+    host.say(newsSentence(news));
+  };
+  const arrived = () => {
+    if (muted) return;
+    last = now();
+    first ??= last;
+  };
+  const take = async () => {
+    taking = true;
+    first = null;
+    const news = await host.take().catch(() => []);
+    const back = news.length > 0 && !muted && host.busy() && await host.giveBack().catch(() => false);
+    taking = false;
+    if (muted || news.length === 0) return;
+    if (back) {
+      arrived();
+      return;
+    }
+    ready = [...ready, ...news];
+    if (!host.busy()) say();
+  };
+  return {
+    /** The daemon has something new. */
+    arrived,
+    heard(turnId, text) {
+      words2.set(turnId, text);
+    },
+    /** The voice was given something else to say: it has not started yet. */
+    speaking() {
+      quietSince = now() + START_MS;
+    },
+    /** Whether a request to the agent is only that, and is done with. */
+    settles(request2) {
+      const { asked, only } = asksForQuiet(request2);
+      if (asked && mute() && !only) host.muted();
+      words2.clear();
+      return only;
+    },
+    tick() {
+      if (host.busy()) {
+        quietSince = Math.max(quietSince ?? 0, now());
+        return;
+      }
+      const at = now();
+      quietSince ??= at;
+      if (at - quietSince < QUIET_MS) return;
+      if (words2.size > 0) {
+        const { asked } = asksForQuiet([...words2.values()].join(" "));
+        words2.clear();
+        if (asked && mute()) host.muted();
+      }
+      if (muted) return;
+      if (ready.length > 0) {
+        say();
+        return;
+      }
+      if (first === null || taking) return;
+      if (at - last < GATHER_MS && at - first < GATHER_MAX_MS) return;
+      if (host.answering() && at - first < ANSWER_MS) return;
+      void take();
+    }
+  };
+}
+
 // src/client/requests.ts
+import { apiErrorMessage } from "@timon/system";
 var MAX_WAITING = 5;
 var WRITTEN_MS = 1500;
 var LOADING_MS = 2e4;
@@ -1422,7 +1750,9 @@ var BRIEF = [
   "You are the voice of a conversation between a person and an agent that works for them in writing.",
   "You listen and you speak. The agent does the work: pass on every request as the person said it, and never claim to have done something yourself.",
   "Until its answer reaches you, say only that it is on it. When it does, say it faithfully and briefly: the person has it in writing.",
-  "Answer yourself only small talk, or a question about what was just said."
+  "Answer yourself only small talk, or a question about what was just said.",
+  "You may also be given the news of a job that has just finished, stopped or waits for the person: say it in one short sentence, once.",
+  "Asked what is finished or where the work stands, pass the question on: only the agent knows. Asked to stop telling such news, just agree: it is taken care of."
 ].join("\n");
 var newTurnId = () => `v_${crypto.randomUUID().replace(/-/g, "")}`;
 function createSession(engine, start, host, realtime) {
@@ -1504,6 +1834,7 @@ function createSession(engine, start, host, realtime) {
       early.push(utterance);
       return;
     }
+    news.speaking();
     void session.say(utterance).catch(() => {
       console.warn("[call] the engine could not say what it was given");
     });
@@ -1511,6 +1842,20 @@ function createSession(engine, start, host, realtime) {
   const notice = (text) => {
     say({ id: `notice-${notices += 1}`, kind: "notice", text });
   };
+  const news = createCallNews({
+    busy: () => state !== "live" || !session || ["hearing", "speaking"].includes(activity()),
+    answering: () => pending.size > 0,
+    take: async () => callId ? takeNews(callId, t("news.again")) : [],
+    giveBack: async () => callId ? giveBackNews(callId) : false,
+    mute: () => {
+      if (callId) muteNews(callId);
+    },
+    say(text) {
+      apply2(endRelay(transcript));
+      say({ id: `news-${notices += 1}`, kind: "note", text });
+    },
+    muted: () => host.told(t("news.muted"))
+  });
   const requests = createRequests(thread, {
     delegated: (ids) => host.event({ type: "delegated", ids }),
     changed: () => host.turnsChanged(),
@@ -1559,7 +1904,8 @@ function createSession(engine, start, host, realtime) {
     if (seen.has(id)) return;
     seen.add(id);
     const { state: next, request: request2, context, consumed, over: said } = takeDelegation(transcript, announced ?? "");
-    if (request2) {
+    const settled = !!request2 && news.settles(request2);
+    if (request2 && !settled) {
       requestProblem = null;
       pending.set(id, t("noWrittenAnswer"));
     }
@@ -1569,12 +1915,12 @@ function createSession(engine, start, host, realtime) {
       notice(t("didNotCatch"));
       return;
     }
-    if (requests.add({ id, text: request2, context, consumed, over: said })) return;
+    if (!settled && requests.add({ id, text: request2, context, consumed, over: said })) return;
     pending.delete(id);
     thread.write(consumed);
     apply2(journalAnchored(transcript));
     host.turnsChanged();
-    notice(t("tooMany"));
+    notice(t(settled ? "news.muted" : "tooMany"));
     paint();
   };
   const answered = (utterance, said) => {
@@ -1582,6 +1928,7 @@ function createSession(engine, start, host, realtime) {
     pending.delete(utterance.id);
     if (requestProblem?.id === utterance.id) requestProblem = null;
     if (written) apply2(startRelay(transcript));
+    news.speaking();
     if (!said) say(utterance);
     paint();
   };
@@ -1607,6 +1954,7 @@ function createSession(engine, start, host, realtime) {
     switch (event.type) {
       case "heard":
         heardAt = Date.now();
+        news.heard(event.turnId, event.text);
         apply2(hear(transcript, event));
         return;
       case "spoken":
@@ -1680,6 +2028,7 @@ function createSession(engine, start, host, realtime) {
     if (step.state !== transcript) apply2(step);
     else if (liveTurns(transcript, now).speaking !== onScreen.speaking) show(liveTurns(transcript, now));
     else paint();
+    news.tick();
   };
   const finish = () => {
     if (over()) return;
@@ -1777,7 +2126,13 @@ function createSession(engine, start, host, realtime) {
       return;
     }
     callId = opened;
-    void watchCall(realtime, opened, { event: ({ utterance, said: said2 }) => answered(utterance, said2), ended: daemonEnded }, watching.signal);
+    void watchCall(realtime, opened, {
+      event: (event) => {
+        if (event.type === "news") news.arrived();
+        else answered(event.utterance, event.said);
+      },
+      ended: daemonEnded
+    }, watching.signal);
     document.addEventListener("visibilitychange", onVisibility);
     if (document.visibilityState === "hidden") tellHidden(opened, true);
     const now = thread.who().missionId;
