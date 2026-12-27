@@ -26,7 +26,7 @@ The page allows HTTPS and secure WebSocket connections to the hosts of active pa
 
 ## Engine lifetime
 
-`availability()` reports `ready`, `needs-setup` or `unavailable`. Timon waits up to five seconds. `start()` and `voices()` each have a 20-second deadline. Speech has none: `say()` and `speak()` last as long as the reading. Respect the abort signal and release resources synchronously on `stop()`. Send audio to the supplied output. Use only the microphone Timon supplies after consent.
+`availability()` reports `ready`, `needs-setup` or `unavailable`. Timon waits up to five seconds. `start()` and `voices()` each have a 20-second deadline. Speech has none: `say()` and `speak()` last as long as the reading. Respect the abort signal and release resources synchronously on `stop()`. Send audio to the supplied output. Use only the microphone Timon supplies after consent. Its tracks belong to Timon: calling `stop()` on one does nothing, and the next engine of the same call gets the stream whole again. Do not clone a track: Timon can neither mute nor stop a clone.
 
 A complete engine reports [events](api-reference/type-aliases/VoiceEngineEvent.md). Reuse a turn ID for revisions through the final text. Emit one request ID per request. A null request text asks the call host to use the turns it heard. `say()` returns `said`, `interrupted` or `dropped`. A speech engine lists voices with `voices()` and returns `done` or `interrupted` from `speak()`. When the call ends during speech, Timon stops waiting and counts it as `dropped` for `say()` and `interrupted` for `speak()`. `ended` is the last event of a session: Timon ignores anything sent after it.
 
@@ -34,4 +34,6 @@ A complete engine with a host half can use [ctx.voice](api-reference/type-aliase
 
 ## Call bubble
 
-The bubble can read recent turns and control the call. Use `levels()` for animation and the supplied commands for user actions. If the component throws during rendering, the product bubble takes over for the rest of the call. The call session lives outside the component.
+The bubble can read recent turns and control the call. Use `levels()` for animation and the supplied commands for user actions. If the component throws during rendering, the product bubble takes over for the rest of the call. The call session lives outside the component, and the component stays mounted while the person goes from page to page.
+
+Timon draws a strip above the bubble with the microphone state, the service from your manifest and a hang-up button. The bubble cannot replace it. While the person is muted, the engine receives silence from both `stream` and `onPcm`. When they hang up, Timon cuts the microphone and the sound first, then aborts the engine's signal.

@@ -9,6 +9,8 @@ import { sseOn } from '@/lib/sse-stream';
 import type { UsageEntry } from './usage-types';
 import type { VoiceEngine, SpeechEngine } from '../voice/contract';
 import { recordCallDeclarations } from '../voice/destination';
+import { callIsLive } from '../voice/lease';
+import { requestNavigation } from '@/lib/navigate-proposals';
 import type { DictationEngine } from '@/lib/dictation/contract';
 import { recordDictationDeclarations } from '@/lib/dictation/destination';
 import type { MascotPart } from '@/lib/mascot/parts-contract';
@@ -211,6 +213,13 @@ async function readChromePrefs(response: Response | null): Promise<ChromePrefs> 
   }
 }
 
+/** A full load, except during a call: it would hang up, so the app's router goes there. */
+function goTo(href: string): void {
+  const to = callIsLive() ? new URL(href, window.location.href) : null;
+  if (to && to.origin === window.location.origin) requestNavigation(`${to.pathname}${to.search}${to.hash}`);
+  else window.location.assign(href);
+}
+
 export function clientContext(id: string, declaredSlots: readonly string[], subscribeSse: typeof sseOn = sseOn, permissions: readonly string[] = [], mayOccupyRoot = false, official = false) {
   // What the browser checks on its own (`browser:control`), for this load only.
   const effects: Array<() => void> = [grantClientPermissions(id, permissions)];
@@ -318,7 +327,7 @@ export function clientContext(id: string, declaredSlots: readonly string[], subs
       remove: (noticeId: string): void => { removeNotice(id, noticeId); },
     },
     theme: { current: () => document.documentElement.classList.contains('dark') ? 'dark' : 'light' },
-    navigate: (href: string) => { window.location.assign(href); },
+    navigate: (href: string) => { goTo(href); },
     effect,
     dispose: () => { for (const dispose of effects.splice(0).reverse()) { try { dispose(); } catch { /* plugin isolated */ } } },
   };

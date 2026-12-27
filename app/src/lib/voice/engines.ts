@@ -5,7 +5,7 @@ import { subscribeSlots } from '../plugin-host/slots';
 import { chosenEngine } from './choice';
 import { consentRequest } from './consent';
 import { callDestination, fingerprint, subscribeCallDeclarations } from './destination';
-import type { EngineKind } from './declaration';
+import type { EngineKind, EngineRef } from './declaration';
 import { readSpeechVoices, readVoiceError, readVoiceEvent, type SpeechEngine, type SpeechSession,
   type VoiceEngine, type VoiceEngineSession } from './contract';
 
@@ -172,26 +172,44 @@ function guardedSpeech(engine: SpeechEngine, valid: () => boolean, ms: number): 
   };
 }
 
-/** The host opens its microphone inside the callback, after the last synchronous check. */
-export async function withChosenEngine<K extends EngineKind, T>(
-  userId: string, kind: K, open: (engine: { voice: VoiceEngine; speech: SpeechEngine }[K]) => T,
-  deadlineMs = START_MS,
-): Promise<T | null> {
-  const selectedEntry = selected(userId, kind);
-  if (!selectedEntry) return null;
-  const { engine } = selectedEntry;
-  const consent = consentRequest(userId, kind, selectedEntry);
-  if (consent?.decision !== 'granted') return null;
+type Registered<K extends EngineKind> = ReturnType<typeof registrations<K>>[number];
+type Guarded<K extends EngineKind> = { voice: VoiceEngine; speech: SpeechEngine }[K];
+/** `valid`: the consent, the destination and the registration are still those it was admitted for. */
+export type AdmittedEngine<K extends EngineKind> = { engine: Guarded<K>; valid(): boolean };
+
+async function admit<K extends EngineKind>(
+  userId: string, kind: K, find: () => Registered<K> | null | undefined, deadlineMs: number,
+): Promise<AdmittedEngine<K> | 'refused' | 'needs-setup' | 'unavailable'> {
+  const entry = find();
+  if (!entry) return 'unavailable';
+  const { engine } = entry;
+  const consent = consentRequest(userId, kind, entry);
+  if (consent?.decision !== 'granted') return 'refused';
   const scope = machineKey('');
   const valid = () => {
-    const current = consentRequest(userId, kind, selectedEntry);
+    const current = consentRequest(userId, kind, entry);
     return scope === machineKey('') && current?.decision === 'granted'
       && fingerprint(current.destination) === fingerprint(consent.destination)
-      && selected(userId, kind)?.engine === engine;
+      && find()?.engine === engine;
   };
-  if ((await readAvailability(engine, Math.min(AVAILABILITY_DEADLINE_MS, deadlineMs)))?.state !== 'ready' || !valid()) return null;
+  const state = (await readAvailability(engine, Math.min(AVAILABILITY_DEADLINE_MS, deadlineMs)))?.state;
+  if (state !== 'ready') return state ?? 'unavailable';
+  if (!valid()) return 'refused';
   const guarded = kind === 'voice'
     ? guardedVoice(engine as VoiceEngine, consent.destination.context === 'history', valid, deadlineMs)
     : guardedSpeech(engine as SpeechEngine, valid, deadlineMs);
-  return open(guarded as { voice: VoiceEngine; speech: SpeechEngine }[K]);
+  return { engine: guarded as Guarded<K>, valid };
+}
+
+/** One engine named by its caller, whatever the person chose by default. */
+export function admitEngine<K extends EngineKind>(userId: string, kind: K, ref: EngineRef, deadlineMs = START_MS) {
+  return admit(userId, kind, () => registrations(kind).find(entry => entry.pluginId === ref.pluginId && entry.engineId === ref.engineId), deadlineMs);
+}
+
+/** The host opens its microphone inside the callback, after the last synchronous check. */
+export async function withChosenEngine<K extends EngineKind, T>(
+  userId: string, kind: K, open: (engine: Guarded<K>) => T, deadlineMs = START_MS,
+): Promise<T | null> {
+  const admitted = await admit(userId, kind, () => selected(userId, kind), deadlineMs);
+  return typeof admitted === 'string' || !admitted.valid() ? null : open(admitted.engine);
 }
