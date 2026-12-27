@@ -415,6 +415,17 @@ export function presentInboxDigest(messages: DigestMessage[], options: DigestOpt
 }
 
 /**
+ * Does this return call for the pilot whatever else is moving? The other urgent
+ * returns (`isUrgentReturn`) only say that a chain ended well: they can wait
+ * while the batch or the plan goes on without the pilot.
+ */
+export function needsDecision(p: ReturnPayload): boolean {
+  if (!p.task_id || p.task_status === 'BLOCKED') return true;
+  if (p.task_type === 'review') return parseReviewVerdict(p.done_comment ?? null).verdict !== 'pass';
+  return p.task_type === 'merge' && !p.merged_commit_sha;
+}
+
+/**
  * Does this return justify a wake ON ITS OWN?
  *
  * A single `code` task produces up to four returns (code, review, merge,
@@ -422,7 +433,7 @@ export function presentInboxDigest(messages: DigestMessage[], options: DigestOpt
  * unit of work, three of which call for no decision — the chain
  * chains along on its own. The non-urgent returns are not lost: they
  * stay in the inbox and are merged into the next digest (and delivered
- * by force beyond the retention cap, see wake.ts).
+ * as soon as nothing moves around them any more, see wake.ts).
  *
  * When in doubt: wake. A signal carrying a
  * decision (BLOCKED, `changes_requested`, merge without sha) is NEVER removed.
