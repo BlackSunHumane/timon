@@ -8,7 +8,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { removeHomeOnExit } from '../../tests/helpers/test-home.js';
@@ -31,7 +31,8 @@ const { mountOfficialProviders } = await import('../../tests/helpers/official-pr
 const forgetAcpModels = providerRuntime.acp.forgetModels;
 // The three agents are the release's own plugin: mounted the way the daemon loads it.
 await mountOfficialProviders();
-const { installCommandFor } = await import('../host/machine.js');
+const { installBackendPlanFor, installCommandFor } = await import('../host/machine.js');
+const { recheckBinaries } = await import('./binary-pins.js');
 
 const profile = (id: string) => installedProfiles().find((p) => p.id === id);
 
@@ -133,12 +134,33 @@ test('binaries absent: the ACP profiles are inactive, and the reason names the b
   }
 });
 
-test('no install command is invented for Hermes; opencode and Pi have their npm package', () => {
+test('checking again picks up an install and a removal on the same PATH without restarting', { skip: !POSIX }, async () => {
+  machineWith({});
+  try {
+    recompute();
+    assert.equal(catalogBackend('opencode'), undefined);
+    const file = join(process.env.PATH!, 'opencode');
+    writeFileSync(file, `#!${process.execPath}\n${OPENCODE_STUB}`, { mode: 0o755 });
+    await recheckBinaries();
+    assert.equal(catalogBackend('opencode')?.id, 'opencode');
+    unlinkSync(file);
+    await recheckBinaries();
+    assert.equal(catalogBackend('opencode'), undefined);
+    assert.ok(inactiveProfiles().some((row) => row.id === 'opencode' && row.reason.includes('not found')));
+  } finally {
+    restoreMachine();
+    recompute();
+  }
+});
+
+test('Hermes has no command, Pi uses npm and OpenCode keeps the same pin as onboarding', () => {
   assert.equal(installCommandFor('hermes-acp', { platform: 'linux', packageManager: 'apt' }), null);
   assert.equal(installCommandFor('pi', { platform: 'linux', packageManager: 'apt' }), 'npm install -g @earendil-works/pi-coding-agent');
   assert.equal(installCommandFor('pi', { platform: 'win32', packageManager: 'winget' }), 'npm install -g @earendil-works/pi-coding-agent');
   assert.equal(installCommandFor('hermes-acp', { platform: 'darwin', packageManager: null }), null);
-  assert.equal(installCommandFor('opencode', { platform: 'linux', packageManager: 'apt' }), 'npm install -g opencode-ai');
+  for (const platform of ['linux', 'darwin', 'win32'] as const) {
+    assert.equal(installCommandFor('opencode', { platform, packageManager: null }), installBackendPlanFor('opencode', platform)?.display);
+  }
 });
 
 /* An `opencode` that answers `session/new` with the models it "has", one of

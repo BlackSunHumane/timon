@@ -63,8 +63,9 @@
             ],
             "install": {
               "any": {
-                "kind": "npm",
-                "package": "opencode-ai"
+                "kind": "script",
+                "posix": "c=${TIMON_RESOLVED_BIN:-$HOME/.opencode/bin/opencode}; if [ -e \"$c\" ]; then case \"$(\"$c\" --version)\" in 1.*) ;; *) echo 'Expected OpenCode 1.x' >&2; exit 1;; esac; fi; if [ \"$c\" = \"$HOME/.opencode/bin/opencode\" ]; then script=$(curl -fsSL https://opencode.ai/install) && bash -c \"$script\" -- --version 1.19.6 --no-modify-path; elif [ -f \"${c%/bin/opencode}/lib/node_modules/opencode-ai/package.json\" ]; then npm install -g --prefix \"${c%/bin/opencode}\" opencode-ai@1.19.6; else echo 'Install OpenCode 1.19.6 with your package manager' >&2; exit 1; fi && test \"$(\"$c\" --version)\" = 1.19.6",
+                "windows": "function dest{Join-Path (Resolve-Path ~) '.opencode\\bin'};function bin{[Environment]::GetEnvironmentVariable('TIMON_RESOLVED_BIN')};if((bin) -and (bin) -ne (Join-Path (dest) 'opencode.exe')){if (!(Test-Path (Join-Path (Split-Path (bin)) 'node_modules/opencode-ai/package.json'))){throw 'Use the package manager'};npm.cmd install -g --prefix (Split-Path (bin)) opencode-ai@1.19.6;exit (Get-Variable LASTEXITCODE -ValueOnly)};function pkg{if ((Get-Item Env:PROCESSOR_ARCHITECTURE).Value -eq 'ARM64') {'arm64'} else {'x64-baseline'}};[IO.Directory]::CreateDirectory((dest));Set-Variable f ([IO.Path]::GetTempFileName());try{Invoke-WebRequest -UseBasicParsing ('https://registry.npmjs.org/{0}/-/{0}-1.19.6.tgz' -f ('opencode-windows-'+(pkg))) -ErrorAction Stop -OutFile (Get-Variable f -ValueOnly);tar.exe -xf (Get-Variable f -ValueOnly) -C (dest) --strip-components 2 package/bin/opencode.exe;exit (Get-Variable LASTEXITCODE -ValueOnly)} finally {Remove-Item (Get-Variable f -ValueOnly)}"
               }
             },
             "searchDirs": {
@@ -78,7 +79,8 @@
             },
             "standaloneInstaller": {
               "label": "opencode",
-              "posix": "curl -fsSL https://opencode.ai/install | bash"
+              "posix": "c=${TIMON_RESOLVED_BIN:-$HOME/.opencode/bin/opencode}; if [ -e \"$c\" ]; then case \"$(\"$c\" --version)\" in 1.*) ;; *) echo 'Expected OpenCode 1.x' >&2; exit 1;; esac; fi; if [ \"$c\" = \"$HOME/.opencode/bin/opencode\" ]; then script=$(curl -fsSL https://opencode.ai/install) && bash -c \"$script\" -- --version 1.19.6 --no-modify-path; elif [ -f \"${c%/bin/opencode}/lib/node_modules/opencode-ai/package.json\" ]; then npm install -g --prefix \"${c%/bin/opencode}\" opencode-ai@1.19.6; else echo 'Install OpenCode 1.19.6 with your package manager' >&2; exit 1; fi && test \"$(\"$c\" --version)\" = 1.19.6",
+              "windows": "function dest{Join-Path (Resolve-Path ~) '.opencode\\bin'};function bin{[Environment]::GetEnvironmentVariable('TIMON_RESOLVED_BIN')};if((bin) -and (bin) -ne (Join-Path (dest) 'opencode.exe')){if (!(Test-Path (Join-Path (Split-Path (bin)) 'node_modules/opencode-ai/package.json'))){throw 'Use the package manager'};npm.cmd install -g --prefix (Split-Path (bin)) opencode-ai@1.19.6;exit (Get-Variable LASTEXITCODE -ValueOnly)};function pkg{if ((Get-Item Env:PROCESSOR_ARCHITECTURE).Value -eq 'ARM64') {'arm64'} else {'x64-baseline'}};[IO.Directory]::CreateDirectory((dest));Set-Variable f ([IO.Path]::GetTempFileName());try{Invoke-WebRequest -UseBasicParsing ('https://registry.npmjs.org/{0}/-/{0}-1.19.6.tgz' -f ('opencode-windows-'+(pkg))) -ErrorAction Stop -OutFile (Get-Variable f -ValueOnly);tar.exe -xf (Get-Variable f -ValueOnly) -C (dest) --strip-components 2 package/bin/opencode.exe;exit (Get-Variable LASTEXITCODE -ValueOnly)} finally {Remove-Item (Get-Variable f -ValueOnly)}"
             }
           },
           "credentialDirs": [

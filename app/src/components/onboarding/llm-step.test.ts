@@ -92,6 +92,22 @@ test('a live model list that never comes is unverified, a backend that never app
   assert.deepEqual(steps, ['checking', 'checking'], 'an installed copy is never installed again');
 });
 
+test('a late version check and an install refused by the daemon both stop the free choice', async (t) => {
+  let present = true;
+  const calls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    calls.push(url);
+    if (url.endsWith('/install')) return Response.json({ error: 'unsupported_version' }, { status: 409 });
+    const cli = present ? { ...offer, path: 'opencode', unsupportedVersion: url.endsWith('/check') } : offer;
+    return Response.json({ backends: [cli], jobs: {}, updateCheck: true });
+  });
+  const run = () => prepareFree(() => {}, new AbortController().signal);
+  assert.equal(await run(), 'unsupported');
+  present = false;
+  assert.equal(await run(), 'unsupported');
+  assert.deepEqual(calls.map((url) => url.split('/').at(-1)), ['provider-clis', 'check', 'provider-clis', 'install']);
+});
+
 test('only the exact free model qualifies, and the static fallback is inconclusive', () => {
   assert.equal(freeModelState(undefined), 'checking');
   assert.equal(freeModelState(backend('opencode', ['opencode/other-free'])), 'withdrawn');
@@ -345,6 +361,27 @@ test('explicit install, progress, failure and retry save the exact choice and re
     assert.equal(server.installs, 2);
     assert.deepEqual(server.patch, { backend: 'opencode', model: FREE_MODEL, permission_mode: 'acceptEdits' });
   });
+});
+
+test('OpenCode 2 is left untouched, including when it appears after the free offer', async () => {
+  const unsupported = { ...offer, path: '/bin/opencode', version: '2.6.7', unsupportedVersion: true, installable: false };
+  for (const late of [false, true]) {
+    const server: Server = { list: [late ? offer : unsupported], requests: 0, job: null };
+    await mountStep(server, async (ui) => {
+      if (late) {
+        await ui.until(() => !!ui.$('[data-free]'), 'free choice');
+        server.list = [unsupported];
+        await ui.click(ui.$('[data-free]'));
+      }
+      await ui.until(() => !!ui.$('[data-free-unsupported]'), 'unsupported version');
+      assert.match(ui.text(), /OpenCode 1\.x.*OpenCode 2\.x.*won’t replace/);
+      assert.ok(ui.$('[data-free-unsupported] a[href*="/usage/opencode"]'));
+      assert.ok(ui.$('[data-anyway]'));
+      assert.equal(ui.$('[data-free]'), null);
+      assert.equal(server.job, null);
+      assert.equal(server.patch, undefined);
+    });
+  }
 });
 
 test('an installed copy is reused and withdrawal or a refused write never silently advances', async () => {

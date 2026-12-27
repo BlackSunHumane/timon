@@ -377,6 +377,16 @@ test('an AI to sign in to keeps the tool cards; a reason this app does not know 
   });
 });
 
+test('a refused welcome on OpenCode 2 explains the missing rules without recommending an update', async () => {
+  const clis = [{ name: 'opencode', path: 'opencode', version: '2.6.7', unsupportedVersion: true }];
+  const failure = { ai: 'OpenCode', reason: 'unknown', cli: 'opencode' };
+  await renderWelcome({ named: true, status: 'pending', chat: 'refused', clis, failure }, async ({ host }) => {
+    const text = host.querySelector('[role="alert"]')?.textContent ?? '';
+    assert.match(text, /rules.*Nothing was sent.*OpenCode 1\.x/);
+    assert.doesNotMatch(text, /update|could not tell/i);
+  });
+});
+
 test('the repair shows the card of the AI that failed, alone, and every card when it has none', async () => {
   const card = (name: string) => ({
     name, label: name, brand: null, path: `/bin/${name}`, bundled: false, signedIn: false, installable: true, installCommand: null, installDocs: null,

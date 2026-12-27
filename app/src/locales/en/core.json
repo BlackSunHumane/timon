@@ -3893,6 +3893,7 @@
       "model": "{name} did not answer: it does not offer the model your assistant uses.",
       "unreachable": "{name} did not answer: its service is not responding right now.",
       "missing": "{name} did not answer: it was not found on this computer.",
+      "freeRules": "OpenCode 2.x doesn’t load the rules Timon requires for free models. Nothing was sent. Choose another AI or use OpenCode 1.x with Timon.",
       "unknown": "{name} did not answer, and Timon could not tell why."
     },
     "avatar": {

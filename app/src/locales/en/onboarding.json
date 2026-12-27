@@ -55,6 +55,8 @@
       "free": "Start for free",
       "unproven": "Already signed in? Use {name}",
       "freeChosen": "Free, with DeepSeek",
+      "unsupported": "Start for free requires OpenCode 1.x. Timon doesn’t support OpenCode 2.x yet and won’t replace your copy.",
+      "keepBoth": "How to keep both versions",
       "justFailed": "{name} just failed.",
       "notice": "Timon installs OpenCode, a third-party tool, if it is missing, and sends your messages to an external provider for DeepSeek, without an account.",
       "offline": "Your agent won’t answer until an AI is available.",

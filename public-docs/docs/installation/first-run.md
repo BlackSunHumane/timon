@@ -17,6 +17,8 @@ After you create your account, **Choose your AI** lists connected AIs first, fol
 - **An AI is installed but not connected**: click **Sign in** on its row, or **Start for free**.
 - **No AI yet** — Click **Start for free** or install an AI you have an account for from the list.
 
+If you already use **OpenCode 2.x**, Timon leaves it in place. The free offer needs OpenCode 1.x to load its rules. Choose another AI or [keep both versions and point Timon to 1.x](../usage/opencode.md#set-it-up).
+
 **Start for free** needs no account. Timon installs [opencode](../usage/opencode.md), a third-party tool, if it is missing, and your agent runs on its free DeepSeek model: your messages go to an outside provider, so do not give it confidential files. Nothing is installed before you click. Timon then checks that the model is still offered. If it is not, the screen says so and never picks another free model for you. If Timon cannot check, it says so and lets you continue: if the model turns out to be gone, nothing is sent, and the welcome says so and lets you [choose another AI](#if-your-ai-does-not-answer). Your agent starts in **Accept edits**, and [asks before it runs a command](../usage/opencode.md#on-a-free-model).
 
 **Continue without AI** appears only when the free offer is not possible, for example offline or after its installation failed. Your agent does not answer until you connect an AI in Settings › AI models › Providers.

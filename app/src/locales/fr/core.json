@@ -3893,6 +3893,7 @@
       "model": "{name} n’a pas répondu : il ne propose pas le modèle choisi pour votre assistant.",
       "unreachable": "{name} n’a pas répondu : son service ne répond pas pour le moment.",
       "missing": "{name} n’a pas répondu : il est introuvable sur cet ordinateur.",
+      "freeRules": "OpenCode 2.x ne charge pas les règles que Timon impose aux modèles gratuits. Rien n’a été envoyé. Choisissez une autre IA ou utilisez OpenCode 1.x avec Timon.",
       "unknown": "{name} n’a pas répondu, et Timon n’a pas pu savoir pourquoi."
     },
     "avatar": {
