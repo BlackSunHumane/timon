@@ -10969,7 +10969,11 @@ export const dbApi = {
    *  EXEMPTION: a plain `msg` never expires. It never wakes anyone (see
    *  `callsForTurn`), so it is no part of the backlog this reaper protects a
    *  fresh orchestrator from, and the docs promise it waits in the inbox until
-   *  the recipient reads it (issue #489: 8 of 12 expired unread overnight). */
+   *  the recipient reads it (issue #489: 8 of 12 expired unread overnight).
+   *
+   *  EXEMPTION: the return of a task that still exists never expires. The wake
+   *  loop may hold it for hours, until nothing moves in its series, then
+   *  delivers it at once: its age never says that it is obsolete. */
   expireStalePending(maxAgeMs: number): number {
     const cutoff = Date.now() - maxAgeMs;
     const r = db
@@ -10977,7 +10981,10 @@ export const dbApi = {
         `UPDATE agent_messages SET status = 'expired'
           WHERE status = 'pending' AND created_at < ? AND kind <> 'msg'
             AND (to_mission IS NULL
-                 OR NOT EXISTS (SELECT 1 FROM missions WHERE missions.id = agent_messages.to_mission))`,
+                 OR NOT EXISTS (SELECT 1 FROM missions WHERE missions.id = agent_messages.to_mission))
+            AND NOT EXISTS (SELECT 1 FROM tasks WHERE tasks.id = CASE
+                  WHEN json_valid(payload) AND json_extract(payload, '$.kind') IN ('task_closed', 'mission_complete')
+                  THEN json_extract(payload, '$.task_id') END)`,
       )
       .run(cutoff);
     if (r.changes) bus.emit('mission_wait_changed');
