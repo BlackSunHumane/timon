@@ -8,9 +8,10 @@
  */
 import type { ChildProcess } from 'node:child_process';
 import { schema, timon } from '../timon.js';
+import { readReopening, type CodexAccount } from './accounts.js';
 import { AppServer, RpcError } from './app-server.js';
 import {
-  callNotFound, cliMissing, cliOutdated, failed, incompatible, maxDuration, noAccount, refused, signedOut,
+  accountUnavailable, callNotFound, cliMissing, cliOutdated, failed, incompatible, maxDuration, noAccount, refused, signedOut,
   stopped, usageLimit, VoiceError, type ApiErrorBody,
 } from './errors.js';
 import { createVoiceHome, isChatGptSignIn, removeVoiceHome, returnRefreshedAuth, sweepVoiceHomes, type VoiceHome } from './home.js';
@@ -38,6 +39,8 @@ export type VoiceLimits = {
   rpcMs: number;
   /** For the SDP answer, after the start request. */
   answerMs: number;
+  /** For the reopening time, once the service refused a call for its usage. */
+  reopeningMs: number;
   /** How long an ended call still tells its page why. */
   retainMs: number;
 };
@@ -48,6 +51,7 @@ const DEFAULT_LIMITS: VoiceLimits = {
   sweepMs: 5_000,
   rpcMs: 20_000,
   answerMs: 30_000,
+  reopeningMs: 3_000,
   retainMs: 60_000,
 };
 
@@ -92,7 +96,15 @@ export type CallEvent = { seq: number; type: 'delegation'; id: string; request: 
 /** `error` is `null` when the call was hung up, else why it ended. */
 export type CallEnd = { error: ApiErrorBody | null };
 export type CallPoll = { events: CallEvent[]; ended: CallEnd | null };
-export type StartInput = { sdp: string; prompt: string; history: ReadonlyArray<{ role: 'user' | 'assistant'; text: string }> };
+export type StartInput = {
+  sdp: string;
+  prompt: string;
+  history: ReadonlyArray<{ role: 'user' | 'assistant'; text: string }>;
+  /** One of `accounts`, as the page names it. `null`: the first. */
+  account: string | null;
+};
+/** An account as a page may read it. */
+export type OfferedAccount = { id: string; label: string | null; usable: boolean; reopensAt: number | null };
 
 /** Newest messages kept whole within the budget, oldest first. */
 export function toInitialItems(history: StartInput['history']): Array<{ role: 'user' | 'assistant'; text: string }> {
@@ -127,6 +139,8 @@ const ThreadAnswer = schema((z) => z.object({ thread: z.object({ id: z.string().
 type Call = {
   id: string;
   userId: string;
+  /** The account it opens on, once found. */
+  account: string | null;
   server: AppServer | null;
   home: VoiceHome | null;
   threadId: string | null;
@@ -158,8 +172,8 @@ function toVoiceError(error: unknown): VoiceError {
 
 export type CodexVoiceDeps = {
   launcher: CodexLauncher;
-  /** `auth.json` of the caller's subscription; throws `BackendAccountError`. */
-  authFile: (userId: string) => string;
+  /** The sign-ins the caller may use now, the one their missions use first. */
+  accounts: (userId: string) => CodexAccount[];
   /** Where the private `CODEX_HOME` of each call is made. */
   homeRoot: string;
   limits?: Partial<VoiceLimits>;
@@ -180,14 +194,36 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     const version = printed === null ? null : parseCodexVersion(printed);
     if (version === null) return { state: 'cli_missing' };
     if (olderThan(version, MIN_CODEX_VERSION)) return { state: 'cli_outdated', version };
-    let authFile: string;
-    try {
-      authFile = deps.authFile(userId);
-    } catch (error) {
-      if (error instanceof timon.backends.BackendAccountError) return { state: 'no_account' };
-      throw error;
-    }
-    return isChatGptSignIn(authFile) ? { state: 'ready', version } : { state: 'signed_out' };
+    const all = deps.accounts(userId);
+    if (all.length === 0) return { state: 'no_account' };
+    return all.some((account) => isChatGptSignIn(account.authFile)) ? { state: 'ready', version } : { state: 'signed_out' };
+  }
+
+  /** When an account refused for its usage said it reopens. Lost with the daemon: the next refusal says it again. */
+  const reopenings = new Map<string, number>();
+
+  /** The ones a call can open on: a sign-in with an API key, or none at all, carries no voice. */
+  function signedIn(userId: string): CodexAccount[] {
+    return deps.accounts(userId).filter((account) => isChatGptSignIn(account.authFile)).map((account) => {
+      const told = reopenings.get(account.id) ?? 0;
+      if (told <= Date.now()) {
+        reopenings.delete(account.id);
+        return account;
+      }
+      return { ...account, exhausted: true, reopensAt: told };
+    });
+  }
+
+  function accounts(userId: string): OfferedAccount[] {
+    return signedIn(userId).map(({ id, label, exhausted, reopensAt }) => ({ id, label, usable: !exhausted, reopensAt }));
+  }
+
+  /** Asked once, of the process that was just refused. Without an answer, the account is only known to be refused. */
+  async function noteReopening(call: Call): Promise<void> {
+    if (!call.account || !call.server || call.ended) return;
+    const answer = await call.server.request('account/rateLimits/read', {}, limits.reopeningMs).catch(() => null);
+    const reopensAt = readReopening(answer);
+    if (reopensAt !== null) reopenings.set(call.account, reopensAt);
   }
 
   function wake(call: Call): void {
@@ -281,7 +317,12 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
       if (call.ended) throw failed();
     };
     abortIfEnded();
-    call.home = createVoiceHome(deps.homeRoot, deps.authFile(call.userId));
+    // Read again here: the page may name anything, and a right may be gone since it asked.
+    const own = signedIn(call.userId);
+    const account = input.account === null ? own[0] : own.find((one) => one.id === input.account);
+    if (!account) throw accountUnavailable();
+    call.account = account.id;
+    call.home = createVoiceHome(deps.homeRoot, account.authFile);
     const server = new AppServer(
       deps.launcher.spawn(APP_SERVER_ARGS, { cwd: call.home.work, env: { ...voiceEnv(), CODEX_HOME: call.home.dir } }),
       {
@@ -301,9 +342,9 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
       capabilities: { experimentalApi: true },
     });
     server.notify('initialized');
-    const account = AccountAnswer().safeParse(await rpc('account/read', {}));
-    if (!account.success) throw new RpcError(-32602, 'account/read answered an unknown shape');
-    if (account.data.account?.type !== 'chatgpt') throw signedOut();
+    const signIn = AccountAnswer().safeParse(await rpc('account/read', {}));
+    if (!signIn.success) throw new RpcError(-32602, 'account/read answered an unknown shape');
+    if (signIn.data.account?.type !== 'chatgpt') throw signedOut();
     const thread = ThreadAnswer().safeParse(await rpc('thread/start', {
       cwd: call.home.work,
       ephemeral: true,
@@ -347,7 +388,7 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     const previous = byUser.get(userId);
     if (previous) end(previous, null);
     const call: Call = {
-      id: callId, userId, server: null, home: null, threadId: null, live: false, ended: null, events: [], delegated: new Set(),
+      id: callId, userId, account: null, server: null, home: null, threadId: null, live: false, ended: null, events: [], delegated: new Set(),
       waiters: new Set(), unknown: new Set(), startedAt: 0, answer: null, done: Promise.resolve(),
     };
     // Taken before the first await, so two starts cannot both keep a process.
@@ -358,11 +399,14 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
       if (call.ended) throw new Error('the call ended while it was starting');
       call.live = true;
       call.startedAt = Date.now();
+      if (call.account) reopenings.delete(call.account);
       return sdp;
     } catch (error) {
+      const refusal = toVoiceError(error);
+      if (refusal.code === usageLimit().code) await noteReopening(call);
       end(call, failed());
       forget(call);
-      throw toVoiceError(error);
+      throw refusal;
     }
   }
 
@@ -462,5 +506,5 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     await Promise.all([...ending]);
   }
 
-  return { status, start, poll, speak, say, stop, release, dispose, settled };
+  return { status, accounts, start, poll, speak, say, stop, release, dispose, settled };
 }

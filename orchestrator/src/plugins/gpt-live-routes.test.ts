@@ -21,11 +21,14 @@ process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
 const { createCodexVoice } = await import('../../../plugins/gpt-live/src/codex/calls.js');
-const { codexAuthFile } = await import('../../../plugins/gpt-live/src/codex/home.js');
+const { codexAccounts } = await import('../../../plugins/gpt-live/src/codex/accounts.js');
 const { registerRoutes } = await import('../../../plugins/gpt-live/src/routes.js');
 const { invalidateSettingsCache, resolve, retiredSettingsInUse, setSetting } = await import('../settings.js');
 const { issueMissionApiToken } = await import('../users/api-tokens.js');
 const { SESSION_COOKIE } = await import('../users/session.js');
+const {
+  accountConfigDir, createBackendAccount, deleteBackendAccount, grantBackendAccount, revokeBackendAccountGrant, setBackendAccountIdentity,
+} = await import('../backends/accounts.js');
 const { dbApi } = await import('../db.js');
 const { hashPassword } = await import('../users/password.js');
 const { useTimon } = await import('../../../plugins/gpt-live/src/timon.js');
@@ -43,15 +46,16 @@ process.env.CODEX_AUTH_DIR = dir;
 writeFileSync(join(dir, 'auth.json'), JSON.stringify({ tokens: { access_token: 'x' } }));
 let spawned = 0;
 let cliVersion: string | null = 'codex-cli 0.179.0';
+let scenario = 'ok';
 const voice = createCodexVoice({
   launcher: {
     version: async () => cliVersion,
     spawn: (_args, options) => {
       spawned += 1;
-      return spawn(process.execPath, [FAKE, 'ok', join(dir, 'log.jsonl')], { ...options, stdio: ['pipe', 'pipe', 'pipe'] });
+      return spawn(process.execPath, [FAKE, scenario, join(dir, 'log.jsonl')], { ...options, stdio: ['pipe', 'pipe', 'pipe'] });
     },
   },
-  authFile: codexAuthFile,
+  accounts: codexAccounts,
   homeRoot: join(dir, 'runs'),
   limits: { pollWaitMs: 50 },
 });
@@ -132,7 +136,8 @@ test('an anonymous caller, the daemon token, an agent and a user without the rig
   const agent = issueMissionApiToken('ada-agent-mission');
   const url = `${ROOT}/calls/00000000-0000-4000-8000-000000000000`;
   for (const [method, path, body] of [
-    ['GET', `${ROOT}/status`], ['POST', url, OFFER], ['GET', `${url}/events`], ['POST', `${url}/say`, { text: 'x', kind: 'answer' }], ['DELETE', url],
+    ['GET', `${ROOT}/status`], ['GET', `${ROOT}/accounts`], ['POST', url, OFFER], ['GET', `${url}/events`],
+    ['POST', `${url}/say`, { text: 'x', kind: 'answer' }], ['DELETE', url],
   ] as Array<[string, string, unknown?]>) {
     assert.equal((await call(method, path, { body })).status, 401, `${method} ${path}`);
     assert.equal((await call(method, path, { body, bearer: TOKEN })).status, 403, `${method} ${path}`);
@@ -149,7 +154,8 @@ test('a call needs the engine on, an offer and a bounded history', async () => {
   assert.equal((await call('GET', `${ROOT}/status`, { cookie: admin })).json?.enabled, false);
   assert.deepEqual(setSetting('TIMON_GPT_LIVE_ENABLED', '1'), { ok: true });
   const tooMany = Array.from({ length: 41 }, () => ({ role: 'user', text: 'x' }));
-  for (const wrong of [{}, { ...OFFER, history: tooMany }, { ...OFFER, history: [{ role: 'system', text: 'x' }] }]) {
+  const accounts = ['', '../codex', 'codex@../../etc', 'codex@a@b', 'x'.repeat(101), 7, null, { id: 'codex' }].map((account) => ({ ...OFFER, account }));
+  for (const wrong of [{}, { ...OFFER, history: tooMany }, { ...OFFER, history: [{ role: 'system', text: 'x' }] }, ...accounts]) {
     assert.equal((await start(wrong)).status, 400);
   }
   assert.equal(spawned, 0);
@@ -206,6 +212,60 @@ test('the engine speaks for a call of the call package, for its owner alone and 
   await voice.settled();
   assert.equal((await byAda('GET', `${url}/events`)).status, 404);
   assert.equal(await control.answer(id, { id: 'r2', kind: 'answer', text: 'Too late.' }), false);
+});
+
+test('a person sees and opens calls on their own accounts alone; another\'s, a revoked one and a removed one are refused alike', async (t) => {
+  const logged: string[] = [];
+  for (const level of ['warn', 'info', 'error'] as const) t.mock.method(console, level, (...line: unknown[]) => { logged.push(line.join(' ')); });
+  scenario = 'accounts';
+  t.after(() => { scenario = 'ok'; });
+  const files = new Map<string, string>();
+  const add = (name: string, owner: string, token: string): string => {
+    const { id } = createBackendAccount({ backend: 'codex', name, ownerUserId: owner });
+    setBackendAccountIdentity(id, { key: id, label: `${token}@private.example` });
+    files.set(name, join(accountConfigDir(id), 'auth.json'));
+    writeFileSync(files.get(name)!, JSON.stringify({ tokens: { access_token: token }, last_refresh: '2026-01-01T00:00:00Z' }));
+    return id;
+  };
+  const tokenOf = (name: string): string => (JSON.parse(readFileSync(files.get(name)!, 'utf8')) as { tokens: { access_token: string } }).tokens.access_token;
+  const work = add('Work', ada.id, 'spent');
+  const lent = add('Lent', mute.id, 'lent');
+  const secret = add('Secret', mute.id, 'secret');
+  grantBackendAccount(lent, ada.id, mute.id);
+
+  const listed = async (cookie: string) => (await call('GET', `${ROOT}/accounts`, { cookie })).json;
+  const [WORK, LENT, SECRET] = [work, lent, secret].map((id) => `codex@${id}`);
+  assert.deepEqual(await listed(ada.cookie), { accounts: [
+    { id: WORK, label: 'Work', usable: true, reopensAt: null }, { id: LENT, label: 'Lent', usable: true, reopensAt: null },
+  ] });
+  // An administrator may start missions on anyone's account: a call is theirs alone.
+  assert.deepEqual(await listed(admin), { accounts: [{ id: 'codex', label: null, usable: true, reopensAt: null }] });
+
+  const { id, url } = await begun(ada.cookie, 5);
+  const open = (account?: string) => call('POST', url, { cookie: ada.cookie, body: { ...OFFER, ...(account ? { account } : {}) } });
+  const before = spawned;
+  const foreign = await open(SECRET);
+  const unknown = await open('codex@0000000000');
+  assert.deepEqual([foreign.status, foreign.json?.code], [409, 'gpt_live_codex_account_unavailable']);
+  assert.deepEqual(foreign.json, unknown.json, 'nothing tells that it exists');
+  assert.equal(spawned, before);
+
+  assert.deepEqual((await open()).json?.code, 'gpt_live_codex_usage_limit');
+  assert.deepEqual((await listed(ada.cookie) as { accounts: unknown[] }).accounts[0], { id: WORK, label: 'Work', usable: false, reopensAt: 4_000_000_000_000 });
+  assert.equal((await open(LENT)).status, 201);
+  await call('DELETE', url, { cookie: ada.cookie });
+  await voice.settled();
+  assert.deepEqual([tokenOf('Work'), tokenOf('Lent'), tokenOf('Secret')], ['spent renewed', 'lent renewed', 'secret']);
+
+  revokeBackendAccountGrant(lent, ada.id);
+  assert.deepEqual((await open(LENT)).json, unknown.json);
+  deleteBackendAccount(work);
+  assert.equal((await open(WORK)).json?.code, 'gpt_live_codex_no_account', 'it was the last one');
+  assert.deepEqual(await listed(ada.cookie), { accounts: [] });
+  for (const left of [lent, secret]) deleteBackendAccount(left);
+  const told = logged.join('\n');
+  for (const hidden of ['private.example', 'Work', 'Lent', 'Secret', dir, 'backend-accounts']) assert.ok(!told.includes(hidden), hidden);
+  control.end(id);
 });
 
 test('the page that hangs up ends the session at once', async () => {

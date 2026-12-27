@@ -192,7 +192,8 @@ function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
     <>
       <CallGuardStrip
         state={!frame.live ? 'ended' : muted ? 'muted' : 'open'}
-        service={frame.service}
+        // The service first, whole: the account is the engine's word and only follows it.
+        service={view?.engine.account ? `${frame.service} · ${view.engine.account}` : frame.service}
         silent={frame.silent}
         docked={docked}
         alone={bare}

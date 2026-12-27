@@ -5,8 +5,25 @@ export type { VoiceUtterance, VoiceHostApi } from './contract/voice.js';
 /** Same states as `DictationAvailability`. `reason` is plain text for the person. */
 export type VoiceAvailability = { state: 'ready' | 'needs-setup' | 'unavailable'; reason?: string };
 
+/**
+ * `quota`: the limit of the account is reached. `account`: the account asked
+ * for can no longer be used. Sent as a fatal `error` by a `start()` that then
+ * rejects, both let the call try another account.
+ */
 export type VoiceErrorCode =
-  | 'unavailable' | 'needs-setup' | 'busy' | 'denied' | 'quota' | 'network' | 'crashed' | 'unsupported';
+  | 'unavailable' | 'needs-setup' | 'busy' | 'denied' | 'quota' | 'account' | 'network' | 'crashed' | 'unsupported';
+
+/** One of the person's own accounts an engine can run on. */
+export type VoiceAccount = {
+  /** Opaque to Timon, which keeps it and hands it back to `start()`. 200 characters at most. */
+  readonly id: string;
+  /** The name the person knows it by, 80 characters at most. Never a secret. */
+  readonly label: string;
+  /** `false`: it cannot answer now, its limit is reached for instance. It is then tried last. */
+  readonly usable: boolean;
+  /** When it can answer again, in epoch milliseconds. Left out unless the service said it. */
+  readonly reopensAt?: number;
+};
 
 export type VoiceLanguages = {
   /** BCP 47 primary subtags; empty: any language. */
@@ -61,6 +78,11 @@ export type VoiceEngineEvent =
 export type VoiceStartOptions = {
   /** The call, as Timon's daemon knows it: what the engine's own routes are given. */
   readonly callId: string;
+  /**
+   * The `VoiceAccount` to run on, and no other. `null`: the engine's usual one.
+   * It comes from the page: the engine's own routes check that it is still the person's.
+   */
+  readonly account: string | null;
   readonly language: string | null;
   readonly microphone: VoiceMicrophone;
   readonly output: VoiceOutput;
@@ -98,6 +120,13 @@ export type VoiceEngine = {
     readonly verbatim: boolean;
   };
   availability(): Promise<VoiceAvailability>;
+  /**
+   * Only for an engine that runs on accounts: those the signed-in person may
+   * use, their usual one first, 50 at most. With two or more, the person picks
+   * one or leaves it to Timon, which starts the engine again on the next one when
+   * a start is refused. Never during a live call.
+   */
+  accounts?(): Promise<readonly VoiceAccount[]>;
   start(options: VoiceStartOptions): Promise<VoiceEngineSession>;
 };
 
@@ -142,7 +171,8 @@ export type CallView = {
   readonly muted: boolean;
   readonly startedAt: number | null;
   readonly interlocutor: { readonly agent: string; readonly label: string; readonly missionId: string | null };
-  readonly engine: { readonly id: string; readonly label: string };
+  /** `account`: the name of the one it runs on, `null` when there is no choice of account. */
+  readonly engine: { readonly id: string; readonly label: string; readonly account: string | null };
   /** The last turns, oldest first, at most 20. Plain text. */
   readonly turns: readonly { id: string; speaker: 'person' | 'voice'; text: string; open: boolean }[];
   readonly pendingRequests: number;

@@ -7,6 +7,15 @@
 
 ## Properties
 
+### account
+
+> `readonly` **account**: `string` \| `null`
+
+The `VoiceAccount` to run on, and no other. `null`: the engine's usual one.
+It comes from the page: the engine's own routes check that it is still the person's.
+
+***
+
 ### brief
 
 > `readonly` **brief**: `string`

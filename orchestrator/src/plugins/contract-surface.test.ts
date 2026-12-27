@@ -133,7 +133,7 @@ const standaloneTypes = describeTypeExports(join(dirname(fileURLToPath(import.me
  */
 const PLUGIN_TYPE_NAMES = ['PluginManifest', 'PluginPresentation', 'PluginSkipReason',
   'PluginVoiceDecl', 'PluginSpeechDecl', 'PluginVoiceEngineDecl', 'PluginSpeechEngineDecl', 'VoiceHostApi',
-  'VoiceAvailability', 'VoiceErrorCode', 'VoiceLanguages', 'VoiceMicrophone', 'VoiceOutput',
+  'VoiceAvailability', 'VoiceErrorCode', 'VoiceAccount', 'VoiceLanguages', 'VoiceMicrophone', 'VoiceOutput',
   'VoiceUtterance', 'VoiceEngineEvent', 'VoiceStartOptions', 'VoiceEngineSession', 'VoiceEngine',
   'SpeechVoice', 'SpeechStartOptions', 'SpeechSession', 'SpeechEngine', 'CallPhase',
   'CallActivity', 'BubbleSize', 'CallView', 'CallCommands', 'CallBubbleContext'];

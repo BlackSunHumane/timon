@@ -4771,14 +4771,15 @@
       "since": 40,
       "signature": "VoiceErrorCode",
       "members": {
-        "|0": "\"busy\"",
-        "|1": "\"crashed\"",
-        "|2": "\"denied\"",
-        "|3": "\"needs-setup\"",
-        "|4": "\"network\"",
-        "|5": "\"quota\"",
-        "|6": "\"unavailable\"",
-        "|7": "\"unsupported\""
+        "|0": "\"account\"",
+        "|1": "\"busy\"",
+        "|2": "\"crashed\"",
+        "|3": "\"denied\"",
+        "|4": "\"needs-setup\"",
+        "|5": "\"network\"",
+        "|6": "\"quota\"",
+        "|7": "\"unavailable\"",
+        "|8": "\"unsupported\""
       }
     },
     "VoiceLanguages": {
@@ -4837,6 +4838,7 @@
       "signature": "VoiceStartOptions",
       "members": {
         "callId": "string",
+        "account": "string | null",
         "language": "string | null",
         "microphone": "VoiceMicrophone",
         "output": "VoiceOutput",
@@ -4865,6 +4867,7 @@
         "languages": "VoiceLanguages",
         "capabilities": "{ readonly bargeIn: boolean; readonly verbatim: boolean; }",
         "availability": "() => Promise<VoiceAvailability>",
+        "accounts?": "(() => Promise<readonly VoiceAccount[]>) | undefined",
         "start": "(options: VoiceStartOptions) => Promise<VoiceEngineSession>"
       }
     },
@@ -4948,7 +4951,7 @@
         "muted": "boolean",
         "startedAt": "number | null",
         "interlocutor": "{ readonly agent: string; readonly label: string; readonly missionId: string | null; }",
-        "engine": "{ readonly id: string; readonly label: string; }",
+        "engine": "{ readonly id: string; readonly label: string; readonly account: string | null; }",
         "turns": "readonly { id: string; speaker: \"person\" | \"voice\"; text: string; open: boolean; }[]",
         "pendingRequests": "number",
         "problem": "{ readonly code: VoiceErrorCode; readonly message: string; } | null"
@@ -4975,6 +4978,16 @@
         "size": "BubbleSize",
         "docked": "boolean",
         "levels": "() => { readonly person: number; readonly voice: number; }"
+      }
+    },
+    "VoiceAccount": {
+      "since": 40,
+      "signature": "VoiceAccount",
+      "members": {
+        "id": "string",
+        "label": "string",
+        "usable": "boolean",
+        "reopensAt?": "number | undefined"
       }
     }
   }

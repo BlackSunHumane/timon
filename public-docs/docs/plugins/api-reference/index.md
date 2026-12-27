@@ -591,6 +591,7 @@ contexts are distinct; import these contracts as types in plugin code.
 - [UsageEntry](type-aliases/UsageEntry.md)
 - [UsageProbeOptions](type-aliases/UsageProbeOptions.md)
 - [UsageWindow](type-aliases/UsageWindow.md)
+- [VoiceAccount](type-aliases/VoiceAccount.md)
 - [VoiceAvailability](type-aliases/VoiceAvailability.md)
 - [VoiceEngine](type-aliases/VoiceEngine.md)
 - [VoiceEngineEvent](type-aliases/VoiceEngineEvent.md)

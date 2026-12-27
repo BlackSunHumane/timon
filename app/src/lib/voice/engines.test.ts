@@ -4,7 +4,7 @@ import { pageEgressHosts } from '../content-security-policy';
 import { refusedDeclaredHost } from '../dictation/destination';
 import { grantClientPermissions, resetClientPermissionsForTests } from '../plugin-host/plugin-permissions';
 import { register, resetSlotsForTests } from '../plugin-host/slots';
-import { chooseEngine, chosenEngine } from './choice';
+import { chooseAccount, chooseEngine, chosenAccount, chosenEngine } from './choice';
 import { consentRequest } from './consent';
 import { readVoiceEvent, readSpeechVoices, type VoiceEngine, type VoiceEngineSession, type VoiceStartOptions, type SpeechEngine } from './contract';
 import { recordCallDeclarations } from './destination';
@@ -23,7 +23,7 @@ const voice: VoiceEngine = {
 };
 const entry = { slot: 'voice.engine', pluginId: 'acme', voice };
 const options = (): VoiceStartOptions => ({
-  callId: 'call', language: null, brief: '', context: { history: [], facts: { agent: 'agent' } },
+  callId: 'call', account: null, language: null, brief: '', context: { history: [], facts: { agent: 'agent' } },
   signal: new AbortController().signal, onEvent() {},
   microphone: { stream: {} as MediaStream, onPcm: () => () => {} },
   output: { attach: () => () => {}, play() {}, flush() {}, async drained() {} },
@@ -74,6 +74,60 @@ test('no microphone before a choice and consent, including refusal, timeout, los
   assert.equal(await pending, null);
   assert.equal(opens, 0);
   assert.equal(callEngines('voice').length, 0);
+});
+
+test('an engine lists its accounts or none, within a deadline, and is told the one to run on', async (t) => {
+  grantClientPermissions('acme', ['voice:engine']);
+  const listed = [{ id: 'one', label: 'One', usable: false, reopensAt: 1_900_000_000_000 }, { id: 'two', label: 'Two', usable: true }];
+  assert.throws(() => register({ ...entry, voice: { ...voice, accounts: listed as never } }), /Invalid/);
+  let answer: () => Promise<unknown> = async () => listed;
+  const started: (string | null)[] = [];
+  let remove = register(entry);
+  const accounts = async () => callEngines('voice')[0]!.accounts();
+  assert.equal(await accounts(), null, 'an engine that declares nothing');
+  remove();
+  remove = register({ ...entry, voice: { ...voice,
+    accounts: () => answer() as ReturnType<NonNullable<VoiceEngine['accounts']>>,
+    async start(input) { started.push(input.account); return session; } } });
+  assert.deepEqual(await accounts(), listed);
+  chooseEngine('nina', 'voice', ref);
+  consentRequest('nina', 'voice', ref)!.decide('granted');
+  const admitted = await withChosenEngine('nina', 'voice', e => e);
+  assert.deepEqual(await admitted!.accounts!(), listed);
+  await admitted!.start({ ...options(), account: 'two' });
+  assert.deepEqual(started, ['two']);
+  const [one] = listed;
+  for (const bad of [null, [null], [{ ...one, id: '' }], [one, one], [{ ...one, label: 'x'.repeat(81) }], [{ ...one, usable: 'yes' }],
+    [{ ...one, reopensAt: 'soon' }], Array.from({ length: 51 }, (_, i) => ({ ...one, id: String(i) }))]) {
+    answer = async () => bad;
+    assert.equal(await accounts(), null);
+  }
+  await assert.rejects(admitted!.accounts!());
+  answer = async () => { throw new Error('offline'); };
+  assert.equal(await accounts(), null);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  answer = () => new Promise(() => {});
+  const late = accounts();
+  await Promise.resolve();
+  t.mock.timers.tick(60_000);
+  assert.equal(await late, null);
+  remove();
+});
+
+test('the account is kept per person and per engine, and does not ask for consent again', () => {
+  grantClientPermissions('acme', ['voice:engine']);
+  register(entry);
+  chooseEngine('omar', 'voice', ref);
+  consentRequest('omar', 'voice', ref)!.decide('granted');
+  chooseAccount('omar', ref, { id: 'two', label: 'Two' });
+  assert.deepEqual(chosenAccount('omar', ref), { id: 'two', label: 'Two' });
+  assert.equal(chosenAccount('pia', ref), null);
+  assert.equal(chosenAccount('omar', { ...ref, engineId: 'other' }), null);
+  assert.equal(chosenAccount('omar', { pluginId: 'other', engineId: ref.engineId }), null);
+  assert.equal(chosenEngine('omar', 'voice')?.engineId, 'talk');
+  assert.equal(consentRequest('omar', 'voice', ref)?.decision, 'granted');
+  chooseAccount('omar', ref, null);
+  assert.equal(chosenAccount('omar', ref), null);
 });
 
 test('consent binds the shown service, hosts, history, person and active machine', t => {

@@ -6,8 +6,8 @@ import { chosenEngine } from './choice';
 import { consentRequest } from './consent';
 import { callDestination, fingerprint, subscribeCallDeclarations } from './destination';
 import type { EngineKind, EngineRef } from './declaration';
-import { readSpeechVoices, readVoiceError, readVoiceEvent, type SpeechEngine, type SpeechSession,
-  type VoiceEngine, type VoiceEngineSession } from './contract';
+import { readSpeechVoices, readVoiceAccounts, readVoiceError, readVoiceEvent, type SpeechEngine, type SpeechSession,
+  type VoiceAccount, type VoiceEngine,type VoiceEngineSession } from './contract';
 
 /** For an engine to start or list its voices, never for what it says. */
 const START_MS = 20_000;
@@ -18,11 +18,20 @@ function registrations<K extends EngineKind>(kind: K) {
     .filter(entry => callDestination(kind, entry));
 }
 
-/** The selector can probe readiness but cannot start an engine. */
+/** `null`: the engine declares no accounts, or gave no list in time. The call then starts as if there was nothing to choose. */
+async function readAccounts(engine: VoiceEngine | SpeechEngine): Promise<VoiceAccount[] | null> {
+  if (!('accounts' in engine) || !engine.accounts) return null;
+  try {
+    return readVoiceAccounts(await bounded(engine.accounts(), new AbortController().signal, AVAILABILITY_DEADLINE_MS));
+  } catch { return null; }
+}
+
+/** The selector can probe readiness and list the accounts but cannot start an engine. */
 export function callEngines(kind: EngineKind) {
   return registrations(kind).map(({ engine, ...entry }) => ({
     ...entry, label: engine.label, languages: engine.languages,
     availability: () => readAvailability(engine),
+    accounts: () => readAccounts(engine),
   }));
 }
 
@@ -118,6 +127,13 @@ function guardedVoice(engine: VoiceEngine, history: boolean, valid: () => boolea
   return {
     ...engine,
     availability: async () => await readAvailability(engine) ?? { state: 'unavailable' },
+    ...(engine.accounts ? {
+      async accounts() {
+        const accounts = await readAccounts(engine);
+        if (!accounts) throw new Error('Invalid account list');
+        return accounts;
+      },
+    } : {}),
     async start(options) {
       if (!valid()) throw new Error('Voice permission changed');
       let ended = false;

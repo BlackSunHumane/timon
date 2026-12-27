@@ -15,6 +15,11 @@ async function readStatus(api) {
     return null;
   }
 }
+async function readAccounts(api) {
+  const res = await api("accounts", { cache: "no-store" });
+  if (!res.ok) throw new Error("the accounts could not be read");
+  return (await res.json()).accounts;
+}
 var json = (body) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 var call = (id) => `calls/${encodeURIComponent(id)}`;
 var codeOf = (body) => {
@@ -196,6 +201,7 @@ var de_default = {
   codexCliMissing: "Die Codex-CLI ist auf diesem Computer nicht installiert.",
   codexCliOutdated: "Codex {version} ist zu alt: Aktualisieren Sie auf {required} oder neuer.",
   codexNoAccount: "Ihnen steht kein Codex-Konto zur Verfügung.",
+  hostAccount: "Anmeldung dieses Computers",
   codexSignedOut: "Codex ist nicht mit ChatGPT angemeldet.",
   codexReady: "Bereit: Ihre ChatGPT-Anmeldung wird verwendet (Codex {version}).",
   disabled: "GPT-Live ist in den Einstellungen ausgeschaltet."
@@ -214,6 +220,7 @@ var en_default = {
   codexCliMissing: "The Codex CLI is not installed on this computer.",
   codexCliOutdated: "Codex {version} is too old: update it to {required} or later.",
   codexNoAccount: "You have no Codex account to use.",
+  hostAccount: "This computer's sign-in",
   codexSignedOut: "Codex is not signed in with ChatGPT.",
   codexReady: "Ready: your ChatGPT sign-in is used (Codex {version}).",
   disabled: "GPT-Live is turned off in the settings."
@@ -232,6 +239,7 @@ var es_default = {
   codexCliMissing: "La CLI de Codex no está instalada en este equipo.",
   codexCliOutdated: "Codex {version} es demasiado antiguo: actualízalo a {required} o posterior.",
   codexNoAccount: "No tienes ninguna cuenta de Codex que usar.",
+  hostAccount: "Sesión de este equipo",
   codexSignedOut: "Codex no ha iniciado sesión con ChatGPT.",
   codexReady: "Listo: se usa tu sesión de ChatGPT (Codex {version}).",
   disabled: "GPT-Live está desactivado en los ajustes."
@@ -250,6 +258,7 @@ var fr_default = {
   codexCliMissing: "Le CLI Codex n’est pas installé sur cet ordinateur.",
   codexCliOutdated: "Codex {version} est trop ancien : passez à la version {required} ou plus récente.",
   codexNoAccount: "Vous n’avez aucun compte Codex utilisable.",
+  hostAccount: "Connexion de cet ordinateur",
   codexSignedOut: "Codex n’est pas connecté avec ChatGPT.",
   codexReady: "Prêt : votre connexion ChatGPT est utilisée (Codex {version}).",
   disabled: "GPT-Live est désactivé dans les réglages."
@@ -268,6 +277,7 @@ var it_default = {
   codexCliMissing: "La CLI di Codex non è installata su questo computer.",
   codexCliOutdated: "Codex {version} è troppo vecchio: aggiornalo alla versione {required} o successiva.",
   codexNoAccount: "Non hai alcun account Codex utilizzabile.",
+  hostAccount: "Accesso di questo computer",
   codexSignedOut: "Codex non ha effettuato l’accesso con ChatGPT.",
   codexReady: "Pronto: viene usato il tuo accesso ChatGPT (Codex {version}).",
   disabled: "GPT-Live è disattivato nelle impostazioni."
@@ -286,6 +296,7 @@ var ja_default = {
   codexCliMissing: "このコンピューターに Codex CLI がインストールされていません。",
   codexCliOutdated: "Codex {version} は古すぎます。{required} 以降に更新してください。",
   codexNoAccount: "利用できる Codex アカウントがありません。",
+  hostAccount: "このコンピューターのサインイン",
   codexSignedOut: "Codex が ChatGPT でサインインしていません。",
   codexReady: "準備完了：ChatGPT のサインインを使用します（Codex {version}）。",
   disabled: "GPT-Live は設定でオフになっています。"
@@ -304,6 +315,7 @@ var ko_default = {
   codexCliMissing: "이 컴퓨터에 Codex CLI가 설치되어 있지 않습니다.",
   codexCliOutdated: "Codex {version} 버전은 너무 오래되었습니다. {required} 이상으로 업데이트하세요.",
   codexNoAccount: "사용할 수 있는 Codex 계정이 없습니다.",
+  hostAccount: "이 컴퓨터의 로그인",
   codexSignedOut: "Codex가 ChatGPT로 로그인되어 있지 않습니다.",
   codexReady: "준비 완료: ChatGPT 로그인을 사용합니다(Codex {version}).",
   disabled: "GPT-Live가 설정에서 꺼져 있습니다."
@@ -322,6 +334,7 @@ var nl_default = {
   codexCliMissing: "De Codex CLI is niet geïnstalleerd op deze computer.",
   codexCliOutdated: "Codex {version} is te oud: werk bij naar {required} of nieuwer.",
   codexNoAccount: "Je hebt geen Codex-account om te gebruiken.",
+  hostAccount: "Aanmelding van deze computer",
   codexSignedOut: "Codex is niet aangemeld met ChatGPT.",
   codexReady: "Klaar: je ChatGPT-aanmelding wordt gebruikt (Codex {version}).",
   disabled: "GPT-Live staat uit in de instellingen."
@@ -340,6 +353,7 @@ var pl_default = {
   codexCliMissing: "Codex CLI nie jest zainstalowany na tym komputerze.",
   codexCliOutdated: "Codex {version} jest za stary: zaktualizuj go do wersji {required} lub nowszej.",
   codexNoAccount: "Nie masz konta Codex, którego można użyć.",
+  hostAccount: "Logowanie tego komputera",
   codexSignedOut: "Codex nie jest zalogowany przez ChatGPT.",
   codexReady: "Gotowe: używane jest Twoje logowanie ChatGPT (Codex {version}).",
   disabled: "GPT-Live jest wyłączony w ustawieniach."
@@ -358,6 +372,7 @@ var pt_BR_default = {
   codexCliMissing: "A CLI do Codex não está instalada neste computador.",
   codexCliOutdated: "O Codex {version} é antigo demais: atualize para a versão {required} ou mais recente.",
   codexNoAccount: "Você não tem uma conta do Codex para usar.",
+  hostAccount: "Login deste computador",
   codexSignedOut: "O Codex não está conectado com o ChatGPT.",
   codexReady: "Pronto: seu login do ChatGPT é usado (Codex {version}).",
   disabled: "O GPT-Live está desativado nas configurações."
@@ -376,6 +391,7 @@ var zh_CN_default = {
   codexCliMissing: "这台电脑上未安装 Codex CLI。",
   codexCliOutdated: "Codex {version} 版本过旧：请更新到 {required} 或更高版本。",
   codexNoAccount: "您没有可用的 Codex 账号。",
+  hostAccount: "这台电脑的登录",
   codexSignedOut: "Codex 尚未使用 ChatGPT 登录。",
   codexReady: "已就绪：使用您的 ChatGPT 登录（Codex {version}）。",
   disabled: "GPT-Live 已在设置中关闭。"
@@ -402,6 +418,7 @@ var ERRORS = {
   gpt_live_codex_cli_outdated: "needs-setup",
   gpt_live_codex_no_account: "needs-setup",
   gpt_live_codex_signed_out: "needs-setup",
+  gpt_live_codex_account_unavailable: "account",
   gpt_live_codex_usage_limit: "quota",
   gpt_live_codex_refused: "unavailable",
   gpt_live_codex_incompatible: "unsupported",
@@ -444,7 +461,7 @@ async function waitForIce(peer) {
 }
 var letters = (text2) => text2.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 async function startSession(api, options) {
-  const { callId, microphone, output, signal, onEvent } = options;
+  const { callId, account, microphone, output, signal, onEvent } = options;
   const peer = new RTCPeerConnection();
   const watching = new AbortController();
   const gate = createDelegationGate();
@@ -592,11 +609,14 @@ async function startSession(api, options) {
       instructions: `The user's interface language is ${options.language ?? "unknown"}.
 ${missionFacts(options.context?.facts ?? {})}
 ${OPENING}`,
-      history: history.at(-1)?.role === "user" ? [...history, HANDLED] : history
+      history: history.at(-1)?.role === "user" ? [...history, HANDLED] : history,
+      ...account === null ? {} : { account }
     }, signal);
     if (over) throw new Error("the call ended while it was opening");
     if (!opened.ok) {
-      emit({ type: "error", code: errorOf(opened.code), message: opened.code || "the session did not open", fatal: true });
+      gone = opened.code !== "";
+      const code = account !== null && opened.code === "gpt_live_codex_signed_out" ? "account" : errorOf(opened.code);
+      emit({ type: "error", code, message: opened.code || "the session did not open", fatal: true });
       throw new Error(opened.code || "the session did not open");
     }
     void watchSession(api, callId, {
@@ -657,6 +677,14 @@ function createEngine(api) {
       if (!status) return { state: "unavailable", reason: t("codexUnavailable") };
       if (!status.enabled) return { state: "needs-setup", reason: t("disabled") };
       return status.state === "ready" ? { state: "ready" } : { state: "needs-setup", reason: statusLine(status) };
+    },
+    async accounts() {
+      return (await readAccounts(api)).map(({ id, label, usable, reopensAt }) => ({
+        id,
+        label: label ?? t("hostAccount"),
+        usable,
+        ...reopensAt === null ? {} : { reopensAt }
+      }));
     },
     start: (options) => startSession(api, options)
   };

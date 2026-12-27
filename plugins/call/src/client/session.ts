@@ -6,10 +6,11 @@
  */
 import { getLocale } from '@timon/ui';
 import {
-  callEngines, callHost, CallOpenError, chatHref, requestNavigation,
+  callEngines, callHost, CallOpenError, chatHref, chooseAccount, chosenAccount, currentAccount, requestNavigation,
   type CallCommands, type CallControlEvent, type CallInterlocutor, type CallLease, type CallView,
   type VoiceEngineEvent, type VoiceEngineSession, type VoiceErrorCode, type VoiceUtterance,
 } from '@timon/system';
+import { firstReopening, planAccounts, whenText, type Attempt } from './accounts.js';
 import {
   closeIdle, emptyTranscript, flushAll, journalAnchored, startRelay, takeDelegation, TURN_GAP_MS, type Step, type VoiceTurn,
 } from './bridge.js';
@@ -47,6 +48,8 @@ export type SessionHost = {
   over(): void;
   /** Opening or sending failed. The person may be away from the conversation. */
   failed(message: string): void;
+  /** The call goes on, otherwise than the person expects. */
+  told(message: string): void;
   restart(who: CallInterlocutor): void;
 };
 
@@ -74,6 +77,8 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
   let session: VoiceEngineSession | null = null;
   let callId: string | null = null;
   let startedAt: number | null = null;
+  /** The name of the account the call runs on, when the person has several. */
+  let account: string | null = null;
   let problem: CallView['problem'] = null;
   let requestProblem: { id: string; problem: CallView['problem'] } | null = null;
   let notices = 0;
@@ -104,12 +109,13 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     bubble = bubbleTurns(bubble, transcript);
     const next: CallView = {
       phase: state ?? 'ended', activity: activity(), muted: false, startedAt,
-      interlocutor: { agent, label: name, missionId }, engine: { id: engineId, label },
+      interlocutor: { agent, label: name, missionId }, engine: { id: engineId, label, account },
       turns: bubble, pendingRequests: pending.size, problem: problem ?? requestProblem?.problem ?? null,
     };
     // `turns` keeps its identity while no word changed.
     const same = painted && painted.phase === next.phase && painted.activity === next.activity && painted.startedAt === startedAt
       && painted.interlocutor.missionId === missionId && painted.interlocutor.label === name && painted.turns === next.turns
+      && painted.engine.account === account
       && painted.pendingRequests === next.pendingRequests && painted.problem === next.problem;
     if (same || !lease) return;
     painted = next;
@@ -221,17 +227,23 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
   };
 
   // ── What the engine tells ─────────────────────────────────────────────────
+  const registered = () => callEngines('voice').find((one) => one.pluginId === pluginId && one.engineId === engineId);
+  /** The engine knows more than its code: what is missing, in the person's words, or when a limit ends. */
+  const detail = async (code: VoiceErrorCode): Promise<string | null> => {
+    if (code === 'needs-setup') return (await registered()?.availability())?.reason ?? null;
+    if (code !== 'quota') return null;
+    const at = firstReopening(await registered()?.accounts() ?? null);
+    return at === null ? null : t('quotaUntil', { when: whenText(at) });
+  };
   const fail = (code: VoiceErrorCode, message = t(`problem.${code}`)) => {
-    problem = { code, message };
+    const said = { code, message };
+    problem = said;
     paint();
-    if (code !== 'needs-setup') return;
-    // The engine knows what is missing, in the person's words.
-    void callEngines('voice').find((one) => one.pluginId === pluginId && one.engineId === engineId)?.availability()
-      .then((ready) => {
-        if (!ready?.reason || problem?.code !== code) return;
-        problem = { code, message: ready.reason };
-        paint();
-      });
+    void detail(code).then((more) => {
+      if (!more || problem !== said) return;
+      problem = { code, message: more };
+      paint();
+    });
   };
   const onEvent = (event: VoiceEngineEvent) => {
     if (over()) return;
@@ -335,6 +347,45 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     },
   };
 
+  /**
+   * Opens the engine on the first account that takes the call, each tried once.
+   * An account refused before the call is live is no failure while another is
+   * left: what the engine said of it is kept back. `null`: none took it, and why
+   * is on screen.
+   */
+  async function connect(
+    attempts: readonly Attempt[], open: (id: string | null, listener: (event: VoiceEngineEvent) => void) => Promise<VoiceEngineSession>,
+  ): Promise<VoiceEngineSession | null> {
+    const connecting = () => state === 'connecting';
+    let limited = false;
+    for (const [index, attempt] of attempts.entries()) {
+      const left = index < attempts.length - 1;
+      const kept: VoiceEngineEvent[] = [];
+      let starting = true;
+      account = attempt.label;
+      paint();
+      try {
+        const ready = await open(attempt.id, (event) => {
+          const refusal = event.type === 'error' && event.fatal && (event.code === 'quota' || event.code === 'account');
+          if (refusal && event.code === 'quota') limited = true;
+          if (starting && left && connecting() && (refusal || kept.length > 0)) kept.push(event);
+          else onEvent(event);
+        });
+        starting = false;
+        for (const event of kept) onEvent(event);
+        return ready;
+      } catch {
+        if (over()) return null;
+        if (kept.length > 0) continue;
+        // One of them only waits for its limit to end: that is what the person can count on.
+        if (limited && problem?.code === 'account') fail('quota');
+        else if (!problem) fail('crashed');
+        return null;
+      }
+    }
+    return null;
+  }
+
   async function run(held: CallLease): Promise<void> {
     lease = held;
     held.onEnd((reason) => {
@@ -347,6 +398,10 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     const history = missionId
       ? Promise.race([readHistory(missionId), new Promise<History>((resolve) => { after(HISTORY_MS, () => resolve([])); })])
       : Promise.resolve<History>([]);
+    const user = currentAccount();
+    // Read at each call: an account may have reached its limit, or been withdrawn, since the last one.
+    const planned = Promise.resolve(held.engine.accounts?.() ?? null).catch(() => null)
+      .then((listed) => planAccounts(listed, user ? chosenAccount(user, engine) : null));
     const opened = await openCall(engine, missionId);
     if (over()) { if (opened) closeCall(opened); return; }
     if (!opened) { fail('unavailable', t('notOpened')); held.release(); return; }
@@ -362,20 +417,22 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     if (over()) return;
     const { label: agent, backend, model } = thread.who();
     hear = createHearing(newTurnId);
-    try {
-      const ready = await held.engine.start({
-        callId: opened, language: getLocale(), microphone: held.microphone, output: held.output, brief: BRIEF,
-        context: { history: said, facts: { agent, ...(backend ? { backend } : {}), ...(model ? { model } : {}) } },
-        signal: held.signal, onEvent,
-      });
-      if (over()) { ready.stop(); return; }
-      session = ready;
-    } catch {
-      if (over()) return;
-      if (!problem) fail('crashed');
-      held.release();
-      return;
+    const plan = await planned;
+    if (over()) return;
+    if (plan.gone && user) {
+      chooseAccount(user, engine, null);
+      host.told(t('accountGone', { account: plan.gone.label }));
     }
+    const ready = await connect(plan.attempts, (id, listener) => held.engine.start({
+      callId: opened, account: id, language: getLocale(), microphone: held.microphone, output: held.output, brief: BRIEF,
+      context: { history: said, facts: { agent, ...(backend ? { backend } : {}), ...(model ? { model } : {}) } },
+      signal: held.signal, onEvent: listener,
+    }));
+    if (over()) { ready?.stop(); return; }
+    if (!ready) { held.release(); return; }
+    session = ready;
+    const { expected } = plan;
+    if (account && expected.label && account !== expected.label) host.told(t('accountSwitched', { from: expected.label, to: account }));
     const idle = setInterval(tick, IDLE_TICK_MS);
     held.signal.addEventListener('abort', () => clearInterval(idle), { once: true });
     setState('live');
@@ -394,7 +451,7 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
         if (over()) return;
         const code = error instanceof CallOpenError ? error.code : 'unavailable';
         const reason = code === 'needs-setup'
-          ? (await callEngines('voice').find((one) => one.pluginId === pluginId && one.engineId === engineId)?.availability())?.reason
+          ? (await registered()?.availability())?.reason
           : undefined;
         host.failed(reason ?? t(`problem.${code}`));
       }

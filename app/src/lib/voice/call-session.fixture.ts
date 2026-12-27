@@ -161,7 +161,9 @@ export async function callRig(t: TestContext, make: VoiceEngine | (() => Promise
   const kit = await import('../plugin-host/system-kit');
   const toasts: string[] = [];
   const toast = t.mock.method(kit.toast, 'error', (message: unknown) => { toasts.push(String(message)); return 0; });
-  const { createCallControl } = (await packageSources('call', ['client/control', 'client/bridge', 'client/noises', 'client/hearing']))['client/control'] as unknown as {
+  const infos: string[] = [];
+  t.mock.method(kit.toast, 'info', (message: unknown) => { infos.push(String(message)); return 0; });
+  const { createCallControl } = (await packageSources('call', ['client/control', 'client/bridge', 'client/noises', 'client/hearing', 'client/accounts']))['client/control'] as unknown as {
     createCallControl(): { control: CallControl; choiceChanged(): void; dispose(): void };
   };
   const { control, choiceChanged, dispose } = createCallControl();
@@ -190,7 +192,7 @@ export async function callRig(t: TestContext, make: VoiceEngine | (() => Promise
   const paint = () => { const due = [...frames.values()]; frames.clear(); for (const run of due) run(); };
   const shownAs = (bubbles: Bubble[]) => bubbles.map((bubble) => `${bubble.voice ?? (bubble.role === 'user' ? 'message' : 'agent')}: ${bubble.content}`);
   return {
-    control, choiceChanged, dispose, media, sent, told, toasts, toast, until, paint, win, kit,
+    control, choiceChanged, dispose, media, sent, told, toasts, infos, toast, until, paint, win, kit,
     consent: () => consentRequest('rom', 'voice', { pluginId: 'acme', engineId: engine.id })!,
     ask: callConsentAsk,
     agree: (answer: boolean) => { agrees = answer; },

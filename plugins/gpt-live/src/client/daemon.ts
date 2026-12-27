@@ -30,6 +30,15 @@ export async function readStatus(api: Api): Promise<CodexStatus | null> {
   }
 }
 
+/** `label`: the account's name in Timon, `null` for the sign-in of the computer Timon runs on. */
+export type CodexAccount = { id: string; label: string | null; usable: boolean; reopensAt: number | null };
+
+export async function readAccounts(api: Api): Promise<CodexAccount[]> {
+  const res = await api('accounts', { cache: 'no-store' });
+  if (!res.ok) throw new Error('the accounts could not be read');
+  return (await res.json() as { accounts: CodexAccount[] }).accounts;
+}
+
 const json = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 const call = (id: string): string => `calls/${encodeURIComponent(id)}`;
 
@@ -41,7 +50,7 @@ const codeOf = (body: unknown): string => {
 };
 
 export async function openSession(
-  api: Api, callId: string, input: { sdp: string; instructions: string; history: unknown }, signal: AbortSignal,
+  api: Api, callId: string, input: { sdp: string; instructions: string; history: unknown; account?: string }, signal: AbortSignal,
 ): Promise<Opened> {
   const res = await api(call(callId), { ...json(input), signal });
   const body = await res.json().catch(() => null) as { sdp?: unknown } | null;

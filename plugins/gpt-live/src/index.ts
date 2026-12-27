@@ -7,7 +7,7 @@
  * message. The mission's own agent (its backend, tools, cwd, history) stays the
  * brain; the voice model never replaces it.
  *
- * The session is opened by the Codex CLI on the caller's ChatGPT sign-in
+ * The session is opened by the Codex CLI on one of the caller's ChatGPT accounts
  * (`codex/`): the daemon holds one `codex app-server` process for the length of
  * the call and trades the browser's WebRTC offer for its answer. Audio then
  * flows browser ↔ OpenAI directly.
@@ -18,8 +18,8 @@
  * Experimental and off by default (`TIMON_GPT_LIVE_ENABLED`).
  */
 import type { PluginContext } from '../../../orchestrator/src/plugins/context.js';
+import { codexAccounts } from './codex/accounts.js';
 import { createCodexVoice, hostCodexLauncher } from './codex/calls.js';
-import { codexAuthFile } from './codex/home.js';
 import { registerRoutes } from './routes.js';
 import { useTimon, type Timon } from './timon.js';
 
@@ -31,7 +31,7 @@ export function apply(ctx: Context): void {
   useTimon(ctx.timon);
   const voice = createCodexVoice({
     launcher: hostCodexLauncher(),
-    authFile: codexAuthFile,
+    accounts: codexAccounts,
     homeRoot: ctx.timon.host.homeFolder('voice-runs'),
   });
   registerRoutes(ctx.router(), voice, ctx.voice.ownsCall);
