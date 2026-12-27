@@ -62,7 +62,7 @@
       "saving": "Saving your choice…",
       "failed": "Couldn’t set up OpenCode. Check your connection and try again.",
       "withdrawn": "Free DeepSeek is unavailable. Try again or choose another AI.",
-      "unverified": "Couldn’t confirm that free DeepSeek is available. You can continue: if it isn’t, your agent will say so before sending anything.",
+      "unverified": "Couldn’t confirm that free DeepSeek is available. You can continue: if it isn’t, nothing is sent and you can choose another AI.",
       "saveFailed": "Couldn’t save your choice. Try again.",
       "telemetry": "Timon sends anonymous usage statistics. {turnOff}",
       "telemetryTurnOff": "Turn them off",

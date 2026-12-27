@@ -62,7 +62,7 @@
       "saving": "Enregistrement de votre choix…",
       "failed": "Impossible de préparer OpenCode. Vérifiez votre connexion et réessayez.",
       "withdrawn": "DeepSeek gratuit est indisponible. Réessayez ou choisissez une autre IA.",
-      "unverified": "Impossible de confirmer que DeepSeek gratuit est disponible. Vous pouvez continuer : s’il ne l’est pas, votre agent le dira avant d’envoyer quoi que ce soit.",
+      "unverified": "Impossible de confirmer que DeepSeek gratuit est disponible. Vous pouvez continuer : s’il ne l’est pas, rien n’est envoyé et vous pourrez choisir une autre IA.",
       "saveFailed": "Impossible d’enregistrer votre choix. Réessayez.",
       "telemetry": "Timon envoie des statistiques d’usage anonymes. {turnOff}",
       "telemetryTurnOff": "Les désactiver",

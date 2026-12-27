@@ -3347,6 +3347,15 @@
       "body": "Timon 无法连接到 AI 模型。请在 {settingsPath} 中确认模型账号已连接，然后重试；也可以跳过此步骤，稍后再配置。",
       "retry": "重试"
     },
+    "chooseAnother": "选择其他 AI",
+    "failed": {
+      "signed_out": "{name} 没有回应：尚未登录账号。",
+      "limit": "{name} 没有回应：目前已达到使用上限。",
+      "model": "{name} 没有回应：它不提供助手所用的模型。",
+      "unreachable": "{name} 没有回应：其服务目前无法响应。",
+      "missing": "{name} 没有回应：在这台电脑上找不到它。",
+      "unknown": "{name} 没有回应，Timon 无法确定原因。"
+    },
     "avatar": {
       "title": "要为我选一张头像吗？",
       "pick": "选择图片",

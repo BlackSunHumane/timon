@@ -26,7 +26,8 @@ import { applyLanguage } from './language';
 import { SchemeSwitch } from './scheme-switch';
 import { OnboardingProvider, type OnboardingNav } from './onboarding-context';
 import {
-  canGoBack, DOTTED_STEPS, isLastStep, nextStep, previousStep, progressDots, stepFromSearch, stepHref, type OnboardingStepId,
+  canGoBack, DOTTED_STEPS, isLastStep, nextStep, previousStep, progressDots, reopenedFromWelcome, stepFromSearch, stepHref,
+  type OnboardingStepId,
 } from './onboarding-flow';
 import { ONBOARDING_COMPANIONS, ONBOARDING_GATE, ONBOARDING_STEPS, type OnboardingCompanion, type OnboardingStepEntry } from './steps/registry';
 import type { OnboardingGate } from './service-gate';
@@ -70,6 +71,8 @@ export function OnboardingShell({
 }: OnboardingShellProps): ReactElement | null {
   // `null` until the URL is read: a reload on `?step=llm` must not flash the welcome.
   const [at, setAt] = useState<Position | null>(null);
+  // The AI step alone, opened by the welcome: "Continue", "Back" and skipping all return to it.
+  const [alone, setAlone] = useState(false);
   const [, setLanguageShown] = useState(getLocale);
   const reduced = usePrefersReducedMotion();
   const backHandler = useRef<(() => boolean) | null>(null);
@@ -104,6 +107,7 @@ export function OnboardingShell({
     if (step === 'welcome') { finishRef.current(); return; }
     current.current = step;
     shows(step);
+    setAlone(reopenedFromWelcome(window.location.search));
     setAt({ step, direction: 1 });
   }, [shows]);
 
@@ -121,10 +125,11 @@ export function OnboardingShell({
 
   /** Forward, without saying how the step was left. */
   const advance = useCallback((): void => {
+    if (alone) { finishRef.current(); return; }
     const step = nextStep(current.current);
     if (step) goTo(step, 1);
     else if (isLastStep(current.current)) finishRef.current();
-  }, [goTo]);
+  }, [alone, goTo]);
 
   const next = useCallback((): void => {
     if (nextStep(current.current) || isLastStep(current.current)) left('completed');
@@ -135,16 +140,17 @@ export function OnboardingShell({
     const step = previousStep(current.current);
     if (!step) return;
     left('back');
-    goTo(step, -1);
-  }, [goTo, left]);
+    if (alone) finishRef.current();
+    else goTo(step, -1);
+  }, [alone, goTo, left]);
 
   const skip = useCallback((direction: 1 | -1 = 1): void => {
     const step = direction === -1 ? previousStep(current.current) : nextStep(current.current);
     if (!step && !(direction === 1 && isLastStep(current.current))) return;
     left('skipped');
-    if (direction === -1 && step) goTo(step, -1);
+    if (direction === -1 && step && !alone) goTo(step, -1);
     else advance();
-  }, [advance, goTo, left]);
+  }, [advance, alone, goTo, left]);
 
   /** A step that leads elsewhere by itself (the welcome to the account or the sign-in) is done with. */
   const goForward = useCallback((id: OnboardingStepId): void => {
@@ -176,7 +182,7 @@ export function OnboardingShell({
   const entry = steps.find((candidate) => candidate.id === at.step);
   const Step = entry?.Component;
   const stays = entry?.leavesPage !== true;
-  const dots = progressDots(at.step);
+  const dots = alone ? null : progressDots(at.step);
   const onBack = (): void => {
     if (backHandler.current?.()) return;
     back();

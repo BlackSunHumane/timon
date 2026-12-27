@@ -3281,6 +3281,15 @@
       "body": "Timon kon geen AI-model bereiken. Controleer of je modelaccount is gekoppeld in {settingsPath} en probeer het opnieuw — of sla deze stap over en regel het later.",
       "retry": "Opnieuw proberen"
     },
+    "chooseAnother": "Andere AI kiezen",
+    "failed": {
+      "signed_out": "{name} heeft niet geantwoord: er is geen account aangemeld.",
+      "limit": "{name} heeft niet geantwoord: de gebruikslimiet is voorlopig bereikt.",
+      "model": "{name} heeft niet geantwoord: het model van je assistent wordt er niet aangeboden.",
+      "unreachable": "{name} heeft niet geantwoord: de dienst reageert op dit moment niet.",
+      "missing": "{name} heeft niet geantwoord: het is niet gevonden op deze computer.",
+      "unknown": "{name} heeft niet geantwoord, en Timon kon niet achterhalen waarom."
+    },
     "avatar": {
       "title": "Wil je me een foto geven?",
       "pick": "Foto kiezen",

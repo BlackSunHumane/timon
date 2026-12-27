@@ -3281,6 +3281,15 @@
       "body": "Timon non è riuscito a raggiungere un modello di IA. Verifica che l’account del tuo modello sia connesso in {settingsPath}, poi riprova — oppure salta questo passaggio e sistemalo più tardi.",
       "retry": "Riprova"
     },
+    "chooseAnother": "Scegli un’altra IA",
+    "failed": {
+      "signed_out": "{name} non ha risposto: nessun account è connesso.",
+      "limit": "{name} non ha risposto: per ora ha raggiunto il limite di utilizzo.",
+      "model": "{name} non ha risposto: non offre il modello usato dal tuo assistente.",
+      "unreachable": "{name} non ha risposto: al momento il suo servizio non risponde.",
+      "missing": "{name} non ha risposto: non è stato trovato su questo computer.",
+      "unknown": "{name} non ha risposto e Timon non è riuscito a capire perché."
+    },
     "avatar": {
       "title": "Vuoi darmi un’immagine?",
       "pick": "Scegli un’immagine",

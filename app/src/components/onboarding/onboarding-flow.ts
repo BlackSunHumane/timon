@@ -98,6 +98,17 @@ export function stepFromSearch(search: string): OnboardingStepId | 'welcome' {
   return isOnboardingStepId(asked) ? asked : 'splash';
 }
 
+/**
+ * The AI step reopened from the welcome, when the AI picked there did not
+ * answer. The agent is already made: every way out of the step leads back to
+ * the welcome, never to the agent step, which would write its card again.
+ */
+export const AI_STEP_FROM_WELCOME = `${ONBOARDING_PATH}?step=llm&from=welcome`;
+
+export function reopenedFromWelcome(search: string): boolean {
+  return new URLSearchParams(search).get('from') === 'welcome' && stepFromSearch(search) === 'llm';
+}
+
 /** The address of a step: the welcome has none of its own, every other step can be reopened by its URL. */
 export function stepHref(id: OnboardingStepId): string {
   return id === 'splash' ? ONBOARDING_PATH : `${ONBOARDING_PATH}?step=${id}`;

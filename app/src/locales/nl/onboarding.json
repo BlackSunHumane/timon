@@ -61,7 +61,7 @@
       "saving": "Keuze opslaan…",
       "failed": "OpenCode instellen is mislukt. Controleer je verbinding en probeer het opnieuw.",
       "withdrawn": "Gratis DeepSeek is niet beschikbaar. Probeer het opnieuw of kies een andere AI.",
-      "unverified": "Niet te bevestigen of gratis DeepSeek beschikbaar is. Je kunt doorgaan: is dat niet zo, dan zegt je agent het voordat er iets wordt verstuurd.",
+      "unverified": "Niet te bevestigen of gratis DeepSeek beschikbaar is. Je kunt doorgaan: is dat niet zo, dan wordt er niets verstuurd en kun je een andere AI kiezen.",
       "saveFailed": "Opslaan mislukt. Probeer het opnieuw."
     },
     "agent": {

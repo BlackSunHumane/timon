@@ -71,7 +71,13 @@ async function withDom<T>(run: (dom: Dom, react: typeof import('react')) => Prom
   }
 }
 
-type DaemonState = { named: boolean; status: 'pending' | 'complete'; tour?: boolean; chat: 'ok' | 'refused'; skip?: boolean };
+type DaemonState = {
+  named: boolean; status: 'pending' | 'complete'; tour?: boolean; chat: 'ok' | 'refused'; skip?: boolean;
+  /** What a refused start says of the AI. */
+  failure?: { ai: string; reason: string };
+  /** The conversation's mission is dead. */
+  ended?: boolean;
+};
 
 function daemon(state: DaemonState): { calls: Call[]; fetcher: (input: string, init?: RequestInit) => Promise<Response> } {
   const calls: Call[] = [];
@@ -88,9 +94,9 @@ function daemon(state: DaemonState): { calls: Call[]; fetcher: (input: string, i
         return Response.json({ status: 'complete' });
       }
       if (call.url === '/api/ui/setup/main-agent/chat') {
-        return state.chat === 'ok' ? Response.json({ mission_id: 'mission-1', agent: 'nova' }, { status: 201 }) : Response.json({ error: 'chat_unavailable' }, { status: 503 });
+        return state.chat === 'ok' ? Response.json({ mission_id: 'mission-1', agent: 'nova' }, { status: 201 }) : Response.json({ error: 'chat_unavailable', failure: state.failure }, { status: 503 });
       }
-      if (call.url.startsWith('/api/ui/missions/')) return Response.json({ status: 'running', liveness: 'alive' });
+      if (call.url.startsWith('/api/ui/missions/')) return Response.json(state.ended ? { status: 'failed', liveness: 'ended' } : { status: 'running', liveness: 'alive' });
       return Response.json({ error: 'not_found' }, { status: 404 });
     },
   };
@@ -99,13 +105,16 @@ function daemon(state: DaemonState): { calls: Call[]; fetcher: (input: string, i
 type Rendered = {
   host: HTMLElement; calls: Call[]; react: typeof import('react'); state: DaemonState;
   props: () => WelcomeConversationProps | null; missions: () => string[]; unnamed: () => number; released: () => number; closed: () => number;
+  /** The addresses "Choose another AI" went to. */
+  chosen: string[];
 };
 
 async function renderWelcome(state: DaemonState, run: (r: Rendered) => Promise<void>, opts: { mounts?: number } = {}): Promise<void> {
   await withDom(async (_dom, React) => {
     const { createRoot } = await import('react-dom/client');
     const { MainAgentWelcomeView } = await import('./main-agent-welcome');
-    const { useSetupChat } = await import('@/components/onboarding/setup-chat');
+    const { chooseAnotherAi, useSetupChat } = await import('@/components/onboarding/setup-chat');
+    const chosen: string[] = [];
     const fake = daemon(state);
     const savedFetch = globalThis.fetch;
     globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => fake.fetcher(String(input), init)) as typeof fetch;
@@ -125,6 +134,7 @@ async function renderWelcome(state: DaemonState, run: (r: Rendered) => Promise<v
         onMission: (_agent: string, id: string) => { missions.push(id); },
         onClosed: () => { closed += 1; },
         onUnnamed: () => { unnamed += 1; },
+        onChooseAi: () => chooseAnotherAi((href) => { chosen.push(href); }),
       });
     }
     const host = document.getElementById('root');
@@ -142,7 +152,7 @@ async function renderWelcome(state: DaemonState, run: (r: Rendered) => Promise<v
         try {
           await run({
             host, calls: fake.calls, react: React, state, props: () => latest,
-            missions: () => missions, unnamed: () => unnamed, released: () => released, closed: () => closed,
+            chosen, missions: () => missions, unnamed: () => unnamed, released: () => released, closed: () => closed,
           });
         } finally {
           await React.act(async () => { root.unmount(); });
@@ -212,6 +222,53 @@ test('a start refused offers to try again, and trying again opens the conversati
     await react.act(async () => { retry.click(); });
     await settle(react);
     assert.equal(props()?.missionId, 'mission-1');
+  });
+});
+
+const buttonNamed = (host: HTMLElement, name: string): HTMLButtonElement | undefined =>
+  Array.from(host.querySelectorAll('button')).find((b) => b.textContent === name);
+
+test('an AI that did not answer is named with the reason: try it again, or choose another one, never switched without a click', async () => {
+  const state: DaemonState = { named: true, status: 'pending', chat: 'refused', failure: { ai: 'Ollama', reason: 'unreachable' } };
+  await renderWelcome(state, async ({ host, react, calls, chosen, props }) => {
+    assert.equal(host.querySelector('[role="alert"]')?.textContent, 'Ollama did not answer: its service is not responding right now.');
+    assert.equal(calls.some((c) => c.url === '/api/ui/backends/provider-clis'), false, 'nothing to install: no tool cards');
+    const retry = buttonNamed(host, 'Try again');
+    assert.ok(retry);
+    await react.act(async () => { retry.click(); });
+    await settle(react);
+    assert.equal(starts(calls), 2, 'the same start again');
+    assert.ok(host.querySelector('[data-chat-unavailable="unreachable"]'));
+    assert.deepEqual(calls.filter((c) => c.method !== 'GET' && c.url !== '/api/ui/setup/main-agent/chat'), [], 'the agent is left as it is');
+
+    const choose = buttonNamed(host, 'Choose another AI');
+    assert.ok(choose);
+    await react.act(async () => { choose.click(); });
+    assert.deepEqual(chosen, ['/onboarding?step=llm&from=welcome']);
+    assert.equal(starts(calls), 2);
+    assert.equal(props(), null);
+  });
+});
+
+test('an AI to sign in to keeps the tool cards; a reason this app does not know is said as unknown', async () => {
+  await renderWelcome({ named: true, status: 'pending', chat: 'refused', failure: { ai: 'Codex', reason: 'signed_out' } }, async ({ host, calls }) => {
+    assert.equal(host.querySelector('[role="alert"]')?.textContent, 'Codex did not answer: it is not signed in.');
+    assert.ok(calls.some((c) => c.url === '/api/ui/backends/provider-clis'));
+  });
+  await renderWelcome({ named: true, status: 'pending', chat: 'refused', failure: { ai: 'Codex', reason: 'from_a_newer_daemon' } }, async ({ host }) => {
+    assert.equal(host.querySelector('[role="alert"]')?.textContent, 'Codex did not answer, and Timon could not tell why.');
+  });
+});
+
+test('a conversation that died offers another AI too, and is not resumed on the way back', async () => {
+  await renderWelcome({ named: true, status: 'pending', chat: 'ok', ended: true }, async ({ host, react, chosen }) => {
+    const { readResume } = await import('@/components/onboarding/setup-entry');
+    assert.equal(readResume()?.missionId, 'mission-1');
+    const choose = buttonNamed(host, 'Choose another AI');
+    assert.ok(choose);
+    await react.act(async () => { choose.click(); });
+    assert.equal(chosen.length, 1);
+    assert.equal(readResume(), null);
   });
 });
 

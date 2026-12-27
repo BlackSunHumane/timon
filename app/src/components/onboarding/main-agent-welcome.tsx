@@ -26,7 +26,7 @@ import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ProviderCliCards } from '@/components/provider-cli/provider-cli-cards';
 import { stepHref } from '@/components/onboarding/onboarding-flow';
-import { useSetupChat, type SetupChat } from '@/components/onboarding/setup-chat';
+import { chooseAnotherAi, repairedByCards, useSetupChat, type SetupChat } from '@/components/onboarding/setup-chat';
 import type { EndedWelcome } from './ended-welcome';
 import type { SetupChatSignal } from '@/components/onboarding/setup-trouble';
 import { t } from '@/lib/i18n';
@@ -100,18 +100,30 @@ function Loader({ label }: { label: string }): ReactElement {
   );
 }
 
-function Unavailable({ chat }: { chat: SetupChat }): ReactElement {
-  const agent = chat.stage.kind === 'unavailable' ? chat.stage.agent : '';
+function Unavailable({ chat, onChooseAi }: { chat: SetupChat; onChooseAi: () => void }): ReactElement {
+  const { agent, failure } = chat.stage.kind === 'unavailable' ? chat.stage : { agent: '', failure: undefined };
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-5 overflow-auto p-8" data-chat-unavailable>
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-5 overflow-auto p-8" data-chat-unavailable={failure?.reason ?? ''}>
       <h1 className="text-2xl font-semibold tracking-tight">{t('setupChat.unavailable.title')}</h1>
-      <p className="leading-relaxed text-muted-foreground">{t('setupChat.unavailable.body', { settingsPath: settingsPath('models') })}</p>
-      <div className="space-y-3">
-        <p className="text-sm font-medium">{t('setupChat.troubleshoot.title')}</p>
-        <ProviderCliCards mode="recovery" disabled={chat.busy} />
-      </div>
+      <p role="alert" className="leading-relaxed text-muted-foreground">
+        {failure ? t(`setupChat.failed.${failure.reason}`, { name: failure.ai }) : t('setupChat.unavailable.body', { settingsPath: settingsPath('models') })}
+      </p>
+      {repairedByCards(failure) && (
+        <div className="space-y-3">
+          {!failure && <p className="text-sm font-medium">{t('setupChat.troubleshoot.title')}</p>}
+          <ProviderCliCards mode="recovery" disabled={chat.busy} />
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-4">
         <Button type="button" disabled={chat.busy} onClick={() => void chat.start(agent || null)}>{t('setupChat.unavailable.retry')}</Button>
+        <button
+          type="button"
+          className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          disabled={chat.busy}
+          onClick={onChooseAi}
+        >
+          {t('setupChat.chooseAnother')}
+        </button>
         <button
           type="button"
           className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
@@ -127,7 +139,7 @@ function Unavailable({ chat }: { chat: SetupChat }): ReactElement {
 }
 
 /** The way out, above the conversation: a quiet link while it goes well, a warning when it is stuck. */
-function WelcomeEscape({ chat }: { chat: SetupChat }): ReactElement {
+function WelcomeEscape({ chat, onChooseAi }: { chat: SetupChat; onChooseAi: () => void }): ReactElement {
   const { trouble, stage } = chat;
   const restart = (): void => { if (stage.kind === 'chat') void chat.start(stage.agent); };
   return (
@@ -148,7 +160,12 @@ function WelcomeEscape({ chat }: { chat: SetupChat }): ReactElement {
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" disabled={chat.busy} onClick={() => void chat.skip()}>{t('bots.welcomeSkip')}</Button>
             {trouble.canRestart && (
-              <Button type="button" size="sm" variant="outline" disabled={chat.busy} onClick={restart}>{t('setupChat.escape.restart')}</Button>
+              <>
+                <Button type="button" size="sm" variant="outline" disabled={chat.busy} onClick={restart}>{t('setupChat.escape.restart')}</Button>
+                <button type="button" disabled={chat.busy} onClick={onChooseAi} className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+                  {t('setupChat.chooseAnother')}
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -158,7 +175,7 @@ function WelcomeEscape({ chat }: { chat: SetupChat }): ReactElement {
   );
 }
 
-export function MainAgentWelcomeView({ Conversation, chat, onMission, onClosed, onUnnamed }: {
+export function MainAgentWelcomeView({ Conversation, chat, onMission, onClosed, onUnnamed, onChooseAi }: {
   Conversation: ComponentType<WelcomeConversationProps>;
   chat: SetupChat;
   /** The conversation is on screen: the page keeps showing it once the welcome has ended. */
@@ -167,6 +184,8 @@ export function MainAgentWelcomeView({ Conversation, chat, onMission, onClosed, 
   onClosed: () => void;
   /** No named agent yet: back to the onboarding's agent step. */
   onUnnamed: () => void;
+  /** "Choose another AI": back to the onboarding's AI step (`chooseAnotherAi`). */
+  onChooseAi: () => void;
 }): ReactElement {
   const { stage } = chat;
   const unnamedRef = useRef(onUnnamed);
@@ -182,7 +201,7 @@ export function MainAgentWelcomeView({ Conversation, chat, onMission, onClosed, 
   useEffect(() => { if (chat.skipped) closedRef.current(); }, [chat.skipped]);
 
   if (stage.kind === 'unavailable') {
-    return <div data-bots-welcome="unavailable" className="flex min-h-0 flex-1 flex-col"><Unavailable chat={chat} /></div>;
+    return <div data-bots-welcome="unavailable" className="flex min-h-0 flex-1 flex-col"><Unavailable chat={chat} onChooseAi={onChooseAi} /></div>;
   }
   if (stage.kind !== 'chat') {
     return <div data-bots-welcome={stage.kind} className="relative flex-1"><Loader label={t('setupChat.starting')} /></div>;
@@ -195,7 +214,7 @@ export function MainAgentWelcomeView({ Conversation, chat, onMission, onClosed, 
       aria-label={t('bots.welcomeConversation', { name: stage.agent })}
       className="flex min-h-0 flex-1 flex-col"
     >
-      {running && <WelcomeEscape chat={chat} />}
+      {running && <WelcomeEscape chat={chat} onChooseAi={onChooseAi} />}
       <div className="relative flex min-h-0 flex-1 flex-col">
         {/* Keyed on the mission: a restarted conversation starts from an empty thread. */}
         <Conversation
@@ -253,6 +272,7 @@ export function MainAgentWelcome({ onMission, onClosed }: {
         onMission={onMission}
         onClosed={onClosed}
         onUnnamed={() => window.location.assign(stepHref('agent'))}
+        onChooseAi={() => chooseAnotherAi()}
       />
     </div>
   );

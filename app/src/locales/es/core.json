@@ -3281,6 +3281,15 @@
       "body": "Timon no pudo acceder a un modelo de IA. Comprueba que tu cuenta de modelo esté conectada en {settingsPath} y vuelve a intentarlo, u omite este paso y arréglalo más tarde.",
       "retry": "Reintentar"
     },
+    "chooseAnother": "Elegir otra IA",
+    "failed": {
+      "signed_out": "{name} no respondió: no hay ninguna cuenta conectada.",
+      "limit": "{name} no respondió: ha alcanzado su límite de uso por ahora.",
+      "model": "{name} no respondió: no ofrece el modelo que usa tu asistente.",
+      "unreachable": "{name} no respondió: su servicio no responde en este momento.",
+      "missing": "{name} no respondió: no se encontró en este ordenador.",
+      "unknown": "{name} no respondió, y Timon no pudo saber por qué."
+    },
     "avatar": {
       "title": "¿Quieres ponerme una imagen?",
       "pick": "Elegir una imagen",

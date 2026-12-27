@@ -61,7 +61,7 @@
       "saving": "Zapisywanie wyboru…",
       "failed": "Nie udało się skonfigurować OpenCode. Sprawdź połączenie i spróbuj ponownie.",
       "withdrawn": "Bezpłatny DeepSeek jest niedostępny. Spróbuj ponownie lub wybierz inną AI.",
-      "unverified": "Nie udało się potwierdzić, że bezpłatny DeepSeek jest dostępny. Możesz kontynuować: jeśli nie jest, agent powie o tym, zanim cokolwiek wyśle.",
+      "unverified": "Nie udało się potwierdzić, że bezpłatny DeepSeek jest dostępny. Możesz kontynuować: jeśli nie jest, nic nie zostanie wysłane i wybierzesz inną AI.",
       "saveFailed": "Nie udało się zapisać wyboru. Spróbuj ponownie."
     },
     "agent": {

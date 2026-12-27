@@ -31,13 +31,14 @@ async function mount() {
   const { SetupEscape } = await import('./setup-escape');
   const { requestSkip } = await import('@/components/onboarding/setup-skip');
   const root = createRoot(document.getElementById('root')!);
-  const calls = { skip: 0, restart: 0 };
+  const calls = { skip: 0, restart: 0, chooseAi: 0 };
   const render = async (trouble: SetupTrouble) => {
     await React.act(async () => {
       root.render(React.createElement(SetupEscape, {
         trouble, busy: false, error: null,
         onSkip: () => { calls.skip += 1; },
         onRestart: () => { calls.restart += 1; },
+        onChooseAi: () => { calls.chooseAi += 1; },
       }));
     });
   };
@@ -72,10 +73,11 @@ test('a finished mission offers to start the conversation over, beside "Skip"', 
   const ui = await mount();
   try {
     await ui.render({ level: 'prominent', reason: 'ended', canRestart: true });
-    assert.deepEqual(ui.buttons(), ['Skip this step', 'Restart the conversation']);
+    assert.deepEqual(ui.buttons(), ['Skip this step', 'Restart the conversation', 'Choose another AI']);
     await ui.click('Restart the conversation');
-    assert.equal(ui.calls.restart, 1);
-    assert.equal(ui.calls.skip, 0);
+    assert.deepEqual(ui.calls, { skip: 0, restart: 1, chooseAi: 0 });
+    await ui.click('Choose another AI');
+    assert.deepEqual(ui.calls, { skip: 0, restart: 1, chooseAi: 1 });
   } finally { await ui.unmount(); }
 });
 

@@ -3880,6 +3880,15 @@
       "body": "Timon n'a pas pu joindre un modèle d'IA. Vérifiez que votre compte est connecté dans {settingsPath}, puis réessayez — ou passez cette étape et réglez-la plus tard.",
       "retry": "Réessayer"
     },
+    "chooseAnother": "Choisir une autre IA",
+    "failed": {
+      "signed_out": "{name} n’a pas répondu : aucun compte n’y est connecté.",
+      "limit": "{name} n’a pas répondu : sa limite d’utilisation est atteinte pour le moment.",
+      "model": "{name} n’a pas répondu : il ne propose pas le modèle choisi pour votre assistant.",
+      "unreachable": "{name} n’a pas répondu : son service ne répond pas pour le moment.",
+      "missing": "{name} n’a pas répondu : il est introuvable sur cet ordinateur.",
+      "unknown": "{name} n’a pas répondu, et Timon n’a pas pu savoir pourquoi."
+    },
     "avatar": {
       "title": "Voulez-vous me donner une photo ?",
       "pick": "Choisir une photo",

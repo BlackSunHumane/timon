@@ -12,8 +12,8 @@ import { pageRequiresLogin, shouldRedirectOn401 } from '@/lib/auth';
 import { FIRST_RUN_PATH, WELCOME_PATH, firstRunTarget, schemeFollowsSystem } from '@/lib/first-run-gate';
 import { applyLanguage, LANGUAGE_DWELL_MS, languageDwell, type LanguageTarget } from './language';
 import {
-  afterSplash, canGoBack, DOTTED_STEPS, isLastStep, loginOpensWelcome, nextStep, ONBOARDING_PATH, ONBOARDING_STEP_IDS,
-  openedFromOnboarding, previousStep, progressDots, RETURNING_STEP_IDS, SETUP_AGENT_FROM_ONBOARDING, stepFromSearch, stepHref,
+  afterSplash, AI_STEP_FROM_WELCOME, canGoBack, DOTTED_STEPS, isLastStep, loginOpensWelcome, nextStep, ONBOARDING_PATH, ONBOARDING_STEP_IDS,
+  openedFromOnboarding, previousStep, progressDots, reopenedFromWelcome, RETURNING_STEP_IDS, SETUP_AGENT_FROM_ONBOARDING, stepFromSearch, stepHref,
 } from './onboarding-flow';
 import { signedInTarget } from './welcome-landing';
 
@@ -115,6 +115,17 @@ test('the main agent\'s screen knows the LLM step already showed the provider ca
   assert.equal(openedFromOnboarding(new URL(SETUP_AGENT_FROM_ONBOARDING, 'http://x').search), true);
   assert.equal(openedFromOnboarding(''), false, 'the gate opens it bare: its own "Your AIs" stays');
   assert.equal(openedFromOnboarding('?from=elsewhere'), false);
+});
+
+test('the welcome reopens the AI step at an address both gates let through', () => {
+  const { pathname, search } = new URL(AI_STEP_FROM_WELCOME, 'http://x');
+  assert.equal(stepFromSearch(search), 'llm');
+  assert.equal(reopenedFromWelcome(search), true);
+  assert.equal(reopenedFromWelcome('?step=llm'), false, 'the first pass goes on to the agent');
+  assert.equal(reopenedFromWelcome('?step=agent&from=welcome'), false, 'the AI step only');
+  for (const firstRun of [true, false]) {
+    assert.equal(firstRunTarget({ pathname, firstRun, teamOnboarding: true, mainAgentOnboarding: true, canConfigure: true }), null);
+  }
 });
 
 test('a language picked on the roller applies at once and is remembered', async () => {

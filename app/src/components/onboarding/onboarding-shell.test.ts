@@ -169,6 +169,20 @@ test('Back from a resumed agent goes to the AI and then the language choice', as
   });
 });
 
+test('the AI step reopened by the welcome is alone: both ways out return to the welcome, never to the agent step', async () => {
+  for (const way of ['next', 'back'] as const) {
+    finished = 0;
+    await renderShell('http://localhost/onboarding?step=llm&from=welcome', async (host, click, dom) => {
+      assert.equal(shown(host), 'llm');
+      assert.deepEqual(dots(host), [], 'no agent step to announce');
+      await click(way === 'next' ? host.querySelector('[data-next]') : backButton(host));
+      assert.equal(finished, 1, way);
+      assert.equal(shown(host), 'llm', 'the agent card is not opened again');
+      assert.equal(dom.window.location.search, '?step=llm&from=welcome', 'a reload reopens the same');
+    });
+  }
+});
+
 test('Back closes a sub-view before leaving the account', async () => {
   await renderShell('http://localhost/onboarding?step=account', async (host, click) => {
     await click(host.querySelector('[data-open-sub]'));

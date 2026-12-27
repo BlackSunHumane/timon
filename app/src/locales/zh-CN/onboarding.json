@@ -61,7 +61,7 @@
       "saving": "正在保存选择…",
       "failed": "无法设置 OpenCode。请检查网络连接并重试。",
       "withdrawn": "免费版 DeepSeek 不可用。请重试或选择其他 AI。",
-      "unverified": "无法确认免费版 DeepSeek 是否可用。你可以继续：如果不可用，智能体会在发送任何内容之前告诉你。",
+      "unverified": "无法确认免费版 DeepSeek 是否可用。你可以继续：如果不可用，不会发送任何内容，你可以选择其他 AI。",
       "saveFailed": "无法保存选择，请重试。"
     },
     "agent": {

@@ -3281,6 +3281,15 @@
       "body": "Timon nie mógł połączyć się z modelem AI. Sprawdź, czy konto modelu jest połączone w {settingsPath}, i spróbuj ponownie — albo pomiń ten krok i zajmij się tym później.",
       "retry": "Spróbuj ponownie"
     },
+    "chooseAnother": "Wybierz inną AI",
+    "failed": {
+      "signed_out": "Brak odpowiedzi od {name}: żadne konto nie jest zalogowane.",
+      "limit": "Brak odpowiedzi od {name}: limit użycia został na razie wyczerpany.",
+      "model": "Brak odpowiedzi od {name}: model twojego asystenta nie jest tam dostępny.",
+      "unreachable": "Brak odpowiedzi od {name}: usługa w tej chwili nie odpowiada.",
+      "missing": "Brak odpowiedzi od {name}: nie znaleziono programu na tym komputerze.",
+      "unknown": "Brak odpowiedzi od {name}, a Timon nie zdołał ustalić przyczyny."
+    },
     "avatar": {
       "title": "Czy chcesz dać mi zdjęcie?",
       "pick": "Wybierz zdjęcie",
