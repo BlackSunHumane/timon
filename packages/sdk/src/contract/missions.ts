@@ -202,6 +202,8 @@ export type PluginMissionEventKind =
   | 'mission_started'
   | 'turn_complete'
   | 'mission_title_changed'
+  | 'mission_outcome'
+  | 'mission_quiet'
   | 'event'
   | 'event_delta';
 
@@ -241,6 +243,35 @@ export type PluginMissionTitleChangedEvent = Readonly<{
   origin: MissionTitleOrigin;
 }>;
 
+/**
+ * API 40 — a delegated mission said how its job stands. `origin` is the mission
+ * itself (`{ kind: 'agent', id: missionId }`). A `done` may still wait for work
+ * the mission started: `ctx.missions.lineage` tells.
+ */
+export type PluginMissionOutcomeEvent = Readonly<{
+  kind: 'mission_outcome';
+  missionId: string;
+  agent: string;
+  outcome: 'done' | 'blocked' | 'needs_decision';
+  /** Epoch milliseconds. */
+  at: number;
+  origin: MissionTitleOrigin;
+}>;
+
+/**
+ * API 40 — a delegated job stopped without a conclusion: it waits for nothing
+ * and declared nothing. `origin` is Timon (`{ kind: 'system', id: null }`),
+ * which noticed the silence.
+ */
+export type PluginMissionQuietEvent = Readonly<{
+  kind: 'mission_quiet';
+  missionId: string;
+  agent: string;
+  /** Epoch milliseconds. */
+  at: number;
+  origin: MissionTitleOrigin;
+}>;
+
 export type PluginMissionTranscriptEvent = Readonly<{
   kind: 'event';
   missionId: string;
@@ -261,12 +292,14 @@ export type PluginMissionTranscriptDeltaEvent = Readonly<{
 
 export type PluginMissionEvent =
   | PluginMissionStartedEvent | PluginMissionTurnCompleteEvent | PluginMissionTitleChangedEvent
-  | PluginMissionTranscriptEvent | PluginMissionTranscriptDeltaEvent;
+  | PluginMissionOutcomeEvent | PluginMissionQuietEvent | PluginMissionTranscriptEvent | PluginMissionTranscriptDeltaEvent;
 
 export type PluginMissionEventMap = {
   mission_started: PluginMissionStartedEvent;
   turn_complete: PluginMissionTurnCompleteEvent;
   mission_title_changed: PluginMissionTitleChangedEvent;
+  mission_outcome: PluginMissionOutcomeEvent;
+  mission_quiet: PluginMissionQuietEvent;
   event: PluginMissionTranscriptEvent;
   event_delta: PluginMissionTranscriptDeltaEvent;
 };

@@ -6,20 +6,21 @@
  *   stop of the scope. A person's turn, an idle reap, a restart or reading the
  *   inbox never does. An input from the daemon or from another agent counts as
  *   the pilot's. The results of the mission's own work continue the conversation
- *   that asked for them (`turnOpensDebt`). An instruction of the pilot itself
+ *   that asked for them (`asked_by`, `turnOpensDebt`). An instruction of the pilot itself
  *   opens the debt even in the middle of a person's turn (`instructedByPilot`), and
  *   its reply to a return is one.
  * - SILENT. While it owes a return and awaits something (`missionWaitingFor`),
  *   nothing leaves, except on a crash, a kill or an exhausted quota.
  * - DUE. It owes a return, awaits nothing and has no open turn: one return
- *   leaves, whichever event made it due. After a person's turn, the return
- *   carries no text: that answer is private.
+ *   leaves, whichever event made it due. It carries the last text only when that
+ *   turn served the pilot (`turnAsker`): an answer to a person, or about work a
+ *   person asked for, is private, and so is one that nothing attributes.
  * - NO DEBT. Nothing leaves, unless the agent declares an outcome.
  * - DECLARED (`missions.outcome`). What the agent says of its job leaves at the
  *   end of the turn, even one a person opened, in place of the text. `done` waits
  *   for the work still awaited, `blocked` and `needs_decision` do not: the job is
  *   then STUCK, and the results still to come open a new debt, unless a person
- *   took the conversation over since. The last declaration wins, and a new
+ *   asked for them. The last declaration wins, and a new
  *   instruction of the pilot cancels it, even one read among other messages.
  * - NO CONCLUSION. Two silences would last for ever, so `QUIET_MS` bounds them. A
  *   request somebody took out of the inbox without a turn to answer it in is no
@@ -31,7 +32,7 @@
  *
  * Everything is read from the database, so the rule survives a restart.
  */
-import { db, dbApi, type MissionOutcome, type MissionRow, type TaskStatus } from './db.js';
+import { db, dbApi, setAskerReader, type AskedBy, type MissionOutcome, type MissionRow, type TaskStatus } from './db.js';
 import { isHumanInput, isTurnInput, WAKE_SENDER, type UserEventOrigin } from './user-origin.js';
 import { isChromeOrigin } from './chrome-extension/origin.js';
 import { isPluginOwner } from './users/api-tokens.js';
@@ -110,9 +111,14 @@ const inputs = db.prepare(`SELECT type, payload FROM events
  *  `job` is everything else: its pilot, another agent, the daemon. */
 export type TurnOpener = 'person' | 'results' | 'job';
 
+/** `askers`: whom the turn serves, one for each message that opened it. Results
+ *  carry the asker of the work they report, null when nothing recorded it. */
+type Turn = { opener: TurnOpener; askers: readonly (AskedBy | null)[] };
+const JOB: Turn = { opener: 'job', askers: ['pilot'] };
+
 /** A retry continues the original input. Tool results and nested prompts
  *  can also appear as user events, even hundreds of times in a long turn. */
-function windowOpener(missionId: string, after: number, before: number): TurnOpener | null {
+function windowTurn(missionId: string, after: number, before: number): Turn | null {
   let messageIds: unknown;
   let found = false;
   for (const row of inputs.iterate(missionId, after, before) as Iterable<{ type: string; payload: string }>) {
@@ -122,43 +128,59 @@ function windowOpener(missionId: string, after: number, before: number): TurnOpe
     // Their first persisted input may be the instruction after a steer.
     if (row.type === 'turn_interrupted') return null;
     if (!isTurnInput(payload) || payload.origin?.turn_retry !== undefined) continue;
-    if (isHumanInput(payload) || isChromeOrigin(payload.origin)) return 'person';
+    if (isHumanInput(payload) || isChromeOrigin(payload.origin)) return { opener: 'person', askers: ['person'] };
     messageIds = payload.origin?.message_ids;
     found = true;
     break;
   }
   if (!found) return null;
-  return Array.isArray(messageIds) && bringsOwnResults(messageIds) ? 'results' : 'job';
+  if (!Array.isArray(messageIds) || messageIds.length === 0) return JOB;
+  return { opener: bringsOwnResults(messageIds) ? 'results' : 'job', askers: askersOf(missionId, messageIds) };
 }
 
-function lastOpener(missionId: string, end: number | undefined, counts: (opener: TurnOpener) => boolean): TurnOpener {
+function lastTurn(missionId: string, end: number | undefined, counts: (turn: Turn) => boolean): Turn {
   let window = dbApi.turnInputBounds(missionId, end);
   for (;;) {
-    const opener = windowOpener(missionId, window.after, window.before);
-    if (opener && counts(opener)) return opener;
-    if (window.after < 0) return 'job';
+    const turn = windowTurn(missionId, window.after, window.before);
+    if (turn && counts(turn)) return turn;
+    if (window.after < 0) return JOB;
     window = dbApi.turnInputBounds(missionId, window.after);
   }
 }
 
-/** Who opened the mission's last turn, or the one that ended at `end`? A turn
- *  with no input of its own (a background job that ended, a change of provider)
- *  continues the conversation of the turn before it. */
-export function turnOpener(missionId: string, end?: number): TurnOpener {
-  return lastOpener(missionId, end, () => true);
+/** Who opened the mission's last turn? A turn with no input of its own (a
+ *  background job that ended, a change of provider) continues the conversation
+ *  of the turn before it. */
+export function turnOpener(missionId: string): TurnOpener {
+  return lastTurn(missionId, undefined, () => true).opener;
 }
 
-/** Whose work is the last turn, or the one that ended at `end`? Results continue
- *  the conversation that asked for them. */
-export function worksForPilot(missionId: string, end?: number): boolean {
-  return lastOpener(missionId, end, (opener) => opener !== 'results') === 'job';
+/** One answer for work that serves several: a person's part makes it private. */
+export function sharedAsker(askers: readonly (AskedBy | null)[]): AskedBy | null {
+  if (askers.includes('person')) return 'person';
+  return askers.length > 0 && askers.every((asker) => asker === 'pilot') ? 'pilot' : null;
+}
+
+/** Whom does the last turn serve, or the one that ended at `end`? Its text may
+ *  reach the pilot only on `pilot`: null says that nothing recorded it. */
+export function turnAsker(missionId: string, end?: number): AskedBy | null {
+  return sharedAsker(lastTurn(missionId, end, () => true).askers);
+}
+setAskerReader(turnAsker);
+
+/** Is some of the last turn the pilot's work? Results continue the conversation
+ *  that asked for them. Those that do not know it are taken for the conversation
+ *  they come after, as before `asked_by`. */
+export function worksForPilot(missionId: string): boolean {
+  const personal = (turn: Turn) => turn.askers.every((asker) => asker === 'person');
+  const turn = lastTurn(missionId, undefined, (t) => t.opener !== 'results' || t.askers.includes('pilot') || personal(t));
+  return turn.askers.includes('pilot') || (turn.opener === 'job' && !personal(turn));
 }
 
 /** Does the last turn open a debt? After a crash report the results of what the
  *  job left behind do not. After a normal return nothing was awaited: a result
  *  then comes from work somebody resumed, and the pilot has yet to hear of it.
- *  The results of a stuck job are news to the pilot, but once a person has
- *  written they may be that person's: `leftWithoutConclusion` then speaks. */
+ *  So are the results of a stuck job, unless a person asked for them. */
 export function turnOpensDebt(m: Pick<MissionRow, 'id' | 'return_owed'>): boolean {
   if (m.return_owed === RETURN_BROKEN && turnOpener(m.id) === 'results') return false;
   return worksForPilot(m.id);
@@ -192,8 +214,11 @@ const taskOwners = db.prepare(`
     FROM lineage l JOIN tasks t ON t.id = l.ancestor
     WHERE t.creator_mission_id IS NULL
   )
-  SELECT l.id, l.status FROM lineage l JOIN tasks t ON t.id = l.ancestor WHERE t.creator_mission_id = ?
+  SELECT l.id, l.status, t.creator_mission_id AS mission FROM lineage l JOIN tasks t ON t.id = l.ancestor
+  WHERE t.creator_mission_id IN (SELECT value FROM json_each(?))
 `);
+type OwnedTask = WaitSnapshot['tasks'][number] & { mission: string };
+const tasksOwnedBy = (missionIds: readonly string[]) => taskOwners.all(JSON.stringify(missionIds)) as OwnedTask[];
 
 // Marked read (`timon msg pick` outside a mission, a plugin's `messages.pick`), but
 // no turn ever received it: nobody is known to be working on an answer. One that
@@ -265,6 +290,40 @@ function bringsOwnResults(messageIds: readonly unknown[]): boolean {
   return messageIds.length > 0 && ownResults.get(JSON.stringify(messageIds), WAKE_SENDER) === messageIds.length;
 }
 
+// An answer serves whoever asked the question. Any other message is new work for the
+// pilot, except from an agent this mission started: it speaks of the work it was given.
+const messageAskers = db.prepare(`
+  SELECT CASE
+    WHEN read.own AND read.kind = 'response' THEN (SELECT asked.asked_by FROM agent_messages asked WHERE asked.id = read.in_reply_to)
+    WHEN read.own THEN read.asked_by
+    WHEN child.id IS NOT NULL THEN COALESCE(child.asked_by, (SELECT t.asked_by FROM tasks t WHERE t.id = child.task_id))
+    ELSE 'pilot' END
+  FROM (SELECT *, ${OWN_RESULT} AS own FROM agent_messages WHERE id IN (SELECT value FROM json_each(?))) read
+    LEFT JOIN missions child ON child.id = read.from_mission AND child.parent_mission_id = ?
+`).pluck();
+
+function askersOf(missionId: string, messageIds: readonly unknown[]): (AskedBy | null)[] {
+  const found = messageAskers.all(WAKE_SENDER, JSON.stringify(messageIds), missionId) as (AskedBy | null)[];
+  // A message that is gone tells nothing.
+  return found.length < new Set(messageIds).size ? [...found, null] : found;
+}
+
+const reportedOnce = db.prepare(`SELECT 1 FROM agent_messages WHERE from_mission = ? AND to_agent = ? COLLATE NOCASE
+  AND kind = 'notification' LIMIT 1`).pluck();
+const messagesFrom = db.prepare(`SELECT asked_by FROM agent_messages
+  WHERE id IN (SELECT value FROM json_each(?)) AND from_agent = ? COLLATE NOCASE`).pluck();
+
+/** Whom does the job serve once its pilot gave this instruction? The pilot's own
+ *  turn tells. Whatever a job still owes stays in its one return, a person's part included. */
+export function askerAfter(m: MissionRow, origin: UserEventOrigin | null | undefined): AskedBy | null {
+  const sender = origin?.mission_id ?? m.parent_mission_id;
+  const asked = origin?.message_ids?.length
+    ? messagesFrom.all(JSON.stringify(origin.message_ids), m.parent_agent) as (AskedBy | null)[]
+    : [sender ? turnAsker(sender) : null];
+  const settled = m.return_owed !== RETURN_OWED && !!reportedOnce.get(m.id, m.parent_agent);
+  return sharedAsker(settled ? asked : [m.asked_by, ...asked]);
+}
+
 /** A process stays `running` between turns. Between the stop of a steered turn
  *  and its instruction, the turn is closed on paper only. */
 export function missionInTurn(m: Pick<MissionRow, 'id' | 'status'>): boolean {
@@ -303,11 +362,30 @@ export function missionWaitingFor(missionId: string, seen = new Set<string>()): 
   if (seen.has(missionId)) return [];
   seen.add(missionId);
   return missionWaitReasons({
-    tasks: taskOwners.all(missionId) as WaitSnapshot['tasks'],
+    tasks: tasksOwnedBy([missionId]),
     children: (delegations.all(missionId) as Child[])
       .filter((child) => !isPluginOwner(child.owner_user_id))
       .map((child) => childState(child, seen)),
     requests: openRequests(missionId),
     pendingReturns: unreadReturns(missionId).map((message) => message.id),
   });
+}
+
+// Most missions of a list started nothing and wrote to nobody.
+const withOtherWaits = db.prepare(`
+  SELECT value FROM json_each(?) WHERE EXISTS (SELECT 1 FROM missions WHERE parent_mission_id = value AND parent_agent IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM agent_messages WHERE from_mission = value AND kind = 'request' AND status IN ('pending', 'picked'))
+    OR EXISTS (SELECT 1 FROM agent_messages WHERE to_mission = value AND status = 'pending')
+`).pluck();
+
+/** `missionWaitingFor` for a list: one read for all the tasks, then only the missions
+ *  that can wait for anything else are looked at one by one. */
+export function missionsWaitingFor(missionIds: readonly string[]): Map<string, MissionWaitReason[]> {
+  const waits = new Map<string, MissionWaitReason[]>();
+  for (const task of tasksOwnedBy(missionIds)) {
+    const reasons = missionWaitReasons({ tasks: [task], children: [], requests: [], pendingReturns: [] });
+    if (reasons.length) waits.set(task.mission, [...(waits.get(task.mission) ?? []), ...reasons]);
+  }
+  for (const id of withOtherWaits.all(JSON.stringify(missionIds)) as string[]) waits.set(id, missionWaitingFor(id));
+  return waits;
 }

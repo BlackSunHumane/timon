@@ -54,7 +54,7 @@ import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Context } from '@deepseek-ai/cordis';
 import { bus } from '../bus.js';
-import { dbApi, type DbViewer } from '../db.js';
+import { dbApi, withoutAsker, type DbViewer, type MissionRow } from '../db.js';
 import { daemonAudioEngine } from './manifest.js';
 import { voiceFor } from './voice-facade.js';
 import { getHost } from '../host/index.js';
@@ -185,6 +185,7 @@ import {
 import {
   seriesFor, type PluginSeriesFallbackInput, type PluginSeriesRoleInput, type ScopedSeries, type SeriesCallerScope,
 } from './series-facade.js';
+import type { PluginMissionLineageOptions, PluginTaskLineageOptions } from './sdk-contract/lineage.js';
 import {
   worktreesFor, type ScopedWorktrees, type WorktreeCallerScope,
 } from './worktrees-facade.js';
@@ -526,8 +527,8 @@ export type PluginHost = {
   };
   missions: {
     spawn(input: PluginMissionInput & { channel: string; ownerUserId?: string | null; parentMissionId?: string }): Promise<string>;
-    get(id: string, viewer: DbViewer | null): unknown;
-    list(opts: { limit?: number; agents?: string[]; status?: string }, viewer: DbViewer | null): unknown[];
+    get(id: string, viewer: DbViewer | null, transcript: boolean): unknown;
+    list(opts: { limit?: number; agents?: string[]; status?: string }, viewer: DbViewer | null, transcript: boolean): unknown[];
   };
   kanban: {
     create(input: PluginTaskInput, scope: TaskCallerScope): unknown;
@@ -842,6 +843,7 @@ export function createPluginContext(
       unattended: job || pluginCallUnattended(),
       superadmin: !job && viewer?.isSuperadmin === true,
       projects: job && can('kanban:read:project') ? grantedKanbanProjects(id) : [],
+      transcript: can('missions:transcript'),
     };
   };
   const tasks = (permission: PluginPermission): ScopedTasks => {
@@ -871,7 +873,9 @@ export function createPluginContext(
   const missionControl = (permission: PluginPermission): ScopedMissionControl => {
     assert(permission);
     if (!host.missionControl) throw new Error('Mission control host unavailable');
-    return host.missionControl.open({ pluginId: id, viewer: currentPluginViewer(id), transcript: can('missions:transcript') });
+    return host.missionControl.open({
+      pluginId: id, viewer: currentPluginViewer(id), transcript: can('missions:transcript'), projects: taskScope().projects,
+    });
   };
 
   // The account of the REQUEST, reopened per call like the other facades: a job has none.
@@ -1693,11 +1697,11 @@ export function createPluginContext(
       },
       async get(missionId: string): Promise<unknown> {
         assert('missions:read');
-        return host.missions.get(missionId, currentPluginViewer(id));
+        return host.missions.get(missionId, currentPluginViewer(id), can('missions:transcript'));
       },
       async list(opts = {}): Promise<unknown[]> {
         assert('missions:read');
-        return host.missions.list(opts, currentPluginViewer(id));
+        return host.missions.list(opts, currentPluginViewer(id), can('missions:transcript'));
       },
       async send(missionId: string, text: string) { return missionControl('missions:control').send(missionId, text); },
       async kill(missionId: string) { return missionControl('missions:control').kill(missionId); },
@@ -1706,6 +1710,11 @@ export function createPluginContext(
       async search(q: string, filter?: PluginMissionSearchFilter) { return missionControl('missions:transcript').search(q, filter); },
       async stopScope(scope: PluginStopScope) { return missionControl('missions:control').stopScope(scope); },
       async rename(missionId: string, title: string | null) { return missionControl('missions:control').rename(missionId, title); },
+      async lineage(missionId: string, opts?: PluginMissionLineageOptions) {
+        // It carries both sides of the work, so it takes both reads.
+        assert('kanban:read');
+        return missionControl('missions:read').lineage(missionId, opts);
+      },
     },
     traces: {
       async get(traceId: string, opts?: PluginTraceOptions) { return missionControl('missions:read').traces.get(traceId, opts); },
@@ -1727,6 +1736,10 @@ export function createPluginContext(
         return host.kanban.list(filter.status as string | undefined, taskScope()) as PluginTask[];
       },
       async get(taskId: string): Promise<PluginTask | undefined> { return tasks('kanban:read').get(taskId); },
+      async lineage(taskId: string, opts?: PluginTaskLineageOptions) {
+        assert('missions:read');
+        return tasks('kanban:read').lineage(taskId, opts);
+      },
       async ensure(task: PluginTaskInput, links: readonly PluginTaskLinkInput[]) {
         return tasks('kanban:write').ensure(task, links);
       },
@@ -2466,6 +2479,16 @@ function daemonOutbox(): PluginOutboxHost {
   });
 }
 
+/** The agent's explanation is private both before the return and in the retained outcome. */
+function pluginMissionRow(row: MissionRow, transcript: boolean) {
+  const visible = withoutAsker(row);
+  if (!transcript) {
+    visible.outcome_summary = null;
+    visible.last_outcome_summary = null;
+  }
+  return visible;
+}
+
 /**
  * Real bindings. Heavy modules (`agent.js`, `notifications.js`) are imported
  * on demand: a plugin that never spawns a mission should not pull the
@@ -2531,8 +2554,12 @@ export function daemonHost(ctx: Context): PluginHost {
         }
         return missionId;
       },
-      get: (missionId, viewer) => scopedDb(viewer).getMission(missionId),
-      list: (opts, viewer) => scopedDb(viewer).listMissions(opts.limit ?? 50, opts.agents, opts.status),
+      get: (missionId, viewer, transcript) => {
+        const row = scopedDb(viewer).getMission(missionId);
+        return row && pluginMissionRow(row, transcript);
+      },
+      list: (opts, viewer, transcript) => scopedDb(viewer).listMissions(opts.limit ?? 50, opts.agents, opts.status)
+        .map((row) => pluginMissionRow(row, transcript)),
     },
     kanban: {
       create: (input, scope) => tasksFor(scope).create(input),
