@@ -10,7 +10,7 @@
 import type { Request, Response, Router } from 'express';
 import type { Timon } from '../timon.js';
 import { schema, timon } from '../timon.js';
-import { GPT_LIVE_SETTING, SessionBody, voicePrompt } from '../routes.js';
+import { GPT_LIVE_SETTING, SessionBody, voicePace, voicePrompt } from '../routes.js';
 import { MIN_CODEX_VERSION, type CodexVoice } from './calls.js';
 import { callNotFound } from './errors.js';
 import { caller, callId, EventsQuery, refuse } from './routes.js';
@@ -42,7 +42,10 @@ export function registerEngineRoutes(router: Router, voice: CodexVoice, ownsCall
     const userId = caller(req, res);
     if (!userId) return;
     try {
-      res.json({ ...await voice.status(userId), required: MIN_CODEX_VERSION });
+      res.json({
+        ...await voice.status(userId), required: MIN_CODEX_VERSION,
+        enabled: timon.settings.settingBool(GPT_LIVE_SETTING), pace: voicePace(),
+      });
     } catch (error) {
       refuse(res, error);
     }

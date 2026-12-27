@@ -1426,7 +1426,12 @@ function registerEngineRoutes(router, voice, ownsCall) {
     const userId = caller(req, res);
     if (!userId) return;
     try {
-      res.json({ ...await voice.status(userId), required: MIN_CODEX_VERSION });
+      res.json({
+        ...await voice.status(userId),
+        required: MIN_CODEX_VERSION,
+        enabled: timon2.settings.settingBool(GPT_LIVE_SETTING),
+        pace: voicePace()
+      });
     } catch (error) {
       refuse(res, error);
     }
