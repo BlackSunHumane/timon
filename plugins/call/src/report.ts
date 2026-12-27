@@ -230,8 +230,13 @@ function statementsOf(sentence: string, titles: ReadonlyMap<string, string>): St
     const told = asked ? null : outcomeOf(clause, named(clause, titles).map(titleOf));
     if (told === null && isItem(clause) && at + 2 < parts.length) { open += clause + parts[at + 1]!; continue; }
     const text = (open + clause).trim();
+    const statement: Statement = { text, told, jobs: named(text, titles) };
+    const before = statements.at(-1);
+    if (!open && before && before.jobs.length > 0 && before.told === told && isBare(statement)) {
+      // "A is finished and merged" is one statement: "merged" alone has no subject.
+      statements[statements.length - 1] = { ...before, text: before.text + parts[at - 1]! + text };
+    } else if (text) statements.push(statement);
     open = '';
-    if (text) statements.push({ text, told, jobs: named(text, titles) });
   }
   return statements;
 }

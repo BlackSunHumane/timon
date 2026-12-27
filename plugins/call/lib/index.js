@@ -313,8 +313,12 @@ function statementsOf(sentence, titles) {
       continue;
     }
     const text = (open + clause).trim();
+    const statement = { text, told, jobs: named(text, titles) };
+    const before = statements.at(-1);
+    if (!open && before && before.jobs.length > 0 && before.told === told && isBare(statement)) {
+      statements[statements.length - 1] = { ...before, text: before.text + parts[at - 1] + text };
+    } else if (text) statements.push(statement);
     open = "";
-    if (text) statements.push({ text, told, jobs: named(text, titles) });
   }
   return statements;
 }

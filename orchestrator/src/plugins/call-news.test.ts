@@ -292,6 +292,40 @@ test('one sentence on a job announced and on another loses the first only', (t) 
   assert.deepEqual(titles('ada', id), []);
 });
 
+test('"finished and merged" is one outcome, whatever the other jobs of the turn', (t) => {
+  /** `first` is announced, then `second` settles: announced too, or still waiting. */
+  const said = (first: JobSettled, second: JobSettled, both: boolean, text: string) => {
+    const { calls, said: heard, start, titles, close } = rig(t);
+    const m = mission();
+    const id = start('ada', m.conversation);
+    calls.jobSettled(first);
+    titles('ada', id);
+    calls.jobSettled(second);
+    if (both) titles('ada', id);
+    m.asked(`${returnOf(first)}\n${returnOf(second)}`);
+    m.turn(text);
+    calls.turnEnded('m1');
+    assert.deepEqual(titles('ada', id), [], text);
+    close();
+    return heard;
+  };
+  for (const [sphere, prices, sphereMerged, pricesMerged, joint, pricesBlocked] of [
+    ['Floating sphere', 'New price list', 'The floating sphere is finished and merged', 'The new price list is finished and merged.',
+      ', but ', 'the new price list is blocked.'],
+    ['Sphère flottante', 'Nouvelle liste de prix', 'La sphère flottante est terminée et fusionnée', 'La nouvelle liste de prix est terminée et fusionnée.',
+      ', mais ', 'la nouvelle liste de prix est bloquée.'],
+  ] as const) {
+    const merged = (title: string) => job(title, { merged: true });
+    const blocked = () => job(prices, { outcome: 'blocked' });
+    const mixed = sphereMerged + joint + pricesBlocked;
+    assert.deepEqual(said(merged(sphere), merged(prices), false, `${sphereMerged}. ${pricesMerged}`), [`note: ${pricesMerged}`]);
+    assert.deepEqual(said(merged(sphere), blocked(), false, mixed), [`note: ${pricesBlocked.charAt(0).toUpperCase()}${pricesBlocked.slice(1)}`]);
+    assert.deepEqual(said(merged(sphere), blocked(), true, mixed), []);
+    // That it is merged is still news when the person only heard that it is finished.
+    assert.deepEqual(said(job(sphere), blocked(), true, mixed), [`note: ${AGAIN} ${sphereMerged}.`]);
+  }
+});
+
 test('a job the voice only counted is still news when the agent names it', (t) => {
   const jobs = ['Search', 'Export', 'Themes', 'Backups'].map((title) => job(title));
   assert.deepEqual(afterReturn(t, jobs, 'Search is finished. Backups is finished.', 'before').said, ['note: Backups is finished.']);
