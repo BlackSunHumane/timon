@@ -4866,10 +4866,11 @@
       "members": {
         "id": "string",
         "label": "string",
+        "accountProvider?": "string | undefined",
         "languages": "VoiceLanguages",
         "capabilities": "{ readonly bargeIn: boolean; readonly verbatim: boolean; }",
         "availability": "() => Promise<VoiceAvailability>",
-        "accounts?": "(() => Promise<readonly VoiceAccount[]>) | undefined",
+        "accounts?": "((options?: { forSettings: boolean; }) => Promise<readonly VoiceAccount[]>) | undefined",
         "start": "(options: VoiceStartOptions) => Promise<VoiceEngineSession>"
       }
     },
@@ -4983,6 +4984,7 @@
       "members": {
         "id": "string",
         "label": "string",
+        "detail?": "string | undefined",
         "usable": "boolean",
         "reopensAt?": "number | undefined"
       }
