@@ -13,7 +13,8 @@ import '@/lib/i18n-test-locales';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ComponentType } from 'react';
-import { chatStepEntry } from '@/components/onboarding/setup-chat';
+import { chatStepEntry, POLL_MS } from '@/components/onboarding/setup-chat';
+import { readResume } from './setup-entry';
 import { mainAgentChatMode, fetchEndedWelcome } from './ended-welcome';
 import type { WelcomeConversationProps } from './main-agent-welcome';
 
@@ -85,6 +86,7 @@ type DaemonState = {
   opens?: string;
   /** Conversations this daemon has never heard of: the instance was reset. */
   unknown?: string[];
+  pendingStatus?: Promise<Response>;
 };
 
 function daemon(state: DaemonState): { calls: Call[]; fetcher: (input: string, init?: RequestInit) => Promise<Response> } {
@@ -105,6 +107,7 @@ function daemon(state: DaemonState): { calls: Call[]; fetcher: (input: string, i
         return state.chat === 'ok' ? Response.json({ mission_id: state.opens ?? 'mission-1', agent: 'nova' }, { status: 201 }) : Response.json({ error: 'chat_unavailable', failure: state.failure }, { status: 503 });
       }
       if (state.clis && call.url === '/api/ui/backends/provider-clis') return Response.json({ backends: state.clis, jobs: {}, updateCheck: true });
+      if (state.pendingStatus && call.url.startsWith('/api/ui/missions/')) return state.pendingStatus;
       if (state.unknown?.some((id) => call.url.startsWith(`/api/ui/missions/${id}`))) return Response.json({ error: 'mission_not_found' }, { status: 404 });
       if (state.limit && call.url.startsWith('/api/ui/missions/')) return Response.json({ status: 'running', liveness: 'interrupted', usage_limit: state.limit });
       if (call.url.startsWith('/api/ui/missions/')) return Response.json(state.ended ? { status: 'failed', liveness: 'ended' } : { status: 'running', liveness: 'alive' });
@@ -229,7 +232,27 @@ test('a tab left open across a reset leaves the conversation the daemon lost, an
     await settle(react, 2700);
     assert.equal(props()?.missionId, 'mission-2', 'the new instance\'s own welcome');
     assert.equal(starts(calls), 2);
-    assert.equal(host.querySelector('[data-welcome-escape] [role="alert"]'), null, 'nothing stopped, nothing to restart');
+    assert.ok(!host.querySelector('[data-welcome-escape] [role="alert"]'), 'nothing stopped, nothing to restart');
+  });
+});
+
+test('a late second 404 for the lost welcome leaves the new conversation resumable', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  let answer!: (response: Response) => void;
+  const pendingStatus = new Promise<Response>((resolve) => { answer = resolve; });
+  await renderWelcome({ named: true, status: 'pending', chat: 'ok', pendingStatus }, async ({ react, calls, state, props }) => {
+    assert.equal(readResume()?.missionId, 'mission-1');
+    // The next poll discovers the reset before the first read returns.
+    delete state.pendingStatus;
+    state.unknown = ['mission-1'];
+    state.opens = 'mission-2';
+    await react.act(async () => { t.mock.timers.tick(POLL_MS); });
+    assert.equal(calls.filter((call) => call.url.startsWith('/api/ui/missions/mission-1?')).length, 2);
+    assert.equal(props()?.missionId, 'mission-2');
+    assert.equal(readResume()?.missionId, 'mission-2');
+    await react.act(async () => { answer(new Response(null, { status: 404 })); });
+    assert.deepEqual(readResume(), { agent: 'nova', missionId: 'mission-2' });
+    assert.equal(starts(calls), 2);
   });
 });
 

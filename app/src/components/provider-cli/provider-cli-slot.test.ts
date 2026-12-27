@@ -415,7 +415,7 @@ test('how the AI step arranges the product rows stays out of what a plugin reads
     }));
     await m.React.act(async () => { await m.loader.syncClientPlugins(); });
     await m.until(() => document.querySelectorAll('[data-acme-install]').length === 2, 'the replacement, with the whole list');
-    assert.equal(document.querySelector('[data-arranged]'), null, 'the step arranges only the product rows');
+    assert.ok(!document.querySelector('[data-arranged]'), 'the step arranges only the product rows');
     assert.deepEqual(Object.keys(seen.at(-1) as object).sort(), [
       'backends', 'busy', 'checkUpdates', 'disabled', 'install', 'jobs', 'mode', 'refresh', 'signIn', 'unavailable', 'updateCheck',
     ]);

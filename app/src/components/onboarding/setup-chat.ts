@@ -251,9 +251,12 @@ export function useSetupChat(opts: {
   const missionId = stage.kind === 'chat' ? stage.missionId : null;
   useEffect(() => {
     if (!missionId) return;
+    // Two polls can overlap. A late 404 must not erase the next conversation's resume key.
+    let live = true;
     const readMission = (): void => {
       void fetcherRef.current(missionStatusPath(missionId), { cache: 'no-store' })
         .then(async (r) => {
+          if (!live) return;
           if (r.status === 404) {
             forgetResume();
             if (!reentered.current && !leavingRef.current) { reentered.current = true; setStage({ kind: 'loading' }); void enter(); return; }
@@ -263,6 +266,7 @@ export function useSetupChat(opts: {
           }
           if (!r.ok) throw new Error(String(r.status));
           const m = await r.json() as { status?: unknown; liveness?: unknown; usage_limit?: unknown };
+          if (!live) return;
           const limit = readLimit(m.usage_limit);
           if (limit) markWelcomeLimited(missionId);
           setMission({
@@ -272,12 +276,12 @@ export function useSetupChat(opts: {
           });
           setPollFailures(0);
         })
-        .catch(() => setPollFailures((n) => n + 1));
+        .catch(() => { if (live) setPollFailures((n) => n + 1); });
     };
     readMission();
     const missionTimer = setInterval(readMission, POLL_MS);
     const silentTimer = setTimeout(() => setWaitedLong(true), SILENT_AFTER_MS);
-    return () => { clearInterval(missionTimer); clearTimeout(silentTimer); };
+    return () => { live = false; clearInterval(missionTimer); clearTimeout(silentTimer); };
   }, [missionId, enter]);
 
   // The agent ends the step by itself; meanwhile the daemon's status brings the team it recruits.

@@ -113,7 +113,7 @@ export function AgencyOfferRow(): ReactElement | null {
         action={(
           <select
             aria-label={t('agencyOffer.usage.title')}
-            className="h-8 max-w-[min(50vw,18rem)] rounded-md border bg-background px-2 text-sm"
+            className="h-8 max-w-[min(50vw,18rem)] rounded-md border bg-background px-2 text-sm [@media_(pointer:coarse)]:text-[16px]"
             value={usage ?? ''}
             disabled={busy}
             onChange={(event) => { void chooseUsage(event.target.value); }}
