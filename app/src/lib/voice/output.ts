@@ -1,8 +1,8 @@
 import { t } from '../i18n';
-import { newVoicePlayer, openCallDevice, type CallNavigator } from './call-device';
+import { newVoicePlayer, openCallDevice, type CallNavigator, type PlaybackReport, type StatsReport } from './call-device';
 import type { VoiceOutput } from './contract';
 import { CallOpenError } from './errors';
-import { meter, type Meter } from './meter';
+import { meter, sphereEar, type Meter } from './meter';
 
 /**
  * The sound of a call. Every engine plays through it, so Timon can cut the
@@ -15,6 +15,10 @@ export type CallOutput = {
   readonly context: AudioContext;
   /** The microphone is open: the screen stays on, and the route is known. */
   listening(track: MediaStreamTrack): void;
+  /** What the sphere draws the voice from, whatever brings its sound. */
+  readonly ear: AnalyserNode;
+  /** The engine wrote something the voice says: silence would then be a fault. */
+  spoke(): void;
   /** 0 to 1. */
   level(): number;
   /** Plays again, from a gesture. */
@@ -37,7 +41,12 @@ function silenceSystemVoice(): void {
  * To call inside the click, before the first `await`: a phone only lets a
  * player and a context run that a gesture has started.
  */
-export function openCallOutput(opts: { onSilent(silent: boolean): void; hangUp(): void }): CallOutput {
+export function openCallOutput(opts: {
+  onSilent(silent: boolean): void;
+  hangUp(): void;
+  /** What went wrong while playing, and a summary at the end. */
+  onReport?(report: PlaybackReport): void;
+}): CallOutput {
   if (typeof AudioContext === 'undefined') throw new CallOpenError('unsupported', 'no audio API in this window');
   const context = new AudioContext();
   void context.resume().catch(() => {});
@@ -48,8 +57,14 @@ export function openCallOutput(opts: { onSilent(silent: boolean): void; hangUp()
   const queued = new Set<AudioBufferSourceNode>();
   let endsAt = 0;
   let waiting: Array<() => void> = [];
-  let remote: { stream: MediaStream; meter: Meter } | null = null;
+  type Remote = { stream: MediaStream; meter: Meter; stats: (() => Promise<StatsReport>) | null };
+  let remote: Remote | null = null;
+  /** The engine sends blocks of sound; it plays a link without saying what it received. */
+  let piped = false;
+  let blind = false;
   const pcm = meter(context);
+  const ear = sphereEar(context);
+  pcm.node.connect(ear);
 
   const tell = () => {
     const next = !closed && (refused || (queued.size > 0 && context.state !== 'running'));
@@ -61,8 +76,7 @@ export function openCallOutput(opts: { onSilent(silent: boolean): void; hangUp()
     element,
     navigator: navigator as unknown as CallNavigator,
     onBlocked: (blocked) => { refused = blocked; tell(); },
-    // The report has a route with one engine only: here, the console is told.
-    send: () => {},
+    send: (report) => { if (!blind) opts.onReport?.(report); },
     visible: () => document.visibilityState !== 'hidden',
     system: { title: t('call.mediaTitle'), hangUp: opts.hangUp },
   });
@@ -93,24 +107,32 @@ export function openCallOutput(opts: { onSilent(silent: boolean): void; hangUp()
     void context.resume().catch(() => {});
   };
   document.addEventListener('visibilitychange', onVisibility);
-  const timer = setInterval(() => {
-    if (remote) device.look(null, false);
-    tell();
-  }, LOOK_MS);
+  const look = (): void => {
+    if (!remote) return;
+    const { stream, stats } = remote;
+    // A stream of another making may name no track.
+    const muted = () => stream.getAudioTracks()[0]?.muted ?? false;
+    if (!stats) { device.look(null, muted()); return; }
+    void (async () => stats())().catch(() => null).then((report) => { if (remote?.stream === stream) device.look(report, muted()); });
+  };
+  const timer = setInterval(() => { look(); tell(); }, LOOK_MS);
 
   return {
     context,
     face: Object.freeze({
-      attach(stream: MediaStream) {
+      attach(stream: MediaStream, stats?: () => Promise<RTCStatsReport>) {
         if (closed) return () => {};
         detach();
-        const attached = { stream, meter: meter(context, stream) };
+        const attached: Remote = { stream, meter: meter(context, stream), stats: typeof stats === 'function' ? stats : null };
+        attached.meter.node.connect(ear);
         remote = attached;
+        blind = attached.stats === null;
         device.attach(stream);
         return () => { if (remote === attached) detach(); };
       },
       play(samples: Float32Array, sampleRate: number) {
         if (closed || samples.length === 0) return;
+        piped = true;
         const buffer = context.createBuffer(1, samples.length, sampleRate);
         buffer.getChannelData(0).set(samples);
         const source = context.createBufferSource();
@@ -127,7 +149,10 @@ export function openCallOutput(opts: { onSilent(silent: boolean): void; hangUp()
       flush,
       drained: () => (queued.size === 0 ? Promise.resolve() : new Promise<void>((resolve) => { waiting.push(resolve); })),
     }),
+    ear,
     listening: (track) => device.listening(track.label, track),
+    // Of blocks of sound, or of a link that says nothing of itself, the player knows nothing: no fault to find.
+    spoke() { if (!piped && !blind) device.voiceSpoke(); },
     level: () => (closed ? 0 : Math.max(pcm.read(), remote?.meter.read() ?? 0)),
     hear() {
       device.resume();
@@ -144,6 +169,7 @@ export function openCallOutput(opts: { onSilent(silent: boolean): void; hangUp()
       detach();
       device.close();
       pcm.stop();
+      ear.disconnect();
       void context.close().catch(() => {});
     },
   };

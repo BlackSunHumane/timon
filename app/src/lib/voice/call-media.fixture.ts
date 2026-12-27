@@ -4,6 +4,7 @@ import type { TestContext } from 'node:test';
 export class FakeTrack extends EventTarget {
   readonly kind = 'audio';
   readonly label = 'Default';
+  readonly muted = false;
   readyState: 'live' | 'ended' = 'live';
   #enabled = true;
   get enabled() { return this.#enabled; }
@@ -68,7 +69,9 @@ export function fakeMedia(t: TestContext) {
     constructor() { media.contexts.push(this); }
     async resume() {}
     async close() { this.state = 'closed'; }
-    createAnalyser() { return Object.assign(new FakeNode(), { fftSize: 0, smoothingTimeConstant: 0, getByteTimeDomainData: (into: Uint8Array) => { into.fill(192); } }); }
+    addEventListener() {}
+    removeEventListener() {}
+    createAnalyser() { return Object.assign(new FakeNode(), { context: this, fftSize: 0, smoothingTimeConstant: 0, getByteTimeDomainData: (into: Uint8Array) => { into.fill(192); } }); }
     createMediaStreamSource() { return new FakeNode(); }
     createGain() { return Object.assign(new FakeNode(), { gain: { value: 1 } }); }
     createBuffer(_channels: number, length: number, rate: number) { const data = new Float32Array(length); return { duration: length / rate, getChannelData: () => data }; }

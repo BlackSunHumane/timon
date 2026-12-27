@@ -14,7 +14,7 @@ import { fakeMedia, FakeStream, type FakeTrack } from './call-media.fixture';
 import { consentRequest } from './consent';
 import type { CallCommands, CallView, VoiceEngine, VoiceStartOptions } from './contract';
 import { recordCallDeclarations } from './destination';
-import { callConsentAsk, callFrame, callHost, callIsLive, hangUpCall, mountCallStage, type CallLease } from './lease';
+import { callConsentAsk, callEars, callFrame, callHost, callIsLive, hangUpCall, mountCallStage, type CallLease } from './lease';
 
 const ref = { pluginId: 'acme', engineId: 'acme-voice' };
 const commands: CallCommands = { hangUp() {}, setMuted() {}, interrupt() {}, restart() {}, openConversation() {}, requestSize() {} };
@@ -197,6 +197,35 @@ test('the voice is queued, dropped at once by an interruption, and cut without t
   assert.equal(media.sources[1]!.stopped, true);
   assert.equal(done, true);
   assert.equal(callIsLive(), true);
+});
+
+test('how the voice played is told from what the engine knows of its link, and only then', async (t) => {
+  let say = (_text: string) => {};
+  setup(t, { start: async (opts) => {
+    say = (text) => opts.onEvent({ type: 'spoken', turnId: 'v', text, final: false });
+    return { say: async () => 'said', interrupt() {}, stop() {} };
+  } });
+  const reports: Array<{ when: string; spoke: boolean; attached: boolean }> = [];
+  const heard: string[] = [];
+  const run = async (attach: (lease: CallLease) => void) => {
+    const lease = await openAllowed();
+    lease.onPlayback((report) => { reports.push(report); });
+    await lease.engine.start({ ...options(lease), onEvent: (event) => { heard.push(event.type); } });
+    assert.ok(callEars()?.person && callEars()?.voice);
+    attach(lease);
+    say('hello');
+    lease.release();
+    assert.equal(callEars(), null);
+    hangUpCall();
+  };
+  const remote = () => new FakeStream() as unknown as MediaStream;
+  await run((lease) => { lease.output.attach(remote(), async () => new Map() as unknown as RTCStatsReport); });
+  assert.deepEqual(reports.map(({ when, spoke, attached }) => ({ when, spoke, attached })), [{ when: 'end', spoke: true, attached: true }]);
+  await run((lease) => { lease.output.attach(remote()); });
+  assert.equal(reports.length, 1, 'a link that says nothing of itself is not called silent');
+  await run((lease) => { lease.output.play(new Float32Array(160), 16_000); });
+  assert.equal(reports.length, 1, 'blocks of sound do not go through the player: no fault to find there');
+  assert.deepEqual(heard, ['spoken', 'spoken', 'spoken']);
 });
 
 test('a call ends with its microphone, its account, its consent, its plugin or the page, and says which', async (t) => {
