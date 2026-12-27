@@ -26,8 +26,18 @@ function GoogleConnectorRow() {
   const tab = useMcpTab();
   const { state } = useGoogleAccounts();
   if (tab?.category || state.kind !== "ready" || connectorAbsent(state.answer.connector) || !googleRowMatches(tab?.query ?? "")) return null;
+  const connected = state.answer.accounts.length > 0;
+  if (tab && (tab.connectedOnly ? !connected : connected && !tab.query)) return null;
   const status = connectorStatus(state.answer);
-  return /* @__PURE__ */ createElement("section", { "aria-labelledby": "mcp-google-connector", className: "mb-8", "data-google-connector-row": true }, /* @__PURE__ */ createElement("h2", { id: "mcp-google-connector", "data-toc": t("title"), className: "m-0 mb-3 text-[18px] font-semibold -tracking-[0.01em]" }, t("title")), /* @__PURE__ */ createElement(
+  return /* @__PURE__ */ createElement("section", { "aria-labelledby": "mcp-google-connector", className: tab?.connectedOnly ? void 0 : "mb-8", "data-google-connector-row": true }, /* @__PURE__ */ createElement(
+    "h2",
+    {
+      id: "mcp-google-connector",
+      "data-toc": tab?.connectedOnly ? void 0 : t("title"),
+      className: tab?.connectedOnly ? "sr-only" : "m-0 mb-3 text-[18px] font-semibold -tracking-[0.01em]"
+    },
+    t("title")
+  ), /* @__PURE__ */ createElement(
     "button",
     {
       type: "button",
