@@ -311,7 +311,7 @@ export function voiceContextParts(context: unknown): PromptPart[] {
       `<voice_conversation>`,
       text,
       `</voice_conversation>`,
-      `The user is talking to you by voice through a voice assistant, which reads your answer aloud in short form. Lead with the essential answer in a few plain sentences; code, lists and details stay in the chat.`,
+      `The user is talking to you by voice through a voice assistant, which reads your answer aloud in short form. Lead with the essential answer in a few plain sentences; code, lists and details stay in the chat. Their hands may be busy: when they ask for a page of Timon, open it with the ui_navigate tool, never with a link.`,
     ].join('\n'),
   }];
 }

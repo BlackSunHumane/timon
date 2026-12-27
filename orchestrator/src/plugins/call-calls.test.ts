@@ -302,3 +302,34 @@ test('a page that stopped asking loses its call, later when it said it went to t
   await new Promise((resolve) => setTimeout(resolve, 400));
   assert.deepEqual(over, [ada, bob]);
 });
+
+test('a page opens at once for a spoken request, and is asked for otherwise; never without a call of that person with that mission', async (t) => {
+  const { calls, start } = rig(t);
+  const m = mission();
+  const page = { id: 'card-1', path: '/kanban', params: {} };
+  const pages = async (id: string) => (await read(calls, 'ada', id, 0)).events.filter((event) => event.type === 'page');
+  assert.equal(calls.page('ada', 'm1', page, false), null, 'no call');
+  const id = start('ada', { conversation: m.conversation });
+  assert.equal(calls.page('bob', 'm1', page, false), null, 'another account');
+  assert.equal(calls.page('ada', 'm2', page, false), null, 'another mission');
+  assert.deepEqual(await pages(id), []);
+
+  calls.expect('ada', id, 'r1', request(m, 'go to the kanban'));
+  m.asked('go to the kanban');
+  assert.equal(calls.page('ada', 'm1', page, false), 'opened');
+  assert.deepEqual((await pages(id)).map((event) => ({ ...event, seq: 0 })), [{ seq: 0, type: 'page', ask: null, path: '/kanban', params: {} }]);
+
+  // Its own idea, or nobody asked: said after what the agent wrote.
+  assert.equal(calls.page('ada', 'm1', page, true), 'asked');
+  assert.equal((await pages(id)).length, 1, 'the turn is not over');
+  m.turn('Two tasks wait for you.');
+  calls.turnEnded('m1');
+  const { events } = await read(calls, 'ada', id, 0);
+  assert.deepEqual(events.slice(-2).map((event) => event.type), ['utterance', 'page']);
+  assert.deepEqual((await pages(id)).map((event) => event.ask), [null, 'card-1']);
+  assert.equal(calls.page('ada', 'm1', { ...page, id: 'card-2' }, false), 'asked', 'no spoken request waits any more');
+
+  calls.stop('ada', id);
+  assert.equal(calls.page('ada', 'm1', page, false), null, 'the call is over');
+  await settle();
+});
