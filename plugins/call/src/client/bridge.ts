@@ -48,14 +48,13 @@ export type VoiceTurn = {
   endMs: number | null;
   /** Local clock of the last fragment, for the silence rule. */
   lastAt: number;
-  /** The voice reading out an answer the agent already wrote in the thread:
-   *  the chat shows the written one only. */
+  /** Said about an answer the agent wrote in the thread, or is about to: the
+   *  chat shows the written one only. */
   relay?: boolean;
   /** Said by the voice over the user's sentence: not on screen, so that it
    *  cannot appear above what it answers. */
   hidden?: boolean;
-  /** Said over a request now sent: its bubble goes after that message, so only
-   *  the journal's echo may create it (see `journalAnchored`). */
+  /** Said over a request now sent: written after that message (see `journalAnchored`). */
   anchored?: boolean;
 };
 
@@ -68,9 +67,11 @@ export type VoiceTranscript = {
   aside: VoiceTurn[];
   /** Journaled turns since the last delegation: the agent never heard them. */
   recent: VoiceTurn[];
-  /** An agent answer was handed to the voice and the user has not spoken
-   *  since: whatever it says now is that answer read aloud. */
+  /** A request went to the agent, or its answer to the voice, and the user has
+   *  not spoken since: whatever the voice says now is about that answer. */
   relaying: boolean;
+  /** A request still waits for its written answer. */
+  awaited: boolean;
   /** Audio time at which the user was last heard. */
   heardUntil: number | null;
   /** A sound transcribed on its own, kept in case the next words close it. */
@@ -85,7 +86,7 @@ export type Step = { state: VoiceTranscript; journal: VoiceTurn[] };
 export function emptyTranscript(): VoiceTranscript {
   return {
     open: { user: null, voice: null }, held: [], aside: [], recent: [],
-    relaying: false, heardUntil: null, noise: '',
+    relaying: false, awaited: false, heardUntil: null, noise: '',
   };
 }
 
@@ -132,7 +133,8 @@ function close(state: VoiceTranscript, speaker: VoiceSpeaker): Step {
   if (empty(turn)) return { state: closed, journal: [] };
   if (speaker === 'user') return { state: { ...closed, held: [...closed.held, turn] }, journal: [] };
   if (closed.open.user && turn.hidden) return { state: { ...closed, aside: [...closed.aside, turn] }, journal: [] };
-  return settle(closed, [turn]);
+  // It said its own piece: with a request still out, the rest is about that one again.
+  return settle({ ...closed, relaying: closed.relaying || (closed.awaited && !closed.open.user) }, [turn]);
 }
 
 function chain(first: Step, next: (state: VoiceTranscript) => Step): Step {
@@ -280,6 +282,12 @@ export function startRelay(state: VoiceTranscript): Step {
   return { state: { ...step.state, relaying: true }, journal: step.journal };
 }
 
+/** Whether a request waits for its written answer. Once one does, what the voice
+ *  says of it has no bubble: "I'll look into it" announces what will be written. */
+export function awaitAnswer(state: VoiceTranscript, awaited: boolean): VoiceTranscript {
+  return { ...state, awaited, relaying: awaited || state.relaying };
+}
+
 /** The voice is about to say something the thread does not hold: its words show
  *  as its own, even right after an answer it read aloud. */
 export function endRelay(state: VoiceTranscript): Step {
@@ -338,7 +346,7 @@ export type Delegation = {
   /** Turns folded into the request: their live bubbles give way to the
    *  mission's user message. */
   consumed: VoiceTurn[];
-  /** What the voice said over the request: these bubbles go after it. */
+  /** What the voice said over the request: the bubbles these had go too. */
   over: VoiceTurn[];
 };
 
@@ -402,7 +410,7 @@ export function takeDelegation(state: VoiceTranscript, announced = ''): Delegati
     const said = turn.speaker === 'voice' && !turn.relay
       && (turn.hidden || (consumed.length > 0 && from !== null && turn.startMs !== null && turn.startMs >= from));
     if (!said) return turn;
-    const anchored = { ...shown(turn), anchored: true };
+    const anchored = { ...shown(turn), anchored: true, relay: true };
     over.push(anchored);
     return anchored;
   };

@@ -61,10 +61,10 @@ test('a call is that of a conversation by its mission, and by its thread until i
 test('spoken bubbles land once at their place: live, delegated, then written by the journal', () => {
   type Message = { id: string; content: string; role?: string };
   const create = (bubble: Message): Message => bubble;
-  const turns: CallTurn[] = [{ id: 'v_1', speaker: 'user', text: 'hello' }, { id: 'v_2', speaker: 'voice', text: 'over it', anchored: true }];
+  const turns: CallTurn[] = [{ id: 'v_1', speaker: 'user', text: 'hello' }, { id: 'v_2', speaker: 'voice', text: 'over it' }];
   const start: Message[] = [{ id: 'm1', content: 'before' }];
   const live = withLiveTurns(start, turns, (text) => text, create);
-  assert.deepEqual(live.map((message) => message.id), ['m1', 'v_1'], 'what was said over a request waits for its place');
+  assert.deepEqual(live.map((message) => message.id), ['m1', 'v_1', 'v_2']);
   assert.equal(withLiveTurns(live, turns, (text) => text, create), live, 'nothing new, nothing painted');
   const grown = withLiveTurns(live, [{ ...turns[0]!, text: 'hello you' }], (text) => text, create);
   assert.equal(grown[1]!.content, 'hello you');

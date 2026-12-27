@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 import {
   TURN_GAP_MS, VOICE_GAP_MS, appendFragment, closeIdle, emptyTranscript, flushAll, isSpeaking, reviseFragment,
-  startRelay, takeDelegation, turnText, voiceContext, type Step, type VoiceSpeaker, type VoiceTranscript,
+  awaitAnswer, startRelay, takeDelegation, turnText, voiceContext, type Step, type VoiceSpeaker, type VoiceTranscript,
 } from '../../../../plugins/call/src/client/bridge';
 
 /** Replays a script of fragments; returns the final state and every turn
@@ -129,6 +129,19 @@ test('what GPT-Live says after an agent answer is handed to it is a relay, until
   assert.deepEqual(after.journal.map((t) => [turnText(t), t.relay]), [['Deux avertissements.', true]]);
   assert.equal(after.state.relaying, false);
   assert.equal(after.state.open.voice?.relay, undefined);
+});
+
+test('while a request waits for its answer, the voice has a bubble for one reply to the user, not for its fillers', () => {
+  const asked = awaitAnswer(takeDelegation(play([['user', 'Lance le build', 0]]).state).state, true);
+  const talk = play([
+    ['voice', 'Je m’en occupe.', 1000], ['user', 'Il fait beau ?', 9000], ['voice', 'Oui, un grand soleil depuis ce matin.', 11_000],
+    ['voice', 'Le build tourne encore.', 11_000 + VOICE_GAP_MS + 1],
+  ], asked);
+  const all = [...talk.journal, ...flushAll(talk.state).journal];
+  assert.deepEqual(all.map((t) => [turnText(t), t.relay]), [
+    ['Je m’en occupe.', true], ['Il fait beau ?', undefined], ['Oui, un grand soleil depuis ce matin.', undefined], ['Le build tourne encore.', true],
+  ]);
+  assert.equal(awaitAnswer(asked, false).awaited, false);
 });
 
 test('the user cutting in keeps the interrupted reading marked, and frees what follows', () => {

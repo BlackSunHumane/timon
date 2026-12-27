@@ -3593,15 +3593,15 @@
     }
   },
   "voiceCall": {
-    "start": "Démarrer une conversation vocale ({engine})",
+    "start": "Démarrer une conversation vocale",
     "stop": "Terminer la conversation vocale",
     "connecting": "Connexion de la conversation vocale…",
     "live": "Conversation vocale en cours",
     "dictationStopped": "Dictée arrêtée : un appel vocal utilise le micro.",
     "dictationBlocked": "Un appel vocal utilise le micro. Terminez-le pour dicter.",
     "tag": "voix",
-    "userHint": "Dit pendant une conversation {engine} (transcription)",
-    "agentHint": "Dit à voix haute par {engine}"
+    "userHint": "Dit pendant une conversation vocale (transcription)",
+    "agentHint": "Dit à voix haute pendant une conversation vocale"
   },
   "triggersPage": {
     "actions": {

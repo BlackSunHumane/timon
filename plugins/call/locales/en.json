@@ -31,7 +31,7 @@
     "muted": "OK, no more job news until the end of the call."
   },
   "didNotCatch": "I did not catch that. Could you say it again?",
-  "noWrittenAnswer": "The agent finished without a written answer.",
+  "noWrittenAnswer": "I finished without writing an answer.",
   "stillLoading": "The conversation is still loading. Try again in a moment.",
   "notLoaded": "The conversation could not be loaded, so nothing was sent.",
   "tooMany": "Too many requests are already waiting. Try again once one is done.",
@@ -54,11 +54,11 @@
     "crashed": "The voice engine stopped working.",
     "unsupported": "The voice engine does not work with this version."
   },
-  "busy": "{agent} is in the middle of something. Your message goes through as soon as it can take one.",
-  "heldByCard": "{agent} is waiting for your decision on the screen, and reads your message after that.",
+  "busy": "I am in the middle of something. Your message goes through as soon as I can take one.",
+  "heldByCard": "I am waiting for your decision on the screen, and will read your message after that.",
   "form": {
-    "opens": "{agent} has a question for you.",
-    "opensMany": "{agent} has {count} questions for you.",
+    "opens": "I have a question for you.",
+    "opensMany": "I have {count} questions for you.",
     "position": "Question {n} of {count}.",
     "choices": "The choices are: {choices}.",
     "several": "You can pick more than one.",
@@ -71,11 +71,11 @@
     "recapMany": "Your answers: {answers}. Shall I send them?",
     "given": "Answers I had already given, not confirmed: {answers}",
     "whichChange": "Which question do you want to change?",
-    "sent": "Sent to {agent}.",
+    "sent": "Sent.",
     "sendFailed": "Your answers did not go through. Say yes to try again.",
     "cancelled": "I closed the form without an answer.",
     "gone": "That form is already closed.",
-    "onScreen": "{agent} needs your decision on the screen. I cannot give it for you."
+    "onScreen": "I need your decision on the screen. It cannot be given by voice."
   },
   "page": {
     "ask": "Shall we go to {page}?",

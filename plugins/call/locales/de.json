@@ -31,7 +31,7 @@
     "muted": "In Ordnung, bis zum Ende des Anrufs melde ich keine Aufgaben mehr."
   },
   "didNotCatch": "Das habe ich nicht verstanden. Kannst du es wiederholen?",
-  "noWrittenAnswer": "Der Agent hat ohne schriftliche Antwort abgeschlossen.",
+  "noWrittenAnswer": "Ich bin fertig, habe aber keine Antwort geschrieben.",
   "stillLoading": "Die Unterhaltung wird noch geladen. Versuche es gleich noch einmal.",
   "notLoaded": "Die Unterhaltung konnte nicht geladen werden, es wurde nichts gesendet.",
   "tooMany": "Es warten schon zu viele Anfragen. Versuche es erneut, sobald eine erledigt ist.",
@@ -54,11 +54,11 @@
     "crashed": "Die Sprach-Engine funktioniert nicht mehr.",
     "unsupported": "Die Sprach-Engine funktioniert nicht mit dieser Version."
   },
-  "busy": "{agent} ist gerade beschäftigt. Deine Nachricht geht raus, sobald eine angenommen wird.",
-  "heldByCard": "{agent} wartet auf deine Entscheidung am Bildschirm und liest deine Nachricht danach.",
+  "busy": "Ich bin gerade beschäftigt. Deine Nachricht geht raus, sobald ich eine annehmen kann.",
+  "heldByCard": "Ich warte auf deine Entscheidung am Bildschirm und lese deine Nachricht danach.",
   "form": {
-    "opens": "{agent} hat eine Frage an dich.",
-    "opensMany": "{agent} hat {count} Fragen an dich.",
+    "opens": "Ich habe eine Frage an dich.",
+    "opensMany": "Ich habe {count} Fragen an dich.",
     "position": "Frage {n} von {count}.",
     "choices": "Zur Auswahl stehen: {choices}.",
     "several": "Du kannst mehrere wählen.",
@@ -71,11 +71,11 @@
     "recapMany": "Deine Antworten: {answers}. Soll ich sie senden?",
     "given": "Antworten, die ich schon gegeben, aber nicht bestätigt hatte: {answers}",
     "whichChange": "Welche Frage möchtest du ändern?",
-    "sent": "An {agent} gesendet.",
+    "sent": "Gesendet.",
     "sendFailed": "Deine Antworten sind nicht angekommen. Sag ja, um es noch einmal zu versuchen.",
     "cancelled": "Ich habe das Formular ohne Antwort geschlossen.",
     "gone": "Das Formular ist schon geschlossen.",
-    "onScreen": "{agent} braucht deine Entscheidung am Bildschirm. Ich kann sie dir nicht abnehmen."
+    "onScreen": "Ich brauche deine Entscheidung am Bildschirm. Per Stimme geht das nicht."
   },
   "page": {
     "ask": "Soll ich die Seite {page} öffnen?",

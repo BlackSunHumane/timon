@@ -31,7 +31,7 @@
     "muted": "好的,通话结束前不再播报任务消息。"
   },
   "didNotCatch": "我没听清,可以再说一遍吗?",
-  "noWrittenAnswer": "智能体已完成,但没有书面回复。",
+  "noWrittenAnswer": "我已完成，但没有写下回复。",
   "stillLoading": "对话仍在加载,请稍后再试。",
   "notLoaded": "无法加载对话,因此没有发送任何内容。",
   "tooMany": "等待中的请求过多,请等其中一个完成后再试。",
@@ -54,11 +54,11 @@
     "crashed": "语音引擎已停止工作。",
     "unsupported": "语音引擎不支持此版本。"
   },
-  "busy": "{agent} 正忙。等它能接收消息时，会立即转达。",
-  "heldByCard": "{agent} 正在等你在屏幕上做决定，之后才会读你的消息。",
+  "busy": "我正忙。等我能接收消息时，会立即收到你的消息。",
+  "heldByCard": "我正在等你在屏幕上做决定，之后会读你的消息。",
   "form": {
-    "opens": "{agent} 有个问题要问你。",
-    "opensMany": "{agent} 有 {count} 个问题要问你。",
+    "opens": "我有个问题要问你。",
+    "opensMany": "我有 {count} 个问题要问你。",
     "position": "第 {n} 个问题，共 {count} 个。",
     "choices": "选项有：{choices}。",
     "several": "可以选多个。",
@@ -71,11 +71,11 @@
     "recapMany": "你的回答是：{answers}。要发送吗？",
     "given": "我之前已给出、尚未确认的回答：{answers}",
     "whichChange": "你想改哪个问题？",
-    "sent": "已发送给 {agent}。",
+    "sent": "已发送。",
     "sendFailed": "回答没有发出去。说“是”再试一次。",
     "cancelled": "我已关闭表单，没有提交回答。",
     "gone": "这个表单已经关闭了。",
-    "onScreen": "{agent} 需要你在屏幕上做决定，我不能替你决定。"
+    "onScreen": "需要你在屏幕上做决定，无法用语音决定。"
   },
   "page": {
     "ask": "要打开“{page}”页面吗？",

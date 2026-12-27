@@ -31,7 +31,7 @@
     "muted": "D’accord, je n’annonce plus rien jusqu’à la fin de l’appel."
   },
   "didNotCatch": "Je n’ai pas compris. Pouvez-vous répéter ?",
-  "noWrittenAnswer": "L'agent a terminé sans réponse écrite.",
+  "noWrittenAnswer": "J’ai terminé sans écrire de réponse.",
   "stillLoading": "La conversation est encore en cours de chargement. Réessayez dans un instant.",
   "notLoaded": "La conversation n’a pas pu être chargée : rien n’a été envoyé.",
   "tooMany": "Trop de demandes attendent déjà. Réessayez quand l’une d’elles sera terminée.",
@@ -54,11 +54,11 @@
     "crashed": "Le moteur vocal a cessé de fonctionner.",
     "unsupported": "Le moteur vocal ne fonctionne pas avec cette version."
   },
-  "busy": "{agent} est en plein travail. Votre message part dès qu’il peut en recevoir un.",
-  "heldByCard": "{agent} attend votre décision à l’écran, et lira votre message juste après.",
+  "busy": "Je suis en plein travail. Votre message part dès que je peux en recevoir un.",
+  "heldByCard": "J’attends votre décision à l’écran, et je lirai votre message juste après.",
   "form": {
-    "opens": "{agent} a une question pour vous.",
-    "opensMany": "{agent} a {count} questions pour vous.",
+    "opens": "J’ai une question pour vous.",
+    "opensMany": "J’ai {count} questions pour vous.",
     "position": "Question {n} sur {count}.",
     "choices": "Les choix sont : {choices}.",
     "several": "Vous pouvez en choisir plusieurs.",
@@ -71,11 +71,11 @@
     "recapMany": "Vos réponses : {answers}. Je les envoie ?",
     "given": "Réponses que j’avais déjà données, sans les confirmer : {answers}",
     "whichChange": "Quelle question voulez-vous changer ?",
-    "sent": "Envoyé à {agent}.",
+    "sent": "C’est envoyé.",
     "sendFailed": "Vos réponses ne sont pas parties. Dites oui pour réessayer.",
     "cancelled": "J’ai fermé le formulaire sans réponse.",
     "gone": "Ce formulaire est déjà fermé.",
-    "onScreen": "{agent} a besoin de votre décision à l’écran. Je ne peux pas la donner à votre place."
+    "onScreen": "J’ai besoin de votre décision à l’écran. Elle ne peut pas se donner à la voix."
   },
   "page": {
     "ask": "On va sur la page {page} ?",

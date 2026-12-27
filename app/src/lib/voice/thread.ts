@@ -9,8 +9,6 @@ export type CallTurn = {
   readonly id: string;
   readonly speaker: CallSpeaker;
   readonly text: string;
-  /** Said over a request: it has no place until the journal gives it one. */
-  readonly anchored?: boolean;
 };
 
 export type ThreadBubble = { id: string; role: 'user' | 'agent'; voice: CallSpeaker; content: string };
@@ -33,7 +31,7 @@ export function withLiveTurns<M extends { id: string; content: string }>(
     const at = next.findIndex((message) => message.id === turn.id);
     if (at >= 0) {
       if (next[at]!.content !== content) next = next.map((message, i) => (i === at ? { ...message, content } : message));
-    } else if (!turn.anchored) {
+    } else {
       next = [...next, create(voiceBubble(turn.id, turn.speaker, content))];
     }
   }
@@ -54,7 +52,7 @@ export function withJournaled<M extends { id: string; content: string }>(
 }
 
 /** A request became the mission's message: the bubbles of its words go, and
- *  so do those said over it, which the journal puts back after it. */
+ *  so do those said over it, which only announced its answer. */
 export function withoutTurns<M extends { id: string }>(messages: M[], ids: readonly string[]): M[] {
   const gone = new Set(ids);
   return messages.some((message) => gone.has(message.id)) ? messages.filter((message) => !gone.has(message.id)) : messages;

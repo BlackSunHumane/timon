@@ -226,8 +226,10 @@ function createDelegationGate() {
 // src/client/facts.ts
 function missionFacts(facts) {
   const lines = [["Agent", facts.agent], ["Backend", facts.backend], ["Model", facts.model]].map(([label, value]) => [label, value?.replace(/\s+/g, " ").trim().slice(0, 80)]).filter(([, value]) => !!value).map(([label, value]) => `- ${label}: ${value}`);
+  const name = facts.agent?.replace(/\s+/g, " ").trim().slice(0, 80);
   return lines.length > 0 ? `Facts about this mission:
-${lines.join("\n")}` : "Facts about this mission: none are known.";
+${lines.join("\n")}${name ? `
+Your name is ${name}.` : ""}` : "Facts about this mission: none are known.";
 }
 
 // src/client/strings.ts

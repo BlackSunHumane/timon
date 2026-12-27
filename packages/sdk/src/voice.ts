@@ -86,7 +86,7 @@ export type VoiceStartOptions = {
   readonly language: string | null;
   readonly microphone: VoiceMicrophone;
   readonly output: VoiceOutput;
-  /** How a voice must behave in Timon: pass work on, never claim to have done it. */
+  /** Whose voice it is, by name, and how it must behave in Timon: pass work on, never claim to have done it. */
   readonly brief: string;
   /** `null` unless the manifest declares `context: "history"`. */
   readonly context: null | {

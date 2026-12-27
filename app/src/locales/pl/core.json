@@ -3048,15 +3048,15 @@
     }
   },
   "voiceCall": {
-    "start": "Rozpocznij rozmowę głosową ({engine})",
+    "start": "Rozpocznij rozmowę głosową",
     "stop": "Zakończ rozmowę głosową",
     "connecting": "Łączenie rozmowy głosowej…",
     "live": "Trwa rozmowa głosowa",
     "dictationStopped": "Dyktowanie zatrzymane: rozmowa głosowa używa mikrofonu.",
     "dictationBlocked": "Rozmowa głosowa używa mikrofonu. Zakończ ją, aby dyktować.",
     "tag": "głos",
-    "userHint": "Wypowiedziane podczas rozmowy {engine} (transkrypcja)",
-    "agentHint": "Powiedziane na głos przez {engine}"
+    "userHint": "Wypowiedziane podczas rozmowy głosowej (transkrypcja)",
+    "agentHint": "Powiedziane na głos podczas rozmowy głosowej"
   },
   "triggersPage": {
     "actions": {

@@ -28,8 +28,6 @@ export type Asked = {
   readonly context: string;
   /** Turns folded into the request. */
   readonly consumed: readonly VoiceTurn[];
-  /** Said by the voice over it: they go after it. */
-  readonly over: readonly VoiceTurn[];
 };
 
 export type RequestsHost = {
@@ -76,7 +74,7 @@ export function createRequests(thread: Thread, host: RequestsHost) {
       if (missionId) await thread.settled(WRITTEN_MS);
       const before = missionId ? await lastEventId(missionId) : null;
       // Taken off the thread before its message comes back in it, or both would show.
-      host.delegated([...item.consumed, ...item.over].map((turn) => turn.id));
+      host.delegated(item.consumed.map((turn) => turn.id));
       show(item, false);
       const at = Date.now();
       const res = missionId ? await sendRequest(missionId, input, item.context) : await startMission(who, input, item.context);

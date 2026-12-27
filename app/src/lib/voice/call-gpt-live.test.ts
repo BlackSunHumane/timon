@@ -110,10 +110,10 @@ test('a recorded exchange: one request, its answer said by the daemon and never 
 
   assert.deepEqual(voice.asked(), [REQUEST]);
   assert.deepEqual(voice.posted('/say'), [], 'the daemon said it');
-  // The waiting phrase is the voice's own; only what follows the answer reads it.
+  // The waiting phrase announces the answer, what follows reads it: neither has a bubble.
   assert.deepEqual(voice.written(), [
     ['voice', 'Salut ! Comment puis-je t\'aider ?', false],
-    ['voice', 'D\'accord, je regarde…', false],
+    ['voice', 'D\'accord, je regarde…', true],
     ['voice', 'Il y a deux fichiers.', true],
   ]);
   assert.equal(info.mock.callCount(), 0);
@@ -211,13 +211,13 @@ const OVERLAPPED = [
 const WHOLE = 'Pour le mobile, envoie un coder sous Opus 5.6 avec Claude Il y a eu des grosses améliorations de Donc, je pense qu\'il peut';
 
 for (const [variant, late] of [['the last word only in the delegation', []], ['the last word heard too', [heard(57_800, 58_000, ' peut')]]] as const) {
-  test(`talked over, ${variant}: one message, one voice bubble, then the agent`, async (t) => {
+  test(`talked over, ${variant}: one message, then the agent`, async (t) => {
     const voice = await mount(t);
     await voice.live();
     voice.say(STARTED, ...OVERLAPPED, ...late);
     assert.deepEqual(voice.screen(), []);
     voice.say(handOver(58_100, 'je pense qu\'il peut'));
-    await voice.until(() => voice.screen().length === 2, 'the message, then what was said over it');
+    await voice.until(() => voice.screen().length === 1, 'the message');
     assert.deepEqual(voice.asked(), [WHOLE]);
     voice.agentWrites('Je lance le coder.');
     voice.say(spoke(58_200, 73_400, ', le halo et le lissage sont désactivés.'));
@@ -226,7 +226,6 @@ for (const [variant, late] of [['the last word only in the delegation', []], ['t
 
     const expected = [
       `message: ${WHOLE}`,
-      'voice: J’ai déjà un indice : sur écran tactile, le halo et le lissage sont désactivés.',
       'agent: Je lance le coder.',
     ];
     assert.deepEqual(voice.screen(), expected);

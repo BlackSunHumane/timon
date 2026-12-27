@@ -10,5 +10,6 @@ export function missionFacts(facts: VoiceFacts): string {
     .map(([label, value]) => [label, value?.replace(/\s+/g, ' ').trim().slice(0, 80)] as const)
     .filter(([, value]) => !!value)
     .map(([label, value]) => `- ${label}: ${value}`);
-  return lines.length > 0 ? `Facts about this mission:\n${lines.join('\n')}` : 'Facts about this mission: none are known.';
+  const name = facts.agent?.replace(/\s+/g, ' ').trim().slice(0, 80);
+  return lines.length > 0 ? `Facts about this mission:\n${lines.join('\n')}${name ? `\nYour name is ${name}.` : ''}` : 'Facts about this mission: none are known.';
 }
