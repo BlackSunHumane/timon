@@ -375,6 +375,8 @@ test('a result serves whoever asked for the work', { timeout: 60_000 }, async (t
     await finishTurn(id, 'Work started.');
     await personWrites(id);
     if (row.last === 'person') await start(work);
+    // In a series of its own, or its result would wait for the rest and open no turn.
+    if (first) dbApi.attachTasksToSeries([first], randomUUID(), id);
     await finishTurn(id, PRIVATE);
     if (first) await resultOf(id, first, 'First result.');
     if (row.last === 'unknown') {

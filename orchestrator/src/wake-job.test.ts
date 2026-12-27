@@ -65,7 +65,7 @@ async function launch(name: string, parent?: string) {
   return id;
 }
 
-function code(creatorMissionId: string, groupId: string, title: string) {
+function code(creatorMissionId: string, groupId: string | null, title: string) {
   const id = randomUUID();
   dbApi.createTask(id, title, 'work.coder', {
     type: 'code', pipeline: 'full', project: 'work', creatorMissionId, groupId, ownerUserId: owner.id,
@@ -101,8 +101,13 @@ const reports = (id: string) => db.prepare(
   "SELECT payload FROM agent_messages WHERE to_mission = ? AND kind = 'notification'",
 ).pluck().all(id) as string[];
 
-for (const variant of ['success', 'blocked', 'decision', 'person', 'restart', 'silent', 'simple']) {
-  test('one turn at the top of a delegated job: ' + variant, { timeout: 30_000 }, async () => {
+const JOBS = [
+  ...['success', 'blocked', 'decision', 'person', 'restart', 'silent', 'simple'].map((variant) => ({ variant, batch: true })),
+  // Two parts with neither a batch nor a dependency: the series holds them together.
+  ...['success', 'blocked', 'restart'].map((variant) => ({ variant, batch: false })),
+];
+for (const { variant, batch } of JOBS) {
+  test(`one turn at the top of a delegated job: ${variant}${batch ? '' : ', independent parts'}`, { timeout: 30_000 }, async () => {
     const lead = await launch(top);
     const simple = variant === 'simple';
     const pilot = await launch(simple ? helper : project, lead);
@@ -115,7 +120,7 @@ for (const variant of ['success', 'blocked', 'decision', 'person', 'restart', 's
       assert.equal(inputs(lead).length, 1);
     };
     if (!simple) {
-      const group = randomUUID();
+      const group = batch ? randomUUID() : null;
       const first = code(pilot, group, 'First part');
       const second = code(pilot, group, 'Second part');
       // An ordinary report uses the last answer, even from an earlier turn.

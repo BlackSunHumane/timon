@@ -82,45 +82,103 @@ export type WorkReader = {
    *  and nobody created it? Not for a doc, which needs a librarian, nor for
    *  code that has no branch or is already merged: no step follows it. */
   stoppedShort: (task: TaskRow) => boolean;
+  /** Is this the clean end of an independent chain, while another chain of its
+   *  series still runs? Independent: no batch, and no dependency either way.
+   *  The independent tasks of a series are then one batch. Any doubt says no. */
+  restOfSeriesRuns: (task: TaskRow) => boolean;
 };
 
 /** Reads each work once, for a batch of returns judged at one moment: a series
  *  can hold dozens of them. Nothing outlives the returned reader. */
 export function workReader(gates: Gates): WorkReader {
   const works = new Map<string, TaskRow[]>();
+  const pilots = new Map<string, Set<string>>();
   const moving = new Map<string, boolean>();
+  const roots = new Map<string, string>();
   const workOf = (task: TaskRow): TaskRow[] => {
     const key = workKeyOf(task);
     const tasks = works.get(key) ?? tasksOfWork(task);
     works.set(key, tasks);
     return tasks;
   };
+  // Reading a root parses its frozen pipeline, too much to repeat for each pair of tasks.
+  const rootOf = (task: TaskRow): string => {
+    const known = roots.get(task.id) ?? rootIdOf(task);
+    roots.set(task.id, known);
+    return known;
+  };
+  /** A task run by a mission that pilots this work may wait for the very
+   *  returns we hold: counted as moving, it would keep them for ever. */
+  const awaitsReturns = (task: TaskRow): boolean => {
+    if (task.status !== 'IN_PROGRESS' || !task.mission_id) return false;
+    const key = workKeyOf(task);
+    const known = pilots.get(key) ?? new Set(workOf(task).flatMap((t) => t.creator_mission_id ?? []));
+    pilots.set(key, known);
+    return known.has(task.mission_id);
+  };
+  const moves = (task: TaskRow): boolean => {
+    const known = moving.get(task.id) ?? (!awaitsReturns(task) && goesOnAlone(task, gates));
+    moving.set(task.id, known);
+    return known;
+  };
+  /** The chain step a task stands for and what its pipeline says comes next. */
+  const stepOf = (task: TaskRow) => {
+    const { definition, rootId } = dbApi.chainDefinitionOf(task);
+    const step = rootId ? dbApi.chainStepOf(task, definition, rootId) : undefined;
+    if (!step) return undefined;
+    const outcome = gates.chainStepOutcome(step.kind, task, step);
+    const next = nextStep(definition, { step, outcome, iteration: task.iteration, approval: gates.approvalStateOf(task) });
+    return { step, outcome, next };
+  };
+  /** Did the chain of this task end with nothing left for its pilot to do? */
+  const endedWell = (task: TaskRow): boolean => {
+    if (task.status !== 'DONE') return false;
+    const root = dbApi.getTask(rootOf(task));
+    if (!root) return false;
+    // A branch nobody merged, such as a part of `code-group`: the pilot has to.
+    if ((task.type === 'code' || task.type === 'review')
+      && [task, root].some((t) => t.branch_name && !t.merged_commit_sha)) return false;
+    const at = stepOf(task);
+    // A step made by hand for the chain, such as a grouped merge, is no end of it.
+    if (!at) return root.id === task.id;
+    return at.outcome === 'pass' && at.next.kind !== 'waiting';
+  };
+  const isIndependent = (task: TaskRow): boolean => {
+    const rootId = rootOf(task);
+    const root = dbApi.getTask(rootId);
+    if (!root || task.group_id || root.group_id || depsOf(root).length > 0) return false;
+    const chain = new Set(workOf(task).filter((t) => rootOf(t) === rootId).map((t) => t.id));
+    return !workOf(task).some((t) => t.type !== 'doc' && !chain.has(t.id) && depsOf(t).some((id) => chain.has(id)));
+  };
   return {
-    stillMoves(task) {
-      const key = workKeyOf(task);
-      const known = moving.get(key) ?? unfinishedOf(workOf(task)).some(t => goesOnAlone(t, gates));
-      moving.set(key, known);
-      return known;
-    },
+    stillMoves: (task) => unfinishedOf(workOf(task)).some(moves),
     nextIsPlanned(task) {
       if (!task.series_id) return false;
-      const rootId = rootIdOf(task);
+      const rootId = rootOf(task);
       return unfinishedOf(workOf(task)).some((t) => t.type !== 'doc'
         && depsOf(t).some((id) => id === rootId || id === task.id)
-        && rootIdOf(t) !== rootId);
+        && rootOf(t) !== rootId);
     },
     stoppedShort(task) {
       if (task.status !== 'DONE') return false;
-      const { definition, rootId } = dbApi.chainDefinitionOf(task);
-      const step = rootId ? dbApi.chainStepOf(task, definition, rootId) : undefined;
-      if (!step) return false;
-      if (step.kind === 'code' && (task.merged_commit_sha || (!task.branch_name && !task.worktree_path))) return false;
-      const outcome = gates.chainStepOutcome(step.kind, task, step);
-      if (outcome !== 'pass') return false;
-      const next = nextStep(definition, { step, outcome, iteration: task.iteration, approval: gates.approvalStateOf(task) });
-      if (next.kind !== 'spawned' || next.step.kind === 'doc') return false;
+      const at = stepOf(task);
+      if (!at || at.outcome !== 'pass') return false;
+      if (at.step.kind === 'code' && (task.merged_commit_sha || (!task.branch_name && !task.worktree_path))) return false;
+      if (at.next.kind !== 'spawned' || at.next.step.kind === 'doc') return false;
+      const rootId = rootOf(task);
       return !workOf(task).some((t) => t.id !== task.id && t.type !== 'doc'
-        && (t.parent_task_id === task.id || (depsOf(t).includes(task.id) && rootIdOf(t) === rootId)));
+        && (t.parent_task_id === task.id || (depsOf(t).includes(task.id) && rootOf(t) === rootId)));
+    },
+    restOfSeriesRuns(task) {
+      if (!task.series_id) return false;
+      const rootId = rootOf(task);
+      const now = Date.now();
+      // A doc follows every chain and a task planned for later may be days
+      // away: neither is worth keeping a result from its pilot.
+      return unfinishedOf(workOf(task)).some((t) => t.type !== 'doc'
+        && (t.status === 'IN_PROGRESS' || (t.scheduled_at ?? 0) <= now)
+        && rootOf(t) !== rootId && moves(t))
+        && endedWell(task) && isIndependent(task);
     },
   };
 }

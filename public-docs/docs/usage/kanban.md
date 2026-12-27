@@ -1658,8 +1658,11 @@ The orchestrator is not woken for every finished task. It is woken when it has s
 
 - a task is blocked, or a review does not pass;
 - a chain stops before its next step, or a merge has no commit to show for it;
-- a chain ends and no task that follows it is on the board yet;
-- the whole batch is finished: it then gets one summary.
+- a sequence of dependent tasks reaches its end and nothing that follows it is on the board yet;
+- the whole batch is finished: it then gets one summary;
+- the last independent task of a series ends.
+
+Independent tasks of one series, with no `group_id` and no dependency, count as a batch: when one ends well while others still run, its return waits for them. An orchestrator that starts new work after each result therefore hears of them together, later than before. A task that is alone in its series, or in no series, is reported as soon as its chain ends. Documentation tasks and tasks scheduled for later do not make a finished task wait, and two series of the same orchestrator do not wait for each other.
 
 The other returns wait and arrive with the next one of these. If nothing in the series can move on by itself any more, for example because the remaining tasks wait behind a blocked one or for a person, they are delivered without waiting. Mirrored tickets and queued tasks whose account is suspended do not delay delivery. Even without a series or a pilot mission, a blocked task brings along the waiting returns from its own batch.
 
