@@ -576,6 +576,8 @@ export function gateAction(input: { phase: ServicePhase; firstRun: boolean | nul
  * app and keeps `appEnabled` off, as `/setup` left it unchecked. No binary
  * pin: the onboarding connects CLIs, it does not type paths — `/setup` stays the
  * place to pin one.
+ * `withoutAi`: this is written after the AI step, which lets a person go on
+ * with none once it has said the agent will not answer.
  */
 export function setupAnswers(doctor: Pick<SetupDoctor, 'supervisor' | 'desktop'> | null): {
   edition: 'expert';
@@ -583,6 +585,7 @@ export function setupAnswers(doctor: Pick<SetupDoctor, 'supervisor' | 'desktop'>
   appEnabled: boolean;
   binaries: Record<string, string>;
   vaultPath: string;
+  withoutAi: true;
 } {
   return {
     edition: 'expert',
@@ -590,6 +593,7 @@ export function setupAnswers(doctor: Pick<SetupDoctor, 'supervisor' | 'desktop'>
     appEnabled: doctor?.desktop === true,
     binaries: {},
     vaultPath: PATH_DEFAULTS.vaultPath,
+    withoutAi: true,
   };
 }
 

@@ -1,4 +1,4 @@
 ---
 type: changed
 ---
-The default free model of opencode is now DeepSeek V4.1 Flash, in place of Muse Spark 1.3.
+The default model of opencode is now DeepSeek V4.1 Flash, in place of Muse Spark 1.3.

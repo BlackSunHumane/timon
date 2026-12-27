@@ -136,6 +136,9 @@ Agents & missions:
                                          forgets an installation; its agents stay unless
                                          --remove-agents moves them to the agent trash
 
+  timon mission report <done|blocked|needs_decision> --summary "..."
+                                         inside a delegated mission, once, at the end of its job: tell the
+                                         agent that delegated it how the job stands (1000 characters at most)
   timon mission summarize <id> [--force]  compress the mission transcript for cross-LLM continuation
   timon mission fork <id> --to <agent> [--message "..."]
                                          spawn a continuation on another agent, seeded with summary
@@ -527,7 +530,7 @@ Island workspace of the user's screen (an agent's mission owner):
                                              a card recalling a named arrangement on the view
   timon setup avatar|soul|team|tim|finish    the main agent's own setup conversation (refused elsewhere)
   timon navigate routes                      pages of the app an agent can send the user to
-  timon navigate go <path> [--param k=v]... [--note TEXT]
+  timon navigate go <path> [--param k=v]... [--note TEXT] [--suggest]
                                              ask the user to go there (a card they follow)
   timon ui-doc render <file.html> [--title TEXT] [--reply]
   timon ui-doc get <id>
@@ -550,6 +553,11 @@ Timon documentation (the pages of the installed version, read offline, no daemon
                                              pages that match, with an excerpt (same as docs_search)
   timon docs read [<route>] [--heading TEXT]  a page as Markdown, or one section of it; without a
                                              route, the list of every page (same as docs_read)
+
+Messaging connections:
+  timon connection places                    direct chats and groups your account opened to agents
+  timon connection post <connection> --place ID <text…> | --input-file F | --input-stdin
+                                             sends a message there (same as connection_post)
 
 Resources (anti-saturation guard for the machine):
   timon export [--out F] [--with-archive]    portable archive of ~/.timon (secrets excluded)
@@ -849,10 +857,10 @@ usage: timon mission search <text…> [--agent NAME] [--project SLUG]
 usage: timon mission egress <mission_id> [--limit N] [--before ID]
 ```
 
-### timon mission summarize|fork|search|reindex|permission-mode|egress …
+### timon mission report|summarize|fork|search|reindex|permission-mode|egress …
 
 ```text
-usage: timon mission <summarize|fork|search|reindex|permission-mode|egress> …
+usage: timon mission <report|summarize|fork|search|reindex|permission-mode|egress> …
 ```
 
 ### timon task get id
@@ -1435,10 +1443,10 @@ usage: timon islands arrangement-save <name> [--view PATH] [--project SLUG] [--f
 usage: timon islands <get|propose|preset-save|arrangements|arrangement-save> [--view PATH] [--project SLUG]
 ```
 
-### timon navigate go path [--param k=v]... [--note TEXT]
+### timon navigate go path [--param k=v]... [--note TEXT] [--suggest]
 
 ```text
-usage: timon navigate go <path> [--param k=v]... [--note TEXT]
+usage: timon navigate go <path> [--param k=v]... [--note TEXT] [--suggest]
 ```
 
 ### timon navigate routes|go
@@ -1469,6 +1477,13 @@ usage: timon onboarding profile [set <developer|automation|beginner>]
 
 ```text
 usage: timon setup <avatar|soul|team --coder NAME --reviewer NAME|tim --name NAME --role ROLE [--job TEXT]|finish [--no-tour]>
+```
+
+### timon connection places
+
+```text
+usage: timon connection places
+       timon connection post <connection> --place ID <text…> | --input-file PATH | --input-stdin
 ```
 
 ### timon backup enable|status [--json]

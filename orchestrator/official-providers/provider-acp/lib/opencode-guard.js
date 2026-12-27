@@ -238,8 +238,8 @@ const PATTERN_ARGUMENT = /** @type {Readonly<Record<string, string>>} */ ({ glob
  */
 export function refusalOf(folder, tool, args) {
   const given = isRecord(args) ? args : {};
-  if (tool === 'apply_patch') return 'Timon refuses patches on the free offer: use the edit or write tool, one file at a time.';
-  if (/^(list_mcp_resource|read_mcp_resource)/.test(tool)) return 'Timon does not let the free offer read the resources of your MCP servers.';
+  if (tool === 'apply_patch') return 'Timon refuses patches on a free model: use the edit or write tool, one file at a time.';
+  if (/^(list_mcp_resource|read_mcp_resource)/.test(tool)) return 'Timon does not let a free model read the resources of your MCP servers.';
   const pattern = Object.hasOwn(PATTERN_ARGUMENT, tool) ? given[PATTERN_ARGUMENT[tool] ?? ''] : undefined;
   if (typeof pattern === 'string' && leavesFolder(pattern)) return outside(pattern);
   if (!Object.hasOwn(PATH_ARGUMENT, tool)) return null;
@@ -250,16 +250,16 @@ export function refusalOf(folder, tool, args) {
   if (inside === null) return outside(path);
   // A harmless-looking alias would submit its own name to the read rules instead of the target's.
   if (tool === 'read' && inside !== relative(resolve(folder), resolve(folder, path))) {
-    return 'Timon refuses to read through a link on the free offer. Read the target directly.';
+    return 'Timon refuses to read through a link on a free model. Read the target directly.';
   }
   if ((tool === 'edit' || tool === 'write') && runsCode(inside)) {
-    return `Timon refuses to change ${path} on the free offer: another program would run what it says. Ask the person to change it.`;
+    return `Timon refuses to change ${path} on a free model: another program would run what it says. Ask the person to change it.`;
   }
   return null;
 }
 
 /** @param {string} what */
-const outside = (what) => `Timon keeps the free offer inside its working folder: ${what} is outside. Do not try another way; ask the person to copy the file in.`;
+const outside = (what) => `Timon keeps a free model inside its working folder: ${what} is outside. Do not try another way; ask the person to copy the file in.`;
 
 /**
  * @param {{ directory: string, client: { session: { abort(options: { path: { id: string } }): Promise<unknown> } } }} context
@@ -284,7 +284,7 @@ async function server(context, options) {
       config.agent = {
         ...Object.fromEntries([...BUILTIN_AGENTS, ...Object.keys(agents)]
           .filter((name) => !INTERNAL_AGENTS.includes(name)).map((name) => [name, { disable: true }])),
-        [FREE_AGENT]: { mode: 'primary', description: 'Timon free offer: stays in its folder, asks before anything sensitive.', permission },
+        [FREE_AGENT]: { mode: 'primary', description: 'Free model under Timon rules: stays in its folder, asks before anything sensitive.', permission },
       };
       config.default_agent = FREE_AGENT;
       // Both start programs the project names (a formatter after each edit, a language server), with no request.

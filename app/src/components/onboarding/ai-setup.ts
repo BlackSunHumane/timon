@@ -1,11 +1,8 @@
-import { defaultPermissionModeFor, FREE_BACKEND, supportedPermissionModesFor, type CatalogBackend } from '@/lib/backends';
+import { defaultPermissionModeFor, OPENCODE_BACKEND, supportedPermissionModesFor, type CatalogBackend } from '@/lib/backends';
 import { fetchBinaries } from '@/lib/backend-binaries';
-import {
-  checkProviderClis, fetchProviderCliInstall, fetchProviderClis, ProviderCliError, startProviderCliInstall,
-  type InstallJob, type ProviderCli,
-} from '@/lib/provider-clis';
+import { checkProviderClis, fetchProviderClis, type ProviderCli } from '@/lib/provider-clis';
 import { MAIN_AGENT_STATUS_PATH, agentConfigPath, loadMainAgent } from './agent-create';
-import { freeModelState, localChoice, type AiPick, type FreeStep, type Inventory, type PreviousAi } from './llm-choice';
+import { localChoice, type AiPick, type Inventory, type PreviousAi } from './llm-choice';
 import { draftOwner, readDraft, writeDraft } from './setup-draft';
 
 /**
@@ -47,65 +44,17 @@ export async function readInventory(signal: AbortSignal): Promise<Inventory> {
   return { binaries, backends, local: localChoice(backends, binaries, models) };
 }
 
-const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 1000));
-
-/** How long the live model list may take: a first start of the CLI is slow on a small machine. */
-const CHECKS = 60;
-
-/** The first list starts the version check in the background. Wait for it before
- * using an installed copy, even when the machine has only just started. */
-export async function freeCli(list?: ProviderCli[]): Promise<ProviderCli | undefined> {
-  const installed = (list ?? (await fetchProviderClis()).backends).find((cli) => cli.name === FREE_BACKEND);
+/** OpenCode, its version known. The first list starts the version check in the background: wait
+ * for it, since Timon does not run a 2.x copy, even when the machine has only just started. */
+export async function openCodeCli(list?: ProviderCli[]): Promise<ProviderCli | undefined> {
+  const installed = (list ?? (await fetchProviderClis()).backends).find((cli) => cli.name === OPENCODE_BACKEND);
   if (!installed?.path || installed.version || installed.unsupportedVersion) return installed;
   const checked = await checkProviderClis().catch(() => null);
-  return checked?.backends.find((cli) => cli.name === FREE_BACKEND) ?? installed;
+  return checked?.backends.find((cli) => cli.name === OPENCODE_BACKEND) ?? installed;
 }
 
-/** Only called by the explicit offer button. A retry can rejoin a running install, and never
- * installs again over a copy the previous try already put there. */
-export async function prepareFree(
-  progress: (step: FreeStep) => void, signal: AbortSignal, acceptUnverified = false,
-): Promise<'offered' | 'withdrawn' | 'unverified' | 'failed' | 'unsupported'> {
-  const cli = await freeCli();
-  signal.throwIfAborted();
-  if (cli?.unsupportedVersion) return 'unsupported';
-  if (!cli?.path) {
-    progress('installing');
-    let job: InstallJob;
-    try {
-      job = await startProviderCliInstall(FREE_BACKEND);
-    } catch (error) {
-      if (error instanceof ProviderCliError && error.code === 'unsupported_version') return 'unsupported';
-      throw error;
-    }
-    while (job.state === 'running') {
-      await pause();
-      signal.throwIfAborted();
-      job = await fetchProviderCliInstall(FREE_BACKEND);
-    }
-    if (job.state !== 'succeeded') return 'failed';
-    if ((await freeCli())?.unsupportedVersion) return 'unsupported';
-  } else if (acceptUnverified) {
-    return 'offered';
-  }
-  progress('checking');
-  // The first catalog read can itself start the asynchronous ACP probe.
-  let known = false;
-  for (let attempt = 0; attempt < CHECKS; attempt++) {
-    signal.throwIfAborted();
-    const entry = (await catalog(signal)).find((b) => b.id === FREE_BACKEND);
-    const state = freeModelState(entry);
-    if (state !== 'checking') return state;
-    known = !!entry;
-    await pause();
-  }
-  return known ? 'unverified' : 'failed';
-}
-
-/** The mode the agent starts in on `pick`: the product's default there, never bypass.
- * The free offer is named apart: before its install the catalog may not list it. */
+/** The mode the agent starts in on `pick`: the product's default there, never bypass. */
 export function startingMode(pick: AiPick, backends: CatalogBackend[]): string {
-  if (pick.backend === FREE_BACKEND) return 'acceptEdits';
   return defaultPermissionModeFor(supportedPermissionModesFor({ defaultBackend: '', backends }, pick.backend));
 }
 

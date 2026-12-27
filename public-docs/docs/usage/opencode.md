@@ -3,13 +3,13 @@ title: opencode
 sidebar_position: 11
 ---
 
-Timon can run agents on **opencode**, the open-source coding agent, including its free **DeepSeek V4.1 Flash** model, which needs no account. It drives the opencode CLI over the Agent Client Protocol; opencode keeps its own sign-in and provider keys, and Timon never sees or stores them.
+Timon can run agents on **opencode**, the open-source coding agent. It drives the opencode CLI over the Agent Client Protocol; opencode keeps its own sign-in and provider keys, and Timon never sees or stores them.
 
 ## Set it up
 
-On **Choose your AI**, **Start for free** installs OpenCode if it is missing and selects the free model for your main agent. Timon installs and updates to **1.19.6** on Windows, macOS and Linux.
+Install OpenCode from its row on **Choose your AI**, or later from **Settings → AI models → Providers**. Timon installs and updates to **1.19.6** on Windows, macOS and Linux.
 
-**Already using OpenCode 2.x?** Timon does not support it yet. Both versions use the same command, and 2.x does not load the rules Timon requires for free models. Timon leaves your copy alone. Choose another AI or continue without one. To keep both versions, use npm in a new, empty folder outside your projects and outside PATH:
+**Already using OpenCode 2.x?** Timon does not support it yet. Both versions use the same command, and 2.x does not load the rules Timon sets for some of its models. Timon leaves your copy alone. Choose another AI or continue without one. To keep both versions, use npm in a new, empty folder outside your projects and outside PATH:
 
 ```bash
 npm install --prefix . opencode-ai@1.19.6
@@ -25,7 +25,7 @@ In **Settings → AI models → Providers → OpenCode → Program → Advanced 
    npm install -g opencode-ai@1.19.6
    ```
 
-2. Optional: to use your own providers instead of the free model, sign in in a terminal, under the same OS account that runs Timon:
+2. Sign in to your own providers in a terminal, under the same OS account that runs Timon:
 
    ```bash
    opencode auth login
@@ -39,11 +39,11 @@ If opencode does not appear, run `timon doctor`: it tells you whether the `openc
 
 ## Models
 
-The default model is **DeepSeek V4.1 Flash (free)**, which opencode offers without an account. The list shown in the model picker comes from opencode itself, so it follows the providers you signed in to, and it is refreshed at most every 12 hours. Until the first answer, only the free model is listed.
+The default model is **DeepSeek V4.1 Flash**, served by opencode. Choose another one for an agent in its editor. The list shown in the model picker comes from opencode itself, so it follows the providers you signed in to, and it is refreshed at most every 12 hours. Until the first answer, only the default model is listed.
 
 Opening that list starts opencode briefly, which leaves one empty session in opencode's own history. A model change applies from the next mission or conversation, not in the middle of one.
 
-If opencode does not take the model or thinking level a mission asks for, the mission still runs, and its thread says which model was asked, which one actually answers and why opencode refused it. A free model is the exception: see below.
+If opencode does not take the model or thinking level a mission asks for, the mission still runs, and its thread says which model was asked, which one actually answers and why opencode refused it. opencode's own free models are the exception: see below.
 
 ### Free models
 
@@ -61,7 +61,7 @@ It depends on the model.
 
 For `opencode/…-free` models and Big Pickle, open the agent editor and choose **Permissions** to change the mode. Check it when switching models. A previous **Bypass** selection still allows commands without approval. The editor cannot see the mission's Zen key, so for unmarked Zen models it shows the paid controls even when the mission applies the free rules.
 
-Timon sets the rules, because free models are often the first ones tried, on a machine nobody configured:
+Timon sets the rules:
 
 - **Reads and writes in the agent's working folder** need no approval. In **Plan** and in the modes that ask before an edit, each write is submitted.
 - **Commands, web pages, skills and MCP tools** show an Allow / Deny card. Three things pass without one: the agent's own question to you, the Timon tools every agent may call without asking, and the tools allowed by name to the agent or to that mission. A server whose name imitates Timon's still shows the card. When nobody watches the mission (a task, a routine), what would show a card is refused at once. **Bypass** allows everything without a card.

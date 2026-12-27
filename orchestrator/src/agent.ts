@@ -46,7 +46,8 @@ import { markGoogleToolResults, noteGoogleToolUses } from './google-content.js';
 import { dropAgentMemory, holdAgentMemory, restoreAgentMemory } from './agent-memory-trash.js';
 import { listProjects, readRoles, writeRoles, readProjectMemory } from './projects.js';
 import { buildGlobalDigest } from './global-digest.js';
-import { enqueueMissionReturn } from './mission-return.js';
+import { enqueueMissionReturn, isDelegatedJob, recordTurnInput } from './mission-return.js';
+import { isChromeOrigin } from './chrome-extension/origin.js';
 import { nameDelegatedMission } from './mission-title-delegated.js';
 import { builtInBrowserOn } from './browser-mcp.js';
 import { moduleActive } from './kernel/module-state.js';
@@ -868,6 +869,8 @@ type PreambleContext = {
   latitude?: ModeLatitude;
   /** The agent the preamble is built for, when it has a display name: the user calls it by that name, tools by its identifier. */
   named?: { name: string; displayName: string };
+  /** Another agent delegated the mission, and it has the tool to report the outcome (`mission_report`). */
+  delegated?: boolean;
 };
 
 /**
@@ -1295,7 +1298,8 @@ otherwise list \`${timonPath('agents')}\`.
 }
 
 function timonPreambleTail(ctx: PreambleContext): string {
-  return (ctx.timonMcp ? timonAskingTheUser(ctx.unguarded) : timonAskingInText(ctx.unguarded)) + `## Scheduling
+  return (ctx.timonMcp ? timonAskingTheUser(ctx.unguarded) : timonAskingInText(ctx.unguarded))
+    + (ctx.delegated ? DELEGATED_JOB : '') + `## Scheduling
 
 Before any \`scheduled_at\`, \`CronCreate\`, \`ScheduleWakeup\` or time wording ("in 2h", "at 11pm"), run
 \`date\` (or your OS's equivalent): the runtime context gives the date, never the time, and a timestamp
@@ -1340,6 +1344,13 @@ lists, run the checks, commit locally.
 
 `;
 }
+
+/** Only for a mission another agent delegated: no other one has an outcome to report. */
+const DELEGATED_JOB = `**Another agent delegated this job to you.** When the job is over, and not at each turn, call \`mission_report\`
+once (\`done\`, \`blocked\` or \`needs_decision\`) with a summary of a few lines: that agent reads the summary, and
+opens your final message only if it needs the details.
+
+`;
 
 /** The no-guard mode (decided 30/11/2026): Timon asks nothing more than a free shell
  *  would. A rule the user wrote in their own instructions is theirs and still holds. */
@@ -1399,7 +1410,7 @@ ${hostOsBullet()}
 ${NATIVE_EDITS_BULLET}${ctx.timonMcp ? commandsBullet(latitude) : ''}
 ## Acting and asking the user
 
-${asking}`;
+${asking}${ctx.delegated ? DELEGATED_JOB : ''}`;
 }
 
 /**
@@ -1863,6 +1874,8 @@ export type PromptLaunch = {
   readOnly?: boolean;
   /** How much of Timon's preamble the launch asked for (`preamble-mode.ts`); absent is `full`. */
   preamble?: PreambleMode | null;
+  /** Another agent delegated it and waits for its outcome (`isDelegatedJob`). */
+  delegated?: boolean;
 };
 
 /**
@@ -1946,6 +1959,8 @@ export function buildPromptSegments(
       unguarded,
       latitude: modeLatitude(mode, backend.permissionModel),
       ...(shownAs ? { named: { name: agentName, displayName: shownAs } } : {}),
+      // A read-only mission is handed no Timon tool of its own.
+      delegated: launch.delegated === true && !readOnly && backendCapabilities(backend.name).timonMcp,
     };
     push('preamble', preambleMode === 'minimal' ? timonPreambleMinimal(preambleContext) : timonPreamble(memoryOn, preambleContext));
     push('backend', backendContextBlock(backend, model, mode, vault));
@@ -3146,6 +3161,7 @@ async function spawnTurn(args: {
   const systemPrompt = buildEffectivePrompt(agentName, cfg, backend, message, forcedSkills, {
     readOnly: Boolean(readOnlyMission),
     preamble: storedPreambleMode(missionRow?.preamble),
+    delegated: !!missionRow && isDelegatedJob(missionRow),
   });
 
   // Resolve memory dir based on scope. Create it if needed.
@@ -3233,6 +3249,8 @@ async function spawnTurn(args: {
   if (!reattach) bus.publish({ kind: 'turn_started', missionId, at: agent.turnSince });
   const logInput = (): void => {
     if (logUser) logUserInput(agent, args.logMessage ?? message, images, origin, args.presentation);
+    // Without an input of its own, a launch replays the turn or moves it to another provider.
+    if (!reattach && !(logUser && typedByPerson(origin))) noteReturnOwed(missionId, origin, !logUser && !!args.onStarted);
   };
   let resolveStart!: () => void;
   let rejectStart!: (err: Error) => void;
@@ -3265,12 +3283,11 @@ async function spawnTurn(args: {
       return true;
     },
   } : undefined;
-  // New turn → new return owed. The flag is per TURN, not per mission: a mission
-  // relaunched in place (`timon send`) must be able to report again. A
-  // reattached session starts no turn: the return it owes, if any, is the
-  // interrupted turn's, already armed before the restart.
+  // The flag is per TURN, not per mission: a mission relaunched in place
+  // (`timon send`) must be able to report again. A reattached session starts no
+  // turn: the return it owes, if any, is the interrupted turn's.
   if (!reattach) {
-    try { dbApi.markMissionReturnNotified(missionId, false); } catch {}
+    openTurn(missionId, origin, dbApi.missionAwaitsSteer(missionId));
     // A new session saves its own state; the previous one's would reattach a
     // session this launch replaced.
     if (remote) dbApi.setMissionRemoteResume(missionId, null);
@@ -3569,7 +3586,7 @@ async function spawnTurn(args: {
         kind: 'mission_complete', missionId, status,
         exitCode: exitCode ?? 1, ts: Date.now(),
       });
-      notifyParentOnComplete(missionId, status);
+      notifyParentOnComplete(missionId, status, intent === 'idle');
       // The mission is over for good: what its CLI started and left running goes with it. A one-shot
       // turn that only ended (the `else` below) keeps it, the next turn resumes the same mission.
       endMissionLeftovers(missionId, agent);
@@ -3805,7 +3822,8 @@ export async function sendToAgent(
       logUserInput(live, logMessage ?? cleaned, images, origin, presentation);
       live.session?.send(cleaned, images);
       // New turn starts now — claude will work until it emits `result`.
-      beginTurn(live);
+      beginTurn(live, origin);
+      if (!typedByPerson(origin)) noteReturnOwed(missionId, origin);
       live.budgetSince = live.turnSince;
       return 'delivered';
     }
@@ -5000,7 +5018,8 @@ export async function switchMissionBackend(
     if (live && before.status === 'running') {
       const stopped = dbApi.finishMission(missionId, 'terminated', 0, 'killed');
       bus.publish({ kind: 'mission_complete', missionId, status: 'terminated', exitCode: 0, reason: stopped });
-      notifyParentOnComplete(missionId, 'terminated');
+      // Nobody stopped the job: what it awaits still resumes the conversation.
+      notifyParentOnComplete(missionId, 'terminated', true);
     }
     throw err;
   }
@@ -5203,6 +5222,7 @@ export async function steerMission(
     // The instruction is part of the conversation: it shows in the thread, and a
     // resumed session finds it in the transcript.
     logUserInput(live, cleaned, undefined, origin ?? null, presentation ?? null);
+    if (!typedByPerson(origin)) noteReturnOwed(missionId, origin);
     return { outcome: 'steered', method: 'live' };
   }
 
@@ -5228,6 +5248,41 @@ export async function steerMission(
   }
 
   return restartTurnWith(live, cleaned, images, origin, presentation);
+}
+
+/**
+ * How a message would reach a mission right now. `idle`: no turn runs. `stdin`:
+ * a persistent line CLI reads what is written to it between two steps, so as
+ * soon as the tool call in progress returns. `closed`: nothing is read before
+ * the turn ends (one process per turn, or a session that queues its prompts).
+ */
+export function midTurnInput(missionId: string): 'idle' | 'stdin' | 'closed' {
+  const live = running.get(missionId);
+  if (!live?.turnActive) return 'idle';
+  return live.backend.persistentProcess && !live.session?.speaksProtocol ? 'stdin' : 'closed';
+}
+
+/**
+ * Records a person's message whose text the agent reads elsewhere, in the result
+ * of the tool call its turn is waiting on (`form-delivery.ts`): in the thread it
+ * is a message like any other, sent once. False when no turn is there to read it.
+ */
+export function recordMidTurnMessage(
+  missionId: string,
+  text: string,
+  origin?: UserEventOrigin | null,
+  presentation?: PromptPresentation | null,
+): boolean {
+  assertLicensedExecution(licenseState());
+  const mission = dbApi.getMission(missionId);
+  assertAccountMayAct(mission?.owner_user_id);
+  assertMissionProjectOpen(mission);
+  const live = running.get(missionId);
+  if (!live?.turnActive || live.terminationIntent || live.switching) return false;
+  if (backendSwitches.has(missionId) || compactionHook?.isActive(missionId)) return false;
+  logUserInput(live, text.replace(/\n+$/, ''), undefined, origin, presentation);
+  openTurn(missionId, origin, true);
+  return true;
 }
 
 /** How long a steered protocol turn may take to acknowledge its cancel. */
@@ -5645,12 +5700,8 @@ export function missionPermissionModel(missionId: string): PermissionModel | nul
  * DIED. Posted to its inbox via `agent_messages` → the pilot sees it on its next
  * wake-up and can react (check the result, chain the follow-up).
  *
- * This is the FALLBACK path, no longer the nominal one: a mission that finished
- * its turn has already reported (`wake.ts handleMissionTurnComplete`, or
- * `handleTaskDone` when it ran a task), and `enqueueMissionReturn` stays silent
- * on the strength of `missions.return_notified`. What is left here is exactly
- * the death that follows NO complete turn — crash, SIGTERM mid-turn, `killAgent`
- * — which is the only case where the pilot still has everything to learn.
+ * The fallback must distinguish a stop from releasing an idle process.
+ * Both end as terminated, but only a stop interrupts delegated work.
  *
  * All errors are caught locally: a failing notification must NEVER block a
  * mission's cleanup.
@@ -5658,9 +5709,10 @@ export function missionPermissionModel(missionId: string): PermissionModel | nul
 function notifyParentOnComplete(
   missionId: string,
   status: 'completed' | 'failed' | 'terminated',
+  idle = false,
 ): void {
   try {
-    enqueueMissionReturn(missionId, status);
+    enqueueMissionReturn(missionId, status, idle);
   } catch (err) {
     process.stderr.write(
       `[notify] failed for ${missionId.slice(0, 8)}: ${(err as Error).message}\n`,
@@ -5693,7 +5745,7 @@ export function runningCountForAgent(agentName: string): number {
 export async function restartMissionProcess(missionId: string, waitMs = 10_000): Promise<boolean> {
   const ra = running.get(missionId);
   if (!ra) return false;
-  ra.terminationIntent = 'stopped'; // a relaunch, not an error
+  ra.terminationIntent = 'idle'; // a relaunch: only the process goes, not the job
   ra.handle.kill('SIGTERM');
   const deadline = Date.now() + waitMs;
   while (running.get(missionId) === ra && Date.now() < deadline) {
@@ -5707,7 +5759,7 @@ export function killRunningForAgent(agentName: string, opts: { except?: string }
   for (const [missionId, ra] of running) {
     // `except`: the mission whose own tool call made the change, still waiting for its answer.
     if (ra.agentName === agentName && missionId !== opts.except) {
-      ra.terminationIntent = 'stopped'; // config reload, not an error
+      ra.terminationIntent = 'idle'; // config reload: only the process goes, not the job
       ra.handle.kill('SIGTERM');
       n++;
       // We don't delete from `running` here — the exit handler will fire
@@ -5846,9 +5898,8 @@ const AUTONOMOUS_CHANNELS = new Set([
   // behind it either: without this a sub-mission stayed alive
   // indefinitely after its turn ended (incident 2026-07-27: a
   // coder held a process for 12h after delivering). The idle
-  // reap only frees the SLOT: the return went out at the end of the turn
-  // (`wake.ts handleMissionTurnComplete`), so the `terminated` it produces
-  // notifies nothing — `missions.return_notified` has already been posted.
+  // reap only frees the slot. A mission still waiting for delegated work
+  // can resume in place when its next return arrives.
   'agent',
 ]);
 
@@ -6113,7 +6164,7 @@ export function reapStaleMissions(processTable?: readonly ProcessEntry[], now = 
         dbApi.confirmClosureIgnoredReap(m.id);
         const reason = dbApi.finishMission(m.id, 'terminated', 0, 'killed');
         bus.publish({ kind: 'mission_complete', missionId: m.id, status: 'terminated', exitCode: 0, reason });
-        notifyParentOnComplete(m.id, 'terminated');
+        notifyParentOnComplete(m.id, 'terminated', true);
         console.log(
           `[reaper] autonomous one-shot mission ${m.id.slice(0, 8)} (${m.agent_name}, ${backendName}) ` +
             `has no process, idle for ${Math.round((now - lastActivity) / 60000)} min → terminated`,
@@ -7960,7 +8011,12 @@ function openMissionSession(
     emit,
     requestPermission: host.requestPermission,
     onTurnStart: () => {
-      if (!agent.turnActive) bus.publish({ kind: 'turn_started', missionId, at: Date.now() });
+      if (!agent.turnActive) {
+        // The agent can open this turn itself. That asks for no new return, but
+        // one still owed must not leave in the middle of it.
+        try { dbApi.openMissionTurn(missionId, false); } catch {}
+        bus.publish({ kind: 'turn_started', missionId, at: Date.now() });
+      }
       agent.quotaTurnEnded = false;
       agent.turnActive = true;
       agent.turnSince = Date.now();
@@ -8010,11 +8066,33 @@ function fallbackRejectedChat(agent: RunningAgent): void {
   });
 }
 
+/** `origin` names the sender of every input but a person's. */
+function typedByPerson(origin: UserEventOrigin | null | undefined): boolean {
+  return !origin?.from || isChromeOrigin(origin);
+}
+
+/** Record that a turn opens. `redirects`: the input joins the turn in progress. A
+ *  person who redirects the agent does not ask it to answer its pilot twice. */
+function openTurn(missionId: string, origin: UserEventOrigin | null | undefined, redirects: boolean): void {
+  try { dbApi.openMissionTurn(missionId, !(redirects && typedByPerson(origin))); } catch {}
+}
+
+/** The input is stored: the mission may owe its pilot a return (`mission-wait.ts`). */
+function noteReturnOwed(missionId: string, origin: UserEventOrigin | null | undefined, resumed = false): void {
+  try {
+    // A chat reports to nobody at the end of its turns.
+    const m = dbApi.getMission(missionId);
+    if (m && isAutonomousMission(m)) recordTurnInput(missionId, origin, resumed);
+  } catch (err) {
+    console.warn(`[return] ${missionId.slice(0, 8)}: ${(err as Error).message}`);
+  }
+}
+
 /** A turn begins on a live persistent process, whoever opened it. */
-function beginTurn(live: RunningAgent): void {
-  // Same rearming as at spawn: this turn owes its own return.
-  try { dbApi.markMissionReturnNotified(live.missionId, false); } catch {}
+function beginTurn(live: RunningAgent, origin?: UserEventOrigin | null): void {
   const wasActive = live.turnActive;
+  // Same rearming as at spawn.
+  openTurn(live.missionId, origin, wasActive);
   live.turnActive = true;
   live.turnSince = Date.now();
   if (!wasActive) bus.publish({ kind: 'turn_started', missionId: live.missionId, at: live.turnSince });
@@ -8046,6 +8124,8 @@ function selfOpenedTurn(agent: RunningAgent, type: string): boolean {
 
 function processEvent(agent: RunningAgent, ev: NormalizedEvent): void {
   const { type, payload } = ev;
+  // Only the host's checked media route can put a file in a messaging reply.
+  if (type === 'media') return;
   // The session driver's `onActivity` already stamped the raw line; this covers a
   // protocol driver, which emits events and has no raw line to report.
   agent.lastOutputAt = Date.now();

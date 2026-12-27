@@ -7,18 +7,16 @@ import { BrandMark } from '@/components/brand-mark';
 import { AgentMascotHost } from '@/components/mascot/agent-mascot';
 import type { AgentLook } from '@/components/mascot/agent-look';
 import { ProviderCliCards } from '@/components/provider-cli/provider-cli-cards';
-import { FREE_BACKEND, FREE_MODEL } from '@/lib/backends';
-import { BRAND } from '@/lib/brand';
+import { OPENCODE_BACKEND } from '@/lib/backends';
 import type { ProviderCli } from '@/lib/provider-clis';
 import { t } from '@/lib/i18n';
 import {
-  aiChoices, EMPTY_INVENTORY, llmOutcome, OLLAMA_DOWNLOAD_URL, OLLAMA_NAME, skipOutcome,
-  type AiError, type AiPick, type FreeStep, type Inventory, type PreviousAi,
+  aiChoices, EMPTY_INVENTORY, llmOutcome, modelName, OLLAMA_DOWNLOAD_URL, OLLAMA_NAME, skipOutcome,
+  type AiPick, type Inventory, type PreviousAi,
 } from '../llm-choice';
-import { freeCli, prepareFree, readInventory, readPreviousAi, rememberAi, saveChoice, startingMode } from '../ai-setup';
+import { openCodeCli, readInventory, readPreviousAi, rememberAi, saveChoice, startingMode } from '../ai-setup';
 import { useOnboarding, useOnboardingBack } from '../onboarding-context';
 import { reopenedFromWelcome } from '../onboarding-flow';
-import { rememberFreeStart } from '../setup-entry';
 import { TelemetryNotice } from '../telemetry-notice';
 
 /** The row above the title: a small crowd of every skull, standing on one line. */
@@ -36,23 +34,22 @@ export function LlmStep(): ReactElement {
   const { next, setOutcome } = useOnboarding();
   const [list, setList] = useState<ProviderCli[] | null>();
   const [inventory, setInventory] = useState<Inventory>();
-  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   const [expanded, setExpanded] = useState(false);
   const [previous, setPrevious] = useState<PreviousAi>();
   const [preferred, setPreferred] = useState<string | null>();
-  const [busy, setBusy] = useState<FreeStep>();
-  const [error, setError] = useState<AiError>();
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const action = useRef<AbortController | null>(null);
   const moreRows = useRef<HTMLDivElement>(null);
   const onBackends = useCallback((answer: ProviderCli[] | null) => setList(answer), []);
 
   useEffect(() => {
     if (!list) return;
-    const offer = list.find((cli) => cli.name === FREE_BACKEND);
-    if (!offer?.path || offer.version || offer.unsupportedVersion) return;
-    void freeCli(list).then((checked) => {
+    const openCode = list.find((cli) => cli.name === OPENCODE_BACKEND);
+    if (!openCode?.path || openCode.version || openCode.unsupportedVersion) return;
+    void openCodeCli(list).then((checked) => {
       if (checked?.unsupportedVersion) {
-        setList((current) => current === list ? list.map((cli) => cli === offer ? checked : cli) : current);
+        setList((current) => current === list ? list.map((cli) => cli === openCode ? checked : cli) : current);
       }
     });
   }, [list]);
@@ -70,65 +67,43 @@ export function LlmStep(): ReactElement {
     });
     return () => controller.abort();
   }, [list]);
-  useEffect(() => {
-    const update = () => setOffline(!navigator.onLine);
-    window.addEventListener('online', update);
-    window.addEventListener('offline', update);
-    return () => {
-      window.removeEventListener('online', update);
-      window.removeEventListener('offline', update);
-      action.current?.abort();
-    };
-  }, []);
+  useEffect(() => () => action.current?.abort(), []);
   // The rows unfolded land below the fold on a small screen: bring them in, or the click seems to do nothing.
   useEffect(() => { if (expanded) moreRows.current?.scrollIntoView?.({ block: 'nearest' }); }, [expanded]);
-  useOnboardingBack(() => busy === 'saving');
+  useOnboardingBack(() => saving);
   // Nothing is selected before the earlier choice is known: the selection would jump.
   const known = previous && inventory ? inventory : EMPTY_INVENTORY;
   const { local } = known;
-  const { rows, picks, unproven, selected, ready, free, unsupported, freeRow, freeBeside, failed, installed, skip } = aiChoices(
-    list ?? [], known, preferred, offline, error, previous,
-  );
+  const { rows, picks, unproven, selected, ready, failed, installed } = aiChoices(list ?? [], known, preferred, previous);
   const loaded = !!previous && (list === null || (!!list && !!inventory));
-  // The free offer's trouble says nothing once another AI is chosen, unless the offer is still on screen.
-  const shownError = ready && selected !== FREE_BACKEND && !freeBeside && error !== 'saveFailed' ? undefined : error;
 
   async function choose(pick: AiPick, kind: 'connected' | 'unproven' | 'local') {
     if (action.current) return;
     const controller = new AbortController();
     action.current = controller;
-    setError(undefined);
-    let saving = false;
+    setSaveFailed(false);
+    setSaving(true);
     try {
-      if (pick.backend === FREE_BACKEND) {
-        setBusy('checking');
-        const result = await prepareFree(setBusy, controller.signal, error === 'unverified');
-        if (controller.signal.aborted) return;
-        if (result !== 'offered') { setError(result); return; }
-      }
-      saving = true;
-      setBusy('saving');
       await saveChoice(pick, startingMode(pick, inventory?.backends ?? []), controller.signal);
-      if (!previous?.reopened) await rememberAi(pick.backend === FREE_BACKEND ? FREE_BACKEND : selected!);
+      if (!previous?.reopened) await rememberAi(selected!);
       if (controller.signal.aborted) return;
-      rememberFreeStart(pick.backend === FREE_BACKEND);
       setOutcome(llmOutcome(pick, kind));
       next();
     } catch {
-      if (!controller.signal.aborted) setError(saving ? 'saveFailed' : 'failed');
+      if (!controller.signal.aborted) setSaveFailed(true);
     } finally {
       action.current = null;
-      setBusy(undefined);
+      setSaving(false);
     }
   }
 
   const select = (name: string, label: string) => (
     <Button type="button" size="sm" variant={selected === name ? 'secondary' : 'ghost'}
       aria-pressed={selected === name} aria-label={t('onboarding.llm.choose', { name: label })}
-      disabled={!!busy} onClick={() => {
+      disabled={saving} onClick={() => {
         // An unproven AI is let go by a second click: its row gets "Sign in" back.
         setPreferred(selected === name && unproven.has(name) ? null : name);
-        setError(undefined);
+        setSaveFailed(false);
       }}>
       {selected === name && <Check className="size-4" aria-hidden />}
       {selected === name ? t('onboarding.llm.selected') : t('onboarding.llm.select')}
@@ -137,20 +112,7 @@ export function LlmStep(): ReactElement {
 
   /** Said under the row of the AI the welcome came back from. */
   const justFailed = (row: string, label: string) => failed === row && (
-    <p data-just-failed={row} className="pb-2 pl-[52px] pr-2 text-xs text-amber-700 dark:text-amber-300">{t('onboarding.llm.justFailed', { name: label })}</p>
-  );
-
-  const freeOffer = (
-    <>
-      {failed === FREE_BACKEND && (
-        <p data-just-failed={FREE_BACKEND} className="text-xs text-amber-700 dark:text-amber-300">{t('onboarding.llm.justFailed', { name: 'OpenCode' })}</p>
-      )}
-      <Button type="button" variant={installed || freeBeside ? 'secondary' : 'default'} data-free
-        onClick={() => void choose({ backend: FREE_BACKEND, model: FREE_MODEL }, 'connected')}>
-        {freeBeside || !error ? t('onboarding.llm.free') : error === 'unverified' ? t('onboarding.continue') : t('providerClis.retry')}
-      </Button>
-      <p className="max-w-[420px] text-xs leading-relaxed text-muted-foreground">{t('onboarding.llm.notice')}</p>
-    </>
+    <p data-just-failed={row} className="pb-2 pl-[52px] pr-2 text-xs text-warning">{t('onboarding.llm.justFailed', { name: label })}</p>
   );
 
   const localSection = (
@@ -176,7 +138,8 @@ export function LlmStep(): ReactElement {
     </section>
   );
   const localRow = <>{localSection}{justFailed(OLLAMA_NAME, OLLAMA_NAME)}</>;
-  const showAll = loaded && !installed && !local.installed && !freeRow && !picks.size;
+  const model = modelName(ready, known.backends);
+  const showAll = loaded && !installed && !local.installed && !picks.size;
   const more = !showAll && (!local.installed || rows.some((cli) => !cli.path));
 
   return (
@@ -192,14 +155,8 @@ export function LlmStep(): ReactElement {
         <h1 className="text-[clamp(28px,5vh,38px)] font-bold leading-tight tracking-tight">{t('onboarding.llm.title')}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t('onboarding.llm.subtitle')}</p>
       </div>
-      <ProviderCliCards mode="onboarding" disabled={!!busy} onBackends={onBackends} renderRows={(row) => (
+      <ProviderCliCards mode="onboarding" disabled={saving} onBackends={onBackends} renderRows={(row) => (
         <>
-          {freeRow && (
-            <div data-free-row>
-              {row(freeRow, select(FREE_BACKEND, freeRow.label))}
-              <p className="pb-2 pl-[52px] pr-2 text-xs text-muted-foreground">{t('onboarding.llm.freeChosen')}</p>
-            </div>
-          )}
           {rows.filter((cli) => picks.has(cli.name)).map((cli) => (
             <Fragment key={cli.name}>{row(cli, select(cli.name, cli.label))}{justFailed(cli.name, cli.label)}</Fragment>
           ))}
@@ -208,10 +165,13 @@ export function LlmStep(): ReactElement {
             <Fragment key={cli.name}>
               {row(cli, selected === cli.name ? select(cli.name, cli.label) : undefined, !ready && i === 0)}
               {justFailed(cli.name, cli.label)}
+              {selected === cli.name && model && (
+                <p data-model className="pb-2 pl-[52px] pr-2 text-xs text-muted-foreground">{t('onboarding.llm.model', { model })}</p>
+              )}
               {unproven.has(cli.name) && selected !== cli.name && (
-                <button type="button" disabled={!!busy} data-unproven={cli.name}
+                <button type="button" disabled={saving} data-unproven={cli.name}
                   className="mb-2 ml-[52px] block text-left text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                  onClick={() => { setPreferred(cli.name); setError(undefined); }}>
+                  onClick={() => { setPreferred(cli.name); setSaveFailed(false); }}>
                   {t('onboarding.llm.unproven', { name: cli.label })}
                 </button>
               )}
@@ -239,30 +199,19 @@ export function LlmStep(): ReactElement {
       )} />
       {loaded && (
         <div className="flex shrink-0 flex-col items-center gap-2" aria-live="polite">
-          {unsupported && (
-            <p data-free-unsupported className="max-w-[420px] text-xs leading-relaxed text-muted-foreground">
-              {t('onboarding.llm.unsupported')}{' '}
-              <a className="underline underline-offset-2" href={`https://docs.${BRAND.domain}/usage/opencode#set-it-up`} target="_blank" rel="noopener noreferrer">
-                {t('onboarding.llm.keepBoth')}
-              </a>
-            </p>
-          )}
-          {shownError && shownError !== 'unsupported' && <p role="alert" className="text-sm text-destructive">{t(`onboarding.llm.${shownError}`)}</p>}
-          {busy ? (
-            <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" aria-hidden />{t(`onboarding.llm.${busy}`)}</p>
+          {saveFailed && <p role="alert" className="text-sm text-destructive">{t('onboarding.llm.saveFailed')}</p>}
+          {saving ? (
+            <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" aria-hidden />{t('onboarding.llm.saving')}</p>
           ) : ready ? (
-            <>
-              <Button type="button" className="gap-2" data-continue
-                onClick={() => void choose(ready, selected === OLLAMA_NAME ? 'local' : unproven.has(selected!) ? 'unproven' : 'connected')}>
-                {t('onboarding.continue')}<ArrowRight className="size-4" aria-hidden />
-              </Button>
-              {freeBeside && freeOffer}
-            </>
-          ) : free ? freeOffer : null}
-          {skip && !busy && (
+            <Button type="button" className="gap-2" data-continue
+              onClick={() => void choose(ready, selected === OLLAMA_NAME ? 'local' : unproven.has(selected!) ? 'unproven' : 'connected')}>
+              {t('onboarding.continue')}<ArrowRight className="size-4" aria-hidden />
+            </Button>
+          ) : (
+            // No AI ready is never a dead end: the agent is made, and says what it waits for.
             <>
               <p className="text-sm text-muted-foreground">{t('onboarding.llm.offline')}</p>
-              <Button type="button" variant="secondary" data-anyway onClick={() => { rememberFreeStart(false); setOutcome(skipOutcome(list)); next(); }}>
+              <Button type="button" variant="secondary" data-anyway onClick={() => { setOutcome(skipOutcome(list)); next(); }}>
                 {t('onboarding.llm.skip')}
               </Button>
             </>

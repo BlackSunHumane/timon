@@ -1,9 +1,9 @@
 /**
  * The "Choose your AI" step, pure (docs/ONBOARDING-LLM.md): which AIs can be
- * chosen, in which order, and whether the free offer or going on without an AI shows.
+ * chosen, and in which order.
  */
 import { BRAND } from '@/lib/brand';
-import { FREE_BACKEND, FREE_MODEL, type CatalogBackend } from '@/lib/backends';
+import type { CatalogBackend } from '@/lib/backends';
 import type { BackendBinary } from '@/lib/backend-binaries';
 import { providerCliStatus, type ProviderCli } from '@/lib/provider-clis';
 import type { OnboardingScreenDetail } from '@/lib/usage-events';
@@ -43,18 +43,16 @@ function pickFor(cli: ProviderCli, { backends, binaries }: Inventory): AiPick | 
 
 /**
  * What came before this visit of the step. `chosen`: the row picked earlier in
- * this tab (`FREE_BACKEND` for the free offer), which "Back" and a reload find
- * again. `reopened`: the welcome sent the person back here because the agent's
- * AI did not work; `failed` is that backend, when the agent could be read.
+ * this tab, which "Back" and a reload find again. `reopened`: the welcome sent
+ * the person back here because the agent's AI did not work; `failed` is that
+ * backend, when the agent could be read.
  */
 export type PreviousAi = { chosen: string | null; reopened: boolean; failed: string | null };
 export const NO_PREVIOUS_AI: PreviousAi = { chosen: null, reopened: false, failed: null };
 
-const FREE_PICK: AiPick = { backend: FREE_BACKEND, model: FREE_MODEL };
-
 /** The row of the AI that failed, connected or not: a sign-in that expired has no pick any more. */
 function failedRow(failed: string | null, clis: ProviderCli[], inventory: Inventory): string | undefined {
-  if (!failed || failed === FREE_BACKEND) return failed ?? undefined;
+  if (!failed) return undefined;
   if (inventory.backends.some((b) => b.id === failed && isLocalProfile(b))) return OLLAMA_NAME;
   return clis.find((cli) => pickFor(cli, inventory)?.backend === failed)?.name;
 }
@@ -64,52 +62,34 @@ function failedRow(failed: string | null, clis: ProviderCli[], inventory: Invent
  * `undefined` before any click: the earlier choice stands.
  */
 export function aiChoices(
-  clis: ProviderCli[], inventory: Inventory, preferred: string | null | undefined, offline: boolean, error?: AiError, previous: PreviousAi = NO_PREVIOUS_AI,
+  clis: ProviderCli[], inventory: Inventory, preferred: string | null | undefined, previous: PreviousAi = NO_PREVIOUS_AI,
 ) {
   const picks = new Map<string, AiPick>();
   // Some CLIs cannot say whether they are signed in. They are never counted as
   // ready, but the person who knows better can still choose one.
   const unproven = new Map<string, AiPick>();
   for (const cli of clis) {
-    if (cli.unsupportedVersion || cli.name === FREE_BACKEND) continue;
+    if (cli.unsupportedVersion) continue;
     const status = providerCliStatus(cli);
     const pick = status === 'connected' || status === 'available' ? pickFor(cli, inventory) : undefined;
     if (pick) (status === 'connected' ? picks : unproven).set(cli.name, pick);
   }
   if (inventory.local.pick) picks.set(OLLAMA_NAME, inventory.local.pick);
-  const offer = clis.find((cli) => cli.name === FREE_BACKEND);
-  const unsupported = offer?.unsupportedVersion || error === 'unsupported';
-  const free = !offline && !!offer && !unsupported && !!(offer.path || offer.installable);
   const failed = failedRow(previous.failed, clis, inventory);
   const wanted = preferred === undefined ? previous.chosen : preferred;
-  const pickOf = (row: string): AiPick | undefined => (row === FREE_BACKEND && free ? FREE_PICK : picks.get(row) ?? unproven.get(row));
+  const pickOf = (row: string): AiPick | undefined => picks.get(row) ?? unproven.get(row);
   // The AI that just failed is never the one offered first; a click still chooses it.
   const selected = wanted && pickOf(wanted) ? wanted : [...picks.keys()].find((row) => row !== failed);
   const ready = selected ? pickOf(selected) : undefined;
-  const rows = clis.filter((cli) => cli !== offer || (!free && !unsupported))
+  const rows = [...clis]
     .sort((a, b) => Number(picks.has(b.name)) - Number(picks.has(a.name)) || Number(!!b.path) - Number(!!a.path));
-  return {
-    picks, unproven, selected, ready, rows, free, unsupported, failed, installed: rows.some((cli) => !!cli.path),
-    /** The free offer was picked earlier: a row of its own, so it reads as the other choices do. */
-    freeRow: free && previous.chosen === FREE_BACKEND ? offer : undefined,
-    /** After a failure the free offer stays on screen, whatever else is connected. */
-    freeBeside: free && previous.reopened && !!ready,
-    // A browser can call itself online with no way out: an offer that just failed is not possible either.
-    skip: (!ready || selected === FREE_BACKEND) && (!free || error === 'failed' || error === 'withdrawn'),
-  };
+  return { picks, unproven, selected, ready, rows, failed, installed: rows.some((cli) => !!cli.path) };
 }
 
-export type FreeStep = 'installing' | 'checking' | 'saving';
-/** `unverified`: the live list never came. The daemon asks for it again only half an hour later, so
- * a second click goes on: the mission itself stops before sending anything if the model is gone. */
-export type AiError = 'failed' | 'withdrawn' | 'unverified' | 'saveFailed' | 'unsupported';
-
-export function freeModelState(entry: CatalogBackend | undefined): 'checking' | 'withdrawn' | 'offered' {
-  if (!entry?.models.length) return 'checking';
-  if (!entry.models.some((m) => m.slug === FREE_MODEL)) return 'withdrawn';
-  // The profile ships just DeepSeek as a static fallback. Wait for discovery
-  // instead of treating that one entry as evidence of a live offer.
-  return entry.models.length === 1 && entry.models[0]?.presetLabel ? 'checking' : 'offered';
+/** The name of the model a pick runs, as the model picker shows it. */
+export function modelName(pick: AiPick | undefined, backends: CatalogBackend[]): string | undefined {
+  const model = backends.find((b) => b.id === pick?.backend)?.models.find((m) => m.slug === pick?.model);
+  return model?.presetLabel ?? model?.label;
 }
 
 /** How the person left the step with an AI, for the onboarding funnel. */

@@ -76,6 +76,7 @@ Whatever the `timon` command does in a terminal, a tool of the same name does fo
 | Create the demo project (a small sample repository to try the agents on) | `project_demo_create` |
 | Read or record the onboarding profile you chose (developer, automation, beginner) | `onboarding_profile_get`, `onboarding_profile_set` |
 | Follow a mission and write to it: `mission_send` never stops the running turn, `mission_steer` redirects it now ([Writing while the agent works](missions.md#writing-while-the-agent-works)) | `mission_wait`, `mission_status`, `mission_send`, `mission_steer`, `mission_kill`, `stop_scope`, `mission_summarize`, `mission_fork`, `mission_permission_mode_get`, `mission_permission_mode_set` |
+| Tell the agent that delegated this mission how the job stands: done, blocked, or waiting for a decision | `mission_report` |
 | Read the browser recording a **Learn** mission was started for ([Teach an agent by recording a browser flow](browser-recording.md)) | `browser_recording_get` |
 | Read the annotations you sent from the built-in browser, and mark each one resolved or dismissed ([Point at a page and tell the agent what to change](browser-annotations.md)) | `browser_annotations_get`, `browser_annotations_resolve` |
 | Run legacy multi-agent pipeline templates (deprecated: use the Kanban pipelines below) | `pipeline_list`, `pipeline_get`, `pipeline_create`, `pipeline_run`, `pipeline_run_status`, `pipeline_delete` |
@@ -100,6 +101,7 @@ Whatever the `timon` command does in a terminal, a tool of the same name does fo
 | Read this documentation (from a terminal: `timon docs search` and `timon docs read`) | `docs_search`, `docs_read` |
 | Post a message in the chat: a report, a comparison table, a step report during a long job | `chat_post_message` |
 | Show you an image or a video in the chat | `chat_show_media` |
+| Write to a messaging service, in a place you opened to agents there, through a connection of yours; sending follows the agent's permission mode | `connection_places`, `connection_post` |
 | Show you a table, a chart, a preview or a form as an HTML card in the chat, and read your answer ([HTML cards in the chat](html-cards.md)) | `ui_render`, `ui_document_get` |
 | Work in the browser tabs you lent from the Chrome side panel, on a message typed there ([Lend a tab](chrome-extension.md#lend-a-tab-to-an-agent)) | `chrome_tabs`, `chrome_tab_act` |
 | Browse in a Chrome window of your own, in any conversation, once you switched on [Autonomous agents](chrome-extension.md#autonomous-agents) in the extension | `mcp__chrome__tabs_context`, `tabs_create`, `navigate`, `get_page_text`, `read_page`, `find`, `computer`, `form_input`, `upload_file`, `handle_dialog`, `wait_for`, `downloads`, `console_messages`, `network_requests`, `javascript_exec`, `list_profiles`, `switch_profile`, `tabs_close` |
@@ -275,6 +277,8 @@ Giving an agent a tool it does not have (in its `allowed_tools`, through a skill
 Starting a mission with `mission_spawn` can also set `model`, `backend`, `extra_skills`, `extra_mcp_servers`, `extra_allowed_tools`, `idempotency_key`, `title` (the short name shown in the missions lists) and `preamble` (`full`, `minimal` or `none`: how much of Timon's own preamble the mission reads, see [How much of Timon's preamble a mission reads](missions.md#how-much-of-timons-preamble-a-mission-reads); `kanban_add` and `kanban_update` take it too), like `timon spawn`; an agent can pass them too. They follow the same rules as the overrides of a Kanban task: an account without the `agents:privileged-config` permission cannot give the new mission tools or MCP servers its target agent does not already have, and nobody can raise it above their own permission level. A refused value is named in the error. A `backend` given without a `model` runs on that backend's default model, never on the agent's own model, which belongs to the agent's backend; the same goes for `mission_fork`. `mission_wait` returns the agent's answer once its turn ends, or `timed_out: true` after at most 10 minutes, and can be called again.
 
 The parent mission receives a delegated mission's report once per turn. If delivery is retried or the child process exits after reporting, the parent gets no extra copy. Sending the child a follow-up starts a new turn with its own report. For a Kanban task, the completion or blockage report also covers the child process exiting.
+
+A delegated mission without a Kanban task calls `mission_report` once, at the end of its job, with an `outcome` (`done`, `blocked` or `needs_decision`) and a `summary` of a few lines. The parent receives these instead of the child's whole last answer, with the command that opens the full report. A mission can only report on its own job: another mission, a browser session or a mission nobody delegated is refused, and a Kanban task is closed with `kanban_mark_as_done` or `kanban_mark_as_failed` instead. See [when each outcome reaches the parent](missions.md#what-state-a-mission-is-in).
 
 The built-in browser is driven by its own `timon-browser` tools (`navigate_page`, `take_snapshot`, `click`, `fill`, `take_screenshot`…, plus the debugging tools `list_console_messages`, `list_network_requests`, `emulate` and `performance_start_trace`), not by the `timon` server. It needs no start: the Timon app runs it, or a background service on a Linux server. Agents read a page through `take_snapshot` first, run the steps they already know with `run_sequence` (see [The built-in browser](missions.md#the-built-in-browser)), and turn to screenshots or scripts only when the page structure does not show what they need.
 
@@ -593,7 +597,7 @@ The Allow / Deny card that appears when an agent wants to run something sensitiv
 Some `timon` tools never raise a card, whatever the backend, in the **Default**, **Accept edits** and **Auto** modes (**Bypass** asks nothing anyway), on a mission nobody watches too:
 
 - the tools that only read: `kanban_list`, `kanban_get`, `mission_status`, `mission_wait`, `mission_search`, `trace_get`, `project_list`, `skill_list`, `workflow_list`, `pipeline_list`, `mcp_server_get`, `docs_read` and the others of the same kind. Timon answers each one only with what the agent's account may see, and an MCP server's secrets come back masked;
-- `kanban_mark_as_done` and `kanban_mark_as_failed`, which close only the agent's own task;
+- `kanban_mark_as_done` and `kanban_mark_as_failed`, which close only the agent's own task, and `mission_report`, which reports only on its own job;
 - the cheap writes and the proposals you settle yourself: Kanban tasks and ideas, chat messages and cards, the proposals to rearrange your screen or open a page, `terminal_propose`, `secret_request`.
 
 `doctor`, which runs programs on your machine, and `project_integration_get`, whose check runs `gh`, still ask. So do the reads of agents, memory and skills (`agent_list`, `agent_doc_get`, `memory_search`, `memory_show`, `skill_get`…), as well as the tools that create, change or delete agents, projects, skills or MCP servers, and `mission_spawn`. An agent's own **Denied tools** still refuse any of these. To let agents call another server's tools without a card, list them in **MCP tools allowed without asking** ([Skills and tools](agents.md#skills-and-tools)).
@@ -635,7 +639,8 @@ brings them back.
 `ui_navigate` asks you to go to a page of the app: the Kanban, an agent's
 settings, a given mission. Nothing moves until you click **Go there** on the
 card shown in the conversation; the agent is told your answer. (While you run a
-guided tour with an agent, its pages open at once; you can end the tour any time.) It can only name
+guided tour with an agent, its pages open at once; you can end the tour any time.
+So does a page you ask for [during a voice conversation](./settings.md#voice-conversation-gpt-live).) It can only name
 a page of Timon, never an outside address.
 
 ## Secrets an agent creates

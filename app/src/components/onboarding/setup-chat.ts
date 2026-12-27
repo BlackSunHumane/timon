@@ -15,19 +15,19 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchCapabilities } from '@/lib/capabilities';
-import { FREE_BACKEND } from '@/lib/backends';
+import { OPENCODE_BACKEND } from '@/lib/backends';
 import { armAutoTour } from '@/lib/guided-tour';
 import { getLocale, t } from '@/lib/i18n';
 import { formatMsgTime } from '@/lib/message-time';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
 import { AI_STEP_FROM_WELCOME } from './onboarding-flow';
-import { forgetResume, markWelcomeLimited, markWelcomeSkipped, readResume, RESUME_KEY, setupEntry, takeFreeStart, welcomeLimited, type MainAgentStatus } from './setup-entry';
+import { forgetResume, markWelcomeLimited, markWelcomeSkipped, readResume, RESUME_KEY, setupEntry, welcomeLimited, type MainAgentStatus } from './setup-entry';
 import { requestSkip } from './setup-skip';
 import {
   readLimit, SILENT_AFTER_MS, setupTrouble, type SetupChatSignal, type SetupMissionState, type SetupTrouble,
 } from './setup-trouble';
 import { MAIN_AGENT_STATUS_PATH, type Fetcher } from './agent-create';
-import { freeCli } from './ai-setup';
+import { openCodeCli } from './ai-setup';
 
 export const SETUP_CHAT_PATH = '/api/ui/setup/main-agent/chat';
 /** How often the step reads the daemon while the conversation runs. */
@@ -213,9 +213,9 @@ export function useSetupChat(opts: {
       if (!res.ok || typeof body.mission_id !== 'string' || typeof body.agent !== 'string') {
         const failure = startFailure(body);
         // The endpoint withholds driver errors. A confirmed incompatible CLI
-        // explains why a free session cannot start. Keep more specific errors.
-        if (failure?.reason === 'unknown' && failure.cli === FREE_BACKEND) {
-          const cli = await freeCli().catch(() => undefined);
+        // explains why the session cannot start. Keep more specific errors.
+        if (failure?.reason === 'unknown' && failure.cli === OPENCODE_BACKEND) {
+          const cli = await openCodeCli().catch(() => undefined);
           if (leavingRef.current) return;
           if (cli?.unsupportedVersion) failure.reason = 'freeRules';
         }
@@ -228,7 +228,7 @@ export function useSetupChat(opts: {
       if (!leavingRef.current) setStage({ kind: 'unavailable', agent: agentHint ?? '' });
     }
   }, []);
-  const start = useCallback((agentHint: string | null) => open(agentHint, takeFreeStart()), [open]);
+  const start = useCallback((agentHint: string | null) => open(agentHint, false), [open]);
   const retry = useCallback(async (): Promise<void> => {
     const current = stageRef.current;
     if (current.kind === 'chat' || current.kind === 'unavailable') await open(current.agent, true);

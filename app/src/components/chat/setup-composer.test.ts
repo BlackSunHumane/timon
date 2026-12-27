@@ -4,7 +4,7 @@ import React, { createElement, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SetupComposer } from './setup-composer';
 import type { ChatComposerValue } from './composer';
-import { FREE_MODEL, invalidateBackendCatalog, refreshBackendCatalog, subscribeBackendCatalog } from '@/lib/backends';
+import { invalidateBackendCatalog, refreshBackendCatalog, subscribeBackendCatalog } from '@/lib/backends';
 
 // The components of this tree rely on the automatic JSX runtime; the test runner compiles classic.
 Object.defineProperty(globalThis, 'React', { value: React, configurable: true, writable: true });
@@ -50,17 +50,18 @@ test('the setup composer holds the field, the model, the voice and send — noth
 });
 
 test('the model button displays the catalogue label and keeps its slug in the tooltip', async (t) => {
+  const MODEL = 'opencode/some-model';
   t.mock.method(globalThis, 'fetch', async () => Response.json({
-    backends: [{ id: 'opencode', models: [{ slug: FREE_MODEL, label: 'DeepSeek Flash' }] }],
+    backends: [{ id: 'opencode', models: [{ slug: MODEL, label: 'Some Model' }] }],
   }));
   const stop = subscribeBackendCatalog(() => {});
   try {
     refreshBackendCatalog();
     await new Promise((resolve) => setTimeout(resolve, 0));
-    const html = renderToStaticMarkup(createElement(SetupComposer, { value: value({ effModel: FREE_MODEL, effBackend: 'opencode' }) }));
-    assert.match(html, />DeepSeek Flash<\/span>/);
-    assert.ok(html.includes(`\n${FREE_MODEL}"`));
-    assert.ok(!html.includes(`>${FREE_MODEL}<`));
+    const html = renderToStaticMarkup(createElement(SetupComposer, { value: value({ effModel: MODEL, effBackend: 'opencode' }) }));
+    assert.match(html, />Some Model<\/span>/);
+    assert.ok(html.includes(`\n${MODEL}"`));
+    assert.ok(!html.includes(`>${MODEL}<`));
   } finally {
     stop();
     invalidateBackendCatalog();

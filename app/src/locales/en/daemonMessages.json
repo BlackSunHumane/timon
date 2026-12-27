@@ -171,6 +171,14 @@
       "title": "Plugin `{pluginId}`: its {place, select, ready {server ready pattern} other {webhook secret pattern}} for `{name}` is ignored",
       "body": "{failure, select, timeout {It ran past {timeoutMs} ms and was stopped.} other {It is not a valid regular expression.}} {place, select, ready {The server is handed over without waiting for its ready line.} other {Pasted secrets are accepted without this format check.}} The check stays off until the daemon restarts; ask the plugin’s author for a simpler pattern."
     },
+    "integration_access_requested": {
+      "title": "{name} asks to talk to {agent}",
+      "body": "The request came through {transport}. Allow or refuse it in the settings of the plugin."
+    },
+    "channel_not_carried_over": {
+      "title": "The channel {channel} was not carried over",
+      "body": "Its bot no longer answers. Connect it in the settings of the plugin, or check its token and restart Timon. Its file is still there."
+    },
     "integration_gave_up": {
       "title": "A messaging integration stopped retrying a message",
       "body": "A message on the {transport} connection could not be processed. Replay it from {settingsPath}."
@@ -361,7 +369,7 @@
     "task_auto_close_refused": "The mission ended without closing its task, and the automatic close was refused. {refusal}",
     "telegram_worker_stopped": {
       "title": "The Telegram worker {worker} stopped starting",
-      "body": "{restarts} restarts without staying up {seconds}s ({why}). Telegram messages are no longer picked up; check the bot tokens (`~/.timon/secrets.env`) and the daemon logs."
+      "body": "{restarts} restarts without staying up {seconds}s ({why}). Webhook messages and forwarded notifications are no longer handled; check the channel files (`~/.timon/channels/`) and the daemon logs."
     },
     "web_app_port_occupied": {
       "title": "The web app stopped starting",
