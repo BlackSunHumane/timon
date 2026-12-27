@@ -31,7 +31,7 @@ const { mountOfficialProviders } = await import('../../tests/helpers/official-pr
 const forgetAcpModels = providerRuntime.acp.forgetModels;
 // The three agents are the release's own plugin: mounted the way the daemon loads it.
 await mountOfficialProviders();
-const { installCommandFor } = await import('../host/machine.js');
+const { installBackendPlanFor, installCommandFor } = await import('../host/machine.js');
 const { recheckBinaries } = await import('./binary-pins.js');
 
 const profile = (id: string) => installedProfiles().find((p) => p.id === id);
@@ -153,12 +153,14 @@ test('checking again picks up an install and a removal on the same PATH without 
   }
 });
 
-test('no install command is invented for Hermes; opencode and Pi have their npm package', () => {
+test('Hermes has no command, Pi uses npm and OpenCode keeps the same pin as onboarding', () => {
   assert.equal(installCommandFor('hermes-acp', { platform: 'linux', packageManager: 'apt' }), null);
   assert.equal(installCommandFor('pi', { platform: 'linux', packageManager: 'apt' }), 'npm install -g @earendil-works/pi-coding-agent');
   assert.equal(installCommandFor('pi', { platform: 'win32', packageManager: 'winget' }), 'npm install -g @earendil-works/pi-coding-agent');
   assert.equal(installCommandFor('hermes-acp', { platform: 'darwin', packageManager: null }), null);
-  assert.equal(installCommandFor('opencode', { platform: 'linux', packageManager: 'apt' }), 'npm install -g opencode-ai');
+  for (const platform of ['linux', 'darwin', 'win32'] as const) {
+    assert.equal(installCommandFor('opencode', { platform, packageManager: null }), installBackendPlanFor('opencode', platform)?.display);
+  }
 });
 
 /* An `opencode` that answers `session/new` with the models it "has", one of

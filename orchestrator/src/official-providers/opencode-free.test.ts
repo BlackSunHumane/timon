@@ -354,6 +354,7 @@ test('the session is refused on another model, on one opencode no longer lists, 
   assert.equal(free.sessionProblem(optionsFor(guard.FREE_AGENT, 'opencode/big-pickle', [MODEL, 'opencode/big-pickle']), MODEL), free.MODEL_GONE(MODEL));
   assert.equal(free.sessionProblem(optionsFor('build', MODEL, [MODEL]), MODEL), free.GUARD_MISSING);
   assert.equal(free.sessionProblem([], MODEL), free.GUARD_MISSING);
+  assert.doesNotMatch(free.GUARD_MISSING, /update/i);
 });
 
 type Emitted = { type: string; payload: Record<string, unknown> };

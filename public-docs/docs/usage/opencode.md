@@ -7,12 +7,22 @@ Timon can run agents on **opencode**, the open-source coding agent, including it
 
 ## Set it up
 
-On a new installation, **Start for free** on the **Choose your AI** screen does all of this for you: it installs opencode if it is missing and sets your main agent on the free model. To set it up yourself:
+On **Choose your AI**, **Start for free** installs OpenCode if it is missing and selects the free model for your main agent. Timon installs and updates to **1.19.6** on Windows, macOS and Linux.
+
+**Already using OpenCode 2.x?** Timon does not support it yet. Both versions use the same command, and 2.x does not load the rules Timon requires for free models. Timon leaves your copy alone. Choose another AI or continue without one. To keep both versions, use npm in a new, empty folder outside your projects and outside PATH:
+
+```bash
+npm install --prefix . opencode-ai@1.19.6
+```
+
+In **Settings → AI models → Providers → OpenCode → Program → Advanced settings**, save the absolute path to `node_modules/.bin/opencode` in that folder (`node_modules\.bin\opencode.cmd` on Windows). This selects the copy for Timon alone. Both versions may still share OpenCode settings and data.
+
+### Manual setup without an existing copy
 
 1. Install the CLI:
 
    ```bash
-   npm install -g opencode-ai
+   npm install -g opencode-ai@1.19.6
    ```
 
 2. Optional: to use your own providers instead of the free model, sign in in a terminal, under the same OS account that runs Timon:

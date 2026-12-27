@@ -50,7 +50,7 @@ export const MODEL_GONE = (/** @type {string} */ model) => `opencode no longer o
   + `switch to another free model by itself, since some of them keep or train on what they receive. To go on, ${CONNECT_ANOTHER}.`;
 
 export const GUARD_MISSING = 'opencode started without the rules Timon sets for its free models, so nothing was sent. '
-  + `Update opencode, then retry; or ${CONNECT_ANOTHER}.`;
+  + `Use OpenCode 1.x with Timon or ${CONNECT_ANOTHER}.`;
 
 export const FREE_LIMIT_REACHED = 'The free quota of opencode is used up for now. Wait for it to come back, '
   + 'or connect another AI in Settings → AI models to go on right away.';
