@@ -142,6 +142,8 @@ function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
   const box: Box = dockBox ? { ...dockBox, height: bare ? GUARD_STRIP_H : dockBox.height } : { ...(dragged ?? toPoint(place, bounds, outer)), ...outer };
   const docked = dockBox !== null;
   const stripOnly = docked && box.height <= GUARD_STRIP_H;
+  // Floating, the window is one surface and its bar lies on it; docked, the row of the pill stays the page's.
+  const above = docked ? GUARD_STRIP_H : 0;
   useCoverBrowser(box);
 
   const settle = (point: Point) => {
@@ -192,6 +194,7 @@ function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
         state={!frame.live ? 'ended' : muted ? 'muted' : 'open'}
         service={frame.service}
         silent={frame.silent}
+        docked={docked}
         alone={bare}
         box={box}
         onEnd={hangUpCall}
@@ -205,13 +208,15 @@ function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
           data-timon-call-frame={size}
           className={cn(
             'fixed z-[45]',
-            // Only the strip has a place of its own there: the bubble draws over the page and lets it work.
-            stripOnly ? 'pointer-events-none' : 'overflow-hidden rounded-b-xl bg-popover text-popover-foreground shadow-elev-3',
+            // Only the pill has a place of its own there: the bubble draws over the page and lets it work.
+            stripOnly ? 'pointer-events-none' : 'overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-elev-3',
           )}
-          style={{ left: box.left, top: box.top + GUARD_STRIP_H, width: box.width, height: Math.max(0, box.height - GUARD_STRIP_H) }}
+          style={{ left: box.left, top: box.top + above, width: box.width, height: Math.max(0, box.height - above), paddingTop: GUARD_STRIP_H - above }}
         >
           {/* The slot has its own boundaries; this one is for what is ours around them. */}
-          <PluginBoundary pluginId={CALL_BUBBLE_SLOT} fallback={null}>{bubble}</PluginBoundary>
+          <div className="relative h-full">
+            <PluginBoundary pluginId={CALL_BUBBLE_SLOT} fallback={null}>{bubble}</PluginBoundary>
+          </div>
         </section>,
         document.body,
       )}

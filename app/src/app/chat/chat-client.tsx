@@ -6866,10 +6866,22 @@ export function ChatClient({
 
 
 
-          {/* The call of this conversation covers this place: as high as the
-              strip that says the microphone is open, no higher, or it would
-              not fit a low window. */}
-          {callHere && <div ref={callDock} data-call-dock="" className={cn('mx-auto h-9 w-full shrink-0', dense ? 'max-w-full' : 'max-w-3xl')} />}
+          {/* The call of this conversation takes this row: as high as the pill
+              that says the microphone is open, no higher, or it would not fit
+              a low window. As wide as the composer, the pill ends on its edge. */}
+          {callHere && (
+            <div
+              ref={callDock}
+              data-call-dock=""
+              className={cn(
+                'mx-auto h-9 shrink-0',
+                dense
+                  ? 'w-[calc(100%-0.75rem)]'
+                  : 'w-[calc(100%-var(--chat-pad,0.375rem)*2)] max-sm:w-[calc(100%-var(--chat-pad,0.375rem)*2-1rem)]',
+                !dense && !larg && 'max-w-[calc(var(--chat-col,780px)+48px)]',
+              )}
+            />
+          )}
 
           {/* The input, its satellites and the limits banner now live in
               `components/chat/composer.tsx`. What the page used to pass it

@@ -31,7 +31,7 @@ export function shownSize(size: BubbleSize | null, bounds: Bounds): BubbleSize {
   return size === 'large' ? 'large' : 'mini';
 }
 
-/** `strip`: the height of the guard strip above the bubble. `bare`: no bubble under it. */
+/** `strip`: the height of the bar at the top of the window. `bare`: no bubble under it. */
 export function frameSize(size: BubbleSize, bounds: Bounds, strip: number, bare = false): { width: number; height: number } {
   const room = { width: Math.max(0, bounds.width - 2 * FRAME_MARGIN), height: Math.max(strip, bounds.height - 2 * FRAME_MARGIN) };
   const asked = SIZES[size];
