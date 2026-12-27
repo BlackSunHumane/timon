@@ -21,8 +21,8 @@ agents.
   can lead back to the job.
 
 The overview shows up to 20 jobs. It checks open questions and approvals
-first, then tasks in progress, queued tasks, the 50 most recent missions,
-blocked tasks and completed tasks. It considers up to 25 tasks per status.
+first, then tasks in progress, blocked tasks, queued tasks, the 50 most
+recent missions and completed tasks. It considers up to 25 tasks per status.
 For blocked and completed tasks, the most recent status changes come first.
 On large boards, Jobs can only sort the first 1,000 tasks per status in
 priority order, oldest first within each priority. Use an ID if a job is

@@ -260,6 +260,18 @@ test('a restart preserves completed work when the pilot is terminated or marked 
   }
 });
 
+test('twenty queued jobs cannot hide a blocked job in the overview', async () => {
+  const ownerUserId = account('waiting-room');
+  for (let i = 0; i < 20; i++) dbApi.createTask(randomUUID(), 'Queued', 'coder', { ownerUserId });
+  const id = randomUUID();
+  dbApi.createTask(id, 'Needs attention', 'coder', { ownerUserId });
+  dbApi.updateTaskStatus(id, 'BLOCKED', { blockedReason: 'Missing input' });
+  const { jobs } = await (await host.request('/jobs', ownerUserId)).json() as { jobs: Job[] };
+  assert.equal(jobs.length, 20);
+  assert.equal(jobs[0]?.id, 'task:' + id);
+  assert.equal(jobs[0]?.state, 'blocked');
+});
+
 for (const status of ['DONE', 'BLOCKED', 'IN_PROGRESS'] as const) {
   test('the overview includes recent ' + status + ' work behind a long queue', async () => {
     const owner = account('overview-' + status.toLowerCase());
