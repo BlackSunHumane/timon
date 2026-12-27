@@ -396,6 +396,7 @@ function BellWidget({ orientation, compact, handle, ...props }) {
 
 // src/sounds.ts
 import { sseOn as sseOn2, toast } from "@timon/system";
+import { callInProgress } from "@timon/ui";
 
 // src/sound-behavior.ts
 var STREAM_EVENTS = ["task_started", "task_done", "task_blocked", "event", "mission_turn_done"];
@@ -406,9 +407,11 @@ function startNotificationSounds(deps) {
     const setting = prefs.events[trigger.event];
     if (!setting.enabled) return;
     if (!deps.canPlay()) return;
+    if (await deps.inCall()) return;
     if (!deps.visible()) await deps.wait(HIDDEN_TAB_DELAY_MS);
     if (!alive || !deps.canPlay()) return;
     if (!await claimSound(trigger.key, trigger.event, deps.claimEnv())) return;
+    if (await deps.inCall()) return;
     if (alive) deps.play(setting.sound, prefs.volume, trigger.event);
   };
   const toast2 = async (trigger, prefs) => {
@@ -453,6 +456,7 @@ function playNotificationSounds() {
       canPlay: audioUnlocked,
       visible: () => typeof document === "undefined" || document.visibilityState === "visible",
       claimEnv: browserClaimEnv,
+      inCall: callInProgress,
       play: playSound,
       toast: (title) => {
         toast(t("notifications.sounds.toast.taskStarted"), title ? { description: title } : void 0);
