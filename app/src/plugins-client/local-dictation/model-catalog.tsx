@@ -68,7 +68,7 @@ function ModelDescription({ entry, usedFor }: { entry: ModelListing; usedFor: st
         <p className="text-[12px] text-muted-foreground">{t('dictation.catalog.fromPlugin', { plugin: entry.origin.pluginId })}</p>
       ) : null}
       {entry.origin.kind === 'local' ? (
-        <p className="text-[12px] text-amber-700 dark:text-amber-400">{t('dictation.catalog.unverified')}</p>
+        <p className="text-[12px] text-warning">{t('dictation.catalog.unverified')}</p>
       ) : null}
       {entry.license ? (
         <p className="text-[11px] leading-snug text-muted-foreground">

@@ -262,7 +262,7 @@ const INSET = 'bg-background dark:bg-foreground/[0.10]';
 const BLOC_TOP = 'bg-foreground/[0.025] dark:bg-foreground/[0.05]';
 const BLOC_BOTTOM = 'bg-foreground/[0.06] dark:bg-foreground/[0.10]';
 /** A held bloc's menu: the amber of "not now", not the red of an error. */
-const WAIT_TINT = 'bg-amber-500/15 text-amber-800 dark:text-amber-300';
+const WAIT_TINT = 'bg-warning/10 text-warning';
 
 /** A chosen pair. Absent from the selections table = inherit. */
 type Pair = ModelPick;
@@ -1447,7 +1447,7 @@ function BlocCard({
       <div className={cn('flex min-w-0 flex-col gap-1 px-3.5 py-3', BLOC_TOP)} data-testid="bloc-top">
         <div className="text-[12.5px] font-semibold leading-snug" data-testid="bloc-name">{bloc.name}</div>
         {line && (
-          <div className={cn('text-[11.5px] leading-snug', line.warn ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground')} data-testid="bloc-why">
+          <div className={cn('text-[11.5px] leading-snug', line.warn ? 'text-warning' : 'text-muted-foreground')} data-testid="bloc-why">
             {line.text}
           </div>
         )}
@@ -1485,14 +1485,14 @@ function BlocCard({
           )}
         </div>
         {resolved.missing && (
-          <div role="status" className="px-0.5 text-[11px] leading-snug text-amber-700 dark:text-amber-300" data-testid="bloc-pipeline-missing">
+          <div role="status" className="px-0.5 text-[11px] leading-snug text-warning" data-testid="bloc-pipeline-missing">
             {resolved.reason
               ? t('taskForm.seriesPlan.pipeline.unavailable', { id: resolved.missing, reason: resolved.reason })
               : t('taskForm.seriesPlan.pipeline.missing', { id: resolved.missing })}
           </div>
         )}
         {notFound && !resolved.missing && (
-          <div role="status" className="px-0.5 text-[11px] leading-snug text-amber-700 dark:text-amber-300" data-testid="bloc-pipeline-not-found">
+          <div role="status" className="px-0.5 text-[11px] leading-snug text-warning" data-testid="bloc-pipeline-not-found">
             {t('taskForm.seriesPlan.blocs.notFound', notFound)}
           </div>
         )}
@@ -1893,7 +1893,7 @@ export function SeriesPlanForm({
       <div className="mt-0.5 text-[13.5px] font-medium leading-snug">{form.chantier}</div>
       <RoundLine round={shownReceipt?.round ?? form.round?.number} earlier={shownReceipt?.earlierTasks ?? form.round?.earlier_tasks} />
       {!shownReceipt && defaultRefused && form.project_default && (
-        <div role="status" className="mt-1 text-[11.5px] leading-snug text-amber-700 dark:text-amber-300" data-testid="plan-project-default-refused">
+        <div role="status" className="mt-1 text-[11.5px] leading-snug text-warning" data-testid="plan-project-default-refused">
           {t('taskForm.seriesPlan.blocs.projectDefaultRefused', { id: form.project_default.pipeline, reason: t(defaultRefused.key, defaultRefused.vars) })}
         </div>
       )}
@@ -1921,7 +1921,7 @@ export function SeriesPlanForm({
       {header}
 
       {listed.state === 'failed' && (
-        <div role="alert" className="flex items-start gap-2 rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11.5px] text-foreground/80" data-testid="plan-pipelines-failed">
+        <div role="alert" className="flex items-start gap-2 rounded-md bg-warning/10 px-2.5 py-1.5 text-[11.5px] text-foreground/80" data-testid="plan-pipelines-failed">
           <span className="min-w-0 flex-1">
             {t('taskForm.seriesPlan.pipeline.listFailed')}
             {waitsForList && ` ${t('taskForm.seriesPlan.pipeline.listFailedKept', { ids: unresolved.map((id) => `“${id}”`).join(', ') })}`}
