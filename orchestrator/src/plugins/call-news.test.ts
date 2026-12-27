@@ -49,7 +49,7 @@ function rig(t: TestContext) {
   const engine = voiceFor('acme', [{ id: 'one' }], (dispose) => unload.push(dispose));
   engine.onAnswer('one', async (_, utterance) => { said.push(`${utterance.kind}: ${utterance.text}`); return true; });
   const changed: string[] = [];
-  const calls = createCalls({ voice: callControl(), changed: (user, callId) => { changed.push(`${user} ${callId}`); } });
+  const calls = createCalls({ voice: callControl(), changed: (user, callId) => { changed.push(`${user} ${callId}`); }, live: () => {} });
   const close = () => { calls.dispose(); for (const dispose of unload.splice(0)) dispose(); };
   t.after(close);
   return {

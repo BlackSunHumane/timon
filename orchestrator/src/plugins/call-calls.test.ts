@@ -29,6 +29,7 @@ function rig(t: TestContext, say: (text: string) => boolean | Promise<boolean> =
   const said: string[] = [];
   const over: string[] = [];
   const changed: string[] = [];
+  const live: string[] = [];
   const unload: Array<() => void> = [];
   const engine = voiceFor('acme', [{ id: 'one' }], (dispose) => unload.push(dispose));
   engine.onAnswer('one', async (_, utterance) => {
@@ -36,9 +37,9 @@ function rig(t: TestContext, say: (text: string) => boolean | Promise<boolean> =
     return say(utterance.text);
   });
   engine.onCallEnded((callId) => { over.push(callId); });
-  const calls = createCalls({ voice: callControl(), changed: (user, callId) => { changed.push(`${user} ${callId}`); }, limits: { sweepMs: 10, ...limits } });
+  const calls = createCalls({ voice: callControl(), changed: (user, callId) => { changed.push(`${user} ${callId}`); }, live: (user, on) => { live.push(`${user} ${on}`); }, limits: { sweepMs: 10, ...limits } });
   t.after(() => { calls.dispose(); for (const dispose of unload) dispose(); });
-  return { calls, said, over, changed, start: (user: string, more = {}) => calls.start(as(user), user, { engine: ENGINE, ...more }) };
+  return { calls, said, over, changed, live, start: (user: string, more = {}) => calls.start(as(user), user, { engine: ENGINE, ...more }) };
 }
 
 let row = 0;
@@ -301,6 +302,22 @@ test('a page that stopped asking loses its call, later when it said it went to t
   assert.equal((await read(calls, 'ada', ada, 0)).ended, 'expired');
   await new Promise((resolve) => setTimeout(resolve, 400));
   assert.deepEqual(over, [ada, bob]);
+});
+
+test('the other pages of the person hear that a call is on until it is over, whoever ends it', async (t) => {
+  const { calls, live, start } = rig(t, () => true, { idleMs: 300 });
+  const ada = start('ada');
+  assert.deepEqual(live, ['ada true']);
+  await new Promise((resolve) => setTimeout(resolve, 35));
+  assert.ok(live.length > 1 && live.every((said) => said === 'ada true'), 'repeated while the call is on');
+  calls.stop('ada', ada);
+  assert.equal(live.at(-1), 'ada false');
+
+  live.length = 0;
+  start('bob');
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.equal(live.at(-1), 'bob false', 'a page that died does not leave the others silent');
+  assert.equal(live.filter((said) => said === 'bob false').length, 1);
 });
 
 test('a page opens at once for a spoken request, and is asked for otherwise; never without a call of that person with that mission', async (t) => {

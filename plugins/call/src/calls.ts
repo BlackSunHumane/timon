@@ -103,6 +103,8 @@ export type CallsDeps = {
   voice: Voice;
   /** This call has something new for its page, which comes and reads it (`poll`). */
   changed(userId: string, callId: string): void;
+  /** Said to every page of the person when a call begins or ends, and again every `sweepMs` while it is on. */
+  live(userId: string, live: boolean): void;
   limits?: Partial<CallLimits>;
 };
 
@@ -119,6 +121,7 @@ export function createCalls(deps: CallsDeps) {
     call.pending.clear();
     deps.voice.end(call.id);
     deps.changed(call.userId, call.id);
+    deps.live(call.userId, false);
     setTimeout(() => calls.delete(call.id), limits.retainMs).unref();
   }
 
@@ -136,6 +139,7 @@ export function createCalls(deps: CallsDeps) {
     if (input.conversation) follow(call, input.conversation);
     calls.set(id, call);
     byUser.set(userId, call);
+    deps.live(userId, true);
     return id;
   }
 
@@ -361,6 +365,8 @@ export function createCalls(deps: CallsDeps) {
     const now = Date.now();
     for (const call of [...byUser.values()]) {
       if (now - call.lastSeen > (call.hidden ? limits.hiddenIdleMs : limits.idleMs)) end(call, 'expired');
+      // Repeated: a page opened since then has not heard it, and one that stops hearing it knows the call is over.
+      else deps.live(call.userId, true);
     }
   }, limits.sweepMs);
   sweep.unref();

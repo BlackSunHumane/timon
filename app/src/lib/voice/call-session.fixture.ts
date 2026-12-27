@@ -80,7 +80,7 @@ export function puppet(over: Partial<VoiceEngine> = {}) {
 /** The package is bundled once per test file: every reader of its sources asks for the same ones. */
 export const callSources = () => packageSources('call', [
   'client/control', 'client/bridge', 'client/noises', 'client/hearing', 'client/accounts', 'client/news',
-  'client/form-reader', 'client/form-dialogue', 'client/strings',
+  'client/form-reader', 'client/form-dialogue', 'client/strings', 'client/elsewhere',
 ]);
 
 /** `make`: an engine whose code needs the browser installed first. */
