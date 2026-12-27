@@ -3515,6 +3515,14 @@ declare module '@timon/ui' {
     updateAvailable: boolean;
     [field: string]: unknown;
   };
+  /** Whether Settings is on screen, so a floating card can step aside (client API 40). */
+  export function useSettingsOpen(): boolean;
+  /** Inside a dictation.engine panel with settingsPageTitle, null elsewhere (client API 40). */
+  export function useDictationSettingsPage(): {
+    isOpen: boolean;
+    open(): void;
+    back(): void;
+  } | null;
   /**
    * The page of one provider a `settings.provider.section` occupant is painted
    * on (client API 16), in Settings › AI models › Providers. `null` outside it.

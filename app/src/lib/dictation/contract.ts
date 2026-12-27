@@ -59,6 +59,7 @@ export type DictationSession = {
 export type DictationEngine = {
   readonly id: string;
   readonly label: string;
+  readonly settingsPageTitle?: string;
   readonly languages: DictationLanguages;
   readonly interim: DictationInterim;
   availability(): Promise<DictationAvailability>;
@@ -76,6 +77,9 @@ export function dictationEngineProblem(value: unknown): string | null {
   if (!v) return 'expected a DictationEngine object';
   if (typeof v.id !== 'string' || !ENGINE_ID_RE.test(v.id)) return '`id` must be one of the manifest\'s engine ids (a slug, 2 to 40 characters)';
   if (typeof v.label !== 'string' || !v.label.trim() || v.label.length > MAX_LABEL) return `\`label\` must be a non-empty string of at most ${MAX_LABEL} characters`;
+  if (v.settingsPageTitle !== undefined && (typeof v.settingsPageTitle !== 'string' || !v.settingsPageTitle.trim() || v.settingsPageTitle.length > MAX_LABEL)) {
+    return `\`settingsPageTitle\` must be a non-empty string of at most ${MAX_LABEL} characters`;
+  }
   if (!readLanguages(v.languages)) return '`languages` must be { codes: string[] of language subtags, mode: auto | forced | required }';
   if (typeof v.interim !== 'string' || !INTERIM_MODES.includes(v.interim)) return '`interim` must be live, delayed or final-only';
   if (typeof v.availability !== 'function') return '`availability` must be a function';

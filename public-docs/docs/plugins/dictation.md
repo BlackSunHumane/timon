@@ -137,6 +137,20 @@ The component you pass with your engine is its settings panel (a key, a model to
 
 A plugin written before this, which also registers the same component in `settings.voice`, keeps it shown there once rather than twice; you can drop that registration.
 
+For a catalog or another detailed view, set `settingsPageTitle` on your engine to a localized title of up to 80 characters (client API 40). Register your panel only in `dictation.engine`. The same panel renders on both screens. Timon supplies the heading and a link back to **Voice**.
+
+```tsx
+import { useDictationSettingsPage } from '@timon/ui'
+
+function AcmePanel() {
+  const page = useDictationSettingsPage()
+  if (page?.isOpen) return <AcmeCatalog />
+  return page ? <button type="button" onClick={page.open}>Manage</button> : null
+}
+```
+
+`page.open()` adds a history entry at `?settings=interface/voice/<engine-id>`. A direct link opens the registered engine's page without selecting it or granting microphone access. `page.back()` returns to **Voice**. The hook returns `null` outside a panel with a declared page. Floating cards can use `useSettingsOpen()` from `@timon/ui` to stay out of the way while Settings is open.
+
 The user chooses the engine. **Automatic**, the default, uses Timon's own engine wherever it can run and a plugin's engine only where it cannot. When the user chooses your engine and it cannot run (it answers `unavailable`, or is not registered), Timon says so and never dictates with another engine instead. Choosing your engine is not consent: the consent card still asks before the microphone opens.
 
 ## Test it

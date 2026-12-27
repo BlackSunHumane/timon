@@ -199,6 +199,16 @@ test('UI_KIT hands an agent menu entry the agent it is rendered for, with the pr
   assert.ok(declarations.includes('export function useAgentMenuItem(): AgentMenuItem | null;'));
 });
 
+test('API 40 exposes the same settings hooks to third-party and bundled panels', () => {
+  const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
+  for (const name of ['useDictationSettingsPage', 'useSettingsOpen'] as const) {
+    assert.equal(typeof UI_KIT[name], 'function');
+    assert.ok(platformModuleExports('ui.js').includes(name));
+    assert.equal(snapshot.modules['ui.js']?.[name]?.since, 40);
+    assert.ok(declarations.includes(`export function ${name}()`));
+  }
+});
+
 test('UI_KIT hands a provider page section the provider on screen, and the frame of the product\'s sections', () => {
   const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
   assert.equal(UI_KIT.useProviderPage, useProviderPage);

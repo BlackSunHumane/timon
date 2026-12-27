@@ -13,6 +13,8 @@ const Panel = () => null;
 type Options = {
   /** Panels of the three engines, in order. */
   panels?: [ComponentType, ComponentType, ComponentType];
+  pageTitle?: string;
+  requested?: string;
   /** Run once the engines are registered, before the pane renders. */
   before?: () => Promise<void> | void;
 };
@@ -57,7 +59,9 @@ async function mount(options: Options = {}) {
   grantClientPermissions('rogue', ['dictation:engine']);
   const [localPanel, cloudPanel, roguePanel] = options.panels ?? [Panel, Panel, Panel];
   register({ slot: 'dictation.engine', pluginId: '@timon/settings', key: 'local', dictation: engine('local', 'Timon (on this computer)') }, localPanel);
-  register({ slot: 'dictation.engine', pluginId: 'acme-dictation', key: 'cloud', dictation: engine('acme-cloud', 'Acme Cloud') }, cloudPanel);
+  register({ slot: 'dictation.engine', pluginId: 'acme-dictation', key: 'cloud', dictation: {
+    ...engine('acme-cloud', 'Acme Cloud'), settingsPageTitle: options.pageTitle,
+  } }, cloudPanel);
   register({ slot: 'dictation.engine', pluginId: 'rogue', key: 'rogue', dictation: engine('rogue-engine', 'Rogue') }, roguePanel);
   await options.before?.();
 
@@ -66,7 +70,14 @@ async function mount(options: Options = {}) {
   const errors: unknown[] = [];
   const consoleError = console.error;
   console.error = (...args: unknown[]) => { errors.push(args); };
-  await React.act(async () => { root.render(React.createElement(DictationEnginesSettings)); });
+  function Voice() {
+    const [requested, setRequested] = React.useState(options.requested);
+    return React.createElement(DictationEnginesSettings, {
+      navigation: { requested, open: setRequested, back: () => setRequested(undefined) },
+      overview: (controls) => React.createElement('section', null, 'Voice overview', controls),
+    });
+  }
+  await React.act(async () => { root.render(React.createElement(Voice)); });
   await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 
   const select = () => document.querySelector<HTMLButtonElement>('[role="combobox"]')!;
@@ -192,6 +203,31 @@ test('only the current panel is painted and a failure stays contained', async ()
     await pane.choose(0);
     assert.match(pane.text(), /Speech model pane/);
     assert.equal((await pane.optionsList()).length, 4, 'the pane lives on');
+  } finally { await pane.unmount(); }
+});
+
+test('a third-party detail link leaves the choice alone and replaces the whole Voice overview', async () => {
+  const React = await import('react');
+  const { useDictationSettingsPage } = await import('@timon/ui');
+  function CloudPanel() {
+    const page = useDictationSettingsPage();
+    return page?.isOpen ? React.createElement('p', null, 'Acme catalog')
+      : React.createElement('button', { onClick: page?.open }, 'Manage Acme');
+  }
+  const pane = await mount({ panels: [Panel, CloudPanel, Panel], requested: 'acme-cloud', pageTitle: 'Cloud models' });
+  try {
+    assert.match(pane.text(), /Cloud models/);
+    assert.match(pane.text(), /Acme catalog/);
+    assert.doesNotMatch(pane.text(), /Voice overview/);
+    assert.equal(document.querySelector('[role="dialog"]'), null);
+    await pane.click('Voice');
+    assert.equal(pane.select().textContent, 'Automatic');
+    assert.match(pane.text(), /Voice overview/);
+    await pane.choose(2);
+    await pane.click('Manage Acme');
+    assert.match(pane.text(), /Acme catalog/);
+    await pane.click('Voice');
+    assert.match(pane.text(), /Manage Acme/);
   } finally { await pane.unmount(); }
 });
 
