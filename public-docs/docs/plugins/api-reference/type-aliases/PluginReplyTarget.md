@@ -5,7 +5,7 @@
 
 > **PluginReplyTarget** = `object`
 
-Where a hook of a reply's life applies (API 40).
+Where a hook of a reply's life applies (API 41).
 
 ## Properties
 

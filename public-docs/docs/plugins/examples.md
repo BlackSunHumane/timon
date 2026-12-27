@@ -1836,7 +1836,7 @@ function FoldersByOwner() {
         className: 'h-7 rounded-md bg-muted px-2 text-xs',
       }, host.owners.map((o) => React.createElement('option', { key: ownerKey(o), value: ownerKey(o) }, ownerLabel(o)))) : null,
       host.owners.length > 0 ? React.createElement(Button, { type: 'button', size: 'sm', variant: 'ghost', disabled: host.busy, onClick: () => void add() }, t('add')) : null),
-    refusal ? React.createElement('p', { role: 'alert', lang: 'en', className: 'text-xs text-amber-700 dark:text-amber-400' }, refusal) : null,
+    refusal ? React.createElement('p', { role: 'alert', lang: 'en', className: 'text-xs text-warning' }, refusal) : null,
     groups.length === 0
       ? React.createElement('p', { className: 'rounded-xl bg-card px-3 py-2 text-sm text-muted-foreground' }, host.emptyStatus ?? t('empty'))
       : groups.map((group) => React.createElement('div', { key: group.key, className: 'rounded-xl bg-card p-1' },
@@ -3205,9 +3205,9 @@ export function apply(ctx) {
 
 ## An agent in a chat service, with no public address {#messaging-listener}
 
-Source: `examples/plugin-messaging-listener`. Manifest ID: `messaging-listener`. Minimum API: **40**.
+Source: `examples/plugin-messaging-listener`. Manifest ID: `messaging-listener`. Minimum API: **41**.
 
-API 40. The transport opens the connection itself: listen polls the service and hands each message to Timon with its sender, place, conversation and files, and the answer comes back through send, then each file the agent showed. It also shows reactions, /stop, the agent's questions as buttons and the places an agent may write to. The package comes with a small chat server to try it with no account.
+API 41. The transport opens the connection itself: listen polls the service and hands each message to Timon with its sender, place, conversation and files, and the answer comes back through send, then each file the agent showed. It also shows reactions, /stop, the agent's questions as buttons and the places an agent may write to. The package comes with a small chat server to try it with no account.
 
 Permissions: `transports:register`, `connections:read`, `connections:write`, `missions:spawn`, `missions:read`, `questions:answer`, `secrets:read`, `http:outbound`. Read the [related guide](integrations.md).
 

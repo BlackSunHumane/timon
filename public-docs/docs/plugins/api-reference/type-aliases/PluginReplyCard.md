@@ -5,7 +5,7 @@
 
 > **PluginReplyCard** = `object`
 
-An HTML card the agent showed with `ui_render` in this turn (API 41). `html`
+An HTML card the agent showed with `ui_render` in this turn (API 42). `html`
 is the page the agent wrote, with the vault's values masked and without the
 `timon.*` bridge of the app: what the platform needs in its place is the
 transport's to add. `title` is one line, to show beside the card.

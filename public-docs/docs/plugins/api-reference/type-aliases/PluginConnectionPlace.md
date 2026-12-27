@@ -5,7 +5,7 @@
 
 > **PluginConnectionPlace** = [`PluginMessagePlace`](PluginMessagePlace.md) & `object`
 
-A place the owner opened in Timon (API 40).
+A place the owner opened in Timon (API 41).
 
 ## Type Declaration
 

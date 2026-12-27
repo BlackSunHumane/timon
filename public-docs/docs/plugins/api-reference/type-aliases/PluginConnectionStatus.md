@@ -5,7 +5,7 @@
 
 > **PluginConnectionStatus** = `object`
 
-Whether a connection receives (API 40). `off`: disabled, or its transport is not loaded or does not listen.
+Whether a connection receives (API 41). `off`: disabled, or its transport is not loaded or does not listen.
 
 ## Properties
 
