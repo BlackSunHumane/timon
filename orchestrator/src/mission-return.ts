@@ -34,7 +34,7 @@ import { toInterruptionReason, triggersBackendFallback } from './interruption.js
 import { truncateFinalReport } from './wake-digest.js';
 import {
   askerAfter, hasAbandonedRequest, instructedByPilot, leftWithoutConclusion, missionInTurn, missionWaitingFor, owesReturn, returnVerdict,
-  RETURN_BROKEN, RETURN_OWED, RETURN_STUCK, turnAsker, turnOpensDebt,
+  RETURN_BROKEN, RETURN_OWED, RETURN_STUCK, sharedAsker, turnAsker, turnOpensDebt,
 } from './mission-wait.js';
 import type { ReportedOutcome } from './prompt-presentation.js';
 import { currentTaskOrigin } from './task-origin.js';
@@ -93,12 +93,13 @@ export function recordTurnInput(missionId: string, origin?: UserEventOrigin | nu
   dbApi.setMissionReturnOwed(missionId, RETURN_OWED);
 }
 
-/** An agent put a task back in the queue. Its result now also answers the turn that
- *  did it: a person who asks for a second try reads about it in private. */
+/** A retry answers both the original request and the turn that restarted it.
+ *  Only two known pilot turns can authorize sending the result text. */
 export function recordTaskRestart(taskId: string): void {
   const task = dbApi.getTask(taskId);
   if (task?.status !== 'PENDING' || !task.creator_mission_id || currentTaskOrigin().kind !== 'agent') return;
-  if (turnAsker(task.creator_mission_id) === 'person') dbApi.setTaskAskedBy(taskId, 'person');
+  const asker = sharedAsker([task.asked_by, turnAsker(task.creator_mission_id)]);
+  if (asker !== task.asked_by) dbApi.setTaskAskedBy(taskId, asker);
 }
 
 /** A few lines: the full report stays one command away. */

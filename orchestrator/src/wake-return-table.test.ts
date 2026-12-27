@@ -446,6 +446,24 @@ for (const by of ['person', 'pilot'] as const) {
   });
 }
 
+test('a pilot task restarted while reading an unattributed result reports without text', { timeout: 30_000 }, async () => {
+  const id = await project(LIVE);
+  const work = task(id, PEER);
+  const legacy = task(id, PEER);
+  dbApi.setTaskAskedBy(legacy, null);
+  dbApi.updateTaskStatus(work, 'BLOCKED', { byPerson: true });
+  await finishTurn(id, 'Waiting for the other task.');
+  dbApi.updateTaskStatus(legacy, 'DONE', { doneComment: 'Delivered' });
+  await until(() => inTurn(id), 'the unattributed result');
+  assert.equal(dbApi.getTask(work)?.asked_by, 'pilot');
+  withTaskOrigin({ kind: 'agent', id: PROJECT }, () => dbApi.updateTaskStatus(work, 'PENDING'));
+  dbApi.markTaskReturnNotified(work, false);
+  await finishTurn(id, 'Second try.');
+  await resultOf(id, work, PRIVATE);
+  assert.deepEqual(reportsOf(id).map((r) => r.final_text), [null]);
+  assert.equal(dbApi.getTask(work)?.asked_by, null);
+});
+
 test('a job a person had their agent redirect stays theirs until it has reported', { timeout: 30_000 }, async () => {
   const id = await project();
   const child = await project(ONE_SHOT, PEER, id, PROJECT);
