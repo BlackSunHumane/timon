@@ -27,6 +27,8 @@ timon wait MISSION_ID --timeout=120
 
 Each agent at work has a tab in the top bar. It shows the agent’s avatar, state (thinking, needs you, done or failed) and elapsed time. A ring pulses around the avatar while the agent works. The cross at the top right hides the tab until the agent’s next mission. The pin at the bottom right keeps the tab visible even when the agent is idle. On a phone, the tabs have their own bar under the menu bar. It stays at the top of the screen when the menu bar hides as you scroll.
 
+If you group tabs by project, the project tab shows **failed** when a mission has failed and no other agent in the project is still working or waiting for you.
+
 To start a blank conversation, click the pen at the top of the missions list, **New conv** on the mission card, or the pen at the right of the strip above the message box. In a project with several agents, it opens the list of the project's agents — its main agent first, each with its role, the agent open already selected: press Enter to start over with it, or pick another agent to open a new mission with that one. An agent alone in its project, or with no project, starts over in one click.
 
 Press ↑ in the message box to bring back the prompts you already sent to this agent, one by one, and ↓ to come back toward the latest — past it, you find what you were typing. In a message shown on several lines, ↑ works from the start of the text and ↓ from its end; elsewhere the arrows move the cursor as usual, and they browse the `/` menu while it is open. The last 50 prompts per agent are kept in this browser only.

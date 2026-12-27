@@ -154,6 +154,25 @@ test('all agents: the ones at rest too, and none can be hidden', async () => {
   });
 });
 
+test('grouped by project: show a failure once no agent needs attention or is working', async () => {
+  const failed = { ...FEED[0], state: 'done', failed: true };
+  const options = { groupByProject: true };
+  await mount({ orientation: 'horizontal', compact: true }, { options }, async ({ host, until }) => {
+    await until(() => !!host.querySelector('[data-project-tab="shop"]'), 'the project tab');
+    const shop = host.querySelector('[data-project-tab="shop"]')!;
+    assert.match(shop.querySelector('.text-destructive')?.textContent ?? '', /failed/);
+    assert.match(shop.querySelector('a')!.title, /failed/);
+    assert.doesNotMatch(shop.textContent!, /0\/2/);
+    assert.doesNotMatch(host.querySelector('[data-project-tab="blog"]')!.textContent!, /failed/);
+  }, [{ ...FEED[1], state: 'done', pending_count: 0 }, failed, FEED[2]]);
+  await mount({ orientation: 'horizontal', compact: true }, { options }, async ({ host, until }) => {
+    await until(() => !!host.querySelector('[data-project-tab="shop"]'), 'the project tab');
+    const shop = host.querySelector('[data-project-tab="shop"]')!;
+    assert.match(shop.textContent!, /needs you/);
+    assert.doesNotMatch(shop.textContent!, /failed/);
+  }, [failed, FEED[1]]);
+});
+
 test('grouped by project: one tab per project, its agents listed on hover', async () => {
   await mount({ orientation: 'horizontal', compact: true }, { options: { groupByProject: true } }, async ({ host, until, React, window }) => {
     await until(() => host.querySelectorAll('[data-project-tab]').length === 2, 'the project tabs');
