@@ -21,7 +21,7 @@ import {
   setMainAgentAvatar,
   setMainAgentSoul,
 } from './onboarding-main-agent.js';
-import { answerAvatarRequest, requestAvatar, setupChatMission, startSetupChat } from './onboarding-main-agent-chat.js';
+import { answerAvatarRequest, requestAvatar, SetupChatFailed, setupChatMission, startSetupChat } from './onboarding-main-agent-chat.js';
 import { onboardingStep } from './onboarding-events.js';
 import { recruitSetupTeam } from './onboarding-setup-team.js';
 import { createSetupTim } from './onboarding-setup-tim.js';
@@ -106,10 +106,11 @@ export function registerSetupChatRoutes(app: Router): void {
       res.status(started.resumed ? 200 : 201).json({ mission_id: started.missionId, agent: started.agent, resumed: started.resumed });
     } catch (error) {
       if (error instanceof MainAgentSetupError) { res.status(409).json({ error: error.message }); return; }
-      // The backend is not connected, not installed, or refused: the UI sends the
-      // user to the AI Models page. The message of the CLI stays in the log.
+      // The AI is not connected, not installed, or refused: the UI names it and
+      // the reason. The message of the CLI stays in the log.
       console.warn(`[setup-chat] could not start: ${(error as Error).message}`);
-      res.status(503).json({ error: 'chat_unavailable' });
+      const failure = error instanceof SetupChatFailed ? { ai: error.ai, reason: error.reason } : undefined;
+      res.status(503).json({ error: 'chat_unavailable', failure });
     }
   });
 
