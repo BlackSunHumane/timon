@@ -48,7 +48,7 @@ export function pathLabel(pathname: string): string {
   if (space === 'plugins') return locationLabel(pluginsLocation(pathname));
   if (space === 'connectors') {
     const location = connectorsLocation(pathname);
-    if (location.view === 'connected') return t('pluginsArea.connectors.connected');
+    if (location.view === 'connected') return t('connectorsSpace.tabs.mine');
     if (location.view === 'category') return t(connectorDomainKey(location.category));
     return location.view === 'search' ? t('pluginsArea.sidebar.results') : t('pluginsArea.types.mcp');
   }

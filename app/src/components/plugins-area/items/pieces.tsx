@@ -7,7 +7,7 @@
  */
 import type { CSSProperties, ReactElement } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Plug, ScrollText, Users } from 'lucide-react';
+import { ArrowLeft, ScrollText, Users } from 'lucide-react';
 import { glyphOf } from '@/components/agent-avatar';
 import { MarkPicture, PICTURE_TILE } from '@/components/app-card/app-card';
 import { t } from '@/lib/i18n';
@@ -61,15 +61,14 @@ export function ProductItemTile(): ReactElement | null {
       </span>
     );
   }
-  const Icon = tile.kind === 'skill' ? ScrollText : Plug;
   return (
     <span
       aria-hidden
       data-item-tile={tile.id}
-      className={cn('timon-plugin-tile grid shrink-0 place-items-center rounded-[26%]', box)}
+      className={cn('timon-plugin-tile grid shrink-0 place-items-center rounded-[26%] font-semibold', box, letters)}
       style={{ '--tile-h': tile.hue } as CSSProperties}
     >
-      <Icon className={glyph} />
+      {tile.kind === 'skill' ? <ScrollText className={glyph} /> : glyphOf(tile.name)}
     </span>
   );
 }

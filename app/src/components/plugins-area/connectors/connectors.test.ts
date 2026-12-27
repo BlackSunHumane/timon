@@ -64,6 +64,72 @@ test('a page shows a command and an address without the values that look secret'
   assert.equal(displayCommand('run', ['https://u:p@host/x']), 'run https://host/x');
 });
 
+const blocksOf = async (servers: ServerSummary[], apps: AppView[] = [], sameEndpoint: Record<string, string> = {}) => {
+  const { connectorEntries, ownConnectors, toDiscover } = await import('./source');
+  const entries = connectorEntries(apps, servers, 'en', [], true, sameEndpoint);
+  const ids = (list: readonly { item: { id: string } }[]) => list.map((entry) => entry.item.id);
+  const own = ownConnectors(entries);
+  return { entries, discover: ids(toDiscover(entries)), toFix: ids(own.toFix), inTimon: ids(own.inTimon), fromClaude: ids(own.fromClaude) };
+};
+
+const local = (key: string, last_status = 'connected'): ServerSummary => ({
+  id: `ext-${key}`, name: key, transport_type: 'external', source: 'claude_cli', last_status,
+  description: 'Auto-discovered from claude (local claude configuration).',
+});
+
+test('Discover holds what is left to add; what is declared goes by who holds it, a Claude failure never to fix', async () => {
+  const own = await blocksOf(
+    [
+      { id: 'app-notion', app_slug: 'notion', transport_type: 'http', oauth_status: 'pending' },
+      { id: 'mine', name: 'Mine', transport_type: 'stdio', last_status: 'connected' },
+      { id: 'app-canva', name: 'Canva by hand', transport_type: 'http' },
+      local('broken', 'failed'), local('mine'),
+    ],
+    [app('linear', 'Linear'), app('notion', 'Notion', { connected: true, oauth_status: 'pending' }), app('canva', 'Canva', { blocked: true })],
+  );
+  assert.deepEqual(own.discover, ['app-linear']);
+  assert.deepEqual(own.toFix, ['app-notion']);
+  assert.deepEqual(own.inTimon, ['app-canva', 'mine']);
+  assert.deepEqual(own.fromClaude, ['ext-broken', 'ext-mine'], 'a service on both sides keeps its two entries');
+});
+
+test('a server takes the mark of the service it surely is: its endpoint or its exact id, never a name like it', async () => {
+  const { entries } = await blocksOf(
+    [
+      { id: 'my-notes', name: 'My notes', transport_type: 'http' },
+      { id: 'linear', name: 'Tickets', transport_type: 'stdio' },
+      local('linear'),
+      { id: 'work', name: 'Linear', transport_type: 'http' },
+    ],
+    [app('linear', 'Linear'), app('notion', 'Notion')],
+    { 'my-notes': 'notion' },
+  );
+  const monogram = (id: string) => entries.find((entry) => entry.item.id === id)!.logo?.monogram ?? null;
+  assert.equal(monogram('my-notes'), 'N');
+  assert.equal(monogram('linear'), 'L');
+  assert.equal(monogram('ext-linear'), 'L');
+  assert.equal(monogram('work'), null);
+});
+
+test('a Google server reads as its service and its account, and no automatic text is shown', async () => {
+  const { setLocale } = await import('@/lib/i18n');
+  setLocale('en');
+  const { entries } = await blocksOf([
+    {
+      id: 'google-gmail-01234567', name: 'Gmail (a@example.com)', transport_type: 'http',
+      description: "Gmail of a@example.com, through Google's MCP server. Managed by the Google connector.",
+    },
+    local('notes'),
+    { id: 'mine', name: 'Mine', description: 'Written by hand', transport_type: 'stdio' },
+  ]);
+  const [gmail, notes, mine] = entries.map((entry) => entry.item);
+  assert.deepEqual([gmail!.name, gmail!.author], ['Gmail', 'a@example.com']);
+  assert.ok(entries[0]!.logo?.mark, 'its own mark');
+  assert.equal(gmail!.description, 'Your agents work with the mail of this account.');
+  assert.equal(notes!.description, 'For your agents that run on Claude.');
+  assert.equal(mine!.description, 'Written by hand');
+});
+
 test('the form of a server added by hand knows the vault without the official connectors', async () => {
   const known = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
   try {
@@ -297,15 +363,15 @@ test('an account without mcp:manage sees the connectors and no gesture that chan
     servers: [{ id: 'mine', name: 'Mine', transport_type: 'stdio', last_status: 'failed' }],
     can: { 'mcp:manage': false, 'agents:manage': false },
   });
-  const m = await mount('/plugins/connectors', state);
+  const m = await mount('/plugins/connectors/connected', state);
   try {
-    const { ConnectorsHomeScreen } = await import('./screens/home-screen');
+    const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
     const { PluginsNav } = await import('../plugins-nav');
     const { PluginsAreaProvider } = await import('../area-data');
     const React = await import('react');
     const area = { installed: [], views: [], catalogOn: true } as never;
     await m.render(() => React.createElement(PluginsAreaProvider, { value: area },
-      React.createElement(PluginsNav), React.createElement(ConnectorsHomeScreen)));
+      React.createElement(PluginsNav), React.createElement(ConnectorsConnectedScreen)));
     await m.until(() => /Mine/.test(m.text()), 'the list');
     assert.doesNotMatch(m.text(), /Add an MCP server/);
     for (const label of ['Reconnect', 'Check settings', 'Connect', 'Edit', 'Delete']) assert.equal(m.button(label), undefined, label);
@@ -379,11 +445,19 @@ const accountWorld = (policy: 'blocked' | 'allowed' | 'removed', extra: Partial<
 const writes = (calls: readonly Call[]): unknown[] => calls.filter((c) => c.method === 'PUT').map((c) => c.body);
 const allowSwitch = (): HTMLButtonElement | null => document.querySelector('[data-account-connectors] [role="switch"]');
 
-test('an account connector has no card: one row at the bottom says them all, allows and removes them', async () => {
-  const m = await mount('/plugins/connectors', accountWorld('blocked'));
+const claudeFold = (): HTMLButtonElement | null => document.querySelector('[data-connectors-block="claude"] h2 button');
+const unfoldClaude = async (m: Awaited<ReturnType<typeof mount>>): Promise<void> => {
+  await m.until(() => claudeFold() !== null, 'the Claude block');
+  assert.equal(claudeFold()!.getAttribute('aria-expanded'), 'false', 'folded at first');
+  await m.press(claudeFold(), 'the Claude block');
+};
+
+test('an account connector has no card: one line of the Claude block says them all, allows and removes them', async () => {
+  const m = await mount('/plugins/connectors/connected', accountWorld('blocked'));
   try {
-    const { ConnectorsHomeScreen } = await import('./screens/home-screen');
-    await m.render(ConnectorsHomeScreen);
+    const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
+    await m.render(ConnectorsConnectedScreen);
+    await unfoldClaude(m);
     await m.until(() => document.querySelector('[data-account-connectors="blocked"]') !== null, 'the row');
     assert.match(m.text(), /1 connector found/);
     assert.match(m.text(), /Blocked: no agent can use them/);
@@ -405,13 +479,45 @@ test('an account connector has no card: one row at the bottom says them all, all
 });
 
 test('an account without mcp:manage reads the row and cannot move it', async () => {
-  const m = await mount('/plugins/connectors', accountWorld('blocked', { can: { 'mcp:manage': false } }));
+  const m = await mount('/plugins/connectors/connected', accountWorld('blocked', { can: { 'mcp:manage': false } }));
   try {
-    const { ConnectorsHomeScreen } = await import('./screens/home-screen');
-    await m.render(ConnectorsHomeScreen);
+    const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
+    await m.render(ConnectorsConnectedScreen);
+    await unfoldClaude(m);
     await m.until(() => allowSwitch() !== null, 'the row');
     assert.equal(allowSwitch()!.disabled, true);
     assert.equal(m.button('Remove from Timon'), undefined);
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('a search opens the Claude block on what it found, a local server or an account connector', async () => {
+  for (const [q, found] of [['jet', /jetbrains/], ['gmail', /Gmail/]] as const) {
+    const m = await mount(`/plugins/connectors/connected?q=${q}`, accountWorld('blocked', { servers: [gmail, local('jetbrains', 'failed')] }));
+    try {
+      const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
+      await m.render(ConnectorsConnectedScreen);
+      await m.until(() => found.test(m.text()), `the result of ${q}`);
+      assert.equal(claudeFold()!.getAttribute('aria-expanded'), 'true');
+    } finally {
+      await m.unmount();
+    }
+  }
+});
+
+test('the two tabs lead to each other, with how many are declared and a mark when one is to fix', async () => {
+  const m = await mount('/plugins/connectors', world({
+    servers: [{ id: 'mine', name: 'Mine', transport_type: 'stdio', last_status: 'failed' }, local('broken', 'failed')],
+  }));
+  try {
+    const { ConnectorsHomeScreen } = await import('./screens/home-screen');
+    await m.render(ConnectorsHomeScreen);
+    assert.equal(document.querySelector('[data-connectors-tabs] [aria-current="page"]')?.getAttribute('href'), '/plugins/connectors');
+    const other = document.querySelector('[data-connectors-tabs] a[href="/plugins/connectors/connected"]')!;
+    assert.equal(other.querySelector('[data-connectors-count]')?.textContent, '2');
+    assert.equal(other.querySelector('[data-connectors-to-fix]')?.getAttribute('data-connectors-to-fix'), '1', 'Claude’s failure is not counted');
+    assert.doesNotMatch(m.text(), /Mine|broken/, 'nothing declared on Discover');
   } finally {
     await m.unmount();
   }
