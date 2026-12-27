@@ -48,12 +48,22 @@ let reports: string[] = [];
 /** `open`: every step mounts; `closed`: the steps that need the service wait (the real guard's rule). */
 type GateMode = 'open' | 'closed';
 
+/** What the daemon says of the account: made, none yet, or no answer. */
+type Account = 'made' | 'none' | 'down';
+
 async function renderShell(
   url: string,
   run: (host: HTMLElement, click: (el: Element | null | undefined) => Promise<void>, dom: Dom) => Promise<void>,
   gateMode: GateMode = 'open',
+  account: Account = 'made',
 ): Promise<void> {
   await withDom(url, async (dom, React) => {
+    const savedFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      if (String(input) !== '/api/ui/auth/me') return new Response(null, { status: 404 });
+      if (account === 'down') return Response.json({ error: 'down' }, { status: 503 });
+      return Response.json(account === 'none' ? { user: null, needsSetup: true } : { user: { id: 'u1' }, needsSetup: false });
+    }) as typeof fetch;
     const { createRoot } = await import('react-dom/client');
     const { OnboardingShell } = await import('./onboarding-shell');
     const { useOnboarding, useOnboardingBack } = await import('./onboarding-context');
@@ -109,9 +119,11 @@ async function renderShell(
         reports.push(detail ? `${screen} ${action} ${JSON.stringify(detail)}` : `${screen} ${action}`);
       };
       await React.act(async () => { root.render(h(OnboardingShell, { steps, gate, companions: [() => h('aside', { 'data-companion': '' })], report, finish: () => { finished += 1; } })); });
+      await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)); });
       await run(host, click, dom);
     } finally {
       await React.act(async () => { root.unmount(); });
+      globalThis.fetch = savedFetch;
     }
   });
 }
@@ -157,6 +169,35 @@ test('old URLs resume without showing the splash', async () => {
   await renderShell('http://localhost/onboarding?step=profile', async (host) => {
     assert.equal(shown(host), 'agent');
   });
+});
+
+test('with no account, every address past the account opens the account; with one, or no answer, each keeps its step', async () => {
+  const table: Record<string, { none: string; made: string | null }> = {
+    '': { none: 'splash', made: 'splash' },
+    '?step=nope': { none: 'splash', made: 'splash' },
+    '?step=account': { none: 'account', made: 'account' },
+    '?step=background': { none: 'account', made: 'account' },
+    '?step=llm': { none: 'account', made: 'llm' },
+    '?step=llm&from=welcome': { none: 'account', made: 'llm' },
+    '?step=agent': { none: 'account', made: 'agent' },
+    '?step=profile': { none: 'account', made: 'agent' },
+    // `null`: the onboarding is left for the welcome.
+    '?step=discover': { none: 'account', made: null },
+    '?step=chat': { none: 'account', made: null },
+  };
+  for (const [search, expected] of Object.entries(table)) {
+    for (const account of ['none', 'made', 'down'] as const) {
+      finished = 0;
+      const step = account === 'none' ? expected.none : expected.made;
+      await renderShell(`http://localhost/onboarding${search}`, async (host, _click, dom) => {
+        assert.equal(shown(host), step, `${search} · ${account}`);
+        assert.equal(finished, step === null ? 1 : 0, `${search} · ${account}`);
+        if (account !== 'none' || step !== 'account') return;
+        if (search !== '?step=background') assert.equal(dom.window.location.search, '?step=account', 'a reload opens the same');
+        assert.deepEqual(dots(host), ['current', 'todo', 'todo'], 'the whole flow is ahead, even from the welcome\'s address');
+      }, 'open', account);
+    }
+  }
 });
 
 test('Back from a resumed agent goes to the AI and then the language choice', async () => {

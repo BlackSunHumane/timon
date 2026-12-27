@@ -99,6 +99,16 @@ export function stepFromSearch(search: string): OnboardingStepId | 'welcome' {
 }
 
 /**
+ * Where an asked step really opens on an install with no account yet: every
+ * step past the account needs one (its reads are refused, its writes fail), and
+ * "Back" would only walk from one dead screen to the next. The account comes
+ * first, then the flow goes on by itself.
+ */
+export function stepWithoutAccount(asked: OnboardingStepId | 'welcome'): OnboardingStepId {
+  return asked === 'splash' ? 'splash' : 'account';
+}
+
+/**
  * The AI step reopened from the welcome, when the AI picked there did not
  * answer. The agent is already made: every way out of the step leads back to
  * the welcome, never to the agent step, which would write its card again.

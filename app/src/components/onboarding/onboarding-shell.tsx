@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { flushSync } from 'react-dom';
 import { ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { fetchMe } from '@/lib/auth';
 import { fetchCapabilities } from '@/lib/capabilities';
 import { getLocale, t } from '@/lib/i18n';
 import { welcomeLanding } from '@/app/setup/agent/setup-landing';
@@ -26,7 +27,7 @@ import { applyLanguage } from './language';
 import { SchemeSwitch } from './scheme-switch';
 import { OnboardingProvider, type OnboardingNav } from './onboarding-context';
 import {
-  canGoBack, DOTTED_STEPS, isLastStep, nextStep, previousStep, progressDots, reopenedFromWelcome, stepFromSearch, stepHref,
+  canGoBack, DOTTED_STEPS, isLastStep, nextStep, previousStep, progressDots, reopenedFromWelcome, stepFromSearch, stepHref, stepWithoutAccount,
   type OnboardingStepId,
 } from './onboarding-flow';
 import { ONBOARDING_COMPANIONS, ONBOARDING_GATE, ONBOARDING_STEPS, type OnboardingCompanion, type OnboardingStepEntry } from './steps/registry';
@@ -101,14 +102,24 @@ export function OnboardingShell({
   }, []);
 
   useEffect(() => {
-    const step = stepFromSearch(window.location.search);
+    const asked = stepFromSearch(window.location.search);
     if (opened.current) return;
     opened.current = true;
-    if (step === 'welcome') { finishRef.current(); return; }
-    current.current = step;
-    shows(step);
-    setAlone(reopenedFromWelcome(window.location.search));
-    setAt({ step, direction: 1 });
+    const open = (step: OnboardingStepId | 'welcome'): void => {
+      if (step === 'welcome') { finishRef.current(); return; }
+      current.current = step;
+      shows(step);
+      setAlone(step === asked && reopenedFromWelcome(window.location.search));
+      setAt({ step, direction: 1 });
+    };
+    if (asked === 'splash' || asked === 'account') { open(asked); return; }
+    // Nothing is painted until the account is known. A daemon that does not say keeps the
+    // asked step: it is restarting onto its service, or the step words the failure itself.
+    void fetchMe().then((me) => me.needsSetup, () => false).then((noAccount) => {
+      const step = noAccount ? stepWithoutAccount(asked) : asked;
+      if (step !== asked && step !== 'welcome') window.history.replaceState(window.history.state, '', stepHref(step));
+      open(step);
+    });
   }, [shows]);
 
   const goTo = useCallback((step: OnboardingStepId, direction: 1 | -1 = 1): void => {
