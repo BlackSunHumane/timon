@@ -16,10 +16,12 @@
  * `allOf` says that a number is all there is ("all three"), `amount` that it is
  * a number of things or the name of one ("the three"). There `#` stands for any
  * number from two on, and `2=both` is a phrase that says its number itself.
- * `tick` is what is done to a choice: it says nothing about which one.
+ * `tick` is what is done to a choice: it says nothing about which one. `partly`
+ * says that "all" is not quite all, beside the words of `not` ("almost"); `but`
+ * does so only after it: before it, it only links to what was said earlier.
  */
 export type SpokenWords = Readonly<Record<
-  | 'yes' | 'no' | 'ok' | 'refuse' | 'repeat' | 'skip' | 'cancel' | 'next' | 'back' | 'change' | 'all' | 'allOf' | 'amount' | 'also' | 'own' | 'agent'
+  | 'yes' | 'no' | 'ok' | 'refuse' | 'repeat' | 'skip' | 'cancel' | 'next' | 'back' | 'change' | 'all' | 'allOf' | 'amount' | 'partly' | 'but' | 'also' | 'own' | 'agent'
   | 'asks' | 'not' | 'filler' | 'tick' | 'ordinals' | 'cardinals' | 'last' | 'recommended' | 'risky',
   string
 >>;
@@ -112,7 +114,7 @@ export function lexicon(languages: readonly SpokenWords[]): Lexicon {
     allOf: counts('allOf'), amount: counts('amount'), choosing: longestFirst([...list('filler'), ...list('tick')]),
     yes: list('yes'), no: list('no'), repeat: list('repeat'), skip: list('skip'), cancel: list('cancel'), next: list('next'),
     back: list('back'), change: list('change'), all: list('all'), also: list('also'), own: list('own'), agent: list('agent'),
-    asks: list('asks'), not: list('not'), filler: list('filler'), last: list('last'), recommended: list('recommended'),
+    asks: list('asks'), not: list('not'), partly: list('partly'), but: list('but'), filler: list('filler'), last: list('last'), recommended: list('recommended'),
     risky: starts('risky'), ordinals: numbers('ordinals'), cardinals: numbers('cardinals'),
     any: {
       // The first of each list is the word itself: "claro" also agrees, and is a colour.

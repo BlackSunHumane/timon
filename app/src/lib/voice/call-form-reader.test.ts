@@ -135,6 +135,25 @@ test('"I tick all three" ticks all three, and is never the third', () => {
   reads({ ...ask('1', '2', '3'), multiSelect: true }, { 'all 3': '1,2,3', 3: '3' });
 });
 
+test('"I tried all three" ticks them whatever the verb, unless something is denied, left out or asked', () => {
+  const pages = { ...ask('La page des plugins', 'Le bouton d\'appel', 'La sphère'), multiSelect: true }; // french-ok: choices of an agent
+  const french = heardWords(['fr-FR', 'en']);
+  reads(pages, { // french-ok: spoken answers
+    'Et j\'ai testé les trois': '1,2,3', 'j\'ai essayé les trois': '1,2,3', 'Mais moi, j\'ai déjà vu les trois.': '1,2,3', // french-ok: spoken answers
+    'j\'ai tout testé': '1,2,3', 'je les ai tous testés': '1,2,3', 'j\'ai corrigé les trois': '1,2,3', // french-ok: spoken answers
+    'j\'ai testé la sphère': '3', // french-ok: a spoken answer
+    'je n\'ai pas testé les trois': 'unclear', 'les trois sauf la page': 'unclear', 'les trois à part la page': 'unclear', // french-ok: spoken answers
+    'j\'ai presque testé les trois': 'unclear', 'j\'ai testé les trois mais ça plante': 'unclear', 'j\'ai testé les deux': 'unclear', // french-ok: spoken answers
+    'et pourquoi les trois': 'other', 'j\'ai testé les trois ?': 'other', // french-ok: questions back
+  }, french);
+  reads(SYSTEMS, {
+    'I tried all three': '1,2,3', 'I have tested them all': '1,2,3', 'I tried everything': '1,2,3', 'I tried Linux': '1',
+    'I didn\'t try all three': 'unclear', 'all three but not Linux': 'unclear', 'everything but Linux': 'unclear', 'almost all three': 'unclear',
+    'all the tests are red': 'unclear',
+  });
+  reads({ ...ask('One month', 'Two months', 'Three months'), multiSelect: true }, { 'I tried all three': '1,2,3' });
+});
+
 test('one choice allowed: "all three" is no answer, and not the third', () => {
   reads(ask('Linux', 'macOS', 'Windows'), { 'all three': 'unclear', 'les trois': 'unclear', 'je coche les 3': 'unclear', 'je coche la troisième': '3', three: '3' }, heardWords(['fr'])); // french-ok: spoken answers
 });

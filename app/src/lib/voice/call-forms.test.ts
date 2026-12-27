@@ -122,6 +122,17 @@ for (const doubt of ['the first or the second', 'not the first', 'the third one'
   });
 }
 
+test('"I tried all three" is read back, and leaves only after a yes', async (t) => {
+  const { live, answers, messages, resolved, page } = await call(t, [form('f1', [SYSTEMS])]);
+  await live();
+  await page.wait(20);
+  assert.equal(await answers('And I tried all three'), 'Linux, macOS, Windows. Your answer: Linux, macOS, Windows. Shall I send it?');
+  assert.deepEqual(resolved(), []);
+  await answers('yes');
+  assert.deepEqual(resolved().map((body) => body.updatedInput), [{ answers: { 'Which systems?': ['Linux', 'macOS', 'Windows'] } }]);
+  assert.deepEqual(messages(), []);
+});
+
 test('two questions, then "I tick all three": both answers are in the form', async (t) => {
   const { live, answers, messages, resolved, page } = await call(t, [form('f1', [ROAD, SYSTEMS])]);
   // The one of this test's page: it goes with it.
