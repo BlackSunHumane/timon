@@ -37,3 +37,8 @@ export function parsedRules(rules: readonly string[]): ParsedRule[] {
 export function ruleNamesKind(rule: ParsedRule, kind: string | null): boolean {
   return kind !== null && (rule.spec === null || rule.spec === '*') && (KIND_RULES.get(rule.tool)?.includes(kind) ?? false);
 }
+
+/** Whether an agent is denied every file edit an ACP agent may ask about (a bare or `*` `Edit`, `Write`, `MultiEdit` or `NotebookEdit`). */
+export function deniesAcpEditTools(disallowed: readonly string[] | undefined): boolean {
+  return parsedRules(disallowed ?? []).some((rule) => ruleNamesKind(rule, 'edit'));
+}

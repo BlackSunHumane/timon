@@ -53,6 +53,8 @@ import {
 } from './cross-project-writes.js';
 import { dbApi, type ApprovalRuleRow } from './db.js';
 
+export { deniesAcpEditTools } from './backends/tool-rules.js';
+
 /** A tool call as a permission request names it. */
 export type ApprovalCall = {
   readonly tool_name: string;

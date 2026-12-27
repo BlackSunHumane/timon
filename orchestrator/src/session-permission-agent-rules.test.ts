@@ -26,7 +26,7 @@ const { permissionHost } = await import('./mission-session.js');
 const { listPending } = await import('./permissions.js');
 const { shellCommandOf } = await import('./command-requests/requests.js');
 const { toolName } = await import('./backends/acp/events.js');
-const { agentRuleMatch } = await import('./approval-rules.js');
+const { agentRuleMatch, deniesAcpEditTools } = await import('./approval-rules.js');
 const { agentForbiddenCommand } = await import('./backends/command-policy.js');
 const { forgetProjectRoots } = await import('./cross-project-writes.js');
 const { writeMeta } = await import('./projects.js');
@@ -375,6 +375,13 @@ test('matcher: a bare WebSearch refuses the search kind', () => {
   assert.equal(agentRuleMatch(rules([], ['WebSearch']), tool('https://x', 'fetch')), null);
   assert.equal(agentRuleMatch(rules([], ['WebFetch']), search), null);
   assert.equal(agentRuleMatch(rules(['WebSearch']), search), null, 'a grant opens an MCP tool only');
+});
+
+test('only a bare or * edit rule denies every edit', () => {
+  for (const rule of ['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Edit(*)', ' Write ']) assert.equal(deniesAcpEditTools(['Bash', rule]), true, rule);
+  for (const rule of ['Edit(src/**)', 'Read', 'Bash', 'WebFetch', 'mcp__files__Edit', '']) assert.equal(deniesAcpEditTools([rule]), false, rule);
+  assert.equal(deniesAcpEditTools([]), false);
+  assert.equal(deniesAcpEditTools(undefined), false);
 });
 
 test('agy with a bare Bash refused: its MCP tools of kind execute still pass, a posing shell call does not', async () => {
