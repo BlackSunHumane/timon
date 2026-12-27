@@ -198,11 +198,18 @@ export type { ClientContext } from './loader';
 export type { WidgetProps } from '@/components/widget-host/widget-props';
 export { sseOn } from '@/lib/sse-stream';
 // A voice call: the microphone, the sound and the consent stay with the app, the package holds the conversation.
+export { CallSphere } from '@/components/call/call-sphere';
 export { callHost, type CallHost, type CallLease, type CallLeaseEnd } from '@/lib/voice/lease';
+export { chooseEngine, chosenEngine } from '@/lib/voice/choice';
+export { consentRequest, subscribeCallConsent } from '@/lib/voice/consent';
+export { callEngines, subscribeCallEngines } from '@/lib/voice/engines';
+export { registerCallControl, type CallControl, type CallControlEvent, type CallControlView, type CallInterlocutor } from '@/lib/voice/control';
+export type { CallTurn } from '@/lib/voice/thread';
+export type { PlaybackReport } from '@/lib/voice/call-device';
 export { CallOpenError } from '@/lib/voice/errors';
 export { useCallDock, type DockConversation } from '@/lib/voice/dock';
 export type { EngineRef } from '@/lib/voice/declaration';
-export type { BubbleSize, CallCommands, CallView, VoiceErrorCode } from '@/lib/voice/contract';
+export type { BubbleSize, CallActivity, CallCommands, CallView, VoiceEngineEvent, VoiceEngineSession, VoiceErrorCode, VoiceUtterance } from '@/lib/voice/contract';
 
 // Loaded on demand: every page of the app loads this kit.
 /** A conversation, as the chat page shows it, inside a screen of the package. */

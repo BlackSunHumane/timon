@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { VoiceSphereInline } from '@/components/cockpit/voice-sphere-inline';
-import { levelOf, QUIET, sphereLook, stepActivity } from '@/lib/gpt-live/activity';
+import { levelOf, QUIET, sphereLook, stepActivity } from '@/lib/voice/activity';
 import { SPHERE_FFT_SIZE } from '@/lib/voice-sphere-motion';
 import type { LiveTurns } from '@/lib/gpt-live/use-gpt-live';
 import { cn } from '@/lib/utils';
