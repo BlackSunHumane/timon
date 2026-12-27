@@ -3972,6 +3972,7 @@
     "applied": "Routine activée",
     "stateApplied": "Activée",
     "stale": "Cette carte n’est plus à jour : la routine a changé ou a été supprimée. Redemandez-la, ou activez-la depuis la page Triggers.",
+    "policyRefused": "Cet agent ne peut pas exécuter la routine avec les réglages actuels. Vérifiez son rôle et les autorisations de délégation.",
     "forbidden": "Votre compte ne peut pas activer une routine (permission manquante : {reasons})."
   },
   "layoutProposal": {
@@ -4898,6 +4899,7 @@
     "usage": {
       "title": "Pour qui utilisez-vous Timon ?",
       "optional": "Facultatif",
+      "loadFailed": "Impossible de lire votre réponse",
       "solo": "Pour moi",
       "team": "Pour mon équipe ou mon entreprise",
       "agency": "Pour mon agence / mes clients",

@@ -3972,6 +3972,7 @@
     "applied": "Routine turned on",
     "stateApplied": "On",
     "stale": "This card is out of date: the routine changed or was deleted. Ask for it again, or switch it on from the Triggers page.",
+    "policyRefused": "This agent can’t run the routine with the current settings. Check the agent’s role and delegation permissions.",
     "forbidden": "Your account is not allowed to turn a routine on (missing permission: {reasons})."
   },
   "layoutProposal": {
@@ -4898,6 +4899,7 @@
     "usage": {
       "title": "Who do you use Timon for?",
       "optional": "Optional",
+      "loadFailed": "Couldn’t load your answer",
       "solo": "For me",
       "team": "For my team or company",
       "agency": "For my agency or my clients",

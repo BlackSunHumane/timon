@@ -21,7 +21,7 @@ test('custom is ready by default and each preset sends only its look and English
   }
 });
 
-test('a change of job keeps a drawn name, shape, fur and eyes, replacing only the accessory', () => {
+test('a change of job keeps a drawn name, shape and fur, replacing the eyes and accessory', () => {
   const draft = surprise({ ...initialDraft(), name: 'Nova' }, namePool('Nova, Pixel ,, Ziggy'), () => 0);
   assert.equal(draft.name, 'Pixel');
   const look = lookOf(draft);
@@ -30,7 +30,7 @@ test('a change of job keeps a drawn name, shape, fur and eyes, replacing only th
   assert.ok(COLORS.some((color) => color === look.color));
   for (const preset of PRESETS) {
     const changed = { ...draft, preset };
-    assert.deepEqual(creationPatch(changed).look, { ...look, acc: accessories[preset] });
+    assert.deepEqual(creationPatch(changed).look, { ...look, eyes: preset === 'code' ? 'code' : 'pill', acc: accessories[preset] });
     assert.equal(changed.name, 'Pixel');
   }
   assert.equal(randomName(['Solo'], 'Solo'), 'Solo');

@@ -1431,6 +1431,11 @@ export function ChatClient({
    *  model) the display depends on. Single request, module-cached. */
   const backendCatalog = useBackendCatalog();
   const [messages, setMessages] = useState<Msg[]>([]);
+  const proposals = useMemo(() => {
+    const cards: LayoutProposalView[] = [];
+    for (const message of messages) if (message.proposal) cards.push(message.proposal);
+    return cards;
+  }, [messages]);
   /** First mounted message of the thread (`lib/thread-window.ts`): a long
    *  mission only mounts its tail. `null` = the tail, not yet pinned. */
   const [threadAnchor, setThreadAnchor] = useState<string | null>(null);
@@ -6894,6 +6899,7 @@ export function ChatClient({
                 <Message
                   key={m.id}
                   msg={m}
+                  proposals={m.proposal ? proposals : undefined}
                   missionId={currentMissionId}
                   agentName={agent.name}
                   accent={accentColor}
@@ -7644,6 +7650,7 @@ const Message = memo(function Message(props: Parameters<typeof MessageBody>[0]) 
 
 function MessageBody({
   msg,
+  proposals,
   missionId,
   agentName,
   accent,
@@ -7661,6 +7668,7 @@ function MessageBody({
   onRetryTurn,
 }: {
   msg: Msg;
+  proposals?: readonly LayoutProposalView[];
   /** Thread's mission — only permission cards use it (retrieving the
    *  payload of an unrenderable form). */
   missionId: string | null;
@@ -7782,6 +7790,7 @@ function MessageBody({
     return (
       <LayoutProposalCard
         proposal={msg.proposal}
+        thread={proposals}
         time={msg.t}
         highlighted={highlighted}
         avatar={<BubbleAvatar color={accent} iconUrl={iconUrl} fallback={iconFallback} roleKey={roleKey} agent={agentName} />}

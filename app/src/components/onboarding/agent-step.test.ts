@@ -175,10 +175,25 @@ test('surprise draws both, then the typed name and chosen look survive a new job
     assert.equal(q(r.host, '[data-create]').textContent, 'Bring Nova to life');
     await click(r, '[data-create]');
     assert.deepEqual(r.calls.find((c) => c.url === MAIN_AGENT_NAME_PATH)?.body, { name: 'Nova' });
-    assert.deepEqual(patchOf(r.calls)?.look, { shape: 'gem', color: '#3fa9ff', eyes: 'pill', acc: 'coffee' });
+    assert.deepEqual(patchOf(r.calls)?.look, { shape: 'gem', color: '#3fa9ff', eyes: 'code', acc: 'coffee' });
     assert.match(String(patchOf(r.calls)?.directives), /^Onboarding preset: code\n/);
     assert.equal(r.nexts(), 1);
   });
+});
+
+test('styling the code mascot keeps only the chosen part when switching jobs', async () => {
+  for (const [selector, expected] of [
+    ['button[data-shape="gem"]', { shape: 'gem', color: '#ffc233' }],
+    ['button[data-color="#3fa9ff"]', { shape: 'hex', color: '#3fa9ff' }],
+  ] as const) {
+    await renderStep(async (r) => {
+      await click(r, '[data-preset="code"]');
+      await click(r, selector);
+      await click(r, '[data-preset="watch"]');
+      await click(r, '[data-create]');
+      assert.deepEqual(patchOf(r.calls)?.look, { ...expected, eyes: 'pill', acc: 'telescope' });
+    });
+  }
 });
 
 test('a refused name is said on the step, which stays', async () => {

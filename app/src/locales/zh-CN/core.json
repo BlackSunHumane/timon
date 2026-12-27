@@ -3405,6 +3405,7 @@
     "applied": "例行任务已启用",
     "stateApplied": "已启用",
     "stale": "此卡片已过期：例行任务已更改或已删除。请重新提出，或在“触发器”页面启用。",
+    "policyRefused": "按照当前设置，此智能体无法执行该例行任务。请检查智能体的角色和委派权限。",
     "forbidden": "你的账户无法启用例行任务（缺少权限：{reasons}）。"
   },
   "layoutProposal": {
@@ -3683,6 +3684,7 @@
     "usage": {
       "title": "你为谁使用 Timon？",
       "optional": "可选",
+      "loadFailed": "无法加载你的回答",
       "solo": "为我自己",
       "team": "为我的团队或公司",
       "agency": "为我的代理机构或客户",

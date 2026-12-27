@@ -3339,6 +3339,7 @@
     "applied": "Rotina ativada",
     "stateApplied": "Ativada",
     "stale": "Este cartão está desatualizado: a rotina mudou ou foi excluída. Peça de novo ou ative-a na página Gatilhos.",
+    "policyRefused": "Este agente não pode executar a rotina com as configurações atuais. Confira a função dele e as permissões de delegação.",
     "forbidden": "Sua conta não pode ativar uma rotina (permissão ausente: {reasons})."
   },
   "layoutProposal": {
@@ -3617,6 +3618,7 @@
     "usage": {
       "title": "Para quem você usa o Timon?",
       "optional": "Opcional",
+      "loadFailed": "Não foi possível carregar sua resposta",
       "solo": "Para mim",
       "team": "Para minha equipe ou empresa",
       "agency": "Para minha agência ou meus clientes",

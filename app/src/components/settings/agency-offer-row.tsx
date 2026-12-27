@@ -34,14 +34,14 @@ export function agencyOfferStatus(view: AgencyOfferView): string {
 export function AgencyOfferRow(): ReactElement | null {
   const me = useMe();
   const [view, setView] = useState<AgencyOfferView | null>(null);
-  const [usage, setUsage] = useState<UsageKind | null>(null);
+  const [usage, setUsage] = useState<UsageKind | null | undefined>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [offer, kind] = await Promise.all([loadAgencyOffer(), loadUsageKind().catch(() => null)]);
+      const [offer, kind] = await Promise.all([loadAgencyOffer(), loadUsageKind().catch(() => undefined)]);
       setView(offer);
       setUsage(kind);
       setFailed(false);
@@ -118,7 +118,7 @@ export function AgencyOfferRow(): ReactElement | null {
             disabled={busy}
             onChange={(event) => { void chooseUsage(event.target.value); }}
           >
-            <option value="" disabled>{t('agencyOffer.usage.optional')}</option>
+            <option value="" disabled>{usage === undefined ? t('agencyOffer.usage.loadFailed') : t('agencyOffer.usage.optional')}</option>
             {USAGE_KINDS.map((kind) => <option key={kind} value={kind}>{t(`agencyOffer.usage.${kind}`)}</option>)}
           </select>
         )}

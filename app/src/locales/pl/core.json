@@ -3339,6 +3339,7 @@
     "applied": "Rutyna włączona",
     "stateApplied": "Włączona",
     "stale": "Ta karta jest nieaktualna: rutyna została zmieniona lub usunięta. Poproś o nią ponownie albo włącz ją na stronie Wyzwalacze.",
+    "policyRefused": "Przy obecnych ustawieniach ten agent nie może uruchomić rutyny. Sprawdź jego rolę i uprawnienia do delegowania zadań.",
     "forbidden": "Twoje konto nie może włączyć rutyny (brak uprawnienia: {reasons})."
   },
   "layoutProposal": {
@@ -3617,6 +3618,7 @@
     "usage": {
       "title": "Dla kogo używasz Timona?",
       "optional": "Opcjonalnie",
+      "loadFailed": "Nie udało się wczytać odpowiedzi",
       "solo": "Dla siebie",
       "team": "Dla mojego zespołu lub firmy",
       "agency": "Dla mojej agencji lub moich klientów",

@@ -1,9 +1,9 @@
 import {
   scheduleText
-} from "/api/ui/plugin-bundles/triggers/client-chunk-NUSK4CDZ.js";
-import "/api/ui/plugin-bundles/triggers/client-chunk-RKJGCGUG.js";
+} from "/api/ui/plugin-bundles/routines/client-chunk-5GENVXWJ.js";
+import "/api/ui/plugin-bundles/routines/client-chunk-C2QQRYXR.js";
 
-// src/routine-proposal-kind.tsx
+// ../triggers/src/routine-proposal-kind.tsx
 import { createElement } from "react";
 import { dateTimeFormat, scopedToPackage, useAgentLabels } from "@timon/system";
 import { formatList, t } from "@timon/ui";
@@ -56,6 +56,7 @@ async function applyRoutine() {
 function routineProposalRenderer(plugin) {
   return {
     Preview: scopedToPackage(plugin, RoutinePreview),
+    replacementKey: (payload) => payload && typeof payload === "object" && "routineId" in payload ? text(payload.routineId) : null,
     apply: applyRoutine,
     applyLabel: "routineProposal.turnOn",
     labels: {
@@ -66,7 +67,8 @@ function routineProposalRenderer(plugin) {
       stateApplied: "routineProposal.stateApplied",
       dismiss: "routineProposal.notNow",
       stale: "routineProposal.stale",
-      forbidden: "routineProposal.forbidden"
+      forbidden: "routineProposal.forbidden",
+      policyRefused: "routineProposal.policyRefused"
     }
   };
 }

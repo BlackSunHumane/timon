@@ -3339,6 +3339,7 @@
     "applied": "Routine ingeschakeld",
     "stateApplied": "Ingeschakeld",
     "stale": "Deze kaart is verouderd: de routine is gewijzigd of verwijderd. Vraag er opnieuw om of schakel haar in op de pagina Triggers.",
+    "policyRefused": "Deze agent kan de routine met de huidige instellingen niet uitvoeren. Controleer de rol van de agent en de rechten voor het delegeren van taken.",
     "forbidden": "Je account mag geen routine inschakelen (ontbrekende machtiging: {reasons})."
   },
   "layoutProposal": {
@@ -3617,6 +3618,7 @@
     "usage": {
       "title": "Voor wie gebruik je Timon?",
       "optional": "Optioneel",
+      "loadFailed": "Je antwoord kon niet worden geladen",
       "solo": "Voor mezelf",
       "team": "Voor mijn team of bedrijf",
       "agency": "Voor mijn bureau of mijn klanten",

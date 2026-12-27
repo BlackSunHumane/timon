@@ -3339,6 +3339,7 @@
     "applied": "Routine attivata",
     "stateApplied": "Attivata",
     "stale": "Questa scheda non è più aggiornata: la routine è cambiata o è stata eliminata. Chiedila di nuovo o attivala dalla pagina Trigger.",
+    "policyRefused": "Questo agente non può eseguire la routine con le impostazioni attuali. Controlla il suo ruolo e i permessi di delega.",
     "forbidden": "Il tuo account non può attivare una routine (permesso mancante: {reasons})."
   },
   "layoutProposal": {
@@ -3617,6 +3618,7 @@
     "usage": {
       "title": "Per chi usi Timon?",
       "optional": "Facoltativo",
+      "loadFailed": "Impossibile caricare la tua risposta",
       "solo": "Per me",
       "team": "Per il mio team o la mia azienda",
       "agency": "Per la mia agenzia o i miei clienti",
