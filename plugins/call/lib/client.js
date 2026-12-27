@@ -2,862 +2,31 @@
 import { installPackageStyles, registerCallControl, registerDefaultOccupant, scopedToPackage } from "@timon/system";
 
 // timon:styles
-var styles_default = ":where([data-timon-in-call]) .pointer-events-none, :where([data-timon-in-call]).pointer-events-none {\npointer-events: none\n}\n:where([data-timon-in-call]) .visible, :where([data-timon-in-call]).visible {\nvisibility: visible\n}\n:where([data-timon-in-call]) .static, :where([data-timon-in-call]).static {\nposition: static\n}\n:where([data-timon-in-call]) .fixed, :where([data-timon-in-call]).fixed {\nposition: fixed\n}\n:where([data-timon-in-call]) .absolute, :where([data-timon-in-call]).absolute {\nposition: absolute\n}\n:where([data-timon-in-call]) .inset-x-0, :where([data-timon-in-call]).inset-x-0 {\nleft: 0px;\nright: 0px\n}\n:where([data-timon-in-call]) .left-1\\/2, :where([data-timon-in-call]).left-1\\/2 {\nleft: 50%\n}\n:where([data-timon-in-call]) .top-0, :where([data-timon-in-call]).top-0 {\ntop: 0px\n}\n:where([data-timon-in-call]) .mt-0\\.5, :where([data-timon-in-call]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-call]) .mt-1, :where([data-timon-in-call]).mt-1 {\nmargin-top: 0.25rem\n}\n:where([data-timon-in-call]) .mt-2, :where([data-timon-in-call]).mt-2 {\nmargin-top: 0.5rem\n}\n:where([data-timon-in-call]) .mt-8, :where([data-timon-in-call]).mt-8 {\nmargin-top: 2rem\n}\n:where([data-timon-in-call]) .line-clamp-2, :where([data-timon-in-call]).line-clamp-2 {\noverflow: hidden;\ndisplay: -webkit-box;\n-webkit-box-orient: vertical;\n-webkit-line-clamp: 2\n}\n:where([data-timon-in-call]) .\\!block, :where([data-timon-in-call]).\\!block {\ndisplay: block !important\n}\n:where([data-timon-in-call]) .block, :where([data-timon-in-call]).block {\ndisplay: block\n}\n:where([data-timon-in-call]) .flex, :where([data-timon-in-call]).flex {\ndisplay: flex\n}\n:where([data-timon-in-call]) .table, :where([data-timon-in-call]).table {\ndisplay: table\n}\n:where([data-timon-in-call]) .hidden, :where([data-timon-in-call]).hidden {\ndisplay: none\n}\n:where([data-timon-in-call]) .size-14, :where([data-timon-in-call]).size-14 {\nwidth: 3.5rem;\nheight: 3.5rem\n}\n:where([data-timon-in-call]) .size-4, :where([data-timon-in-call]).size-4 {\nwidth: 1rem;\nheight: 1rem\n}\n:where([data-timon-in-call]) .size-9, :where([data-timon-in-call]).size-9 {\nwidth: 2.25rem;\nheight: 2.25rem\n}\n:where([data-timon-in-call]) .size-\\[max\\(5rem\\2c min\\(clamp\\(10rem\\2c 52cqw-6\\.4rem\\2c 14rem\\)\\2c 115cqw-14\\.5rem\\)\\)\\], :where([data-timon-in-call]).size-\\[max\\(5rem\\2c min\\(clamp\\(10rem\\2c 52cqw-6\\.4rem\\2c 14rem\\)\\2c 115cqw-14\\.5rem\\)\\)\\] {\nwidth: max(5rem, min(clamp(10rem, 52cqw - 6.4rem, 14rem), 115cqw - 14.5rem));\nheight: max(5rem, min(clamp(10rem, 52cqw - 6.4rem, 14rem), 115cqw - 14.5rem))\n}\n:where([data-timon-in-call]) .h-0, :where([data-timon-in-call]).h-0 {\nheight: 0px\n}\n:where([data-timon-in-call]) .h-7, :where([data-timon-in-call]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-call]) .h-full, :where([data-timon-in-call]).h-full {\nheight: 100%\n}\n:where([data-timon-in-call]) .min-h-0, :where([data-timon-in-call]).min-h-0 {\nmin-height: 0px\n}\n:where([data-timon-in-call]) .w-56, :where([data-timon-in-call]).w-56 {\nwidth: 14rem\n}\n:where([data-timon-in-call]) .min-w-0, :where([data-timon-in-call]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-call]) .max-w-2xl, :where([data-timon-in-call]).max-w-2xl {\nmax-width: 42rem\n}\n:where([data-timon-in-call]) .max-w-full, :where([data-timon-in-call]).max-w-full {\nmax-width: 100%\n}\n:where([data-timon-in-call]) .flex-1, :where([data-timon-in-call]).flex-1 {\nflex: 1 1 0%\n}\n:where([data-timon-in-call]) .shrink-0, :where([data-timon-in-call]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-call]) .grow, :where([data-timon-in-call]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-call]) .basis-56, :where([data-timon-in-call]).basis-56 {\nflex-basis: 14rem\n}\n:where([data-timon-in-call]) .-translate-x-1\\/2, :where([data-timon-in-call]).-translate-x-1\\/2 {\n--tw-translate-x: -50%;\ntransform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))\n}\n:where([data-timon-in-call]) .-translate-y-1\\/4, :where([data-timon-in-call]).-translate-y-1\\/4 {\n--tw-translate-y: -25%;\ntransform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))\n}\n:where([data-timon-in-call]) .flex-col, :where([data-timon-in-call]).flex-col {\nflex-direction: column\n}\n:where([data-timon-in-call]) .flex-wrap, :where([data-timon-in-call]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-call]) .items-center, :where([data-timon-in-call]).items-center {\nalign-items: center\n}\n:where([data-timon-in-call]) .items-stretch, :where([data-timon-in-call]).items-stretch {\nalign-items: stretch\n}\n:where([data-timon-in-call]) .justify-end, :where([data-timon-in-call]).justify-end {\njustify-content: flex-end\n}\n:where([data-timon-in-call]) .justify-between, :where([data-timon-in-call]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-call]) .gap-1, :where([data-timon-in-call]).gap-1 {\ngap: 0.25rem\n}\n:where([data-timon-in-call]) .gap-2, :where([data-timon-in-call]).gap-2 {\ngap: 0.5rem\n}\n:where([data-timon-in-call]) .gap-3, :where([data-timon-in-call]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-call]) .gap-6, :where([data-timon-in-call]).gap-6 {\ngap: 1.5rem\n}\n:where([data-timon-in-call]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) :is(.space-y-5 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-5 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1.25rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) .truncate, :where([data-timon-in-call]).truncate {\noverflow: hidden;\ntext-overflow: ellipsis;\nwhite-space: nowrap\n}\n:where([data-timon-in-call]) .rounded-lg, :where([data-timon-in-call]).rounded-lg {\nborder-radius: var(--radius)\n}\n:where([data-timon-in-call]) .bg-card, :where([data-timon-in-call]).bg-card {\nbackground-color: hsl(var(--card))\n}\n:where([data-timon-in-call]) .p-2, :where([data-timon-in-call]).p-2 {\npadding: 0.5rem\n}\n:where([data-timon-in-call]) .p-3, :where([data-timon-in-call]).p-3 {\npadding: 0.75rem\n}\n:where([data-timon-in-call]) .p-4, :where([data-timon-in-call]).p-4 {\npadding: 1rem\n}\n:where([data-timon-in-call]) .text-\\[12px\\], :where([data-timon-in-call]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-call]) .text-\\[13px\\], :where([data-timon-in-call]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-call]) .font-medium, :where([data-timon-in-call]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-call]) .font-semibold, :where([data-timon-in-call]).font-semibold {\nfont-weight: 600\n}\n:where([data-timon-in-call]) .leading-snug, :where([data-timon-in-call]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-call]) .tracking-\\[-0\\.01em\\], :where([data-timon-in-call]).tracking-\\[-0\\.01em\\] {\nletter-spacing: -0.01em\n}\n:where([data-timon-in-call]) .text-destructive, :where([data-timon-in-call]).text-destructive {\ncolor: hsl(var(--destructive))\n}\n:where([data-timon-in-call]) .text-muted-foreground, :where([data-timon-in-call]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-call]) .shadow-elev-1, :where([data-timon-in-call]).shadow-elev-1 {\n--tw-shadow: var(--shadow-1);\n--tw-shadow-colored: var(--shadow-1);\nbox-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)\n}\n:where([data-timon-in-call]) .outline, :where([data-timon-in-call]).outline {\noutline-style: solid\n}\n:where([data-timon-in-call]) .filter, :where([data-timon-in-call]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n:where([data-timon-in-call]) .transition, :where([data-timon-in-call]).transition {\ntransition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-call]) .paused, :where([data-timon-in-call]).paused {\nanimation-play-state: paused\n}\n:where([data-timon-in-call]) .\\[container-type\\:inline-size\\], :where([data-timon-in-call]).\\[container-type\\:inline-size\\] {\ncontainer-type: inline-size\n}\n:where([data-timon-in-call]) .\\[overflow-wrap\\:anywhere\\], :where([data-timon-in-call]).\\[overflow-wrap\\:anywhere\\] {\noverflow-wrap: anywhere\n}";
+var styles_default = ":where([data-timon-in-call]) .pointer-events-none, :where([data-timon-in-call]).pointer-events-none {\npointer-events: none\n}\n:where([data-timon-in-call]) .visible, :where([data-timon-in-call]).visible {\nvisibility: visible\n}\n:where([data-timon-in-call]) .static, :where([data-timon-in-call]).static {\nposition: static\n}\n:where([data-timon-in-call]) .fixed, :where([data-timon-in-call]).fixed {\nposition: fixed\n}\n:where([data-timon-in-call]) .absolute, :where([data-timon-in-call]).absolute {\nposition: absolute\n}\n:where([data-timon-in-call]) .-inset-\\[28\\%\\], :where([data-timon-in-call]).-inset-\\[28\\%\\] {\ninset: -28%\n}\n:where([data-timon-in-call]) .inset-x-0, :where([data-timon-in-call]).inset-x-0 {\nleft: 0px;\nright: 0px\n}\n:where([data-timon-in-call]) .left-1\\/2, :where([data-timon-in-call]).left-1\\/2 {\nleft: 50%\n}\n:where([data-timon-in-call]) .top-0, :where([data-timon-in-call]).top-0 {\ntop: 0px\n}\n:where([data-timon-in-call]) .mt-0\\.5, :where([data-timon-in-call]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-call]) .mt-2, :where([data-timon-in-call]).mt-2 {\nmargin-top: 0.5rem\n}\n:where([data-timon-in-call]) .mt-8, :where([data-timon-in-call]).mt-8 {\nmargin-top: 2rem\n}\n:where([data-timon-in-call]) .\\!block, :where([data-timon-in-call]).\\!block {\ndisplay: block !important\n}\n:where([data-timon-in-call]) .block, :where([data-timon-in-call]).block {\ndisplay: block\n}\n:where([data-timon-in-call]) .flex, :where([data-timon-in-call]).flex {\ndisplay: flex\n}\n:where([data-timon-in-call]) .table, :where([data-timon-in-call]).table {\ndisplay: table\n}\n:where([data-timon-in-call]) .hidden, :where([data-timon-in-call]).hidden {\ndisplay: none\n}\n:where([data-timon-in-call]) .size-\\[max\\(5rem\\2c min\\(clamp\\(10rem\\2c 52cqw-6\\.4rem\\2c 14rem\\)\\2c 115cqw-14\\.5rem\\)\\)\\], :where([data-timon-in-call]).size-\\[max\\(5rem\\2c min\\(clamp\\(10rem\\2c 52cqw-6\\.4rem\\2c 14rem\\)\\2c 115cqw-14\\.5rem\\)\\)\\] {\nwidth: max(5rem, min(clamp(10rem, 52cqw - 6.4rem, 14rem), 115cqw - 14.5rem));\nheight: max(5rem, min(clamp(10rem, 52cqw - 6.4rem, 14rem), 115cqw - 14.5rem))\n}\n:where([data-timon-in-call]) .h-0, :where([data-timon-in-call]).h-0 {\nheight: 0px\n}\n:where([data-timon-in-call]) .h-7, :where([data-timon-in-call]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-call]) .h-full, :where([data-timon-in-call]).h-full {\nheight: 100%\n}\n:where([data-timon-in-call]) .w-56, :where([data-timon-in-call]).w-56 {\nwidth: 14rem\n}\n:where([data-timon-in-call]) .min-w-0, :where([data-timon-in-call]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-call]) .max-w-2xl, :where([data-timon-in-call]).max-w-2xl {\nmax-width: 42rem\n}\n:where([data-timon-in-call]) .max-w-full, :where([data-timon-in-call]).max-w-full {\nmax-width: 100%\n}\n:where([data-timon-in-call]) .flex-1, :where([data-timon-in-call]).flex-1 {\nflex: 1 1 0%\n}\n:where([data-timon-in-call]) .shrink-0, :where([data-timon-in-call]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-call]) .grow, :where([data-timon-in-call]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-call]) .basis-56, :where([data-timon-in-call]).basis-56 {\nflex-basis: 14rem\n}\n:where([data-timon-in-call]) .-translate-x-1\\/2, :where([data-timon-in-call]).-translate-x-1\\/2 {\n--tw-translate-x: -50%;\ntransform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))\n}\n:where([data-timon-in-call]) .-translate-y-1\\/4, :where([data-timon-in-call]).-translate-y-1\\/4 {\n--tw-translate-y: -25%;\ntransform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))\n}\n:where([data-timon-in-call]) .flex-wrap, :where([data-timon-in-call]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-call]) .items-center, :where([data-timon-in-call]).items-center {\nalign-items: center\n}\n:where([data-timon-in-call]) .justify-between, :where([data-timon-in-call]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-call]) .gap-3, :where([data-timon-in-call]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-call]) .gap-6, :where([data-timon-in-call]).gap-6 {\ngap: 1.5rem\n}\n:where([data-timon-in-call]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) :is(.space-y-5 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-5 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1.25rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) .rounded-lg, :where([data-timon-in-call]).rounded-lg {\nborder-radius: var(--radius)\n}\n:where([data-timon-in-call]) .bg-card, :where([data-timon-in-call]).bg-card {\nbackground-color: hsl(var(--card))\n}\n:where([data-timon-in-call]) .p-4, :where([data-timon-in-call]).p-4 {\npadding: 1rem\n}\n:where([data-timon-in-call]) .text-\\[12px\\], :where([data-timon-in-call]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-call]) .text-\\[13px\\], :where([data-timon-in-call]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-call]) .font-medium, :where([data-timon-in-call]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-call]) .font-semibold, :where([data-timon-in-call]).font-semibold {\nfont-weight: 600\n}\n:where([data-timon-in-call]) .leading-snug, :where([data-timon-in-call]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-call]) .tracking-\\[-0\\.01em\\], :where([data-timon-in-call]).tracking-\\[-0\\.01em\\] {\nletter-spacing: -0.01em\n}\n:where([data-timon-in-call]) .text-muted-foreground, :where([data-timon-in-call]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-call]) .shadow-elev-1, :where([data-timon-in-call]).shadow-elev-1 {\n--tw-shadow: var(--shadow-1);\n--tw-shadow-colored: var(--shadow-1);\nbox-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)\n}\n:where([data-timon-in-call]) .outline, :where([data-timon-in-call]).outline {\noutline-style: solid\n}\n:where([data-timon-in-call]) .filter, :where([data-timon-in-call]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n:where([data-timon-in-call]) .transition, :where([data-timon-in-call]).transition {\ntransition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-call]) .paused, :where([data-timon-in-call]).paused {\nanimation-play-state: paused\n}\n:where([data-timon-in-call]) .\\[container-type\\:inline-size\\], :where([data-timon-in-call]).\\[container-type\\:inline-size\\] {\ncontainer-type: inline-size\n}";
 
 // src/client/bubble.tsx
-import { createElement as createElement3 } from "react";
-
-// ../../app/node_modules/lucide-react/dist/esm/createLucideIcon.js
-import { forwardRef as forwardRef2, createElement as createElement2 } from "react";
-
-// ../../app/node_modules/lucide-react/dist/esm/shared/src/utils.js
-var toKebabCase = (string) => string.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
-var mergeClasses = (...classes) => classes.filter((className, index, array) => {
-  return Boolean(className) && className.trim() !== "" && array.indexOf(className) === index;
-}).join(" ").trim();
-
-// ../../app/node_modules/lucide-react/dist/esm/Icon.js
-import { forwardRef, createElement } from "react";
-
-// ../../app/node_modules/lucide-react/dist/esm/defaultAttributes.js
-var defaultAttributes = {
-  xmlns: "http://www.w3.org/2000/svg",
-  width: 24,
-  height: 24,
-  viewBox: "0 0 24 24",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 2,
-  strokeLinecap: "round",
-  strokeLinejoin: "round"
-};
-
-// ../../app/node_modules/lucide-react/dist/esm/Icon.js
-var Icon = forwardRef(
-  ({
-    color = "currentColor",
-    size = 24,
-    strokeWidth = 2,
-    absoluteStrokeWidth,
-    className = "",
-    children,
-    iconNode,
-    ...rest
-  }, ref) => {
-    return createElement(
-      "svg",
-      {
-        ref,
-        ...defaultAttributes,
-        width: size,
-        height: size,
-        stroke: color,
-        strokeWidth: absoluteStrokeWidth ? Number(strokeWidth) * 24 / Number(size) : strokeWidth,
-        className: mergeClasses("lucide", className),
-        ...rest
-      },
-      [
-        ...iconNode.map(([tag, attrs]) => createElement(tag, attrs)),
-        ...Array.isArray(children) ? children : [children]
-      ]
-    );
-  }
-);
-
-// ../../app/node_modules/lucide-react/dist/esm/createLucideIcon.js
-var createLucideIcon = (iconName, iconNode) => {
-  const Component = forwardRef2(
-    ({ className, ...props }, ref) => createElement2(Icon, {
-      ref,
-      iconNode,
-      className: mergeClasses(`lucide-${toKebabCase(iconName)}`, className),
-      ...props
-    })
-  );
-  Component.displayName = `${iconName}`;
-  return Component;
-};
-
-// ../../app/node_modules/lucide-react/dist/esm/icons/message-square.js
-var MessageSquare = createLucideIcon("MessageSquare", [
-  ["path", { d: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", key: "1lielz" }]
-]);
-
-// ../../app/node_modules/lucide-react/dist/esm/icons/mic-off.js
-var MicOff = createLucideIcon("MicOff", [
-  ["line", { x1: "2", x2: "22", y1: "2", y2: "22", key: "a6p6uj" }],
-  ["path", { d: "M18.89 13.23A7.12 7.12 0 0 0 19 12v-2", key: "80xlxr" }],
-  ["path", { d: "M5 10v2a7 7 0 0 0 12 5", key: "p2k8kg" }],
-  ["path", { d: "M15 9.34V5a3 3 0 0 0-5.68-1.33", key: "1gzdoj" }],
-  ["path", { d: "M9 9v3a3 3 0 0 0 5.12 2.12", key: "r2i35w" }],
-  ["line", { x1: "12", x2: "12", y1: "19", y2: "22", key: "x3vr5v" }]
-]);
-
-// ../../app/node_modules/lucide-react/dist/esm/icons/mic.js
-var Mic = createLucideIcon("Mic", [
-  ["path", { d: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z", key: "131961" }],
-  ["path", { d: "M19 10v2a7 7 0 0 1-14 0v-2", key: "1vc78b" }],
-  ["line", { x1: "12", x2: "12", y1: "19", y2: "22", key: "x3vr5v" }]
-]);
-
-// ../../app/node_modules/lucide-react/dist/esm/icons/phone.js
-var Phone = createLucideIcon("Phone", [
-  [
-    "path",
-    {
-      d: "M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z",
-      key: "foiqr5"
-    }
-  ]
-]);
-
-// src/client/bubble.tsx
+import { createElement } from "react";
 import { CallSphere } from "@timon/system";
-import { Button, cn, useCallBubble } from "@timon/ui";
-
-// src/client/strings.ts
-import { createTranslator } from "@timon/ui";
-
-// locales/de.json
-var de_default = {
-  settingsTitle: "Sprachanrufe",
-  engine: "Sprach-Engine",
-  engineAuto: "Automatisch",
-  engineGone: "{engine} (nicht mehr installiert)",
-  account: "Konto",
-  accountAutoHint: "Dein übliches Konto. Hat es sein Limit erreicht, übernimmt das nächste.",
-  accountChosenHint: "Hat es sein Limit erreicht, übernimmt ein anderes deiner Konten.",
-  accountUntil: "Limit erreicht bis {when}. Bis dahin übernimmt ein anderes deiner Konten.",
-  accountUnavailable: "Derzeit nicht verfügbar. Ein anderes deiner Konten übernimmt.",
-  accountGone: "{account} kann nicht mehr für Anrufe verwendet werden. Das Konto wird jetzt automatisch gewählt.",
-  accountSwitched: "{from} ist derzeit nicht verfügbar. Dieser Anruf läuft über {to}.",
-  quotaUntil: "Das Nutzungslimit ist erreicht. Du kannst wieder anrufen ab: {when}.",
-  noEngine: "Es ist keine Sprach-Engine installiert.",
-  refused: "Du hast {engine} in deinen Anrufen nicht erlaubt.",
-  openSettings: "Spracheinstellungen",
-  consentRefused: "{engine} ist in deinen Anrufen nicht erlaubt",
-  consentGranted: "{engine} ist in deinen Anrufen erlaubt",
-  consentAgain: "Erneut fragen",
-  mute: "Mikrofon stummschalten",
-  unmute: "Mikrofon wieder einschalten",
-  openConversation: "Unterhaltung öffnen",
-  restart: "Erneut anrufen",
-  phase: {
-    connecting: "Verbindung wird aufgebaut…",
-    reconnecting: "Verbindung wird wiederhergestellt…",
-    ended: "Anruf beendet"
-  },
-  activity: {
-    listening: "Hört zu",
-    hearing: "Hört dich",
-    working: "Arbeitet daran",
-    speaking: "Spricht"
-  },
-  didNotCatch: "Das habe ich nicht verstanden. Kannst du es wiederholen?",
-  noWrittenAnswer: "Der Agent hat ohne schriftliche Antwort abgeschlossen.",
-  stillLoading: "Die Unterhaltung wird noch geladen. Versuche es gleich noch einmal.",
-  notLoaded: "Die Unterhaltung konnte nicht geladen werden, es wurde nichts gesendet.",
-  tooMany: "Es warten schon zu viele Anfragen. Versuche es erneut, sobald eine erledigt ist.",
-  requestFailed: "Die Anfrage konnte nicht gesendet werden.",
-  sendUnconfirmed: "Versand nicht bestätigt. Prüfe das Gespräch, bevor du deine Anfrage wiederholst.",
-  answerUnconfirmed: "Anfrage gesendet. Die Antwort wird möglicherweise nicht vorgelesen. Sieh im Gespräch nach.",
-  notOpened: "Der Anruf konnte nicht gestartet werden.",
-  microphoneLost: "Das Mikrofon wurde getrennt.",
-  endedLimit: "Der Anruf hat seine maximale Dauer erreicht.",
-  dropped: "Der Anruf wurde unterbrochen.",
-  replaced: "Der Anruf wurde von einem anderen Fenster oder Gerät übernommen.",
-  problem: {
-    unavailable: "Die Sprach-Engine ist nicht verfügbar.",
-    "needs-setup": "Die Sprach-Engine ist noch nicht eingerichtet.",
-    busy: "Ein anderer Anruf wird bereits gestartet.",
-    denied: "Der Zugriff auf das Mikrofon wurde verweigert.",
-    quota: "Das Nutzungslimit des Sprachdienstes ist erreicht.",
-    account: "Das für deine Anrufe gewählte Konto kann nicht verwendet werden. Wähle in den Spracheinstellungen ein anderes.",
-    network: "Der Sprachdienst ist nicht erreichbar.",
-    crashed: "Die Sprach-Engine funktioniert nicht mehr.",
-    unsupported: "Die Sprach-Engine funktioniert nicht mit dieser Version."
-  }
-};
-
-// locales/en.json
-var en_default = {
-  settingsTitle: "Voice calls",
-  engine: "Voice engine",
-  engineAuto: "Automatic",
-  engineGone: "{engine} (no longer installed)",
-  account: "Account",
-  accountAutoHint: "Your usual account. If it has reached its limit, the next one takes over.",
-  accountChosenHint: "If it has reached its limit, another of your accounts takes over.",
-  accountUntil: "Limit reached until {when}. Another of your accounts takes over until then.",
-  accountUnavailable: "Not available right now. Another of your accounts takes over.",
-  accountGone: "{account} can no longer be used for calls. The account is now chosen automatically.",
-  accountSwitched: "{from} is not available right now. This call runs on {to}.",
-  quotaUntil: "The usage limit is reached. You can call again from {when}.",
-  noEngine: "No voice engine is installed.",
-  refused: "You did not allow {engine} in your calls.",
-  openSettings: "Voice settings",
-  consentRefused: "{engine} is not allowed in your calls",
-  consentGranted: "{engine} is allowed in your calls",
-  consentAgain: "Ask again",
-  mute: "Mute the microphone",
-  unmute: "Turn the microphone back on",
-  openConversation: "Open the conversation",
-  restart: "Call again",
-  phase: {
-    connecting: "Connecting…",
-    reconnecting: "Reconnecting…",
-    ended: "Call ended"
-  },
-  activity: {
-    listening: "Listening",
-    hearing: "Hearing you",
-    working: "Working on it",
-    speaking: "Speaking"
-  },
-  didNotCatch: "I did not catch that. Could you say it again?",
-  noWrittenAnswer: "The agent finished without a written answer.",
-  stillLoading: "The conversation is still loading. Try again in a moment.",
-  notLoaded: "The conversation could not be loaded, so nothing was sent.",
-  tooMany: "Too many requests are already waiting. Try again once one is done.",
-  requestFailed: "The request could not be sent.",
-  sendUnconfirmed: "Delivery not confirmed. Check the conversation before repeating your request.",
-  answerUnconfirmed: "Request sent. I may not read the reply aloud. Check the conversation.",
-  notOpened: "The call could not start.",
-  microphoneLost: "The microphone was disconnected.",
-  endedLimit: "The call reached its maximum length.",
-  dropped: "The call was interrupted.",
-  replaced: "The call was taken over by another window or device.",
-  problem: {
-    unavailable: "The voice engine is not available.",
-    "needs-setup": "The voice engine is not set up yet.",
-    busy: "Another call is already starting.",
-    denied: "Microphone access was denied.",
-    quota: "The usage limit of the voice service is reached.",
-    account: "The account chosen for your calls cannot be used. Choose another one in the voice settings.",
-    network: "The voice service cannot be reached.",
-    crashed: "The voice engine stopped working.",
-    unsupported: "The voice engine does not work with this version."
-  }
-};
-
-// locales/es.json
-var es_default = {
-  settingsTitle: "Llamadas de voz",
-  engine: "Motor de voz",
-  engineAuto: "Automático",
-  engineGone: "{engine} (ya no está instalado)",
-  account: "Cuenta",
-  accountAutoHint: "Tu cuenta habitual. Si ha alcanzado su límite, la siguiente toma el relevo.",
-  accountChosenHint: "Si ha alcanzado su límite, otra de tus cuentas toma el relevo.",
-  accountUntil: "Límite alcanzado hasta: {when}. Mientras tanto, otra de tus cuentas toma el relevo.",
-  accountUnavailable: "No disponible por ahora. Otra de tus cuentas toma el relevo.",
-  accountGone: "{account} ya no se puede usar para las llamadas. Ahora la cuenta se elige automáticamente.",
-  accountSwitched: "{from} no está disponible por ahora. Esta llamada usa {to}.",
-  quotaUntil: "Se alcanzó el límite de uso. Podrás volver a llamar a partir de: {when}.",
-  noEngine: "No hay ningún motor de voz instalado.",
-  refused: "No permitiste {engine} en tus llamadas.",
-  openSettings: "Ajustes de voz",
-  consentRefused: "{engine} no está permitido en tus llamadas",
-  consentGranted: "{engine} está permitido en tus llamadas",
-  consentAgain: "Volver a preguntar",
-  mute: "Silenciar el micrófono",
-  unmute: "Volver a activar el micrófono",
-  openConversation: "Abrir la conversación",
-  restart: "Llamar de nuevo",
-  phase: {
-    connecting: "Conectando…",
-    reconnecting: "Reconectando…",
-    ended: "Llamada finalizada"
-  },
-  activity: {
-    listening: "Escuchando",
-    hearing: "Te oye",
-    working: "Trabajando en ello",
-    speaking: "Hablando"
-  },
-  didNotCatch: "No te he entendido. ¿Puedes repetirlo?",
-  noWrittenAnswer: "El agente terminó sin una respuesta escrita.",
-  stillLoading: "La conversación aún se está cargando. Inténtalo de nuevo en un momento.",
-  notLoaded: "No se pudo cargar la conversación, así que no se envió nada.",
-  tooMany: "Ya hay demasiadas peticiones en espera. Inténtalo cuando termine alguna.",
-  requestFailed: "No se pudo enviar la petición.",
-  sendUnconfirmed: "Envío sin confirmar. Revisa la conversación antes de repetir tu petición.",
-  answerUnconfirmed: "Petición enviada. Es posible que la respuesta no se lea en voz alta. Consulta la conversación.",
-  notOpened: "No se pudo iniciar la llamada.",
-  microphoneLost: "El micrófono se desconectó.",
-  endedLimit: "La llamada alcanzó su duración máxima.",
-  dropped: "La llamada se interrumpió.",
-  replaced: "Otra ventana u otro dispositivo se quedó con la llamada.",
-  problem: {
-    unavailable: "El motor de voz no está disponible.",
-    "needs-setup": "El motor de voz aún no está configurado.",
-    busy: "Ya se está iniciando otra llamada.",
-    denied: "Se denegó el acceso al micrófono.",
-    quota: "Se alcanzó el límite de uso del servicio de voz.",
-    account: "La cuenta elegida para tus llamadas no se puede usar. Elige otra en los ajustes de voz.",
-    network: "No se puede acceder al servicio de voz.",
-    crashed: "El motor de voz dejó de funcionar.",
-    unsupported: "El motor de voz no funciona con esta versión."
-  }
-};
-
-// locales/fr.json
-var fr_default = {
-  settingsTitle: "Appels vocaux",
-  engine: "Moteur vocal",
-  engineAuto: "Automatique",
-  engineGone: "{engine} (n’est plus installé)",
-  account: "Compte",
-  accountAutoHint: "Votre compte habituel. S’il a atteint sa limite, le suivant prend le relais.",
-  accountChosenHint: "S’il a atteint sa limite, un autre de vos comptes prend le relais.",
-  accountUntil: "Limite atteinte jusqu’à : {when}. Un autre de vos comptes prend le relais d’ici là.",
-  accountUnavailable: "Indisponible pour le moment. Un autre de vos comptes prend le relais.",
-  accountGone: "Le compte « {account} » n’est plus utilisable pour les appels. Le choix est désormais automatique.",
-  accountSwitched: "Le compte « {from} » est indisponible pour le moment. Cet appel utilise « {to} ».",
-  quotaUntil: "La limite d’utilisation est atteinte. Vous pourrez rappeler à partir de : {when}.",
-  noEngine: "Aucun moteur vocal n’est installé.",
-  refused: "Vous n’avez pas autorisé {engine} dans vos appels.",
-  openSettings: "Réglages de la voix",
-  consentRefused: "{engine} n’est pas autorisé dans vos appels",
-  consentGranted: "{engine} est autorisé dans vos appels",
-  consentAgain: "Redemander",
-  mute: "Couper le micro",
-  unmute: "Rouvrir le micro",
-  openConversation: "Ouvrir la conversation",
-  restart: "Rappeler",
-  phase: {
-    connecting: "Connexion…",
-    reconnecting: "Reconnexion…",
-    ended: "Appel terminé"
-  },
-  activity: {
-    listening: "À l’écoute",
-    hearing: "Vous entend",
-    working: "Au travail",
-    speaking: "Parle"
-  },
-  didNotCatch: "Je n’ai pas compris. Pouvez-vous répéter ?",
-  noWrittenAnswer: "L'agent a terminé sans réponse écrite.",
-  stillLoading: "La conversation est encore en cours de chargement. Réessayez dans un instant.",
-  notLoaded: "La conversation n’a pas pu être chargée : rien n’a été envoyé.",
-  tooMany: "Trop de demandes attendent déjà. Réessayez quand l’une d’elles sera terminée.",
-  requestFailed: "La demande n’a pas pu être envoyée.",
-  sendUnconfirmed: "Envoi non confirmé. Vérifiez la conversation avant de répéter votre demande.",
-  answerUnconfirmed: "Demande envoyée. La réponse risque de ne pas être lue à voix haute. Consultez la conversation.",
-  notOpened: "L’appel n’a pas pu démarrer.",
-  microphoneLost: "Le micro a été débranché.",
-  endedLimit: "L’appel a atteint sa durée maximale.",
-  dropped: "L’appel a été interrompu.",
-  replaced: "L’appel a été repris par une autre fenêtre ou un autre appareil.",
-  problem: {
-    unavailable: "Le moteur vocal n’est pas disponible.",
-    "needs-setup": "Le moteur vocal n’est pas encore configuré.",
-    busy: "Un autre appel est déjà en train de démarrer.",
-    denied: "L’accès au micro a été refusé.",
-    quota: "La limite d’utilisation du service vocal est atteinte.",
-    account: "Le compte choisi pour vos appels n’est pas utilisable. Choisissez-en un autre dans les réglages de la voix.",
-    network: "Le service vocal est injoignable.",
-    crashed: "Le moteur vocal a cessé de fonctionner.",
-    unsupported: "Le moteur vocal ne fonctionne pas avec cette version."
-  }
-};
-
-// locales/it.json
-var it_default = {
-  settingsTitle: "Chiamate vocali",
-  engine: "Motore vocale",
-  engineAuto: "Automatico",
-  engineGone: "{engine} (non più installato)",
-  account: "Account",
-  accountAutoHint: "Il tuo account abituale. Se ha raggiunto il limite, subentra il successivo.",
-  accountChosenHint: "Se ha raggiunto il limite, subentra un altro dei tuoi account.",
-  accountUntil: "Limite raggiunto fino a: {when}. Nel frattempo subentra un altro dei tuoi account.",
-  accountUnavailable: "Al momento non disponibile. Subentra un altro dei tuoi account.",
-  accountGone: "{account} non può più essere usato per le chiamate. Ora l’account viene scelto automaticamente.",
-  accountSwitched: "{from} al momento non è disponibile. Questa chiamata usa {to}.",
-  quotaUntil: "È stato raggiunto il limite d’uso. Potrai richiamare a partire da: {when}.",
-  noEngine: "Nessun motore vocale installato.",
-  refused: "Non hai consentito {engine} nelle tue chiamate.",
-  openSettings: "Impostazioni vocali",
-  consentRefused: "{engine} non è consentito nelle tue chiamate",
-  consentGranted: "{engine} è consentito nelle tue chiamate",
-  consentAgain: "Chiedi di nuovo",
-  mute: "Disattiva il microfono",
-  unmute: "Riattiva il microfono",
-  openConversation: "Apri la conversazione",
-  restart: "Richiama",
-  phase: {
-    connecting: "Connessione…",
-    reconnecting: "Riconnessione…",
-    ended: "Chiamata terminata"
-  },
-  activity: {
-    listening: "In ascolto",
-    hearing: "Ti sente",
-    working: "Al lavoro",
-    speaking: "Sta parlando"
-  },
-  didNotCatch: "Non ho capito. Puoi ripetere?",
-  noWrittenAnswer: "L’agente ha terminato senza una risposta scritta.",
-  stillLoading: "La conversazione è ancora in caricamento. Riprova tra un momento.",
-  notLoaded: "Non è stato possibile caricare la conversazione: non è stato inviato nulla.",
-  tooMany: "Ci sono già troppe richieste in attesa. Riprova quando una sarà conclusa.",
-  requestFailed: "Non è stato possibile inviare la richiesta.",
-  sendUnconfirmed: "Invio non confermato. Controlla la conversazione prima di ripetere la richiesta.",
-  answerUnconfirmed: "Richiesta inviata. La risposta potrebbe non essere letta ad alta voce. Controlla la conversazione.",
-  notOpened: "Non è stato possibile avviare la chiamata.",
-  microphoneLost: "Il microfono è stato scollegato.",
-  endedLimit: "La chiamata ha raggiunto la durata massima.",
-  dropped: "La chiamata è stata interrotta.",
-  replaced: "La chiamata è stata presa da un’altra finestra o da un altro dispositivo.",
-  problem: {
-    unavailable: "Il motore vocale non è disponibile.",
-    "needs-setup": "Il motore vocale non è ancora configurato.",
-    busy: "Un’altra chiamata si sta già avviando.",
-    denied: "L’accesso al microfono è stato negato.",
-    quota: "È stato raggiunto il limite d’uso del servizio vocale.",
-    account: "L’account scelto per le tue chiamate non può essere usato. Scegline un altro nelle impostazioni della voce.",
-    network: "Il servizio vocale non è raggiungibile.",
-    crashed: "Il motore vocale ha smesso di funzionare.",
-    unsupported: "Il motore vocale non funziona con questa versione."
-  }
-};
-
-// locales/ja.json
-var ja_default = {
-  settingsTitle: "音声通話",
-  engine: "音声エンジン",
-  engineAuto: "自動",
-  account: "アカウント",
-  accountAutoHint: "いつものアカウントを使います。上限に達している場合は、次のアカウントに切り替わります。",
-  accountChosenHint: "上限に達している場合は、ご自身の別のアカウントに切り替わります。",
-  accountUntil: "{when} まで上限に達しています。それまでは別のアカウントに切り替わります。",
-  accountUnavailable: "現在利用できません。ご自身の別のアカウントに切り替わります。",
-  accountGone: "{account} は通話に使えなくなりました。アカウントは自動で選択されます。",
-  accountSwitched: "{from} は現在利用できません。この通話では {to} を使います。",
-  quotaUntil: "利用上限に達しました。{when} 以降にもう一度通話できます。",
-  engineGone: "{engine}(インストールされていません)",
-  noEngine: "音声エンジンがインストールされていません。",
-  refused: "{engine} の通話での使用は許可されていません。",
-  openSettings: "音声の設定",
-  consentRefused: "{engine} は通話で許可されていません",
-  consentGranted: "{engine} は通話で許可されています",
-  consentAgain: "もう一度確認する",
-  mute: "マイクをミュート",
-  unmute: "マイクをオンに戻す",
-  openConversation: "会話を開く",
-  restart: "もう一度通話する",
-  phase: {
-    connecting: "接続中…",
-    reconnecting: "再接続中…",
-    ended: "通話終了"
-  },
-  activity: {
-    listening: "待機中",
-    hearing: "聞き取り中",
-    working: "作業中",
-    speaking: "発話中"
-  },
-  didNotCatch: "聞き取れませんでした。もう一度お願いします。",
-  noWrittenAnswer: "エージェントは文章での回答なしで完了しました。",
-  stillLoading: "会話を読み込んでいます。少し待ってからもう一度お試しください。",
-  notLoaded: "会話を読み込めなかったため、何も送信していません。",
-  tooMany: "待機中の依頼が多すぎます。いずれかが終わってからもう一度お試しください。",
-  requestFailed: "依頼を送信できませんでした。",
-  sendUnconfirmed: "送信を確認できません。依頼を繰り返す前に会話を確認してください。",
-  answerUnconfirmed: "依頼を送信しました。回答が読み上げられない場合があります。会話を確認してください。",
-  notOpened: "通話を開始できませんでした。",
-  microphoneLost: "マイクが切断されました。",
-  endedLimit: "通話が最大時間に達しました。",
-  dropped: "通話が中断されました。",
-  replaced: "別のウィンドウまたはデバイスが通話を引き継ぎました。",
-  problem: {
-    unavailable: "音声エンジンを利用できません。",
-    "needs-setup": "音声エンジンがまだ設定されていません。",
-    busy: "別の通話を開始しているところです。",
-    denied: "マイクへのアクセスが拒否されました。",
-    quota: "音声サービスの利用上限に達しました。",
-    account: "通話用に選んだアカウントは使えません。音声の設定で別のアカウントを選んでください。",
-    network: "音声サービスに接続できません。",
-    crashed: "音声エンジンが停止しました。",
-    unsupported: "音声エンジンはこのバージョンでは動作しません。"
-  }
-};
-
-// locales/ko.json
-var ko_default = {
-  settingsTitle: "음성 통화",
-  engine: "음성 엔진",
-  engineAuto: "자동",
-  account: "계정",
-  accountAutoHint: "평소 사용하는 계정입니다. 한도에 도달하면 다음 계정으로 전환됩니다.",
-  accountChosenHint: "한도에 도달하면 내 다른 계정으로 전환됩니다.",
-  accountUntil: "{when}까지 한도에 도달한 상태입니다. 그때까지 내 다른 계정으로 전환됩니다.",
-  accountUnavailable: "지금은 사용할 수 없습니다. 내 다른 계정으로 전환됩니다.",
-  accountGone: "{account} 계정은 더 이상 통화에 사용할 수 없습니다. 이제 계정이 자동으로 선택됩니다.",
-  accountSwitched: "{from} 계정은 지금 사용할 수 없습니다. 이 통화는 {to} 계정을 사용합니다.",
-  quotaUntil: "사용 한도에 도달했습니다. {when}부터 다시 통화할 수 있습니다.",
-  engineGone: "{engine}(더 이상 설치되어 있지 않음)",
-  noEngine: "설치된 음성 엔진이 없습니다.",
-  refused: "통화에서 {engine} 사용을 허용하지 않았습니다.",
-  openSettings: "음성 설정",
-  consentRefused: "{engine}이(가) 통화에서 허용되지 않음",
-  consentGranted: "{engine}이(가) 통화에서 허용됨",
-  consentAgain: "다시 묻기",
-  mute: "마이크 음소거",
-  unmute: "마이크 다시 켜기",
-  openConversation: "대화 열기",
-  restart: "다시 통화하기",
-  phase: {
-    connecting: "연결 중…",
-    reconnecting: "다시 연결 중…",
-    ended: "통화 종료"
-  },
-  activity: {
-    listening: "듣는 중",
-    hearing: "말씀을 듣는 중",
-    working: "작업 중",
-    speaking: "말하는 중"
-  },
-  didNotCatch: "잘 듣지 못했습니다. 다시 말씀해 주시겠어요?",
-  noWrittenAnswer: "에이전트가 글로 된 답변 없이 작업을 마쳤습니다.",
-  stillLoading: "대화를 아직 불러오는 중입니다. 잠시 후 다시 시도하세요.",
-  notLoaded: "대화를 불러오지 못해 아무것도 보내지 않았습니다.",
-  tooMany: "이미 대기 중인 요청이 너무 많습니다. 하나가 끝나면 다시 시도하세요.",
-  requestFailed: "요청을 보내지 못했습니다.",
-  sendUnconfirmed: "전송 여부를 확인할 수 없습니다. 요청을 반복하기 전에 대화를 확인하세요.",
-  answerUnconfirmed: "요청을 보냈습니다. 답변이 음성으로 재생되지 않을 수 있으니 대화를 확인하세요.",
-  notOpened: "통화를 시작하지 못했습니다.",
-  microphoneLost: "마이크 연결이 끊어졌습니다.",
-  endedLimit: "통화가 최대 시간에 도달했습니다.",
-  dropped: "통화가 중단되었습니다.",
-  replaced: "다른 창이나 기기가 통화를 이어받았습니다.",
-  problem: {
-    unavailable: "음성 엔진을 사용할 수 없습니다.",
-    "needs-setup": "음성 엔진이 아직 설정되지 않았습니다.",
-    busy: "다른 통화가 이미 시작되고 있습니다.",
-    denied: "마이크 접근이 거부되었습니다.",
-    quota: "음성 서비스의 사용 한도에 도달했습니다.",
-    account: "통화용으로 선택한 계정을 사용할 수 없습니다. 음성 설정에서 다른 계정을 선택하세요.",
-    network: "음성 서비스에 연결할 수 없습니다.",
-    crashed: "음성 엔진이 작동을 멈췄습니다.",
-    unsupported: "음성 엔진이 이 버전에서 작동하지 않습니다."
-  }
-};
-
-// locales/nl.json
-var nl_default = {
-  settingsTitle: "Spraakoproepen",
-  engine: "Spraakengine",
-  engineAuto: "Automatisch",
-  account: "Account",
-  accountAutoHint: "Je gebruikelijke account. Als de limiet daarvan is bereikt, neemt het volgende het over.",
-  accountChosenHint: "Als de limiet daarvan is bereikt, neemt een ander account van jou het over.",
-  accountUntil: "Limiet bereikt tot {when}. Tot dan neemt een ander account van jou het over.",
-  accountUnavailable: "Nu niet beschikbaar. Een ander account van jou neemt het over.",
-  accountGone: "{account} kan niet meer voor oproepen worden gebruikt. Het account wordt nu automatisch gekozen.",
-  accountSwitched: "{from} is nu niet beschikbaar. Deze oproep gebruikt {to}.",
-  quotaUntil: "De gebruikslimiet is bereikt. Je kunt weer bellen vanaf {when}.",
-  engineGone: "{engine} (niet meer geïnstalleerd)",
-  noEngine: "Er is geen spraakengine geïnstalleerd.",
-  refused: "Je hebt {engine} niet toegestaan in je oproepen.",
-  openSettings: "Steminstellingen",
-  consentRefused: "{engine} is niet toegestaan in je oproepen",
-  consentGranted: "{engine} is toegestaan in je oproepen",
-  consentAgain: "Opnieuw vragen",
-  mute: "Microfoon dempen",
-  unmute: "Microfoon weer aanzetten",
-  openConversation: "Gesprek openen",
-  restart: "Opnieuw bellen",
-  phase: {
-    connecting: "Verbinden…",
-    reconnecting: "Opnieuw verbinden…",
-    ended: "Oproep beëindigd"
-  },
-  activity: {
-    listening: "Luistert",
-    hearing: "Hoort je",
-    working: "Is ermee bezig",
-    speaking: "Spreekt"
-  },
-  didNotCatch: "Dat heb ik niet verstaan. Kun je het herhalen?",
-  noWrittenAnswer: "De agent is klaar zonder geschreven antwoord.",
-  stillLoading: "Het gesprek wordt nog geladen. Probeer het zo opnieuw.",
-  notLoaded: "Het gesprek kon niet worden geladen, er is niets verzonden.",
-  tooMany: "Er wachten al te veel verzoeken. Probeer het opnieuw als er een klaar is.",
-  requestFailed: "Het verzoek kon niet worden verzonden.",
-  sendUnconfirmed: "Verzending niet bevestigd. Controleer het gesprek voordat je je verzoek herhaalt.",
-  answerUnconfirmed: "Verzoek verzonden. Het antwoord wordt mogelijk niet voorgelezen. Kijk in het gesprek.",
-  notOpened: "De oproep kon niet starten.",
-  microphoneLost: "De microfoon is losgekoppeld.",
-  endedLimit: "De oproep heeft de maximale duur bereikt.",
-  dropped: "De oproep is onderbroken.",
-  replaced: "De oproep is overgenomen door een ander venster of apparaat.",
-  problem: {
-    unavailable: "De spraakengine is niet beschikbaar.",
-    "needs-setup": "De spraakengine is nog niet ingesteld.",
-    busy: "Er wordt al een andere oproep gestart.",
-    denied: "Toegang tot de microfoon is geweigerd.",
-    quota: "De gebruikslimiet van de spraakdienst is bereikt.",
-    account: "Het account dat je voor je oproepen hebt gekozen, kan niet worden gebruikt. Kies een ander in de spraakinstellingen.",
-    network: "De spraakdienst is niet bereikbaar.",
-    crashed: "De spraakengine werkt niet meer.",
-    unsupported: "De spraakengine werkt niet met deze versie."
-  }
-};
-
-// locales/pl.json
-var pl_default = {
-  settingsTitle: "Rozmowy głosowe",
-  engine: "Silnik głosowy",
-  engineAuto: "Automatycznie",
-  account: "Konto",
-  accountAutoHint: "Twoje zwykłe konto. Jeśli osiągnęło limit, używane jest następne.",
-  accountChosenHint: "Jeśli osiągnęło limit, używane jest inne z Twoich kont.",
-  accountUntil: "Limit osiągnięty do: {when}. Do tego czasu używane jest inne z Twoich kont.",
-  accountUnavailable: "Chwilowo niedostępne. Używane jest inne z Twoich kont.",
-  accountGone: "Konta {account} nie można już używać do rozmów. Konto jest teraz wybierane automatycznie.",
-  accountSwitched: "Konto {from} jest chwilowo niedostępne. Ta rozmowa korzysta z konta {to}.",
-  quotaUntil: "Osiągnięto limit użycia. Możesz zadzwonić ponownie od: {when}.",
-  engineGone: "{engine} (już niezainstalowany)",
-  noEngine: "Nie zainstalowano żadnego silnika głosowego.",
-  refused: "Nie zezwolono na {engine} w rozmowach.",
-  openSettings: "Ustawienia głosu",
-  consentRefused: "{engine} nie ma zgody na udział w rozmowach",
-  consentGranted: "{engine} ma zgodę na udział w rozmowach",
-  consentAgain: "Zapytaj ponownie",
-  mute: "Wycisz mikrofon",
-  unmute: "Włącz ponownie mikrofon",
-  openConversation: "Otwórz rozmowę",
-  restart: "Zadzwoń ponownie",
-  phase: {
-    connecting: "Łączenie…",
-    reconnecting: "Ponowne łączenie…",
-    ended: "Rozmowa zakończona"
-  },
-  activity: {
-    listening: "Słucha",
-    hearing: "Słyszy Cię",
-    working: "Pracuje nad tym",
-    speaking: "Mówi"
-  },
-  didNotCatch: "Nie zrozumiałem. Czy możesz powtórzyć?",
-  noWrittenAnswer: "Agent zakończył bez pisemnej odpowiedzi.",
-  stillLoading: "Rozmowa wciąż się wczytuje. Spróbuj ponownie za chwilę.",
-  notLoaded: "Nie udało się wczytać rozmowy, więc nic nie wysłano.",
-  tooMany: "Zbyt wiele próśb już czeka. Spróbuj ponownie, gdy któraś się zakończy.",
-  requestFailed: "Nie udało się wysłać prośby.",
-  sendUnconfirmed: "Brak potwierdzenia wysłania. Sprawdź rozmowę, zanim powtórzysz prośbę.",
-  answerUnconfirmed: "Prośba wysłana. Odpowiedź może nie zostać odczytana na głos. Sprawdź rozmowę.",
-  notOpened: "Nie udało się rozpocząć rozmowy.",
-  microphoneLost: "Mikrofon został odłączony.",
-  endedLimit: "Rozmowa osiągnęła maksymalną długość.",
-  dropped: "Rozmowa została przerwana.",
-  replaced: "Rozmowę przejęło inne okno lub urządzenie.",
-  problem: {
-    unavailable: "Silnik głosowy jest niedostępny.",
-    "needs-setup": "Silnik głosowy nie jest jeszcze skonfigurowany.",
-    busy: "Inna rozmowa już się rozpoczyna.",
-    denied: "Odmówiono dostępu do mikrofonu.",
-    quota: "Osiągnięto limit użycia usługi głosowej.",
-    account: "Nie można użyć konta wybranego do Twoich rozmów. Wybierz inne w ustawieniach głosu.",
-    network: "Nie można połączyć się z usługą głosową.",
-    crashed: "Silnik głosowy przestał działać.",
-    unsupported: "Silnik głosowy nie działa z tą wersją."
-  }
-};
-
-// locales/pt-BR.json
-var pt_BR_default = {
-  settingsTitle: "Chamadas de voz",
-  engine: "Motor de voz",
-  engineAuto: "Automático",
-  account: "Conta",
-  accountAutoHint: "Sua conta habitual. Se ela atingiu o limite, a próxima assume.",
-  accountChosenHint: "Se ela atingiu o limite, outra das suas contas assume.",
-  accountUntil: "Limite atingido até: {when}. Enquanto isso, outra das suas contas assume.",
-  accountUnavailable: "Indisponível no momento. Outra das suas contas assume.",
-  accountGone: "{account} não pode mais ser usada nas chamadas. Agora a conta é escolhida automaticamente.",
-  accountSwitched: "{from} não está disponível no momento. Esta chamada usa {to}.",
-  quotaUntil: "O limite de uso foi atingido. Você poderá ligar de novo a partir de: {when}.",
-  engineGone: "{engine} (não está mais instalado)",
-  noEngine: "Nenhum motor de voz instalado.",
-  refused: "Você não permitiu {engine} nas suas chamadas.",
-  openSettings: "Configurações de voz",
-  consentRefused: "{engine} não é permitido nas suas chamadas",
-  consentGranted: "{engine} é permitido nas suas chamadas",
-  consentAgain: "Perguntar de novo",
-  mute: "Silenciar o microfone",
-  unmute: "Reativar o microfone",
-  openConversation: "Abrir a conversa",
-  restart: "Ligar de novo",
-  phase: {
-    connecting: "Conectando…",
-    reconnecting: "Reconectando…",
-    ended: "Chamada encerrada"
-  },
-  activity: {
-    listening: "Ouvindo",
-    hearing: "Ouvindo você",
-    working: "Trabalhando nisso",
-    speaking: "Falando"
-  },
-  didNotCatch: "Não entendi. Você pode repetir?",
-  noWrittenAnswer: "O agente terminou sem uma resposta escrita.",
-  stillLoading: "A conversa ainda está carregando. Tente de novo em instantes.",
-  notLoaded: "Não foi possível carregar a conversa, então nada foi enviado.",
-  tooMany: "Já há pedidos demais esperando. Tente de novo quando um terminar.",
-  requestFailed: "Não foi possível enviar o pedido.",
-  sendUnconfirmed: "Envio não confirmado. Confira a conversa antes de repetir o pedido.",
-  answerUnconfirmed: "Pedido enviado. Talvez a resposta não seja lida em voz alta. Confira a conversa.",
-  notOpened: "Não foi possível iniciar a chamada.",
-  microphoneLost: "O microfone foi desconectado.",
-  endedLimit: "A chamada atingiu a duração máxima.",
-  dropped: "A chamada foi interrompida.",
-  replaced: "A chamada foi assumida por outra janela ou dispositivo.",
-  problem: {
-    unavailable: "O motor de voz não está disponível.",
-    "needs-setup": "O motor de voz ainda não foi configurado.",
-    busy: "Outra chamada já está começando.",
-    denied: "O acesso ao microfone foi negado.",
-    quota: "O limite de uso do serviço de voz foi atingido.",
-    account: "A conta escolhida para suas chamadas não pode ser usada. Escolha outra nas configurações de voz.",
-    network: "Não é possível acessar o serviço de voz.",
-    crashed: "O motor de voz parou de funcionar.",
-    unsupported: "O motor de voz não funciona com esta versão."
-  }
-};
-
-// locales/zh-CN.json
-var zh_CN_default = {
-  settingsTitle: "语音通话",
-  engine: "语音引擎",
-  engineAuto: "自动",
-  account: "账号",
-  accountAutoHint: "使用你常用的账号。如果它已达到上限，则改用下一个账号。",
-  accountChosenHint: "如果它已达到上限，则改用你的另一个账号。",
-  accountUntil: "已达到上限，{when} 恢复。在此之前改用你的另一个账号。",
-  accountUnavailable: "暂时不可用。改用你的另一个账号。",
-  accountGone: "{account} 已无法用于通话。现在将自动选择账号。",
-  accountSwitched: "{from} 暂时不可用。本次通话使用 {to}。",
-  quotaUntil: "已达到使用上限。{when} 之后可以再次通话。",
-  engineGone: "{engine}(已不再安装)",
-  noEngine: "未安装语音引擎。",
-  refused: "你没有允许在通话中使用 {engine}。",
-  openSettings: "语音设置",
-  consentRefused: "通话中不允许使用 {engine}",
-  consentGranted: "通话中允许使用 {engine}",
-  consentAgain: "重新询问",
-  mute: "将麦克风静音",
-  unmute: "重新打开麦克风",
-  openConversation: "打开对话",
-  restart: "重新通话",
-  phase: {
-    connecting: "正在连接…",
-    reconnecting: "正在重新连接…",
-    ended: "通话已结束"
-  },
-  activity: {
-    listening: "正在聆听",
-    hearing: "正在听你说",
-    working: "正在处理",
-    speaking: "正在说话"
-  },
-  didNotCatch: "我没听清,可以再说一遍吗?",
-  noWrittenAnswer: "智能体已完成,但没有书面回复。",
-  stillLoading: "对话仍在加载,请稍后再试。",
-  notLoaded: "无法加载对话,因此没有发送任何内容。",
-  tooMany: "等待中的请求过多,请等其中一个完成后再试。",
-  requestFailed: "无法发送请求。",
-  sendUnconfirmed: "无法确认是否已发送。请先查看对话，再决定是否重复请求。",
-  answerUnconfirmed: "请求已发送。回复可能不会朗读，请查看对话。",
-  notOpened: "无法开始通话。",
-  microphoneLost: "麦克风已断开。",
-  endedLimit: "通话已达到最长时长。",
-  dropped: "通话已中断。",
-  replaced: "通话已被另一个窗口或设备接管。",
-  problem: {
-    unavailable: "语音引擎不可用。",
-    "needs-setup": "语音引擎尚未设置。",
-    busy: "另一个通话正在开始。",
-    denied: "麦克风访问被拒绝。",
-    quota: "已达到语音服务的使用上限。",
-    account: "无法使用为通话选择的账号。请在语音设置中选择其他账号。",
-    network: "无法连接语音服务。",
-    crashed: "语音引擎已停止工作。",
-    unsupported: "语音引擎不支持此版本。"
-  }
-};
-
-// src/client/strings.ts
-var t = createTranslator({ de: de_default, en: en_default, es: es_default, fr: fr_default, it: it_default, ja: ja_default, ko: ko_default, nl: nl_default, pl: pl_default, "pt-BR": pt_BR_default, "zh-CN": zh_CN_default });
-
-// src/client/bubble.tsx
+import { cn, useCallBubble } from "@timon/ui";
+var DOCKED = "left-1/2 top-0 size-[max(5rem,min(clamp(10rem,52cqw-6.4rem,14rem),115cqw-14.5rem))] -translate-x-1/2 -translate-y-1/4";
+var ALONE = "-inset-[28%]";
 function CallBubble() {
-  const { call: call2, commands, size, docked } = useCallBubble();
-  const speaking = call2.activity === "speaking";
-  const working = call2.pendingRequests > 0;
-  if (docked) {
-    return /* @__PURE__ */ createElement3("div", { "data-voice-stage": "", className: "pointer-events-none absolute inset-x-0 top-0 h-0 [container-type:inline-size]" }, /* @__PURE__ */ createElement3(
+  const { call: call2, docked } = useCallBubble();
+  return /* @__PURE__ */ createElement(
+    "div",
+    {
+      "data-voice-stage": docked ? "" : void 0,
+      className: cn("pointer-events-none absolute inset-x-0 top-0", docked ? "h-0 [container-type:inline-size]" : "h-full")
+    },
+    /* @__PURE__ */ createElement(
       CallSphere,
       {
-        working,
-        speaking,
-        className: "absolute left-1/2 top-0 size-[max(5rem,min(clamp(10rem,52cqw-6.4rem,14rem),115cqw-14.5rem))] -translate-x-1/2 -translate-y-1/4"
+        working: call2.pendingRequests > 0,
+        speaking: call2.activity === "speaking",
+        className: cn("absolute", docked ? DOCKED : ALONE)
       }
-    ));
-  }
-  const ended = call2.phase === "ended";
-  const { label } = call2.interlocutor;
-  const status = call2.problem?.message ?? t(call2.phase === "live" ? `activity.${call2.activity}` : `phase.${call2.phase}`);
-  const last = call2.turns.at(-1);
-  const mute = t(call2.muted ? "unmute" : "mute");
-  return /* @__PURE__ */ createElement3("div", { className: cn("flex h-full min-h-0 items-center gap-2 p-2", size !== "mini" && "flex-col items-stretch p-3") }, /* @__PURE__ */ createElement3("div", { className: "flex min-w-0 flex-1 items-center gap-3" }, !ended && size !== "mini" && /* @__PURE__ */ createElement3(CallSphere, { working, speaking, className: "size-14 shrink-0" }), /* @__PURE__ */ createElement3("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ createElement3("p", { className: "truncate text-[13px] font-medium leading-snug", title: label }, label), /* @__PURE__ */ createElement3(
-    "p",
-    {
-      role: "status",
-      className: cn("text-[12px] leading-snug", size === "mini" && "truncate", call2.problem ? "text-destructive" : "text-muted-foreground"),
-      title: size === "mini" ? status : void 0
-    },
-    status
-  ), size !== "mini" && !call2.problem && last && /* @__PURE__ */ createElement3("p", { className: "mt-1 line-clamp-2 text-[12px] leading-snug [overflow-wrap:anywhere]" }, last.text))), /* @__PURE__ */ createElement3("div", { className: "flex shrink-0 items-center justify-end gap-1" }, !ended && /* @__PURE__ */ createElement3(
-    Button,
-    {
-      type: "button",
-      variant: "ghost",
-      size: "icon",
-      className: "size-9",
-      "aria-label": mute,
-      title: mute,
-      "aria-pressed": call2.muted,
-      onClick: () => commands.setMuted(!call2.muted)
-    },
-    call2.muted ? /* @__PURE__ */ createElement3(MicOff, { className: "size-4", "aria-hidden": true }) : /* @__PURE__ */ createElement3(Mic, { className: "size-4", "aria-hidden": true })
-  ), /* @__PURE__ */ createElement3(
-    Button,
-    {
-      type: "button",
-      variant: "ghost",
-      size: "icon",
-      className: "size-9",
-      "aria-label": t("openConversation"),
-      title: t("openConversation"),
-      onClick: () => commands.openConversation()
-    },
-    /* @__PURE__ */ createElement3(MessageSquare, { className: "size-4", "aria-hidden": true })
-  ), ended && /* @__PURE__ */ createElement3(
-    Button,
-    {
-      type: "button",
-      variant: "ghost",
-      size: "icon",
-      className: "size-9",
-      "aria-label": t("restart"),
-      title: t("restart"),
-      onClick: () => commands.restart()
-    },
-    /* @__PURE__ */ createElement3(Phone, { className: "size-4", "aria-hidden": true })
-  )));
+    )
+  );
 }
 
 // src/client/control.ts
@@ -1506,6 +675,520 @@ function createHearing(newId, now = Date.now) {
 
 // src/client/requests.ts
 import { apiErrorMessage } from "@timon/system";
+
+// src/client/strings.ts
+import { createTranslator } from "@timon/ui";
+
+// locales/de.json
+var de_default = {
+  settingsTitle: "Sprachanrufe",
+  engine: "Sprach-Engine",
+  engineAuto: "Automatisch",
+  engineGone: "{engine} (nicht mehr installiert)",
+  account: "Konto",
+  accountAutoHint: "Dein übliches Konto. Hat es sein Limit erreicht, übernimmt das nächste.",
+  accountChosenHint: "Hat es sein Limit erreicht, übernimmt ein anderes deiner Konten.",
+  accountUntil: "Limit erreicht bis {when}. Bis dahin übernimmt ein anderes deiner Konten.",
+  accountUnavailable: "Derzeit nicht verfügbar. Ein anderes deiner Konten übernimmt.",
+  accountGone: "{account} kann nicht mehr für Anrufe verwendet werden. Das Konto wird jetzt automatisch gewählt.",
+  accountSwitched: "{from} ist derzeit nicht verfügbar. Dieser Anruf läuft über {to}.",
+  quotaUntil: "Das Nutzungslimit ist erreicht. Du kannst wieder anrufen ab: {when}.",
+  noEngine: "Es ist keine Sprach-Engine installiert.",
+  refused: "Du hast {engine} in deinen Anrufen nicht erlaubt.",
+  openSettings: "Spracheinstellungen",
+  consentRefused: "{engine} ist in deinen Anrufen nicht erlaubt",
+  consentGranted: "{engine} ist in deinen Anrufen erlaubt",
+  consentAgain: "Erneut fragen",
+  didNotCatch: "Das habe ich nicht verstanden. Kannst du es wiederholen?",
+  noWrittenAnswer: "Der Agent hat ohne schriftliche Antwort abgeschlossen.",
+  stillLoading: "Die Unterhaltung wird noch geladen. Versuche es gleich noch einmal.",
+  notLoaded: "Die Unterhaltung konnte nicht geladen werden, es wurde nichts gesendet.",
+  tooMany: "Es warten schon zu viele Anfragen. Versuche es erneut, sobald eine erledigt ist.",
+  requestFailed: "Die Anfrage konnte nicht gesendet werden.",
+  sendUnconfirmed: "Versand nicht bestätigt. Prüfe das Gespräch, bevor du deine Anfrage wiederholst.",
+  answerUnconfirmed: "Anfrage gesendet. Die Antwort wird möglicherweise nicht vorgelesen. Sieh im Gespräch nach.",
+  notOpened: "Der Anruf konnte nicht gestartet werden.",
+  microphoneLost: "Das Mikrofon wurde getrennt.",
+  endedLimit: "Der Anruf hat seine maximale Dauer erreicht.",
+  dropped: "Der Anruf wurde unterbrochen.",
+  replaced: "Der Anruf wurde von einem anderen Fenster oder Gerät übernommen.",
+  problem: {
+    unavailable: "Die Sprach-Engine ist nicht verfügbar.",
+    "needs-setup": "Die Sprach-Engine ist noch nicht eingerichtet.",
+    busy: "Ein anderer Anruf wird bereits gestartet.",
+    denied: "Der Zugriff auf das Mikrofon wurde verweigert.",
+    quota: "Das Nutzungslimit des Sprachdienstes ist erreicht.",
+    account: "Das für deine Anrufe gewählte Konto kann nicht verwendet werden. Wähle in den Spracheinstellungen ein anderes.",
+    network: "Der Sprachdienst ist nicht erreichbar.",
+    crashed: "Die Sprach-Engine funktioniert nicht mehr.",
+    unsupported: "Die Sprach-Engine funktioniert nicht mit dieser Version."
+  }
+};
+
+// locales/en.json
+var en_default = {
+  settingsTitle: "Voice calls",
+  engine: "Voice engine",
+  engineAuto: "Automatic",
+  engineGone: "{engine} (no longer installed)",
+  account: "Account",
+  accountAutoHint: "Your usual account. If it has reached its limit, the next one takes over.",
+  accountChosenHint: "If it has reached its limit, another of your accounts takes over.",
+  accountUntil: "Limit reached until {when}. Another of your accounts takes over until then.",
+  accountUnavailable: "Not available right now. Another of your accounts takes over.",
+  accountGone: "{account} can no longer be used for calls. The account is now chosen automatically.",
+  accountSwitched: "{from} is not available right now. This call runs on {to}.",
+  quotaUntil: "The usage limit is reached. You can call again from {when}.",
+  noEngine: "No voice engine is installed.",
+  refused: "You did not allow {engine} in your calls.",
+  openSettings: "Voice settings",
+  consentRefused: "{engine} is not allowed in your calls",
+  consentGranted: "{engine} is allowed in your calls",
+  consentAgain: "Ask again",
+  didNotCatch: "I did not catch that. Could you say it again?",
+  noWrittenAnswer: "The agent finished without a written answer.",
+  stillLoading: "The conversation is still loading. Try again in a moment.",
+  notLoaded: "The conversation could not be loaded, so nothing was sent.",
+  tooMany: "Too many requests are already waiting. Try again once one is done.",
+  requestFailed: "The request could not be sent.",
+  sendUnconfirmed: "Delivery not confirmed. Check the conversation before repeating your request.",
+  answerUnconfirmed: "Request sent. I may not read the reply aloud. Check the conversation.",
+  notOpened: "The call could not start.",
+  microphoneLost: "The microphone was disconnected.",
+  endedLimit: "The call reached its maximum length.",
+  dropped: "The call was interrupted.",
+  replaced: "The call was taken over by another window or device.",
+  problem: {
+    unavailable: "The voice engine is not available.",
+    "needs-setup": "The voice engine is not set up yet.",
+    busy: "Another call is already starting.",
+    denied: "Microphone access was denied.",
+    quota: "The usage limit of the voice service is reached.",
+    account: "The account chosen for your calls cannot be used. Choose another one in the voice settings.",
+    network: "The voice service cannot be reached.",
+    crashed: "The voice engine stopped working.",
+    unsupported: "The voice engine does not work with this version."
+  }
+};
+
+// locales/es.json
+var es_default = {
+  settingsTitle: "Llamadas de voz",
+  engine: "Motor de voz",
+  engineAuto: "Automático",
+  engineGone: "{engine} (ya no está instalado)",
+  account: "Cuenta",
+  accountAutoHint: "Tu cuenta habitual. Si ha alcanzado su límite, la siguiente toma el relevo.",
+  accountChosenHint: "Si ha alcanzado su límite, otra de tus cuentas toma el relevo.",
+  accountUntil: "Límite alcanzado hasta: {when}. Mientras tanto, otra de tus cuentas toma el relevo.",
+  accountUnavailable: "No disponible por ahora. Otra de tus cuentas toma el relevo.",
+  accountGone: "{account} ya no se puede usar para las llamadas. Ahora la cuenta se elige automáticamente.",
+  accountSwitched: "{from} no está disponible por ahora. Esta llamada usa {to}.",
+  quotaUntil: "Se alcanzó el límite de uso. Podrás volver a llamar a partir de: {when}.",
+  noEngine: "No hay ningún motor de voz instalado.",
+  refused: "No permitiste {engine} en tus llamadas.",
+  openSettings: "Ajustes de voz",
+  consentRefused: "{engine} no está permitido en tus llamadas",
+  consentGranted: "{engine} está permitido en tus llamadas",
+  consentAgain: "Volver a preguntar",
+  didNotCatch: "No te he entendido. ¿Puedes repetirlo?",
+  noWrittenAnswer: "El agente terminó sin una respuesta escrita.",
+  stillLoading: "La conversación aún se está cargando. Inténtalo de nuevo en un momento.",
+  notLoaded: "No se pudo cargar la conversación, así que no se envió nada.",
+  tooMany: "Ya hay demasiadas peticiones en espera. Inténtalo cuando termine alguna.",
+  requestFailed: "No se pudo enviar la petición.",
+  sendUnconfirmed: "Envío sin confirmar. Revisa la conversación antes de repetir tu petición.",
+  answerUnconfirmed: "Petición enviada. Es posible que la respuesta no se lea en voz alta. Consulta la conversación.",
+  notOpened: "No se pudo iniciar la llamada.",
+  microphoneLost: "El micrófono se desconectó.",
+  endedLimit: "La llamada alcanzó su duración máxima.",
+  dropped: "La llamada se interrumpió.",
+  replaced: "Otra ventana u otro dispositivo se quedó con la llamada.",
+  problem: {
+    unavailable: "El motor de voz no está disponible.",
+    "needs-setup": "El motor de voz aún no está configurado.",
+    busy: "Ya se está iniciando otra llamada.",
+    denied: "Se denegó el acceso al micrófono.",
+    quota: "Se alcanzó el límite de uso del servicio de voz.",
+    account: "La cuenta elegida para tus llamadas no se puede usar. Elige otra en los ajustes de voz.",
+    network: "No se puede acceder al servicio de voz.",
+    crashed: "El motor de voz dejó de funcionar.",
+    unsupported: "El motor de voz no funciona con esta versión."
+  }
+};
+
+// locales/fr.json
+var fr_default = {
+  settingsTitle: "Appels vocaux",
+  engine: "Moteur vocal",
+  engineAuto: "Automatique",
+  engineGone: "{engine} (n’est plus installé)",
+  account: "Compte",
+  accountAutoHint: "Votre compte habituel. S’il a atteint sa limite, le suivant prend le relais.",
+  accountChosenHint: "S’il a atteint sa limite, un autre de vos comptes prend le relais.",
+  accountUntil: "Limite atteinte jusqu’à : {when}. Un autre de vos comptes prend le relais d’ici là.",
+  accountUnavailable: "Indisponible pour le moment. Un autre de vos comptes prend le relais.",
+  accountGone: "Le compte « {account} » n’est plus utilisable pour les appels. Le choix est désormais automatique.",
+  accountSwitched: "Le compte « {from} » est indisponible pour le moment. Cet appel utilise « {to} ».",
+  quotaUntil: "La limite d’utilisation est atteinte. Vous pourrez rappeler à partir de : {when}.",
+  noEngine: "Aucun moteur vocal n’est installé.",
+  refused: "Vous n’avez pas autorisé {engine} dans vos appels.",
+  openSettings: "Réglages de la voix",
+  consentRefused: "{engine} n’est pas autorisé dans vos appels",
+  consentGranted: "{engine} est autorisé dans vos appels",
+  consentAgain: "Redemander",
+  didNotCatch: "Je n’ai pas compris. Pouvez-vous répéter ?",
+  noWrittenAnswer: "L'agent a terminé sans réponse écrite.",
+  stillLoading: "La conversation est encore en cours de chargement. Réessayez dans un instant.",
+  notLoaded: "La conversation n’a pas pu être chargée : rien n’a été envoyé.",
+  tooMany: "Trop de demandes attendent déjà. Réessayez quand l’une d’elles sera terminée.",
+  requestFailed: "La demande n’a pas pu être envoyée.",
+  sendUnconfirmed: "Envoi non confirmé. Vérifiez la conversation avant de répéter votre demande.",
+  answerUnconfirmed: "Demande envoyée. La réponse risque de ne pas être lue à voix haute. Consultez la conversation.",
+  notOpened: "L’appel n’a pas pu démarrer.",
+  microphoneLost: "Le micro a été débranché.",
+  endedLimit: "L’appel a atteint sa durée maximale.",
+  dropped: "L’appel a été interrompu.",
+  replaced: "L’appel a été repris par une autre fenêtre ou un autre appareil.",
+  problem: {
+    unavailable: "Le moteur vocal n’est pas disponible.",
+    "needs-setup": "Le moteur vocal n’est pas encore configuré.",
+    busy: "Un autre appel est déjà en train de démarrer.",
+    denied: "L’accès au micro a été refusé.",
+    quota: "La limite d’utilisation du service vocal est atteinte.",
+    account: "Le compte choisi pour vos appels n’est pas utilisable. Choisissez-en un autre dans les réglages de la voix.",
+    network: "Le service vocal est injoignable.",
+    crashed: "Le moteur vocal a cessé de fonctionner.",
+    unsupported: "Le moteur vocal ne fonctionne pas avec cette version."
+  }
+};
+
+// locales/it.json
+var it_default = {
+  settingsTitle: "Chiamate vocali",
+  engine: "Motore vocale",
+  engineAuto: "Automatico",
+  engineGone: "{engine} (non più installato)",
+  account: "Account",
+  accountAutoHint: "Il tuo account abituale. Se ha raggiunto il limite, subentra il successivo.",
+  accountChosenHint: "Se ha raggiunto il limite, subentra un altro dei tuoi account.",
+  accountUntil: "Limite raggiunto fino a: {when}. Nel frattempo subentra un altro dei tuoi account.",
+  accountUnavailable: "Al momento non disponibile. Subentra un altro dei tuoi account.",
+  accountGone: "{account} non può più essere usato per le chiamate. Ora l’account viene scelto automaticamente.",
+  accountSwitched: "{from} al momento non è disponibile. Questa chiamata usa {to}.",
+  quotaUntil: "È stato raggiunto il limite d’uso. Potrai richiamare a partire da: {when}.",
+  noEngine: "Nessun motore vocale installato.",
+  refused: "Non hai consentito {engine} nelle tue chiamate.",
+  openSettings: "Impostazioni vocali",
+  consentRefused: "{engine} non è consentito nelle tue chiamate",
+  consentGranted: "{engine} è consentito nelle tue chiamate",
+  consentAgain: "Chiedi di nuovo",
+  didNotCatch: "Non ho capito. Puoi ripetere?",
+  noWrittenAnswer: "L’agente ha terminato senza una risposta scritta.",
+  stillLoading: "La conversazione è ancora in caricamento. Riprova tra un momento.",
+  notLoaded: "Non è stato possibile caricare la conversazione: non è stato inviato nulla.",
+  tooMany: "Ci sono già troppe richieste in attesa. Riprova quando una sarà conclusa.",
+  requestFailed: "Non è stato possibile inviare la richiesta.",
+  sendUnconfirmed: "Invio non confermato. Controlla la conversazione prima di ripetere la richiesta.",
+  answerUnconfirmed: "Richiesta inviata. La risposta potrebbe non essere letta ad alta voce. Controlla la conversazione.",
+  notOpened: "Non è stato possibile avviare la chiamata.",
+  microphoneLost: "Il microfono è stato scollegato.",
+  endedLimit: "La chiamata ha raggiunto la durata massima.",
+  dropped: "La chiamata è stata interrotta.",
+  replaced: "La chiamata è stata presa da un’altra finestra o da un altro dispositivo.",
+  problem: {
+    unavailable: "Il motore vocale non è disponibile.",
+    "needs-setup": "Il motore vocale non è ancora configurato.",
+    busy: "Un’altra chiamata si sta già avviando.",
+    denied: "L’accesso al microfono è stato negato.",
+    quota: "È stato raggiunto il limite d’uso del servizio vocale.",
+    account: "L’account scelto per le tue chiamate non può essere usato. Scegline un altro nelle impostazioni della voce.",
+    network: "Il servizio vocale non è raggiungibile.",
+    crashed: "Il motore vocale ha smesso di funzionare.",
+    unsupported: "Il motore vocale non funziona con questa versione."
+  }
+};
+
+// locales/ja.json
+var ja_default = {
+  settingsTitle: "音声通話",
+  engine: "音声エンジン",
+  engineAuto: "自動",
+  account: "アカウント",
+  accountAutoHint: "いつものアカウントを使います。上限に達している場合は、次のアカウントに切り替わります。",
+  accountChosenHint: "上限に達している場合は、ご自身の別のアカウントに切り替わります。",
+  accountUntil: "{when} まで上限に達しています。それまでは別のアカウントに切り替わります。",
+  accountUnavailable: "現在利用できません。ご自身の別のアカウントに切り替わります。",
+  accountGone: "{account} は通話に使えなくなりました。アカウントは自動で選択されます。",
+  accountSwitched: "{from} は現在利用できません。この通話では {to} を使います。",
+  quotaUntil: "利用上限に達しました。{when} 以降にもう一度通話できます。",
+  engineGone: "{engine}(インストールされていません)",
+  noEngine: "音声エンジンがインストールされていません。",
+  refused: "{engine} の通話での使用は許可されていません。",
+  openSettings: "音声の設定",
+  consentRefused: "{engine} は通話で許可されていません",
+  consentGranted: "{engine} は通話で許可されています",
+  consentAgain: "もう一度確認する",
+  didNotCatch: "聞き取れませんでした。もう一度お願いします。",
+  noWrittenAnswer: "エージェントは文章での回答なしで完了しました。",
+  stillLoading: "会話を読み込んでいます。少し待ってからもう一度お試しください。",
+  notLoaded: "会話を読み込めなかったため、何も送信していません。",
+  tooMany: "待機中の依頼が多すぎます。いずれかが終わってからもう一度お試しください。",
+  requestFailed: "依頼を送信できませんでした。",
+  sendUnconfirmed: "送信を確認できません。依頼を繰り返す前に会話を確認してください。",
+  answerUnconfirmed: "依頼を送信しました。回答が読み上げられない場合があります。会話を確認してください。",
+  notOpened: "通話を開始できませんでした。",
+  microphoneLost: "マイクが切断されました。",
+  endedLimit: "通話が最大時間に達しました。",
+  dropped: "通話が中断されました。",
+  replaced: "別のウィンドウまたはデバイスが通話を引き継ぎました。",
+  problem: {
+    unavailable: "音声エンジンを利用できません。",
+    "needs-setup": "音声エンジンがまだ設定されていません。",
+    busy: "別の通話を開始しているところです。",
+    denied: "マイクへのアクセスが拒否されました。",
+    quota: "音声サービスの利用上限に達しました。",
+    account: "通話用に選んだアカウントは使えません。音声の設定で別のアカウントを選んでください。",
+    network: "音声サービスに接続できません。",
+    crashed: "音声エンジンが停止しました。",
+    unsupported: "音声エンジンはこのバージョンでは動作しません。"
+  }
+};
+
+// locales/ko.json
+var ko_default = {
+  settingsTitle: "음성 통화",
+  engine: "음성 엔진",
+  engineAuto: "자동",
+  account: "계정",
+  accountAutoHint: "평소 사용하는 계정입니다. 한도에 도달하면 다음 계정으로 전환됩니다.",
+  accountChosenHint: "한도에 도달하면 내 다른 계정으로 전환됩니다.",
+  accountUntil: "{when}까지 한도에 도달한 상태입니다. 그때까지 내 다른 계정으로 전환됩니다.",
+  accountUnavailable: "지금은 사용할 수 없습니다. 내 다른 계정으로 전환됩니다.",
+  accountGone: "{account} 계정은 더 이상 통화에 사용할 수 없습니다. 이제 계정이 자동으로 선택됩니다.",
+  accountSwitched: "{from} 계정은 지금 사용할 수 없습니다. 이 통화는 {to} 계정을 사용합니다.",
+  quotaUntil: "사용 한도에 도달했습니다. {when}부터 다시 통화할 수 있습니다.",
+  engineGone: "{engine}(더 이상 설치되어 있지 않음)",
+  noEngine: "설치된 음성 엔진이 없습니다.",
+  refused: "통화에서 {engine} 사용을 허용하지 않았습니다.",
+  openSettings: "음성 설정",
+  consentRefused: "{engine}이(가) 통화에서 허용되지 않음",
+  consentGranted: "{engine}이(가) 통화에서 허용됨",
+  consentAgain: "다시 묻기",
+  didNotCatch: "잘 듣지 못했습니다. 다시 말씀해 주시겠어요?",
+  noWrittenAnswer: "에이전트가 글로 된 답변 없이 작업을 마쳤습니다.",
+  stillLoading: "대화를 아직 불러오는 중입니다. 잠시 후 다시 시도하세요.",
+  notLoaded: "대화를 불러오지 못해 아무것도 보내지 않았습니다.",
+  tooMany: "이미 대기 중인 요청이 너무 많습니다. 하나가 끝나면 다시 시도하세요.",
+  requestFailed: "요청을 보내지 못했습니다.",
+  sendUnconfirmed: "전송 여부를 확인할 수 없습니다. 요청을 반복하기 전에 대화를 확인하세요.",
+  answerUnconfirmed: "요청을 보냈습니다. 답변이 음성으로 재생되지 않을 수 있으니 대화를 확인하세요.",
+  notOpened: "통화를 시작하지 못했습니다.",
+  microphoneLost: "마이크 연결이 끊어졌습니다.",
+  endedLimit: "통화가 최대 시간에 도달했습니다.",
+  dropped: "통화가 중단되었습니다.",
+  replaced: "다른 창이나 기기가 통화를 이어받았습니다.",
+  problem: {
+    unavailable: "음성 엔진을 사용할 수 없습니다.",
+    "needs-setup": "음성 엔진이 아직 설정되지 않았습니다.",
+    busy: "다른 통화가 이미 시작되고 있습니다.",
+    denied: "마이크 접근이 거부되었습니다.",
+    quota: "음성 서비스의 사용 한도에 도달했습니다.",
+    account: "통화용으로 선택한 계정을 사용할 수 없습니다. 음성 설정에서 다른 계정을 선택하세요.",
+    network: "음성 서비스에 연결할 수 없습니다.",
+    crashed: "음성 엔진이 작동을 멈췄습니다.",
+    unsupported: "음성 엔진이 이 버전에서 작동하지 않습니다."
+  }
+};
+
+// locales/nl.json
+var nl_default = {
+  settingsTitle: "Spraakoproepen",
+  engine: "Spraakengine",
+  engineAuto: "Automatisch",
+  account: "Account",
+  accountAutoHint: "Je gebruikelijke account. Als de limiet daarvan is bereikt, neemt het volgende het over.",
+  accountChosenHint: "Als de limiet daarvan is bereikt, neemt een ander account van jou het over.",
+  accountUntil: "Limiet bereikt tot {when}. Tot dan neemt een ander account van jou het over.",
+  accountUnavailable: "Nu niet beschikbaar. Een ander account van jou neemt het over.",
+  accountGone: "{account} kan niet meer voor oproepen worden gebruikt. Het account wordt nu automatisch gekozen.",
+  accountSwitched: "{from} is nu niet beschikbaar. Deze oproep gebruikt {to}.",
+  quotaUntil: "De gebruikslimiet is bereikt. Je kunt weer bellen vanaf {when}.",
+  engineGone: "{engine} (niet meer geïnstalleerd)",
+  noEngine: "Er is geen spraakengine geïnstalleerd.",
+  refused: "Je hebt {engine} niet toegestaan in je oproepen.",
+  openSettings: "Steminstellingen",
+  consentRefused: "{engine} is niet toegestaan in je oproepen",
+  consentGranted: "{engine} is toegestaan in je oproepen",
+  consentAgain: "Opnieuw vragen",
+  didNotCatch: "Dat heb ik niet verstaan. Kun je het herhalen?",
+  noWrittenAnswer: "De agent is klaar zonder geschreven antwoord.",
+  stillLoading: "Het gesprek wordt nog geladen. Probeer het zo opnieuw.",
+  notLoaded: "Het gesprek kon niet worden geladen, er is niets verzonden.",
+  tooMany: "Er wachten al te veel verzoeken. Probeer het opnieuw als er een klaar is.",
+  requestFailed: "Het verzoek kon niet worden verzonden.",
+  sendUnconfirmed: "Verzending niet bevestigd. Controleer het gesprek voordat je je verzoek herhaalt.",
+  answerUnconfirmed: "Verzoek verzonden. Het antwoord wordt mogelijk niet voorgelezen. Kijk in het gesprek.",
+  notOpened: "De oproep kon niet starten.",
+  microphoneLost: "De microfoon is losgekoppeld.",
+  endedLimit: "De oproep heeft de maximale duur bereikt.",
+  dropped: "De oproep is onderbroken.",
+  replaced: "De oproep is overgenomen door een ander venster of apparaat.",
+  problem: {
+    unavailable: "De spraakengine is niet beschikbaar.",
+    "needs-setup": "De spraakengine is nog niet ingesteld.",
+    busy: "Er wordt al een andere oproep gestart.",
+    denied: "Toegang tot de microfoon is geweigerd.",
+    quota: "De gebruikslimiet van de spraakdienst is bereikt.",
+    account: "Het account dat je voor je oproepen hebt gekozen, kan niet worden gebruikt. Kies een ander in de spraakinstellingen.",
+    network: "De spraakdienst is niet bereikbaar.",
+    crashed: "De spraakengine werkt niet meer.",
+    unsupported: "De spraakengine werkt niet met deze versie."
+  }
+};
+
+// locales/pl.json
+var pl_default = {
+  settingsTitle: "Rozmowy głosowe",
+  engine: "Silnik głosowy",
+  engineAuto: "Automatycznie",
+  account: "Konto",
+  accountAutoHint: "Twoje zwykłe konto. Jeśli osiągnęło limit, używane jest następne.",
+  accountChosenHint: "Jeśli osiągnęło limit, używane jest inne z Twoich kont.",
+  accountUntil: "Limit osiągnięty do: {when}. Do tego czasu używane jest inne z Twoich kont.",
+  accountUnavailable: "Chwilowo niedostępne. Używane jest inne z Twoich kont.",
+  accountGone: "Konta {account} nie można już używać do rozmów. Konto jest teraz wybierane automatycznie.",
+  accountSwitched: "Konto {from} jest chwilowo niedostępne. Ta rozmowa korzysta z konta {to}.",
+  quotaUntil: "Osiągnięto limit użycia. Możesz zadzwonić ponownie od: {when}.",
+  engineGone: "{engine} (już niezainstalowany)",
+  noEngine: "Nie zainstalowano żadnego silnika głosowego.",
+  refused: "Nie zezwolono na {engine} w rozmowach.",
+  openSettings: "Ustawienia głosu",
+  consentRefused: "{engine} nie ma zgody na udział w rozmowach",
+  consentGranted: "{engine} ma zgodę na udział w rozmowach",
+  consentAgain: "Zapytaj ponownie",
+  didNotCatch: "Nie zrozumiałem. Czy możesz powtórzyć?",
+  noWrittenAnswer: "Agent zakończył bez pisemnej odpowiedzi.",
+  stillLoading: "Rozmowa wciąż się wczytuje. Spróbuj ponownie za chwilę.",
+  notLoaded: "Nie udało się wczytać rozmowy, więc nic nie wysłano.",
+  tooMany: "Zbyt wiele próśb już czeka. Spróbuj ponownie, gdy któraś się zakończy.",
+  requestFailed: "Nie udało się wysłać prośby.",
+  sendUnconfirmed: "Brak potwierdzenia wysłania. Sprawdź rozmowę, zanim powtórzysz prośbę.",
+  answerUnconfirmed: "Prośba wysłana. Odpowiedź może nie zostać odczytana na głos. Sprawdź rozmowę.",
+  notOpened: "Nie udało się rozpocząć rozmowy.",
+  microphoneLost: "Mikrofon został odłączony.",
+  endedLimit: "Rozmowa osiągnęła maksymalną długość.",
+  dropped: "Rozmowa została przerwana.",
+  replaced: "Rozmowę przejęło inne okno lub urządzenie.",
+  problem: {
+    unavailable: "Silnik głosowy jest niedostępny.",
+    "needs-setup": "Silnik głosowy nie jest jeszcze skonfigurowany.",
+    busy: "Inna rozmowa już się rozpoczyna.",
+    denied: "Odmówiono dostępu do mikrofonu.",
+    quota: "Osiągnięto limit użycia usługi głosowej.",
+    account: "Nie można użyć konta wybranego do Twoich rozmów. Wybierz inne w ustawieniach głosu.",
+    network: "Nie można połączyć się z usługą głosową.",
+    crashed: "Silnik głosowy przestał działać.",
+    unsupported: "Silnik głosowy nie działa z tą wersją."
+  }
+};
+
+// locales/pt-BR.json
+var pt_BR_default = {
+  settingsTitle: "Chamadas de voz",
+  engine: "Motor de voz",
+  engineAuto: "Automático",
+  account: "Conta",
+  accountAutoHint: "Sua conta habitual. Se ela atingiu o limite, a próxima assume.",
+  accountChosenHint: "Se ela atingiu o limite, outra das suas contas assume.",
+  accountUntil: "Limite atingido até: {when}. Enquanto isso, outra das suas contas assume.",
+  accountUnavailable: "Indisponível no momento. Outra das suas contas assume.",
+  accountGone: "{account} não pode mais ser usada nas chamadas. Agora a conta é escolhida automaticamente.",
+  accountSwitched: "{from} não está disponível no momento. Esta chamada usa {to}.",
+  quotaUntil: "O limite de uso foi atingido. Você poderá ligar de novo a partir de: {when}.",
+  engineGone: "{engine} (não está mais instalado)",
+  noEngine: "Nenhum motor de voz instalado.",
+  refused: "Você não permitiu {engine} nas suas chamadas.",
+  openSettings: "Configurações de voz",
+  consentRefused: "{engine} não é permitido nas suas chamadas",
+  consentGranted: "{engine} é permitido nas suas chamadas",
+  consentAgain: "Perguntar de novo",
+  didNotCatch: "Não entendi. Você pode repetir?",
+  noWrittenAnswer: "O agente terminou sem uma resposta escrita.",
+  stillLoading: "A conversa ainda está carregando. Tente de novo em instantes.",
+  notLoaded: "Não foi possível carregar a conversa, então nada foi enviado.",
+  tooMany: "Já há pedidos demais esperando. Tente de novo quando um terminar.",
+  requestFailed: "Não foi possível enviar o pedido.",
+  sendUnconfirmed: "Envio não confirmado. Confira a conversa antes de repetir o pedido.",
+  answerUnconfirmed: "Pedido enviado. Talvez a resposta não seja lida em voz alta. Confira a conversa.",
+  notOpened: "Não foi possível iniciar a chamada.",
+  microphoneLost: "O microfone foi desconectado.",
+  endedLimit: "A chamada atingiu a duração máxima.",
+  dropped: "A chamada foi interrompida.",
+  replaced: "A chamada foi assumida por outra janela ou dispositivo.",
+  problem: {
+    unavailable: "O motor de voz não está disponível.",
+    "needs-setup": "O motor de voz ainda não foi configurado.",
+    busy: "Outra chamada já está começando.",
+    denied: "O acesso ao microfone foi negado.",
+    quota: "O limite de uso do serviço de voz foi atingido.",
+    account: "A conta escolhida para suas chamadas não pode ser usada. Escolha outra nas configurações de voz.",
+    network: "Não é possível acessar o serviço de voz.",
+    crashed: "O motor de voz parou de funcionar.",
+    unsupported: "O motor de voz não funciona com esta versão."
+  }
+};
+
+// locales/zh-CN.json
+var zh_CN_default = {
+  settingsTitle: "语音通话",
+  engine: "语音引擎",
+  engineAuto: "自动",
+  account: "账号",
+  accountAutoHint: "使用你常用的账号。如果它已达到上限，则改用下一个账号。",
+  accountChosenHint: "如果它已达到上限，则改用你的另一个账号。",
+  accountUntil: "已达到上限，{when} 恢复。在此之前改用你的另一个账号。",
+  accountUnavailable: "暂时不可用。改用你的另一个账号。",
+  accountGone: "{account} 已无法用于通话。现在将自动选择账号。",
+  accountSwitched: "{from} 暂时不可用。本次通话使用 {to}。",
+  quotaUntil: "已达到使用上限。{when} 之后可以再次通话。",
+  engineGone: "{engine}(已不再安装)",
+  noEngine: "未安装语音引擎。",
+  refused: "你没有允许在通话中使用 {engine}。",
+  openSettings: "语音设置",
+  consentRefused: "通话中不允许使用 {engine}",
+  consentGranted: "通话中允许使用 {engine}",
+  consentAgain: "重新询问",
+  didNotCatch: "我没听清,可以再说一遍吗?",
+  noWrittenAnswer: "智能体已完成,但没有书面回复。",
+  stillLoading: "对话仍在加载,请稍后再试。",
+  notLoaded: "无法加载对话,因此没有发送任何内容。",
+  tooMany: "等待中的请求过多,请等其中一个完成后再试。",
+  requestFailed: "无法发送请求。",
+  sendUnconfirmed: "无法确认是否已发送。请先查看对话，再决定是否重复请求。",
+  answerUnconfirmed: "请求已发送。回复可能不会朗读，请查看对话。",
+  notOpened: "无法开始通话。",
+  microphoneLost: "麦克风已断开。",
+  endedLimit: "通话已达到最长时长。",
+  dropped: "通话已中断。",
+  replaced: "通话已被另一个窗口或设备接管。",
+  problem: {
+    unavailable: "语音引擎不可用。",
+    "needs-setup": "语音引擎尚未设置。",
+    busy: "另一个通话正在开始。",
+    denied: "麦克风访问被拒绝。",
+    quota: "已达到语音服务的使用上限。",
+    account: "无法使用为通话选择的账号。请在语音设置中选择其他账号。",
+    network: "无法连接语音服务。",
+    crashed: "语音引擎已停止工作。",
+    unsupported: "语音引擎不支持此版本。"
+  }
+};
+
+// src/client/strings.ts
+var t = createTranslator({ de: de_default, en: en_default, es: es_default, fr: fr_default, it: it_default, ja: ja_default, ko: ko_default, nl: nl_default, pl: pl_default, "pt-BR": pt_BR_default, "zh-CN": zh_CN_default });
+
+// src/client/requests.ts
 var MAX_WAITING = 5;
 var WRITTEN_MS = 1500;
 var LOADING_MS = 2e4;
@@ -1990,12 +1673,10 @@ function createSession(engine, start, host) {
     host.over();
   };
   const commands = {
-    // The core hangs up, mutes and sizes the frame itself.
+    // The core hangs up and mutes itself.
     hangUp() {
     },
     setMuted() {
-    },
-    requestSize() {
     },
     interrupt() {
       session?.interrupt();
@@ -2263,7 +1944,7 @@ function createCallControl() {
 }
 
 // src/client/settings.tsx
-import { createElement as createElement4, useEffect, useRef, useState } from "react";
+import { createElement as createElement2, useEffect, useRef, useState } from "react";
 import {
   callEngines as callEngines3,
   chooseAccount as chooseAccount2,
@@ -2276,7 +1957,7 @@ import {
   subscribeCallConsent,
   subscribeCallEngines as subscribeCallEngines2
 } from "@timon/system";
-import { Button as Button2, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SlotKeyed } from "@timon/ui";
+import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SlotKeyed } from "@timon/ui";
 var AUTO = "auto";
 var PICKED = "account:";
 var idOf = (ref) => `${ref.pluginId}/${ref.engineId}`;
@@ -2315,7 +1996,7 @@ function AccountRow({ user, engine }) {
     chooseAccount2(user, engine, picked ? { id: picked.id, label: picked.label } : null);
     repaint((n) => n + 1);
   };
-  return /* @__PURE__ */ createElement4("div", { className: "flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ createElement4("div", { className: "min-w-0 flex-1 basis-56" }, /* @__PURE__ */ createElement4("p", { className: "text-[13px] font-medium leading-snug" }, t("account")), /* @__PURE__ */ createElement4("p", { role: "status", className: "mt-0.5 text-[12px] leading-snug text-muted-foreground" }, accountLine(choice, chosen))), /* @__PURE__ */ createElement4(Select, { value: choice ? PICKED + choice.id : AUTO, onValueChange: choose }, /* @__PURE__ */ createElement4(SelectTrigger, { className: "h-7 w-56 max-w-full text-[12px]", "aria-label": t("account") }, /* @__PURE__ */ createElement4(SelectValue, null)), /* @__PURE__ */ createElement4(SelectContent, null, /* @__PURE__ */ createElement4(SelectItem, { value: AUTO }, t("engineAuto")), accounts.map((account) => /* @__PURE__ */ createElement4(SelectItem, { key: account.id, value: PICKED + account.id }, account.label)), choice && !chosen && /* @__PURE__ */ createElement4(SelectItem, { value: PICKED + choice.id, disabled: true }, choice.label))));
+  return /* @__PURE__ */ createElement2("div", { className: "flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ createElement2("div", { className: "min-w-0 flex-1 basis-56" }, /* @__PURE__ */ createElement2("p", { className: "text-[13px] font-medium leading-snug" }, t("account")), /* @__PURE__ */ createElement2("p", { role: "status", className: "mt-0.5 text-[12px] leading-snug text-muted-foreground" }, accountLine(choice, chosen))), /* @__PURE__ */ createElement2(Select, { value: choice ? PICKED + choice.id : AUTO, onValueChange: choose }, /* @__PURE__ */ createElement2(SelectTrigger, { className: "h-7 w-56 max-w-full text-[12px]", "aria-label": t("account") }, /* @__PURE__ */ createElement2(SelectValue, null)), /* @__PURE__ */ createElement2(SelectContent, null, /* @__PURE__ */ createElement2(SelectItem, { value: AUTO }, t("engineAuto")), accounts.map((account) => /* @__PURE__ */ createElement2(SelectItem, { key: account.id, value: PICKED + account.id }, account.label)), choice && !chosen && /* @__PURE__ */ createElement2(SelectItem, { value: PICKED + choice.id, disabled: true }, choice.label))));
 }
 function settingsOf(choiceChanged) {
   return function CallSettings() {
@@ -2339,9 +2020,9 @@ function settingsOf(choiceChanged) {
       repaint((n) => n + 1);
       choiceChanged();
     };
-    return /* @__PURE__ */ createElement4("section", { className: "mt-8 max-w-2xl" }, /* @__PURE__ */ createElement4("h3", { className: "text-[13px] font-semibold tracking-[-0.01em]" }, t("settingsTitle")), /* @__PURE__ */ createElement4("div", { className: "mt-2 space-y-5 rounded-lg bg-card p-4 shadow-elev-1" }, engines.length === 0 && /* @__PURE__ */ createElement4("p", { role: "status", className: "text-[13px] leading-snug text-muted-foreground" }, t("noEngine")), (engines.length > 1 || choice) && /* @__PURE__ */ createElement4("div", { className: "flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ createElement4("p", { className: "text-[13px] font-medium leading-snug" }, t("engine")), /* @__PURE__ */ createElement4(Select, { value: choice ? idOf(choice) : AUTO, onValueChange: choose }, /* @__PURE__ */ createElement4(SelectTrigger, { className: "h-7 w-56 max-w-full text-[12px]", "aria-label": t("engine") }, /* @__PURE__ */ createElement4(SelectValue, null)), /* @__PURE__ */ createElement4(SelectContent, null, /* @__PURE__ */ createElement4(SelectItem, { value: AUTO }, t("engineAuto")), engines.map((engine) => /* @__PURE__ */ createElement4(SelectItem, { key: idOf(engine), value: idOf(engine) }, engine.label)), gone && /* @__PURE__ */ createElement4(SelectItem, { value: idOf(gone), disabled: true }, t("engineGone", { engine: gone.label }))))), engines.map((engine) => {
+    return /* @__PURE__ */ createElement2("section", { className: "mt-8 max-w-2xl" }, /* @__PURE__ */ createElement2("h3", { className: "text-[13px] font-semibold tracking-[-0.01em]" }, t("settingsTitle")), /* @__PURE__ */ createElement2("div", { className: "mt-2 space-y-5 rounded-lg bg-card p-4 shadow-elev-1" }, engines.length === 0 && /* @__PURE__ */ createElement2("p", { role: "status", className: "text-[13px] leading-snug text-muted-foreground" }, t("noEngine")), (engines.length > 1 || choice) && /* @__PURE__ */ createElement2("div", { className: "flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ createElement2("p", { className: "text-[13px] font-medium leading-snug" }, t("engine")), /* @__PURE__ */ createElement2(Select, { value: choice ? idOf(choice) : AUTO, onValueChange: choose }, /* @__PURE__ */ createElement2(SelectTrigger, { className: "h-7 w-56 max-w-full text-[12px]", "aria-label": t("engine") }, /* @__PURE__ */ createElement2(SelectValue, null)), /* @__PURE__ */ createElement2(SelectContent, null, /* @__PURE__ */ createElement2(SelectItem, { value: AUTO }, t("engineAuto")), engines.map((engine) => /* @__PURE__ */ createElement2(SelectItem, { key: idOf(engine), value: idOf(engine) }, engine.label)), gone && /* @__PURE__ */ createElement2(SelectItem, { value: idOf(gone), disabled: true }, t("engineGone", { engine: gone.label }))))), engines.map((engine) => {
       const consent = consentRequest2(user, "voice", engine);
-      return /* @__PURE__ */ createElement4("div", { key: idOf(engine), className: "space-y-4" }, engines.length > 1 && /* @__PURE__ */ createElement4("h4", { className: "text-[12px] font-medium text-muted-foreground" }, engine.label), /* @__PURE__ */ createElement4(SlotKeyed, { name: "voice.engine", entryKey: engine.engineId }), /* @__PURE__ */ createElement4(AccountRow, { key: user, user, engine }), consent && consent.decision !== "ask" && /* @__PURE__ */ createElement4("div", { className: "flex items-center justify-between gap-6" }, /* @__PURE__ */ createElement4("p", { role: "status", className: "min-w-0 text-[13px] leading-snug" }, t(consent.decision === "refused" ? "consentRefused" : "consentGranted", { engine: engine.label })), /* @__PURE__ */ createElement4(Button2, { type: "button", variant: "outline", size: "sm", className: "h-7 shrink-0 text-[12px]", onClick: () => {
+      return /* @__PURE__ */ createElement2("div", { key: idOf(engine), className: "space-y-4" }, engines.length > 1 && /* @__PURE__ */ createElement2("h4", { className: "text-[12px] font-medium text-muted-foreground" }, engine.label), /* @__PURE__ */ createElement2(SlotKeyed, { name: "voice.engine", entryKey: engine.engineId }), /* @__PURE__ */ createElement2(AccountRow, { key: user, user, engine }), consent && consent.decision !== "ask" && /* @__PURE__ */ createElement2("div", { className: "flex items-center justify-between gap-6" }, /* @__PURE__ */ createElement2("p", { role: "status", className: "min-w-0 text-[13px] leading-snug" }, t(consent.decision === "refused" ? "consentRefused" : "consentGranted", { engine: engine.label })), /* @__PURE__ */ createElement2(Button, { type: "button", variant: "outline", size: "sm", className: "h-7 shrink-0 text-[12px]", onClick: () => {
         consent.decide(null);
       } }, t("consentAgain"))));
     })));
@@ -2352,7 +2033,7 @@ function settingsOf(choiceChanged) {
 var PLUGIN = "call";
 function apply(ctx) {
   ctx.effect(() => installPackageStyles(PLUGIN, styles_default));
-  registerDefaultOccupant(ctx, "call.bubble", scopedToPackage(PLUGIN, CallBubble));
+  registerDefaultOccupant(ctx, "call.bubble", scopedToPackage(PLUGIN, CallBubble), { bubble: { frame: "none" } });
   ctx.effect(() => {
     const { control, choiceChanged, dispose } = createCallControl();
     const leave = registerCallControl(control);

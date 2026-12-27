@@ -337,8 +337,8 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
   };
 
   const commands: CallCommands = {
-    // The core hangs up, mutes and sizes the frame itself.
-    hangUp() {}, setMuted() {}, requestSize() {},
+    // The core hangs up and mutes itself.
+    hangUp() {}, setMuted() {},
     interrupt() { session?.interrupt(); },
     restart() { host.restart(thread.who()); },
     openConversation() {

@@ -9,7 +9,7 @@ const PLUGIN = 'call';
 
 export function apply(ctx: ClientContext): void {
   ctx.effect(() => installPackageStyles(PLUGIN, css));
-  registerDefaultOccupant(ctx, 'call.bubble', scopedToPackage(PLUGIN, CallBubble));
+  registerDefaultOccupant(ctx, 'call.bubble', scopedToPackage(PLUGIN, CallBubble), { bubble: { frame: 'none' } });
   ctx.effect(() => {
     const { control, choiceChanged, dispose } = createCallControl();
     const leave = registerCallControl(control);
