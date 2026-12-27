@@ -15,7 +15,7 @@ import {
   closeIdle, emptyTranscript, endRelay, flushAll, journalAnchored, startRelay, takeDelegation, TURN_GAP_MS, type Step, type VoiceTurn,
 } from './bridge.js';
 import {
-  closeCall, expectAnswer, muteNews, openCall, readHistory, takeNews, tellConversation, tellHidden, tellPlayback, watchCall,
+  closeCall, expectAnswer, giveBackNews, muteNews, openCall, readHistory, takeNews, tellConversation, tellHidden, tellPlayback, watchCall,
   type CallEnd, type History, type Realtime,
 } from './daemon.js';
 import type { ChosenEngine } from './engine.js';
@@ -166,6 +166,7 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     busy: () => state !== 'live' || !session || ['hearing', 'speaking'].includes(activity()),
     answering: () => pending.size > 0,
     take: async () => (callId ? takeNews(callId, t('news.again')) : []),
+    giveBack: async () => (callId ? giveBackNews(callId) : false),
     mute: () => { if (callId) muteNews(callId); },
     say(text) {
       apply(endRelay(transcript));

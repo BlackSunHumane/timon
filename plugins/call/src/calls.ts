@@ -263,6 +263,11 @@ export function createCalls(deps: CallsDeps) {
     return liveCall(userId, callId).news.take(again);
   }
 
+  /** What the page just took and could not say. */
+  function giveBackNews(userId: string, callId: string): void {
+    liveCall(userId, callId).news.giveBack();
+  }
+
   function muteNews(userId: string, callId: string): void {
     liveCall(userId, callId).news.mute();
   }
@@ -302,5 +307,5 @@ export function createCalls(deps: CallsDeps) {
     for (const call of [...byUser.values()]) end(call, 'stopped');
   }
 
-  return { start, join, expect, turnEnded, jobSettled, takeNews, muteNews, poll, setHidden, stop, dispose };
+  return { start, join, expect, turnEnded, jobSettled, takeNews, giveBackNews, muteNews, poll, setHidden, stop, dispose };
 }

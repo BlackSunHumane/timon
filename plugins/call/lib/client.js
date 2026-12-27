@@ -458,6 +458,9 @@ async function takeNews(callId, again) {
   const { news } = res?.ok ? await bodyOf(res) : {};
   return Array.isArray(news) ? news : [];
 }
+async function giveBackNews(callId) {
+  return (await request(`${call(callId)}/news`, { method: "PUT", keepalive: true }))?.ok ?? false;
+}
 function muteNews(callId) {
   void request(`${call(callId)}/news`, { method: "DELETE", keepalive: true });
 }
@@ -1493,22 +1496,28 @@ function createCallNews(host, now = Date.now) {
     quietSince = now() + START_MS;
     host.say(newsSentence(news));
   };
+  const arrived = () => {
+    if (muted) return;
+    last = now();
+    first ??= last;
+  };
   const take = async () => {
     taking = true;
     first = null;
     const news = await host.take().catch(() => []);
+    const back = news.length > 0 && !muted && host.busy() && await host.giveBack().catch(() => false);
     taking = false;
     if (muted || news.length === 0) return;
+    if (back) {
+      arrived();
+      return;
+    }
     ready = [...ready, ...news];
     if (!host.busy()) say();
   };
   return {
     /** The daemon has something new. */
-    arrived() {
-      if (muted) return;
-      last = now();
-      first ??= last;
-    },
+    arrived,
     heard(turnId, text) {
       words2.set(turnId, text);
     },
@@ -1846,6 +1855,7 @@ function createSession(engine, start, host, realtime) {
     busy: () => state !== "live" || !session || ["hearing", "speaking"].includes(activity()),
     answering: () => pending.size > 0,
     take: async () => callId ? takeNews(callId, t("news.again")) : [],
+    giveBack: async () => callId ? giveBackNews(callId) : false,
     mute: () => {
       if (callId) muteNews(callId);
     },

@@ -12,6 +12,10 @@ export async function POST(req: Request, context: Context): Promise<Response> {
   return proxyJson('POST', await pathOf(context), body);
 }
 
+export async function PUT(_req: Request, context: Context): Promise<Response> {
+  return proxyJson('PUT', await pathOf(context));
+}
+
 export async function DELETE(_req: Request, context: Context): Promise<Response> {
   return proxyJson('DELETE', await pathOf(context));
 }

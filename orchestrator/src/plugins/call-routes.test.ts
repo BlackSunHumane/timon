@@ -99,6 +99,7 @@ const ROUTES: Array<[string, string, unknown?]> = [
   ['GET', `/api/call/${ID}/events`],
   ['POST', `/api/call/${ID}/visibility`, { hidden: true }],
   ['POST', `/api/call/${ID}/news`, { again: 'More on that:' }],
+  ['PUT', `/api/call/${ID}/news`],
   ['DELETE', `/api/call/${ID}/news`],
   ['DELETE', `/api/call/${ID}`],
   ['POST', '/api/call/diagnostics', {}],
@@ -168,6 +169,10 @@ test('the news of a job are taken once, by the person of the call, about their o
   assert.deepEqual((await call('GET', `${url}/events`, { cookie: eve.cookie })).json?.events, [{ seq: 1, type: 'news' }]);
   assert.deepEqual((await take()).json, { news: [{ title: 'Floating sphere', outcome: 'done', merged: true, summary: null }] });
   assert.deepEqual((await take()).json, { news: [] });
+  settled('eve-mission');
+  assert.equal(((await take()).json?.news as unknown[]).length, 1);
+  assert.equal((await call('PUT', `${url}/news`, { cookie: eve.cookie })).status, 204);
+  assert.equal(((await take()).json?.news as unknown[]).length, 1, 'given back, it can be taken again');
   assert.equal((await call('DELETE', `${url}/news`, { cookie: eve.cookie })).status, 204);
   await call('DELETE', url, { cookie: eve.cookie });
 

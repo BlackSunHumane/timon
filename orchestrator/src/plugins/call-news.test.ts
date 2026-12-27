@@ -127,6 +127,7 @@ test('another conversation, another person and an access withdrawn stay silent',
   assert.deepEqual((await calls.poll('eve', none, 0)).events, []);
   const refused = (error: unknown) => error instanceof CallError && error.body.code === 'call_not_found';
   assert.throws(() => calls.takeNews('bob', ada, AGAIN), refused);
+  assert.throws(() => calls.giveBackNews('bob', ada), refused);
   assert.throws(() => calls.muteNews('bob', ada), refused);
 
   m.state.readable = false;
@@ -159,6 +160,34 @@ test('the agent told it first: the voice does not', (t) => {
   calls.turnEnded('m1');
   assert.deepEqual(said, ['note: The floating sphere is ready, you can try it now.']);
   assert.deepEqual(titles('ada', id), ['New price list'], 'what it did not mention is still news');
+});
+
+test('news the page could not say is told by the answer that comes, or waits again', (t) => {
+  const { calls, start, titles } = rig(t);
+  const m = mission();
+  const id = start('ada', m.conversation);
+  const [sphere, prices, search] = [job('Floating sphere'), job('New price list'), job('Search', { outcome: 'blocked' })];
+  for (const one of [sphere, prices, search]) calls.jobSettled(one);
+  assert.equal(titles('ada', id).length, 3);
+  calls.jobSettled({ ...search, outcome: 'done' });
+  calls.giveBackNews('ada', id);
+  calls.expect('ada', id, 'r1', { conversation: m.conversation, text: 'What is finished?', fallback: 'Nothing.', askedAt: Date.now() });
+  m.asked('What is finished?');
+  m.read(sphere.job.id);
+  m.turn('The floating sphere is finished.');
+  calls.turnEnded('m1');
+  assert.deepEqual(calls.takeNews('ada', id, AGAIN).map(({ title, outcome }) => [title, outcome]),
+    [['New price list', 'done'], ['Search', 'done']], 'the last word of a job that settled again');
+
+  // Said at last: a late request brings back only what was taken last, and nothing once muted.
+  assert.deepEqual(titles('ada', id), []);
+  calls.giveBackNews('ada', id);
+  assert.deepEqual(titles('ada', id), []);
+  calls.jobSettled(job('Themes'));
+  titles('ada', id);
+  calls.muteNews('ada', id);
+  calls.giveBackNews('ada', id);
+  assert.deepEqual(titles('ada', id), []);
 });
 
 test('"what is finished?" is answered by the agent, and its answer is not followed by the same news', (t) => {

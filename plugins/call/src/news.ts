@@ -92,6 +92,8 @@ export type CallNews = ReturnType<typeof createNews>;
 
 export function createNews() {
   let waiting: JobSettled[] = [];
+  /** What the page took last, until it is known to be said or given back. */
+  let taken: JobSettled[] = [];
   /** Every job that settled during the call, said or not. */
   const settled = new Map<string, JobSettled>();
   /** What the person heard of the last outcome of a job, from the voice or from the agent. */
@@ -147,7 +149,7 @@ export function createNews() {
     /** What to say now: told once, whoever asks again. */
     take(again: string): News[] {
       leadIn = again;
-      const taken = waiting;
+      taken = waiting;
       waiting = [];
       const said = new Map<string, number>();
       return taken.map((job) => {
@@ -161,13 +163,25 @@ export function createNews() {
         return news;
       });
     },
+    /**
+     * Someone spoke before the page could say what it took: it waits again, and
+     * the answer to come may tell it. A job that settled again since has newer news.
+     */
+    giveBack(): void {
+      const back = taken.filter((job) => settled.get(job.job.id) === job);
+      taken = [];
+      for (const { job } of back) announced.delete(job.id);
+      waiting = [...back, ...waiting].slice(-MAX_WAITING);
+    },
     mute(): void {
       muted = true;
       waiting = [];
+      taken = [];
     },
     /** The call moved to another conversation: what the first one did is no longer its news. */
     clear(): void {
       waiting = [];
+      taken = [];
       settled.clear();
       announced.clear();
     },

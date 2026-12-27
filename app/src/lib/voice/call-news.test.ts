@@ -10,7 +10,7 @@ import { callRig, callSources, puppet, type Sent } from './call-session.fixture'
 
 type News = { title: string | null; outcome: 'done' | 'blocked' | 'failed' | 'needs_decision' | 'needs_person'; merged: boolean; summary: string | null };
 type Host = {
-  busy(): boolean; answering(): boolean; take(): Promise<readonly News[]>; mute(): void; say(text: string): void; muted(): void;
+  busy(): boolean; answering(): boolean; take(): Promise<readonly News[]>; giveBack(): Promise<boolean>; mute(): void; say(text: string): void; muted(): void;
 };
 type Source = {
   newsSentence(news: readonly News[]): string;
@@ -31,6 +31,7 @@ async function rig() {
     busy: () => state.busy,
     answering: () => state.answering,
     take: async () => { state.takes += 1; return state.waiting.splice(0); },
+    giveBack: async () => false,
     mute: () => { state.mutes += 1; },
     say: (text) => { state.said.push(text); },
     muted: () => { state.notices += 1; },
@@ -109,22 +110,50 @@ test('words just given to the voice are left the time to start', async () => {
   assert.equal(call.state.said.length, 1);
 });
 
-test('taken as someone starts to speak, it waits again and is not lost', async () => {
+/** Someone starts to speak while the page takes the only news there is. */
+async function interrupted(reached: boolean) {
   const { createCallNews } = await source();
   let at = 0;
-  let busy = false;
-  const said: string[] = [];
+  const state = { busy: false, answering: false, waiting: [job('Search')], takes: 0, said: [] as string[] };
   const news = createCallNews({
-    busy: () => busy, answering: () => false, mute() {}, muted() {}, say: (text) => { said.push(text); },
-    take: async () => { busy = true; return [job('Search')]; },
+    busy: () => state.busy, answering: () => state.answering, mute() {}, muted() {}, say: (text) => { state.said.push(text); },
+    take: async () => { state.takes += 1; state.busy = state.takes === 1; return state.waiting.splice(0); },
+    giveBack: async () => { if (reached) state.waiting.push(job('Search')); return reached; },
   }, () => at);
-  const pass = async (ms: number) => { for (const end = at + ms; at < end;) { at += 100; news.tick(); await Promise.resolve(); await Promise.resolve(); } };
+  const pass = async (ms: number) => {
+    for (const end = at + ms; at < end;) { at += 100; news.tick(); for (let i = 0; i < 4; i += 1) await Promise.resolve(); }
+  };
   news.arrived();
   await pass(10_000);
-  assert.deepEqual(said, []);
-  busy = false;
+  assert.deepEqual([state.takes, state.said], [1, []]);
+  return { state, pass };
+}
+
+test('taken as someone starts to speak, it goes back to the daemon and is said at the next silence', async () => {
+  const { state, pass } = await interrupted(true);
+  assert.equal(state.waiting.length, 1);
+  state.busy = false;
+  await pass(5_000);
+  assert.deepEqual(state.said, ['Search is finished.']);
+});
+
+test('given back, it is not said after an answer that told it', async () => {
+  const { state, pass } = await interrupted(true);
+  state.busy = false;
+  state.answering = true;
+  await pass(5_000);
+  // The answer tells it: the daemon has nothing left.
+  state.waiting = [];
+  state.answering = false;
+  await pass(10_000);
+  assert.deepEqual(state.said, []);
+});
+
+test('a daemon that does not hear of it leaves it to the page: it is not lost', async () => {
+  const { state, pass } = await interrupted(false);
+  state.busy = false;
   await pass(3_000);
-  assert.deepEqual(said, ['Search is finished.']);
+  assert.deepEqual(state.said, ['Search is finished.']);
 });
 
 test('an answer on its way may tell the news, but does not hold them for ever', async () => {

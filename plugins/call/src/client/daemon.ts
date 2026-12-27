@@ -72,6 +72,11 @@ export async function takeNews(callId: string, again: string): Promise<readonly 
   return Array.isArray(news) ? news as News[] : [];
 }
 
+/** What was just taken could not be said: it waits at the daemon again. `false`: it did not hear of it. */
+export async function giveBackNews(callId: string): Promise<boolean> {
+  return (await request(`${call(callId)}/news`, { method: 'PUT', keepalive: true }))?.ok ?? false;
+}
+
 /** No more of them until the call ends. */
 export function muteNews(callId: string): void {
   void request(`${call(callId)}/news`, { method: 'DELETE', keepalive: true });

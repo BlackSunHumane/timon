@@ -423,6 +423,7 @@ function opens(row) {
 }
 function createNews() {
   let waiting = [];
+  let taken = [];
   const settled = /* @__PURE__ */ new Map();
   const announced = /* @__PURE__ */ new Map();
   let muted = false;
@@ -462,7 +463,7 @@ function createNews() {
     /** What to say now: told once, whoever asks again. */
     take(again) {
       leadIn = again;
-      const taken = waiting;
+      taken = waiting;
       waiting = [];
       const said = /* @__PURE__ */ new Map();
       return taken.map((job) => {
@@ -475,13 +476,25 @@ function createNews() {
         return news;
       });
     },
+    /**
+     * Someone spoke before the page could say what it took: it waits again, and
+     * the answer to come may tell it. A job that settled again since has newer news.
+     */
+    giveBack() {
+      const back = taken.filter((job) => settled.get(job.job.id) === job);
+      taken = [];
+      for (const { job } of back) announced.delete(job.id);
+      waiting = [...back, ...waiting].slice(-MAX_WAITING);
+    },
     mute() {
       muted = true;
       waiting = [];
+      taken = [];
     },
     /** The call moved to another conversation: what the first one did is no longer its news. */
     clear() {
       waiting = [];
+      taken = [];
       settled.clear();
       announced.clear();
     },
@@ -673,6 +686,9 @@ function createCalls(deps) {
   function takeNews(userId, callId2, again) {
     return liveCall(userId, callId2).news.take(again);
   }
+  function giveBackNews(userId, callId2) {
+    liveCall(userId, callId2).news.giveBack();
+  }
   function muteNews(userId, callId2) {
     liveCall(userId, callId2).news.mute();
   }
@@ -700,7 +716,7 @@ function createCalls(deps) {
     clearInterval(sweep);
     for (const call of [...byUser.values()]) end(call, "stopped");
   }
-  return { start, join, expect, turnEnded, jobSettled, takeNews, muteNews, poll, setHidden, stop, dispose };
+  return { start, join, expect, turnEnded, jobSettled, takeNews, giveBackNews, muteNews, poll, setHidden, stop, dispose };
 }
 
 // src/playback.ts
@@ -884,6 +900,10 @@ function registerRoutes(router, calls) {
     const id = callId(req);
     const { again } = valid(NewsBody().safeParse(req.body ?? {}), "again must be a short text");
     res.json({ news: calls.takeNews(userId, id, again) });
+  }));
+  router.put("/api/call/:id/news", guarded((req, res, userId) => {
+    calls.giveBackNews(userId, callId(req));
+    res.status(204).end();
   }));
   router.delete("/api/call/:id/news", guarded((req, res, userId) => {
     calls.muteNews(userId, callId(req));

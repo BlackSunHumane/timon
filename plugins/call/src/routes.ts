@@ -156,6 +156,11 @@ export function registerRoutes(router: Router, calls: Calls): void {
     res.json({ news: calls.takeNews(userId, id, again) });
   }));
 
+  router.put('/api/call/:id/news', guarded((req, res, userId) => {
+    calls.giveBackNews(userId, callId(req));
+    res.status(204).end();
+  }));
+
   router.delete('/api/call/:id/news', guarded((req, res, userId) => {
     calls.muteNews(userId, callId(req));
     res.status(204).end();

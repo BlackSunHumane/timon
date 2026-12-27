@@ -35,6 +35,8 @@ export type NewsHost = {
   answering(): boolean;
   /** What waits at the daemon, taken once. */
   take(): Promise<readonly News[]>;
+  /** What was just taken waits at the daemon again. `false`: it could not be told. */
+  giveBack(): Promise<boolean>;
   mute(): void;
   say(text: string): void;
   /** The person asked for no more news. */
@@ -74,7 +76,7 @@ export function createCallNews(host: NewsHost, now: () => number = Date.now) {
   let quietSince: number | null = null;
   let taking = false;
   let muted = false;
-  /** Taken, and someone spoke before it could be said. */
+  /** Taken, neither said nor given back: this page is the only one left to tell it. */
   let ready: readonly News[] = [];
   /** The person's words since the last silence, by turn of the engine. */
   const words = new Map<string, string>();
@@ -93,23 +95,27 @@ export function createCallNews(host: NewsHost, now: () => number = Date.now) {
     quietSince = now() + START_MS;
     host.say(newsSentence(news));
   };
+  const arrived = () => {
+    if (muted) return;
+    last = now();
+    first ??= last;
+  };
   const take = async () => {
     taking = true;
     first = null;
     const news = await host.take().catch(() => []);
+    // Someone spoke meanwhile: only the daemon knows whether the answer to come tells it.
+    const back = news.length > 0 && !muted && host.busy() && await host.giveBack().catch(() => false);
     taking = false;
     if (muted || news.length === 0) return;
+    if (back) { arrived(); return; }
     ready = [...ready, ...news];
     if (!host.busy()) say();
   };
 
   return {
     /** The daemon has something new. */
-    arrived() {
-      if (muted) return;
-      last = now();
-      first ??= last;
-    },
+    arrived,
     heard(turnId: string, text: string) { words.set(turnId, text); },
     /** The voice was given something else to say: it has not started yet. */
     speaking() { quietSince = now() + START_MS; },
