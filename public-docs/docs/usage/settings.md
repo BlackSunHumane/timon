@@ -393,7 +393,7 @@ When the agent asks you something during a conversation, or was already waiting 
 - Once every question has an answer, the voice reads your answers back. Nothing is sent before you say yes.
 - An answer that is not clear, such as "the first or the second", is never guessed. It goes to the agent as a message, like anything else you say: the form is [set aside](./missions.md#when-the-agent-waits-for-your-answer).
 
-A permission, a terminal command, a secret or a job plan is never answered by voice. Neither is a question that mentions something you cannot take back, such as pushing, publishing, sending, paying or deleting, whether in the question itself, in one of its choices or in the message above it. The voice says that it waits on the screen, and you decide there. A "yes" said to it is not passed on to the agent; anything else you say still is.
+A permission, a terminal command, a secret or a job plan is never answered by voice. A question you can only answer with a yes or a no (or go and cancel, confirm and refuse) is answered on the screen too, whatever it asks. So is a question that mentions something you cannot take back, such as pushing, merging, publishing, sending, sharing, paying or deleting, whether in the question itself, in one of its choices or in the message above it. The voice says that it waits on the screen, and you decide there. A "yes", a "no", an "OK" or a short order such as "push it" is not passed on to the agent; anything else you say still is.
 
 If the agent cannot take your message yet, the voice says so, and the message goes through as soon as it can.
 
