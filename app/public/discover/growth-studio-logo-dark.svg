@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 323.4 48" width="323.4" height="48" role="img" aria-label="Growth Studio">
   <svg width="48" height="48" viewBox="28.2 28.2 455.7 455.7">
     <defs>
-    <linearGradient id="growth-studio-dark-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#372827"/><stop offset="1" stop-color="#1e1618"/></linearGradient>
-    <radialGradient id="growth-studio-dark-g" cx=".78" cy=".18" r=".75"><stop offset="0" stop-color="#f9bb91" stop-opacity=".22"/><stop offset="1" stop-color="#f9bb91" stop-opacity="0"/></radialGradient>
-    <radialGradient id="growth-studio-dark-h" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f9bb91" stop-opacity=".16"/><stop offset="1" stop-color="#f9bb91" stop-opacity="0"/></radialGradient>
+    <linearGradient id="tile-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#372827"/><stop offset="1" stop-color="#1e1618"/></linearGradient>
+    <radialGradient id="tile-g" cx=".78" cy=".18" r=".75"><stop offset="0" stop-color="#f9bb91" stop-opacity=".22"/><stop offset="1" stop-color="#f9bb91" stop-opacity="0"/></radialGradient>
+    <radialGradient id="tile-h" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f9bb91" stop-opacity=".16"/><stop offset="1" stop-color="#f9bb91" stop-opacity="0"/></radialGradient>
     </defs>
-    <rect x="28.2" y="28.2" width="455.7" height="455.7" rx="102.4" fill="url(#growth-studio-dark-b)"/>
-    <rect x="28.2" y="28.2" width="455.7" height="455.7" rx="102.4" fill="url(#growth-studio-dark-g)"/>
+    <rect x="28.2" y="28.2" width="455.7" height="455.7" rx="102.4" fill="url(#tile-b)"/>
+    <rect x="28.2" y="28.2" width="455.7" height="455.7" rx="102.4" fill="url(#tile-g)"/>
     <rect x="33.2" y="33.2" width="445.7" height="445.7" rx="97.4" fill="none" stroke="#b5866f" stroke-opacity=".85" stroke-width="10"/>
-    <ellipse cx="256" cy="262" rx="190" ry="150" fill="url(#growth-studio-dark-h)"/>
+    <ellipse cx="256" cy="262" rx="190" ry="150" fill="url(#tile-h)"/>
     <rect x="124" y="148" width="264" height="228" rx="34" fill="#ffffff"/>
     <path d="M124 214h264M198 148v66M314 148v66" fill="none" stroke="#2b1f1f" stroke-width="20" stroke-linecap="butt"/>
     <path d="M186 296l30 30 58-64M302 318h36" fill="none" stroke="#2b1f1f" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
