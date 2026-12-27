@@ -259,6 +259,28 @@ test('traces.get hides what was said (prompt, channel metadata, message bodies, 
   await reader.dispose(); await full.dispose();
 });
 
+test('no surface tells a plugin who asked for the work, nor the declared summary without missions:transcript', async () => {
+  const trace = randomUUID();
+  dbApi.createMission('t-asked', 'timon.coder', 'work', undefined, ada.id, trace);
+  dbApi.setMissionAskedBy('t-asked', 'person');
+  dbApi.setMissionOutcome('t-asked', 'blocked', 'SECRET-SUMMARY');
+  dbApi.enqueueMessage({ id: `msg-${trace}`, fromMission: 't-asked', fromAgent: 'timon.coder', toAgent: 'timon.reviewer', kind: 'request', payload: 'x', askedBy: 'person' });
+  dbApi.createTask(`task-${trace}`, 'visible title', 'timon.coder', { ownerUserId: ada.id, traceId: trace });
+  dbApi.setTaskAskedBy(`task-${trace}`, 'person');
+  const reader = await pluginWith(A, ['missions:read', 'kanban:read']);
+  const full = await pluginWith(A, [...ALL, 'kanban:read']);
+  for (const { plugin } of [reader, full]) {
+    const seen = JSON.stringify(await asAda(async () => [
+      plugin.missions.get('t-asked'), plugin.missions.list({ limit: 200 }), await plugin.traces.get(trace),
+      await plugin.kanban.get(`task-${trace}`), await plugin.kanban.list(),
+    ]));
+    assert.ok(seen.includes('t-asked') && seen.includes('visible title'));
+    assert.ok(!seen.includes('asked_by'));
+  }
+  assert.ok(!JSON.stringify(await asAda(() => reader.plugin.traces.get(trace))).includes('SECRET'));
+  await reader.dispose(); await full.dispose();
+});
+
 test('spawn overrides: a job or an unprivileged account may only restate the agent', async () => {
   withPolicy({ spawn: { approved: [A], max: 50 } });
   const seen: Array<Record<string, unknown>> = [];

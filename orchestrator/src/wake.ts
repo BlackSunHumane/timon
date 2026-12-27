@@ -99,7 +99,8 @@ import {
   loadConfig,
 } from './agent.js';
 import { CwdUnusableError } from './cwd-check.js';
-import { discardLegacyWorkflowReturns, reconcileMissionReturns, reportTurnEnd } from './mission-return.js';
+import { discardLegacyWorkflowReturns, reconcileMissionReturns, recordTaskRestart, reportTurnEnd } from './mission-return.js';
+import { sharedAsker } from './mission-wait.js';
 import { cooldownReason, redirectIfStillDry } from './backend-fallback.js';
 import { agentDir } from './paths.js';
 import { canonicalAgentName } from './agent-config.js';
@@ -290,6 +291,8 @@ function enqueueRecap(
   ownerUserId?: string | null,
   toMission: string | null = null,
   remoteOrigin: RemoteOrigin | null = taskId ? dbApi.taskRemoteOrigin(taskId) : null,
+  /** Every task the recap speaks of; its anchor alone otherwise. */
+  tasks?: readonly TaskRow[],
 ): void {
   const src = fromMission && dbApi.getMission(fromMission) ? fromMission : ensureWakeSystemMission();
   dbApi.enqueueMessage({
@@ -303,6 +306,7 @@ function enqueueRecap(
     toMission,
     kind: 'notification',
     payload: JSON.stringify({ kind: 'wake_recap', title, body, task_id: taskId }),
+    askedBy: tasks && sharedAsker(tasks.map((task) => task.asked_by)),
   });
 }
 
@@ -1877,7 +1881,7 @@ export function evaluateGroupCompleteForTask(taskId: string, opts: { chainRan?: 
   if (standIn) lines.push('', standIn);
 
   enqueueRecap(agent, task.mission_id, `Group complete: ${done.length}/${tasks.length} done`, lines.join('\n'), null,
-    tasks.find((t) => t.owner_user_id)?.owner_user_id, toMission, recapRemoteOrigin(tasks));
+    tasks.find((t) => t.owner_user_id)?.owner_user_id, toMission, recapRemoteOrigin(tasks), tasks);
   scheduleWake(agent);
 }
 
@@ -1983,7 +1987,7 @@ export function notifyIntegrationOutcome(
           `Decide what comes next: reopen it on the forge, plan a new pull request, or abandon the job.`,
         ];
     if (agent) {
-      enqueueRecap(agent, anchor?.mission_id ?? null, title, body.join('\n'), anchor?.id ?? null, owner, null, recapRemoteOrigin(tasks));
+      enqueueRecap(agent, anchor?.mission_id ?? null, title, body.join('\n'), anchor?.id ?? null, owner, null, recapRemoteOrigin(tasks), tasks);
       wake(agent);
     } else if (opts.recap !== false) {
       console.log(`[wake] pilot of ${row.branch} no longer exists: the ${outcome} notice goes to the notification centre only`);
@@ -2036,7 +2040,8 @@ export function notifyJobTakeover(
   try {
     const agent = integrationPilot(tasks, anchor, row.series_id);
     if (agent) {
-      enqueueRecap(agent, anchor?.mission_id ?? null, title, [`Pull request to take over: ${pr}`, ...lines].join('\n'), anchor?.id ?? null, owner);
+      enqueueRecap(agent, anchor?.mission_id ?? null, title, [`Pull request to take over: ${pr}`, ...lines].join('\n'), anchor?.id ?? null, owner,
+        null, undefined, tasks);
       wake(agent);
     }
   } catch (err) {
@@ -2169,6 +2174,8 @@ export function startWake(): () => void {
   };
   const onBusEvent = (ev: BusEvent) => {
     if (ev.kind === 'task_done') closedTasks.add(ev.taskId);
+    // Synchronous: the writer is only known inside its write.
+    if (ev.kind === 'task_updated' && ev.changed.includes('status')) recordTaskRestart(ev.taskId);
     if (ev.kind === 'task_done' || ev.kind === 'task_blocked' || ev.kind === 'task_deleted'
         || ev.kind === 'mission_complete' || (ev.kind === 'turn_complete' && ev.outcome !== 'cancelled')) {
       scheduleReturns();

@@ -1462,6 +1462,7 @@ if (!taskCols.includes('series_id')) {
   db.exec(`UPDATE tasks SET series_id = creator_mission_id WHERE creator_mission_id IS NOT NULL`);
 }
 db.exec(`CREATE INDEX IF NOT EXISTS idx_tasks_series ON tasks(series_id) WHERE series_id IS NOT NULL`);
+if (!taskCols.includes('asked_by')) db.exec(`ALTER TABLE tasks ADD COLUMN asked_by TEXT`);
 
 // batches queryable without replay. Exhausted quotas per backend. Persisted (not kept
 // in memory) because an orchestrator restart does not reopen the provider's quota:
@@ -1755,6 +1756,10 @@ db.exec('CREATE INDEX IF NOT EXISTS idx_missions_return_open ON missions(id) WHE
 // Last event before the current turn opened. A turn the CLI opens by itself, or one that
 // moves to another provider, writes no `user` event to tell it from the turn before.
 if (!cols.includes('turn_opened_event')) db.exec(`ALTER TABLE missions ADD COLUMN turn_opened_event INTEGER`);
+// Whom the turn that started this work served (`mission-wait.ts`): `person` or `pilot`. Its
+// result continues that conversation. NULL = unknown, as every row from before the column:
+// nothing that may be private leaves on it. Same column on `tasks` and `agent_messages`.
+if (!cols.includes('asked_by')) db.exec(`ALTER TABLE missions ADD COLUMN asked_by TEXT`);
 // Where `title` came from (TODO #358): `manual` (the user renamed it), `preset`
 // (the launcher named it at spawn), `native` (read from the CLI's own session)
 // or `generated` (a one-shot at the end of the first turn). NULL = no title.
@@ -3181,6 +3186,8 @@ if (!msgCols.includes('trace_id')) db.exec(`ALTER TABLE agent_messages ADD COLUM
 // System senders can represent several machines. Keep the execution restriction
 // on each message, independently of its display badge or its editable payload.
 if (!msgCols.includes('remote_origin')) db.exec(`ALTER TABLE agent_messages ADD COLUMN remote_origin TEXT`);
+// On a return, copied from the work when it leaves: a later instruction changes the work's own.
+if (!msgCols.includes('asked_by')) db.exec(`ALTER TABLE agent_messages ADD COLUMN asked_by TEXT`);
 // Who raised a card in a conversation: the mission's agent (default) or a third-party
 // plugin (`ctx.layout`, `ctx.chat`, API 10). A plugin's card is never delivered to the
 // agent, and its `agent` column carries `plugin:<id>` instead of the agent's name.
@@ -3466,6 +3473,8 @@ export type TaskRow = {
   chain_attempts: number;
   /** Orchestrator mission that drives the task NOW (may change). */
   creator_mission_id: string | null;
+  /** Whom the turn that created the task served, NULL = unknown. Never shown to a plugin. */
+  asked_by: AskedBy | null;
   /** STABLE identity of the project (= the first pilot mission). Never changes,
    *  unlike `creator_mission_id`. see migration. */
   series_id: string | null;
@@ -3687,6 +3696,24 @@ export type MissionRunnerRow = Pick<MissionRow, 'agent_name' | 'source_meta' | '
 export const MISSION_OUTCOMES = ['done', 'blocked', 'needs_decision'] as const;
 export type MissionOutcome = (typeof MISSION_OUTCOMES)[number];
 
+/** Whom a mission served when it started some work: a person who wrote to it, or its pilot. */
+export type AskedBy = 'person' | 'pilot';
+
+/** `mission-wait.ts` reads the turns through this module, so it hands its reader over. */
+let readAsker: (missionId: string) => AskedBy | null = () => null;
+export function setAskerReader(read: typeof readAsker): void { readAsker = read; }
+
+/** Whom does the current turn of this mission serve? NULL = nobody can tell. */
+function currentAsker(missionId: string | null | undefined): AskedBy | null {
+  return missionId ? readAsker(missionId) : null;
+}
+
+/** For what leaves the daemon towards a plugin: who asked for the work stays inside. */
+export function withoutAsker<T extends { asked_by: AskedBy | null }>(row: T): Omit<T, 'asked_by'> {
+  const { asked_by: _asker, ...rest } = row;
+  return rest;
+}
+
 export type MissionRow = {
   /** Frozen browser assignment. Null with resolved=1 explicitly disables browsing. */
   browser_profile_id: string | null;
@@ -3741,6 +3768,8 @@ export type MissionRow = {
   outcome_summary: string | null;
   /** Last event stored when the current turn opened. NULL = opened before the column. */
   turn_opened_event: number | null;
+  /** Whom the turn of the parent that asked for this job served, NULL = unknown. Never shown to a plugin. */
+  asked_by: AskedBy | null;
   /** Owning account (`docs/MULTI-USER.md` §5). NULL = system / unattributed. */
   owner_user_id: string | null;
   /** Causal root (PRD workflows §3.1). Own id when nothing precedes the
@@ -4165,6 +4194,8 @@ export type AgentMessageRow = {
   /** Causal root, from `from_mission`. */
   trace_id: string | null;
   remote_origin: string | null;
+  /** Whom the sender's turn served, or on a return the work it reports. NULL = unknown. */
+  asked_by: AskedBy | null;
 };
 
 export type RoutineRow = {
@@ -4739,6 +4770,10 @@ const setMissionReturnOwedStmt = db.prepare(
                        outcome_summary = CASE WHEN @owed = 1 THEN outcome_summary END
    WHERE id = @id`,
 );
+const setMissionAskedByStmt = db.prepare(`UPDATE missions SET asked_by = ? WHERE id = ?`);
+const setTaskAskedByStmt = db.prepare(`UPDATE tasks SET asked_by = ? WHERE id = ?`);
+const reportedAskerStmt = db.prepare(`SELECT CASE WHEN @task IS NOT NULL
+  THEN (SELECT asked_by FROM tasks WHERE id = @task) ELSE (SELECT asked_by FROM missions WHERE id = @mission) END`).pluck();
 const setMissionOutcomeStmt = db.prepare(`UPDATE missions SET outcome = ?, outcome_summary = ? WHERE id = ?`);
 const openMissionTurnStmt = db.prepare(
   `UPDATE missions SET return_notified = CASE WHEN ? THEN 0 ELSE return_notified END,
@@ -6190,8 +6225,10 @@ const listFollowUpsStmt = db.prepare(
        OR (type IN ('review', 'merge', 'doc') AND EXISTS (SELECT 1 FROM json_each(tasks.deps) WHERE value = @id))
     ORDER BY created_at ASC`,
 );
+// `asked_by` speaks of the creator: another one was asked nothing yet.
 const attachTaskSeriesStmt = db.prepare(
-  `UPDATE tasks SET series_id = ?, creator_mission_id = ?, updated_at = ? WHERE id = ?`,
+  `UPDATE tasks SET series_id = @series, asked_by = CASE WHEN creator_mission_id = @pilot THEN asked_by END,
+                    creator_mission_id = @pilot, updated_at = @now WHERE id = @id`,
 );
 
 /**
@@ -6330,6 +6367,16 @@ function resolveSeriesIdExisting(missionId: string): string | null {
     | { series_id: string | null }
     | undefined;
   return row?.series_id ?? null;
+}
+
+/** Whom did the work served that this notification reports? A notice that names no work: NULL. */
+function askerOfReport(payload: string): AskedBy | null {
+  type Report = { task_id?: unknown; mission_id?: unknown } | null;
+  let report: Report;
+  try { report = JSON.parse(payload) as Report; } catch { return null; }
+  const id = (value: unknown) => (typeof value === 'string' && value ? value : null);
+  const work = { task: id(report?.task_id), mission: id(report?.mission_id) };
+  return (work.task || work.mission) ? reportedAskerStmt.get(work) as AskedBy | null : null;
 }
 
 /** Follow-up tasks (review/merge/doc) inherit the owner of the mission or series
@@ -7147,6 +7194,11 @@ export const dbApi = {
     }
     if (opts.landing) setTaskLandingStmt.run(opts.landing, now, id);
     if (opts.parentTaskId) setTaskParentStmt.run(opts.parentTaskId, id);
+    // A follow-up is created by the daemon, whatever its creator is doing by then.
+    const asker = opts.parentTaskId
+      ? (getTaskStmt.get(opts.parentTaskId) as TaskRow | undefined)?.asked_by
+      : currentAsker(opts.creatorMissionId);
+    if (asker) setTaskAskedByStmt.run(asker, id);
     if (opts.chainStepId) setTaskChainStepStmt.run(opts.chainStepId, id);
     if (opts.announce !== false) bus.publish({ kind: 'task_created', taskId: id });
   },
@@ -8411,6 +8463,13 @@ export const dbApi = {
   setMissionReturnOwed(id: string, owed: 1 | 0 | -1 | 2): void {
     setMissionReturnOwedStmt.run({ id, owed });
   },
+  /** Whom does the job, or the task, now serve? A new instruction or a restart can change it. */
+  setMissionAskedBy(id: string, asker: AskedBy | null): void {
+    setMissionAskedByStmt.run(asker, id);
+  },
+  setTaskAskedBy(id: string, asker: AskedBy | null): void {
+    setTaskAskedByStmt.run(asker, id);
+  },
   /** Keep what the agent declared about its job until its pilot is told; null forgets it. */
   setMissionOutcome(id: string, declared: { outcome: MissionOutcome; summary: string } | null): void {
     setMissionOutcomeStmt.run(declared?.outcome ?? null, declared?.summary ?? null, id);
@@ -8637,7 +8696,7 @@ export const dbApi = {
     let changed = 0;
     db.transaction(() => {
       const now = Date.now();
-      for (const id of taskIds) changed += attachTaskSeriesStmt.run(seriesId, pilotMissionId, now, id).changes;
+      for (const id of taskIds) changed += attachTaskSeriesStmt.run({ series: seriesId, pilot: pilotMissionId, now, id }).changes;
     })();
     return changed;
   },
@@ -10030,6 +10089,11 @@ export const dbApi = {
       lineage.routineId ?? null,
       id,
     );
+    // Only a delegation reports to its parent: a task reports by itself, a wake to nobody.
+    if (lineage.parentMissionId && lineage.parentAgent && !lineage.taskId) {
+      const asker = (getMissionStmt.get(id) as MissionRow | undefined)?.asked_by ?? currentAsker(lineage.parentMissionId);
+      setMissionAskedByStmt.run(asker, id);
+    }
     if (lineage.parentMissionId || lineage.taskId) {
       inheritTraceFromLineageStmt.run(lineage.parentMissionId ?? null, lineage.taskId ?? null, id);
     }
@@ -10881,6 +10945,8 @@ export const dbApi = {
     ownerUserId?: string | null;
     traceId?: string | null;
     remoteOrigin?: RemoteOrigin | null;
+    /** Absent → read from the work a return reports, or from the sender's turn. */
+    askedBy?: AskedBy | null;
   }): AgentMessageRow {
     const now = Date.now();
     // A message with no owner is later delivered by a mission with no owner, which
@@ -10909,13 +10975,15 @@ export const dbApi = {
       owner_user_id: owner,
       trace_id: m.traceId ?? missionTrace(m.fromMission),
       remote_origin: remote ? JSON.stringify(remote) : null,
+      asked_by: m.askedBy !== undefined ? m.askedBy
+        : m.kind === 'notification' ? askerOfReport(m.payload) : currentAsker(m.fromMission),
     };
     db.prepare(
-      `INSERT INTO agent_messages (id, from_mission, from_agent, to_agent, to_mission, kind, payload, in_reply_to, created_at, status, owner_user_id, trace_id, remote_origin)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
+      `INSERT INTO agent_messages (id, from_mission, from_agent, to_agent, to_mission, kind, payload, in_reply_to, created_at, status, owner_user_id, trace_id, remote_origin, asked_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)`,
     ).run(
       row.id, row.from_mission, row.from_agent, row.to_agent, row.to_mission,
-      row.kind, row.payload, row.in_reply_to, row.created_at, row.owner_user_id, row.trace_id, row.remote_origin,
+      row.kind, row.payload, row.in_reply_to, row.created_at, row.owner_user_id, row.trace_id, row.remote_origin, row.asked_by,
     );
     if (row.trace_id) {
       dbApi.upsertSpans([{ op: 'open', id: `message:${row.id}`, trace_id: row.trace_id,

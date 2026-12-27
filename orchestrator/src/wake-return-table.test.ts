@@ -26,7 +26,9 @@ const {
 const { sendAgentMessage } = await import('./agent-messages.js');
 const { bus } = await import('./bus.js');
 const { db, dbApi } = await import('./db.js');
+const { declareOutcome } = await import('./mission-return.js');
 const { stopScope } = await import('./scope-stop.js');
+const { withTaskOrigin } = await import('./task-origin.js');
 const { handleMissionTurnComplete, startWake } = await import('./wake.js');
 
 const PILOT = 'rt.main';
@@ -112,7 +114,8 @@ function rowsOf(meanwhile: Meanwhile): Row[] {
       return { ...row, expected: 1, why: 'nothing is awaited when the turn ends', status: 'completed', text: first };
     }
     if (crash) return { ...row, expected: 1, why: 'the crash is the report', status: 'failed', text: first };
-    const text = settles === 'message' ? 'Result handled.' : settles === 'silently' ? first : null;
+    // Work started in a person's turn is theirs, and so is what its result brings.
+    const text = opener !== 'pilot during a person turn' && settles === 'message' ? 'Result handled.' : settles === 'silently' ? first : null;
     return { ...row, expected: 1, why: 'it leaves once, when the last result is in', status: 'completed', text };
   }));
 }
@@ -339,6 +342,139 @@ test('a turn without a word does not forward an earlier private answer', async (
   emit(id, { type: 'result', payload: { subtype: 'success' } });
   await until(() => reportsOf(id).length > 0, 'the return');
   assert.deepEqual(reportsOf(id).map((r) => r.final_text), [null]);
+});
+
+/** `work` ends and its result opens a turn, which answers `text`. */
+async function resultOf(id: string, work: string, text: string): Promise<void> {
+  dbApi.updateTaskStatus(work, 'DONE', { doneComment: 'Delivered' });
+  await until(() => inTurn(id), 'the result');
+  await finishTurn(id, text);
+  await settled();
+}
+
+// Who asked for the work whose result comes last, once a person has written. `unknown` is a
+// row from before `asked_by`. Every row awaits a task of each origin, unless it says otherwise.
+type Origin = { last: 'pilot' | 'person' | 'unknown'; job: 'going on' | 'stuck'; reports: (string | null)[]; why: string };
+const ORIGINS: Origin[] = [
+  { last: 'pilot', job: 'going on', reports: ['Result handled.'], why: 'the work is the pilot\'s, whoever wrote since' },
+  { last: 'person', job: 'going on', reports: [null], why: 'the debt is older than the question, the text is the person\'s' },
+  { last: 'unknown', job: 'going on', reports: [null], why: 'the text may be private' },
+  { last: 'pilot', job: 'stuck', reports: [null, 'Result handled.'], why: 'the pilot hears of its work without the safety net' },
+  { last: 'person', job: 'stuck', reports: [null], why: 'the pilot was told, the rest is the person\'s' },
+  { last: 'unknown', job: 'stuck', reports: [null], why: 'the net speaks later, without the text' },
+];
+
+test('a result serves whoever asked for the work', { timeout: 60_000 }, async (t) => {
+  const played = await Promise.all((['task', 'child', 'request'] as const).flatMap((awaited) => ORIGINS.map(async (row) => {
+    const id = await project();
+    const work = { id, awaited, settles: 'message' as const, work: '' } as Row;
+    if (row.last !== 'person') await start(work);
+    // Work of the other origin, done first: a job can hold both.
+    const first = row.job === 'going on' && row.last === 'person' ? task(id, PEER) : null;
+    if (row.job === 'stuck') assert.equal(declareOutcome(id, { outcome: 'blocked', summary: 'Stuck.' }).ok, true);
+    await finishTurn(id, 'Work started.');
+    await personWrites(id);
+    if (row.last === 'person') await start(work);
+    await finishTurn(id, PRIVATE);
+    if (first) await resultOf(id, first, 'First result.');
+    if (row.last === 'unknown') {
+      for (const [table, key] of [['tasks', 'id'], ['missions', 'id'], ['agent_messages', 'id']] as const) {
+        db.prepare(`UPDATE ${table} SET asked_by = NULL WHERE ${key} = ?`).run(work.work);
+      }
+      db.prepare('UPDATE missions SET asked_by = NULL WHERE parent_mission_id = ?').run(id);
+    }
+    const early = reportsOf(id).length;
+    settle(work);
+    await until(() => inTurn(id), `the ${awaited}`);
+    await finishTurn(id, row.last === 'pilot' ? 'Result handled.' : PRIVATE);
+    await settled();
+    return { row, awaited, early, reports: reportsOf(id) };
+  })));
+  for (const { row, awaited, early, reports } of played) {
+    await t.test(`[origin] a ${awaited} asked by ${row.last}, job ${row.job}: ${row.why}`, () => {
+      assert.equal(early, row.job === 'stuck' ? 1 : 0, 'only the block was told before the result');
+      assert.deepEqual(reports.map((r) => r.final_text), row.reports);
+    });
+  }
+});
+
+test('one turn that reads a result of each origin tells the pilot nothing private', { timeout: 30_000 }, async () => {
+  const id = await project();
+  const forPilot = task(id, PEER);
+  await finishTurn(id, 'Work started.');
+  await personWrites(id);
+  const forPerson = task(id, PEER);
+  await finishTurn(id, PRIVATE);
+  dbApi.updateTaskStatus(forPilot, 'DONE', { doneComment: 'Delivered' });
+  await resultOf(id, forPerson, PRIVATE);
+  assert.deepEqual(reportsOf(id).map((r) => [r.status, r.final_text]), [['completed', null]]);
+});
+
+test('the question of a child that works for a person opens no debt and shows no text', { timeout: 30_000 }, async () => {
+  const id = await project();
+  await finishTurn(id, 'Done.');
+  await personWrites(id);
+  const child = await project(ONE_SHOT, PEER, id, PROJECT);
+  await finishTurn(id, PRIVATE);
+  sendAgentMessage({ id: randomUUID(), fromMission: child, fromAgent: PEER, toAgent: PROJECT, toMission: id, kind: 'request', payload: 'Which way?' });
+  await finishTurn(child, 'Waiting for the answer.');
+  await until(() => inTurn(id), 'the question');
+  await finishTurn(id, PRIVATE);
+  await until(() => inTurn(child), 'the answer');
+  await finishTurn(child, 'Went left.');
+  await until(() => inTurn(id), 'the return of the child');
+  await finishTurn(id, PRIVATE);
+  await settled();
+  assert.deepEqual(reportsOf(id).map((r) => r.final_text), ['Done.']);
+});
+
+for (const by of ['person', 'pilot'] as const) {
+  test(`a task that its agent puts back in the queue during a ${by} turn`, { timeout: 30_000 }, async () => {
+    const id = await project(LIVE);
+    const work = task(id, PEER);
+    dbApi.updateTaskStatus(work, 'BLOCKED', { byPerson: true });
+    if (by === 'person') {
+      await finishTurn(id, 'One task is blocked.');
+      await personWrites(id);
+    }
+    withTaskOrigin({ kind: 'agent', id: PROJECT }, () => dbApi.updateTaskStatus(work, 'PENDING'));
+    assert.equal(dbApi.getTask(work)?.asked_by, by);
+    dbApi.markTaskReturnNotified(work, false);
+    await finishTurn(id, by === 'person' ? PRIVATE : 'Second try.');
+    await resultOf(id, work, by === 'person' ? PRIVATE : 'Second try worked.');
+    assert.deepEqual(reportsOf(id).map((r) => r.final_text), [by === 'person' ? 'One task is blocked.' : 'Second try worked.']);
+  });
+}
+
+test('a job a person had their agent redirect stays theirs until it has reported', { timeout: 30_000 }, async () => {
+  const id = await project();
+  const child = await project(ONE_SHOT, PEER, id, PROJECT);
+  const asker = () => dbApi.getMission(child)?.asked_by;
+  const instruct = async (to = child, from = PROJECT, mission_id = id) => {
+    const origin = { kind: 'agent' as const, from, mission_id };
+    if (await sendToAgent(to, 'Look here too.', undefined, origin) !== 'delivered') {
+      assert.equal(await respawnWithResume(to, 'Look here too.', undefined, origin), true);
+    }
+  };
+  assert.equal(asker(), 'pilot');
+  const work = task(child, STOPPED);
+  await finishTurn(child, 'Child started.');
+  await finishTurn(id, 'Child at work.');
+  await personWrites(id);
+  await instruct();
+  assert.equal(asker(), 'person');
+  await finishTurn(child, 'Looked.');
+  await finishTurn(id, PRIVATE);
+  await instruct(id, PILOT, pilot);
+  await instruct();
+  assert.equal(asker(), 'person', 'its one return still answers the person too');
+  await finishTurn(child, 'Looked again.');
+  await resultOf(child, work, 'All looked at.');
+  assert.equal(received(id).length, 1, 'the return waits for the end of the turn');
+  await instruct();
+  assert.equal(asker(), 'pilot', 'it reported: the new job is the pilot\'s');
+  assert.equal(db.prepare('SELECT asked_by FROM agent_messages WHERE id = ?').pluck().get(received(id)[0]!), 'person',
+    'the return on its way keeps whom it answers');
 });
 
 test('a failed person turn while the work goes on reports nothing by itself', async () => {

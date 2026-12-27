@@ -46,7 +46,7 @@ import { loadConfig } from '../agent-config.js';
 import { listAgents } from '../agent.js';
 import { agentRequeueDelayMs, agentRequeueRefusal, isCorrection } from '../crash-loop.js';
 import {
-  db, dbApi, isTaskType, normalizeTaskStatusInput, taskProjectOf, type DbViewer, type TaskExternalRefRow, type TaskRow,
+  db, dbApi, isTaskType, normalizeTaskStatusInput, taskProjectOf, withoutAsker, type DbViewer, type TaskExternalRefRow, type TaskRow,
   type TaskType,
 } from '../db.js';
 import type { ProjectAction } from '../users/project-access.js';
@@ -153,7 +153,7 @@ function stringList(name: string, v: unknown): string[] | undefined {
 /** A row as a plugin reads it, with its links. Used by the facade and the events. */
 export function toPluginTask(t: TaskRow): PluginTask {
   return {
-    ...t, mirror: isMirrorTask(t), links: dbApi.listTaskExternalRefs([t.id]).map(toLink),
+    ...withoutAsker(t), mirror: isMirrorTask(t), links: dbApi.listTaskExternalRefs([t.id]).map(toLink),
     attachment_count: countTaskAttachments([t]).get(t.id) ?? 0,
   } as PluginTask;
 }
@@ -466,7 +466,7 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
       }
       const attachments = countTaskAttachments(page);
       return page.map((t) => ({
-        ...t, mirror: isMirrorTask(t), links: links.get(t.id) ?? [], attachment_count: attachments.get(t.id) ?? 0,
+        ...withoutAsker(t), mirror: isMirrorTask(t), links: links.get(t.id) ?? [], attachment_count: attachments.get(t.id) ?? 0,
       }) as PluginTask);
     },
 

@@ -32,10 +32,11 @@ import { decodeDaemonMessage } from './daemon-message.js';
 import { toInterruptionReason, triggersBackendFallback } from './interruption.js';
 import { truncateFinalReport } from './wake-digest.js';
 import {
-  hasAbandonedRequest, instructedByPilot, leftWithoutConclusion, missionInTurn, missionWaitingFor, owesReturn, returnVerdict,
-  RETURN_BROKEN, RETURN_OWED, RETURN_STUCK, turnOpener, turnOpensDebt, worksForPilot,
+  askerAfter, hasAbandonedRequest, instructedByPilot, leftWithoutConclusion, missionInTurn, missionWaitingFor, owesReturn, returnVerdict,
+  RETURN_BROKEN, RETURN_OWED, RETURN_STUCK, turnAsker, turnOpensDebt,
 } from './mission-wait.js';
 import type { ReportedOutcome } from './prompt-presentation.js';
+import { currentTaskOrigin } from './task-origin.js';
 import { isPluginOwner } from './users/api-tokens.js';
 import type { UserEventOrigin } from './user-origin.js';
 
@@ -82,10 +83,21 @@ export function recordTurnInput(missionId: string, origin?: UserEventOrigin | nu
   const m = dbApi.getMission(missionId);
   if (!m || !owesByJob(m)) return;
   const instructed = instructedByPilot(m, origin);
-  // What the agent declared answered the previous instruction.
-  if (instructed && !resumed) dbApi.setMissionOutcome(missionId, null);
+  if (instructed && !resumed) {
+    // What the agent declared answered the previous instruction.
+    dbApi.setMissionOutcome(missionId, null);
+    dbApi.setMissionAskedBy(missionId, askerAfter(m, origin));
+  }
   if (!instructed && !turnOpensDebt(resumed ? { id: m.id, return_owed: 0 } : m)) return;
   dbApi.setMissionReturnOwed(missionId, RETURN_OWED);
+}
+
+/** An agent put a task back in the queue. Its result now also answers the turn that
+ *  did it: a person who asks for a second try reads about it in private. */
+export function recordTaskRestart(taskId: string): void {
+  const task = dbApi.getTask(taskId);
+  if (task?.status !== 'PENDING' || !task.creator_mission_id || currentTaskOrigin().kind !== 'agent') return;
+  if (turnAsker(task.creator_mission_id) === 'person') dbApi.setTaskAskedBy(taskId, 'person');
 }
 
 /** A few lines: the full report stays one command away. */
@@ -167,16 +179,22 @@ function jobBroken(m: MissionRow, status: MissionReturnStatus, cause: ReturnCaus
   return cause === 'exit' && reason !== 'stopped' && status !== 'completed';
 }
 
-/** The last text of the job. It can predate the last turn, but never comes from
- *  a person's turn, nor from the results that came in after it. */
-function reportText(missionId: string): string | null {
-  let { after } = dbApi.turnInputBounds(missionId);
-  for (;;) {
-    const text = dbApi.getMissionFinalText(missionId, 40, after);
-    if (text || after < 0) return text;
-    if (!worksForPilot(missionId, after)) return null;
-    ({ after } = dbApi.turnInputBounds(missionId, after));
+/** The last text of the job. It can predate the last turn, but never comes from a
+ *  turn that served a person, nor from one that nobody can attribute. */
+function reportText(m: MissionRow): string | null {
+  // A plugin's job reports each of its turns, whoever opened it.
+  if (!owesByJob(m)) {
+    const text = dbApi.getMissionFinalText(m.id, 40, dbApi.turnInputBounds(m.id).after);
+    if (text) return text;
   }
+  let end: number | undefined;
+  while (turnAsker(m.id, end) === 'pilot') {
+    const { after } = dbApi.turnInputBounds(m.id, end);
+    const text = dbApi.getMissionFinalText(m.id, 40, after);
+    if (text || after < 0) return text;
+    end = after;
+  }
+  return null;
 }
 
 function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause: ReturnCause): boolean {
@@ -191,14 +209,11 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
   if (m.workflow_node_id) return false;
   const task = m.task_id ? dbApi.getTask(m.task_id) : null;
   const status = ended ?? lastTurnStatus(m);
-  let personal = false;
   let settled: 0 | typeof RETURN_BROKEN | typeof RETURN_STUCK = 0;
   let inconclusive = false;
   if (owesByJob(m)) {
     const broken = jobBroken(m, status, cause);
     const left = cause === 'sweep' && leftWithoutConclusion(m);
-    // The results a stuck job got after a person wrote opened no debt: they may be private.
-    personal = left ? !worksForPilot(missionId) : turnOpener(missionId) === 'person';
     const owed = left || owesReturn(m);
     const verdict = returnVerdict({
       owed,
@@ -221,7 +236,7 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
     inconclusive = left || (cause === 'sweep' && hasAbandonedRequest(missionId));
   } else if (cause === 'sweep' || task?.return_notified || m.return_notified) return false;
 
-  const finalText = task || personal || m.outcome ? null : reportText(missionId);
+  const finalText = task || m.outcome ? null : reportText(m);
   // Nothing to read and no failure to explain it: the pilot must not take it for a success.
   if (owesByJob(m) && status === 'completed' && !finalText) inconclusive = true;
   const outcome: ReportedOutcome | null = m.outcome ?? (inconclusive ? 'no_conclusion' : null);

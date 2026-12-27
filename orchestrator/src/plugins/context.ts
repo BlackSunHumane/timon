@@ -54,7 +54,7 @@ import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Context } from '@deepseek-ai/cordis';
 import { bus } from '../bus.js';
-import { dbApi, type DbViewer } from '../db.js';
+import { dbApi, withoutAsker, type DbViewer } from '../db.js';
 import { daemonAudioEngine } from './manifest.js';
 import { voiceFor } from './voice-facade.js';
 import { getHost } from '../host/index.js';
@@ -2531,8 +2531,11 @@ export function daemonHost(ctx: Context): PluginHost {
         }
         return missionId;
       },
-      get: (missionId, viewer) => scopedDb(viewer).getMission(missionId),
-      list: (opts, viewer) => scopedDb(viewer).listMissions(opts.limit ?? 50, opts.agents, opts.status),
+      get: (missionId, viewer) => {
+        const row = scopedDb(viewer).getMission(missionId);
+        return row && withoutAsker(row);
+      },
+      list: (opts, viewer) => scopedDb(viewer).listMissions(opts.limit ?? 50, opts.agents, opts.status).map(withoutAsker),
     },
     kanban: {
       create: (input, scope) => tasksFor(scope).create(input),
