@@ -19,10 +19,11 @@ function registrations<K extends EngineKind>(kind: K) {
 }
 
 /** `null`: the engine declares no accounts, or gave no list in time. The call then starts as if there was nothing to choose. */
-async function readAccounts(engine: VoiceEngine | SpeechEngine): Promise<VoiceAccount[] | null> {
+async function readAccounts(engine: VoiceEngine | SpeechEngine, forSettings = false): Promise<VoiceAccount[] | null> {
   if (!('accounts' in engine) || !engine.accounts) return null;
   try {
-    return readVoiceAccounts(await bounded(engine.accounts(), new AbortController().signal, AVAILABILITY_DEADLINE_MS));
+    const list = engine.accounts(forSettings ? { forSettings } : undefined);
+    return readVoiceAccounts(await bounded(list, new AbortController().signal, AVAILABILITY_DEADLINE_MS), forSettings);
   } catch { return null; }
 }
 
@@ -31,7 +32,8 @@ export function callEngines(kind: EngineKind) {
   return registrations(kind).map(({ engine, ...entry }) => ({
     ...entry, label: engine.label, languages: engine.languages,
     availability: () => readAvailability(engine),
-    accounts: () => readAccounts(engine),
+    accountProvider: 'accountProvider' in engine ? engine.accountProvider : undefined,
+    accounts: (options?: { forSettings: boolean }) => readAccounts(engine, options?.forSettings),
   }));
 }
 

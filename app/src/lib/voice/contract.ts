@@ -9,6 +9,7 @@ export type VoiceErrorCode =
 export type VoiceAccount = {
   readonly id: string;
   readonly label: string;
+  readonly detail?: string;
   readonly usable: boolean;
   readonly reopensAt?: number;
 };
@@ -73,13 +74,14 @@ export type VoiceEngineSession = {
 export type VoiceEngine = {
   readonly id: string;
   readonly label: string;
+  readonly accountProvider?: string;
   readonly languages: VoiceLanguages;
   readonly capabilities: {
     readonly bargeIn: boolean;
     readonly verbatim: boolean;
   };
   availability(): Promise<VoiceAvailability>;
-  accounts?(): Promise<readonly VoiceAccount[]>;
+  accounts?(options?: { forSettings: boolean }): Promise<readonly VoiceAccount[]>;
   start(options: VoiceStartOptions): Promise<VoiceEngineSession>;
 };
 
@@ -214,14 +216,15 @@ export function readSpeechVoices(value: unknown): SpeechVoice[] | null {
 }
 
 /** An engine's answer to `accounts()`. One malformed entry refuses the list: a choice is never shown amputated. */
-export function readVoiceAccounts(value: unknown): VoiceAccount[] | null {
+export function readVoiceAccounts(value: unknown, forSettings = false): VoiceAccount[] | null {
   if (!Array.isArray(value) || value.length > MAX_ACCOUNTS) return null;
   const accounts: VoiceAccount[] = [];
   for (const raw of value) {
-    const { id, label, usable, reopensAt } = record(raw) ?? {};
+    const { id, label, detail, usable, reopensAt } = record(raw) ?? {};
     if (!identifier(id) || id.length > MAX_ACCOUNT_ID || accounts.some(account => account.id === id)) return null;
     if (!identifier(label) || label.length > MAX_LABEL || typeof usable !== 'boolean' || !timestamp(reopensAt)) return null;
-    accounts.push({ id, label, usable, ...(reopensAt === undefined ? {} : { reopensAt }) });
+    const showDetail = forSettings && typeof detail === 'string' && detail.trim() && detail.length <= 254;
+    accounts.push({ id, label, usable, ...(showDetail ? { detail } : {}), ...(reopensAt === undefined ? {} : { reopensAt }) });
   }
   return accounts;
 }
@@ -238,10 +241,11 @@ export function readEngine(kind: 'voice' | 'speech', value: VoiceEngine | Speech
       const base = { id, label, languages, availability: availability.bind(value) };
       if (kind === 'voice' && 'capabilities' in value) {
         const { bargeIn, verbatim } = value.capabilities ?? {};
-        const { accounts } = value;
+        const { accounts, accountProvider } = value;
         if (typeof bargeIn === 'boolean' && typeof verbatim === 'boolean' && (accounts === undefined || typeof accounts === 'function')) {
           return Object.freeze({
             ...base, capabilities: { bargeIn, verbatim }, start: value.start.bind(value),
+            ...(identifier(accountProvider) && accountProvider.length <= MAX_LABEL ? { accountProvider } : {}),
             ...(accounts ? { accounts: accounts.bind(value) } : {}),
           });
         }

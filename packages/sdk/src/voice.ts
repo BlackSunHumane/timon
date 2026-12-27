@@ -19,6 +19,8 @@ export type VoiceAccount = {
   readonly id: string;
   /** The name the person knows it by, 80 characters at most. Never a secret. */
   readonly label: string;
+  /** Settings only. A plan or identity already visible to this person, up to 254 characters. Never stored with the choice. */
+  readonly detail?: string;
   /** `false`: it cannot answer now, its limit is reached for instance. It is then tried last. */
   readonly usable: boolean;
   /** When it can answer again, in epoch milliseconds. Left out unless the service said it. */
@@ -112,6 +114,8 @@ export type VoiceEngineSession = {
 export type VoiceEngine = {
   readonly id: string;
   readonly label: string;
+  /** The service whose accounts the person picks for calls, up to 80 characters. */
+  readonly accountProvider?: string;
   readonly languages: VoiceLanguages;
   readonly capabilities: {
     /** The person can cut the voice by speaking. */
@@ -125,8 +129,9 @@ export type VoiceEngine = {
    * use, their usual one first, 50 at most. With two or more, the person picks
    * one or leaves it to Timon, which starts the engine again on the next one when
    * an account is refused, at the start or during the call. Each is tried once a call.
+   * Include account details only when the picker asks for them with `forSettings`.
    */
-  accounts?(): Promise<readonly VoiceAccount[]>;
+  accounts?(options?: { forSettings: boolean }): Promise<readonly VoiceAccount[]>;
   start(options: VoiceStartOptions): Promise<VoiceEngineSession>;
 };
 
