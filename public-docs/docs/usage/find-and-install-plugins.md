@@ -46,7 +46,7 @@ Timon keeps a copy of the catalog on this computer. Offline, or when the catalog
 
 Click a card or a row to open the plugin's page. Every plugin has one, whether it comes from the catalog, is installed, or both.
 
-At the top: its name, its publisher, its trust level, how many times it was installed when the catalog says it, one main action (**Install**, **Update to** a newer version, or **Open** for a plugin with a page of its own) and, once installed, its switch. A warning says when nobody at Timon reviewed the code, when a signature is missing, when the plugin was revoked or needs a newer Timon, and when the page is a copy kept from before the catalog became unreachable.
+At the top: its name, its publisher, its trust level, how many times it was installed when the catalog says it, and one main action (**Install**, **Update to** a newer version, **Open** for a plugin with a page of its own, else **Settings** when it has some). Once the plugin is installed, **⋯** beside it holds **Turn off** and **Uninstall**. A plugin turned off says **Turned off** beside its name and offers **Turn on**. A warning says when nobody at Timon reviewed the code, when a signature is missing, when the plugin was revoked or needs a newer Timon, and when the page is a copy kept from before the catalog became unreachable.
 
 Below, up to four tabs, each with its own address:
 

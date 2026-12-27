@@ -11,6 +11,7 @@ import { SHIPPED_PRO_PLUGINS } from '@/lib/plugin-pro';
 import { directoryViews } from '@/lib/plugin-view';
 import { cn } from '@/lib/utils';
 import { usePluginsArea } from '../area-data';
+import { AreaBackLine } from '../area-nav';
 import { proActions, ProBanner } from '../pro-banner';
 import { useProStanding } from '../pro-actions';
 import { ProPluginCard } from '../pro-plugin';
@@ -54,6 +55,7 @@ export function ProScreen(): ReactElement {
 
   return (
     <Screen testId="plugins-pro">
+      <div className="mb-4"><AreaBackLine /></div>
       <ProBanner
         value={{
           variant: 'hero',

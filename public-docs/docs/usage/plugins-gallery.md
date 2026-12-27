@@ -13,9 +13,9 @@ The **Marketplace** menu entry opens one area that holds three kinds of things:
 - MCP connectors, the services your agents can act in, your MCP servers included, see [Official connectors](connectors.md);
 - skills, the instructions you give your agents, see [Skills](agents.md#skills).
 
-The types at the top of the page (**All**, **Applications**, **MCP connectors**, **Skills**, **AI providers**, **Appearance**) filter them, each with its count. You see only what your account may open: an account limited to skills, or to connectors, sees those alone, with no types to choose from.
+The types at the top of the page (**All**, **Applications**, **MCP connectors**, **Skills**, **AI providers**, **Appearance**) filter them, with their count where there is room. On a window too narrow for all six, an edge fades where the line hides some: swipe it, turn the mouse wheel over it, or press and pull it. You see only what your account may open: an account limited to skills, or to connectors, sees those alone, with no types to choose from.
 
-The area has one search, at the top right of every page (**Search everywhere**): it lists plugins, connectors and skills together. `Ctrl+F` or `Ctrl+K` (`Cmd+F` or `Cmd+K` on a Mac), `F3` and `/` put the cursor in it. On **Installed**, **Connected**, **Timon modules** and a skill origin, it narrows the list on screen instead, and says so in the field; when nothing matches there, **Search the whole marketplace** looks everywhere for the same words.
+The area has one search, at the top right of every page (**Search everywhere**): it lists plugins, connectors and skills together. `Ctrl+F` or `Ctrl+K` (`Cmd+F` or `Cmd+K` on a Mac), `F3` and `/` put the cursor in it. When the types need the room, it folds to its icon and its key, and opens when you click it or press the key. On **Installed**, **Connected**, **Timon modules** and a skill origin, it narrows the list on screen instead, and says so in the field; when nothing matches there, **Search the whole marketplace** looks everywhere for the same words.
 
 Each view has its own address, so you can bookmark it or share it:
 
@@ -42,7 +42,7 @@ The side column, the same everywhere, leads to:
 
 The rest is added from its own page: **Add an MCP server** at the top of **MCP connectors**, and a skill at the top of **Skills**, where you create one or **Import** those of your other tools.
 
-With the **Plugin catalog** plugin off, there is no **Discover**, the subjects list your installed plugins and the MCP connectors only, and nothing contacts the catalog. On a phone or a narrow window there is no column: the head of the page holds on two lines, the search with **+** (install a plugin file), then the views and **Filters**, which opens the types, then the subjects (the origins for skills) from the bottom. The filters in use show under it: tap one to remove it. The first line slides away while you scroll down, unless your system asks for reduced motion. Each view has its own address, which **Back** returns to where you left it.
+With the **Plugin catalog** plugin off, there is no **Discover**, the subjects list your installed plugins and the MCP connectors only, and nothing contacts the catalog. On a phone or a narrow window there is no column: the head of the page holds on two lines, the search with **+** (install a plugin file), then the views and **Filters**, which opens the subjects (the origins for skills) from the bottom. The types have their own line under it; on the views without that line, such as **Installed**, **Filters** opens them too. The filters in use show under it: tap one to remove it. The first line slides away while you scroll down, unless your system asks for reduced motion. Each view has its own address, which **Back** returns to where you left it.
 
 A row shows the plugin's name, description and version, with one action. A disabled plugin stays listed so it can be enabled again. A plugin from the catalog carries its trust level (**Official**, **Verified** or **Community**, see [Find and install plugins](find-and-install-plugins.md)); a package without a signature says **Unsigned**. Click a row for [the plugin's page](find-and-install-plugins.md#a-plugins-page): its **Settings**, **Permissions** and **Versions** tabs, and [**Uninstall**](find-and-install-plugins.md#uninstall-a-plugin).
 
@@ -67,7 +67,7 @@ These are the parts the rest stands on: accounts, agents, missions, settings, se
 
 ## Enable or disable
 
-Use the plugin's switch or the CLI with the **manifest ID**:
+Use the plugin's switch in **Installed**, **⋯ → Turn off** or **Turn on** at the top of its page, or the CLI with the **manifest ID**:
 
 ```bash
 timon plugin list

@@ -93,6 +93,9 @@ test('no type on a plugin\'s page, the search alone', () => {
   const html = paint(AreaHead, sources(), { pathname: '/plugins/catalog/acme-notes', query: '' });
   assert.deepEqual(chips(html), []);
   assert.match(html, /type="search"/);
+  // What brings the page's first line up beside it (`BESIDE_SEARCH`).
+  assert.match(html, /data-search-alone/);
+  assert.doesNotMatch(paint(AreaHead, sources()), /data-search-alone/);
 });
 
 test('the search stands in the head of every view, once, and no more in the side column', () => {

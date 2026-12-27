@@ -4,10 +4,10 @@
  * The head of the content, up on every view: the types as filters on the homes
  * and the lists, and the area's search at the right, always at the same place.
  * It hosts the filters' slot and paints its occupant, the product's while no
- * plugin took it. Under 900 px the area's head (`mobile-head.tsx`) says both
- * itself: only a plugin's occupant stays painted here.
+ * plugin took it. Under 900 px the area's head (`mobile-head.tsx`) holds the
+ * search: the filters alone stand here, under it.
  */
-import { useEffect, useRef, type ReactElement, type RefObject } from 'react';
+import { useRef, type ReactElement } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
@@ -22,31 +22,23 @@ import { usePluginsArea } from './area-data';
 import { AreaSearch } from './area-search';
 import { searchEntries, useBrowseEntries, useSpaceRights } from './browse';
 import { TYPE_ICONS } from './card-shell';
-import { CATALOG_COLUMN } from './column';
+import { AREA_COLUMN, TOUCH_TARGET } from './column';
 import { PluginTypesProvider, usePluginTypes, type PluginTypeChip, type PluginTypesValue } from './head-context';
-import { Piece, useClaimed } from './pieces';
+import { Piece } from './pieces';
+import { useRowScroll } from './row-scroll';
 import { useAreaSources } from './sources';
 import { useNarrow } from './use-narrow';
 
-/** Short of room the filters scroll on their line: an edge that hides some fades. */
-function useFadedEdges(row: RefObject<HTMLElement | null>): void {
-  useEffect(() => {
-    const node = row.current;
-    if (!node) return;
-    const paint = (): void => {
-      const rest = node.scrollWidth - node.clientWidth - node.scrollLeft;
-      node.style.setProperty('--fade-start', node.scrollLeft > 1 ? '32px' : '0px');
-      node.style.setProperty('--fade-end', rest > 1 ? '32px' : '0px');
-    };
-    paint();
-    // The chips too: their counts arrive late and widen the row, not its box.
-    const observer = new ResizeObserver(paint);
-    observer.observe(node);
-    for (const chip of Array.from(node.children)) observer.observe(chip);
-    node.addEventListener('scroll', paint, { passive: true });
-    return () => { observer.disconnect(); node.removeEventListener('scroll', paint); };
-  }, [row]);
-}
+/**
+ * Beside the filters the search gives its room up first: folded to its picto
+ * and its key, it opens when the cursor enters it, and once the cursor left it
+ * keeps enough to read its words. In a full column it opens without cutting a
+ * filter.
+ */
+const FOLDING = [
+  'flex-[0_9999_240px] min-w-[98px] motion-safe:transition-[min-width]',
+  'has-[input:not(:placeholder-shown)]:min-w-[160px] focus-within:!min-w-[240px]',
+].join(' ');
 
 export function ProductPluginTypes(): ReactElement | null {
   const value = usePluginTypes();
@@ -55,15 +47,7 @@ export function ProductPluginTypes(): ReactElement | null {
 
 function TypeRow({ types }: PluginTypesValue): ReactElement {
   const row = useRef<HTMLElement>(null);
-  useFadedEdges(row);
-  const current = types.find((chip) => chip.current)?.id;
-  useEffect(() => {
-    const chip = row.current?.querySelector('[aria-current="page"]');
-    if (!row.current || !chip) return;
-    const [own, line] = [chip.getBoundingClientRect(), row.current.getBoundingClientRect()];
-    // Not `scrollIntoView`, which would move the page's own scroll as well.
-    row.current.scrollLeft += own.left + own.width / 2 - (line.left + line.width / 2);
-  }, [current]);
+  useRowScroll(row, types.find((chip) => chip.current)?.id);
   return (
     <nav
       ref={row}
@@ -71,6 +55,8 @@ function TypeRow({ types }: PluginTypesValue): ReactElement {
       className={cn(
         // The padding keeps the chips' ring and shadow out of the clipped edge.
         'scrollbar-none -mx-1 -my-4 flex gap-2 overflow-x-auto px-1 py-4',
+        // Said on the chips too, which show a link's hand otherwise.
+        'data-[overflows]:cursor-grab data-[overflows]:select-none [&[data-overflows]_a]:cursor-grab data-[pulled]:!cursor-grabbing [&[data-pulled]_a]:!cursor-grabbing',
         '[mask-image:linear-gradient(to_right,transparent,#000_var(--fade-start,0px),#000_calc(100%-var(--fade-end,0px)),transparent)]',
       )}
     >
@@ -84,6 +70,9 @@ function TypeRow({ types }: PluginTypesValue): ReactElement {
             data-type={chip.id}
             className={cn(
               'inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-card px-3.5 text-[13.5px] text-muted-foreground transition-colors',
+              // A small tablet's line then holds them all.
+              '[@container_(max-width:680px)]:px-3',
+              TOUCH_TARGET,
               'hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               'aria-[current=page]:bg-foreground aria-[current=page]:font-medium aria-[current=page]:text-background',
               '[.light_&]:shadow-[0_1px_2px_hsl(20_25%_30%/0.05),0_8px_24px_-16px_hsl(20_30%_30%/0.22)]',
@@ -91,7 +80,8 @@ function TypeRow({ types }: PluginTypesValue): ReactElement {
           >
             <Icon className="size-4 [@container_(max-width:1120px)]:hidden" aria-hidden />
             {chip.label}
-            {chip.count !== null && <span className="tabular-nums opacity-65">{chip.count}</span>}
+            {/* The names first: the counts leave once the folded search no longer makes room for both. */}
+            {chip.count !== null && <span className="tabular-nums opacity-65 [@container_(max-width:960px)]:hidden">{chip.count}</span>}
           </Link>
         );
       })}
@@ -168,18 +158,19 @@ export function useTypeChips(everywhere = false): PluginTypeChip[] {
 
 export function AreaHead(): ReactElement {
   const types = useTypeChips();
-  const own = useClaimed(PLUGINS_TYPES_SLOT);
   const narrow = useNarrow();
   return (
     <div
-      className={cn(CATALOG_COLUMN, 'pt-[22px]', own && types.length > 0 ? 'max-[900px]:pt-3' : 'max-[900px]:hidden')}
+      className={cn(AREA_COLUMN, 'pt-5 max-[900px]:pt-1', types.length === 0 && 'max-[900px]:hidden')}
       data-testid="area-head"
+      // The screen's first line then comes up beside the search (`BESIDE_SEARCH`).
+      data-search-alone={types.length === 0 ? '' : undefined}
     >
-      <div className="flex min-h-9 items-start gap-4 [container-type:inline-size]">
-        {types.length > 0 && <div className="min-w-0 flex-1"><PluginTypes value={{ types }} /></div>}
+      <div className="flex min-h-10 items-center gap-4 [container-type:inline-size]">
+        {types.length > 0 && <div className="min-w-0 flex-auto"><PluginTypes value={{ types }} /></div>}
         {/* Not mounted narrow, where the other head has its own: one field answers the keys. */}
         {narrow !== true && (
-          <div className="ml-auto w-[260px] shrink-0 max-[900px]:hidden [@container_(max-width:760px)]:w-[210px]">
+          <div className={cn('ml-auto max-[900px]:hidden', types.length > 0 ? FOLDING : 'w-[260px] shrink-0')}>
             <AreaSearch />
           </div>
         )}
