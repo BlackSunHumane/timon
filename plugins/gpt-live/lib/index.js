@@ -449,7 +449,6 @@ var DEVELOPER_INSTRUCTIONS = "This thread only hosts a voice conversation. Never
 var MAX_INITIAL_ITEMS = 128;
 var MAX_INITIAL_BYTES = 24e3;
 var DEFAULT_LIMITS = {
-  pollWaitMs: 5e3,
   maxCallMs: 30 * 6e4,
   sweepMs: 5e3,
   rpcMs: 2e4,
@@ -548,16 +547,13 @@ function createCodexVoice(deps) {
     const reopensAt = readReopening(answer);
     if (reopensAt !== null) reopenings.set(call.account, reopensAt);
   }
-  function wake(call) {
-    for (const resolve2 of [...call.waiters]) resolve2();
-  }
   function end(call, reason) {
     if (call.ended) return;
     call.ended = { error: reason?.body ?? null };
     if (byUser.get(call.userId) === call) byUser.delete(call.userId);
     call.answer?.reject(new Error("the call ended before the session answered"));
     call.answer = null;
-    wake(call);
+    deps.changed(call.userId, call.id);
     const { server, home, threadId } = call;
     const finished = (async () => {
       if (server) {
@@ -597,7 +593,7 @@ function createCodexVoice(deps) {
         if (call.delegated.has(notice.id)) return;
         call.delegated.add(notice.id);
         call.events.push({ seq: call.events.length + 1, type: "delegation", id: notice.id, request: notice.request });
-        wake(call);
+        deps.changed(call.userId, call.id);
         return;
       }
       case "failed":
@@ -709,7 +705,6 @@ function createCodexVoice(deps) {
       ended: null,
       events: [],
       delegated: /* @__PURE__ */ new Set(),
-      waiters: /* @__PURE__ */ new Set(),
       unknown: /* @__PURE__ */ new Set(),
       startedAt: 0,
       answer: null,
@@ -737,21 +732,9 @@ function createCodexVoice(deps) {
     if (!call || call.userId !== userId) throw callNotFound();
     return call;
   }
-  async function poll(userId, callId, after) {
+  function poll(userId, callId, after) {
     const call = owned(userId, callId);
-    const fresh = () => call.events.filter((event) => event.seq > after);
-    if (!call.ended && fresh().length === 0) {
-      await new Promise((resolve2) => {
-        const done = () => {
-          clearTimeout(timer);
-          call.waiters.delete(done);
-          resolve2();
-        };
-        const timer = setTimeout(done, limits.pollWaitMs);
-        call.waiters.add(done);
-      });
-    }
-    return { events: fresh(), ended: call.ended };
+    return { events: call.events.filter((event) => event.seq > after), ended: call.ended };
   }
   async function push(call, text) {
     if (call.ended || !call.server || !call.threadId) throw callNotFound();
@@ -964,7 +947,7 @@ function registerRoutes(router, voice, ownsCall) {
       refuse(res, error);
     }
   });
-  router.get("/calls/:id/events", async (req, res) => {
+  router.get("/calls/:id/events", (req, res) => {
     const call = owner(req, res);
     if (!call) return;
     const query = EventsQuery().safeParse(req.query);
@@ -973,7 +956,7 @@ function registerRoutes(router, voice, ownsCall) {
       return;
     }
     try {
-      res.json(await voice.poll(call.userId, call.id, query.data.after));
+      res.json(voice.poll(call.userId, call.id, query.data.after));
     } catch (error) {
       refuse(res, error);
     }
@@ -1012,7 +995,14 @@ function apply(ctx) {
   const voice = createCodexVoice({
     launcher: hostCodexLauncher(),
     accounts: codexAccounts,
-    homeRoot: ctx.timon.host.homeFolder("voice-runs")
+    homeRoot: ctx.timon.host.homeFolder("voice-runs"),
+    changed: (ownerUserId, callId) => {
+      try {
+        ctx.realtime.publish("changed", { callId }, { ownerUserId });
+      } catch {
+        console.warn("[gpt-live] the page could not be told");
+      }
+    }
   });
   registerRoutes(ctx.router(), voice, ctx.voice.ownsCall);
   ctx.voice.onAnswer(ENGINE_ID, voice.say);

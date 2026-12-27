@@ -7,7 +7,7 @@
  * spoken turns are written are the call's business, not this file's.
  */
 import type { VoiceEngine, VoiceEngineEvent, VoiceEngineSession, VoiceErrorCode, VoiceStartOptions } from '@timon/system';
-import { closeSession, openSession, readAccounts, readStatus, sayInSession, watchSession, type Api, type CodexStatus } from './daemon.js';
+import { closeSession, openSession, readAccounts, readStatus, sayInSession, watchSession, type Api, type CodexStatus, type Realtime } from './daemon.js';
 import { createDelegationGate, readChannelEvent, type Speaker } from './events.js';
 import { missionFacts } from './facts.js';
 import { t } from './strings.js';
@@ -85,7 +85,7 @@ type Turn = { id: string; text: string; startMs: number | null; endMs: number | 
 type Reading = { started: boolean; since: number; done(result: 'said' | 'interrupted' | 'dropped'): void };
 
 /** One session, from the click to the hang-up. */
-async function startSession(api: Api, options: VoiceStartOptions): Promise<VoiceEngineSession> {
+async function startSession(api: Api, realtime: Realtime, options: VoiceStartOptions): Promise<VoiceEngineSession> {
   const { callId, account, microphone, output, signal, onEvent } = options;
   const peer = new RTCPeerConnection();
   const watching = new AbortController();
@@ -246,7 +246,7 @@ async function startSession(api: Api, options: VoiceStartOptions): Promise<Voice
       emit({ type: 'error', code, message: opened.code || 'the session did not open', fatal: true });
       throw new Error(opened.code || 'the session did not open');
     }
-    void watchSession(api, callId, {
+    void watchSession(api, realtime, callId, {
       delegation: (id, text) => after(DAEMON_DELEGATION_GRACE_MS, () => { if (gate.fromDaemon(id, Date.now())) request(id, text); }),
       ended: (code) => { gone = code !== 'unreachable'; end(code); },
     }, watching.signal);
@@ -289,7 +289,7 @@ function told(speaker: Speaker, { id, text, startMs, endMs }: Turn, final: boole
   };
 }
 
-export function createEngine(api: Api): VoiceEngine {
+export function createEngine(api: Api, realtime: Realtime): VoiceEngine {
   return {
     id: 'gpt-live',
     label: 'GPT-Live',
@@ -307,6 +307,6 @@ export function createEngine(api: Api): VoiceEngine {
         id, label: label ?? t('hostAccount'), usable, ...(reopensAt === null ? {} : { reopensAt }),
       }));
     },
-    start: (options) => startSession(api, options),
+    start: (options) => startSession(api, realtime, options),
   };
 }

@@ -113,14 +113,14 @@ export function registerRoutes(router: Router, voice: CodexVoice, ownsCall: Owns
     }
   });
 
-  // Held for a few seconds when nothing happened.
-  router.get('/calls/:id/events', async (req: Request, res: Response) => {
+  // Never held: the page is told when to come back.
+  router.get('/calls/:id/events', (req: Request, res: Response) => {
     const call = owner(req, res);
     if (!call) return;
     const query = EventsQuery().safeParse(req.query);
     if (!query.success) { res.status(400).json(apiError('gpt_live_session_invalid', 'after must be a positive integer')); return; }
     try {
-      res.json(await voice.poll(call.userId, call.id, query.data.after));
+      res.json(voice.poll(call.userId, call.id, query.data.after));
     } catch (error) {
       refuse(res, error);
     }
