@@ -208,6 +208,10 @@ export type { CallTurn } from '@/lib/voice/thread';
 export type { PlaybackReport } from '@/lib/voice/call-device';
 export { CallOpenError } from '@/lib/voice/errors';
 export { useCallDock, type DockConversation } from '@/lib/voice/dock';
+// The question form on screen, so that a call can fill the very one the person sees.
+export {
+  changeQuestionForm, closeQuestionForm, onQuestionForm, openQuestionForm, questionForm, settleQuestionForm, type QuestionForm,
+} from '@/lib/question-forms';
 export type { EngineRef } from '@/lib/voice/declaration';
 export type {
   CallActivity, CallCommands, CallView, VoiceAccount, VoiceEngine, VoiceEngineEvent, VoiceEngineSession, VoiceErrorCode, VoiceStartOptions, VoiceUtterance,

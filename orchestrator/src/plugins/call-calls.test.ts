@@ -226,6 +226,42 @@ test('access withdrawn during a call silences the mission', async (t) => {
   assert.deepEqual(said, []);
 });
 
+test('two requests that joined the same turn have one answer, said once, and neither stays waiting', async (t) => {
+  const { calls, said, start } = rig(t);
+  const m = mission();
+  const id = start('ada');
+  m.asked('run the tests');
+  calls.expect('ada', id, 'r1', request(m, 'run the tests'));
+  m.asked('and the lint');
+  calls.expect('ada', id, 'r2', request(m, 'and the lint'));
+  m.turn('Both are green.');
+  calls.turnEnded('m1');
+  await settle();
+  assert.deepEqual(said, ['answer: Both are green.']);
+  const { events } = await calls.poll('ada', id, 0);
+  assert.deepEqual(events.map((event) => event.type === 'utterance' && [event.utterance.id, event.said]).sort(), [['r1', true], ['r2', true]]);
+  // Nothing left waiting: what the agent writes next is said.
+  m.turn('One more thing.');
+  calls.turnEnded('m1');
+  assert.deepEqual(said, ['answer: Both are green.', 'note: One more thing.']);
+});
+
+test('what the agent waits on is told to the call of its mission alone, and to nobody who may not read it', async (t) => {
+  const { calls, changed, said, start } = rig(t);
+  const m = mission();
+  const ada = start('ada', { conversation: m.conversation });
+  const bob = start('bob', { conversation: mission('m2').conversation });
+  calls.cardsChanged('m1', false);
+  calls.cardsChanged('m1', true);
+  assert.deepEqual(changed, [`ada ${ada}`, `ada ${ada}`], 'told at once, not at its next beat');
+  assert.deepEqual(calls.poll('ada', ada, 0).events, [{ seq: 1, type: 'cards', screen: false }, { seq: 2, type: 'cards', screen: true }]);
+  assert.deepEqual(calls.poll('bob', bob, 0).events, []);
+  m.state.readable = false;
+  calls.cardsChanged('m1', true);
+  assert.deepEqual(calls.poll('ada', ada, 2).events, []);
+  assert.deepEqual(said, [], 'the page reads the card, with the rights of the person');
+});
+
 test('one call per person: refused, or ended when the person agreed', async (t) => {
   const { calls, over, start } = rig(t);
   const first = start('ada');

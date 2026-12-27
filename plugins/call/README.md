@@ -18,6 +18,12 @@ Browser half, `src/client.tsx`:
   its answer said once, by the daemon or by the page.
 - `client/news.ts`, `client/quiet.ts`: the jobs that just finished, told in one
   sentence at a silence, and "stop telling me", understood without the agent.
+- `client/form-dialogue.ts`: a question form of the agent gone through aloud,
+  one question at a time, ticked in the form the chat shows and sent after a
+  spoken yes. `client/form-reader.ts` says what an answer means, or that it is
+  not clear; the words it knows are the `hear` lists of `locales/`. A card that
+  asks for a go-ahead is announced only, and so is a question whose choices
+  amount to a yes or a no, whatever it asks.
 - `client/transcript.ts`, `client/journal.ts`: the spoken turns, on screen then
   in the mission's history.
 - `client/bubble.tsx`, `client/settings.tsx`: the call on screen (slot

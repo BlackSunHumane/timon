@@ -5,6 +5,8 @@
  */
 import type { CallInterlocutor, ClientContext, EngineRef, PlaybackReport, VoiceUtterance } from '@timon/system';
 import { turnText, type VoiceTurn } from './bridge.js';
+import type { WaitingCard } from './form-dialogue.js';
+import type { Question } from './form-reader.js';
 import type { News } from './news.js';
 
 /** Between two reads when the daemon says nothing: the heartbeat of the call, and what a cut stream would miss. */
@@ -185,7 +187,29 @@ export async function holdsMessage(missionId: string, input: string, after: numb
   });
 }
 
-export type CallEvent = { seq: number; type: 'utterance'; utterance: VoiceUtterance; said: boolean } | { seq: number; type: 'news' };
+/** What the agent waits on right now, oldest first; `null` when it could not be read. */
+export async function readCards(missionId: string): Promise<WaitingCard[] | null> {
+  const res = await request(`/api/ui/permissions?mission_id=${encodeURIComponent(missionId)}`, { cache: 'no-store', signal: AbortSignal.timeout(8_000) });
+  const { pending } = res?.ok ? await bodyOf(res) : {};
+  if (!Array.isArray(pending)) return null;
+  return (pending as Array<Record<string, unknown>>)
+    .filter((card) => typeof card?.id === 'string' && card.mission_id === missionId)
+    .sort((a, b) => Number(a.created_at) - Number(b.created_at))
+    .map((card) => {
+      const form = card.tool_name === 'ask_user' || card.tool_name === 'AskUserQuestion';
+      const input = (card.input ?? {}) as { questions?: unknown; form?: unknown };
+      const questions = Array.isArray(input.questions) ? input.questions as Question[] : [];
+      // The plan of a job is a form of its own, with menus: it is filled in on screen.
+      const read = form && !input.form && questions.length > 0 && questions.every((one) => typeof one?.question === 'string');
+      return { id: card.id as string, missionId, form, questions: read ? questions : null, message: typeof card.form_message === 'string' ? card.form_message : '' };
+    });
+}
+
+export type CallEvent = { seq: number } & (
+  | { type: 'utterance'; utterance: VoiceUtterance; said: boolean }
+  | { type: 'cards'; screen: boolean }
+  | { type: 'news' }
+);
 export type CallEnd = 'hung-up' | 'replaced' | 'expired' | 'stopped' | 'unreachable';
 
 /** `ctx.realtime`: the word of the daemon, on the stream every page of Timon already holds. */

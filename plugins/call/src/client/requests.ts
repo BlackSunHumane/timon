@@ -39,6 +39,8 @@ export type RequestsHost = {
   sent(asked: Asked, missionId: string, sentAt: number): void;
   /** It could not be sent. `why` is for the person. */
   failed(asked: Asked, why: string): void;
+  /** The agent takes no message right now: it is tried again until it does. Told once. */
+  delayed(asked: Asked): void;
   /** Which words are shown while they wait changed. */
   changed(): void;
 };
@@ -65,6 +67,7 @@ export function createRequests(thread: Thread, host: RequestsHost) {
 
     const giveUpAt = Date.now() + BUSY_MS;
     let waitedForReplacement = false;
+    let told = false;
     for (;;) {
       const who = thread.who();
       const { missionId } = who;
@@ -93,6 +96,7 @@ export function createRequests(thread: Thread, host: RequestsHost) {
       show(item, true);
       const body = await bodyOf(res);
       if (missionId && res.status === 409 && body.code === 'turn_in_progress' && Date.now() < giveUpAt) {
+        if (!told) { told = true; host.delayed(item); }
         await pause(BUSY_RETRY_MS);
         continue;
       }

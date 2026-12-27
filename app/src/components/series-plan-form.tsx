@@ -932,7 +932,7 @@ function LaunchBar({
   busy: boolean;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2" data-testid="plan-launch-bar">
+    <div className="flex flex-wrap items-center justify-end gap-2" data-testid="plan-launch-bar" data-card-actions>
       <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel} className={cn('h-7 gap-1.5', VEIL, VEIL_HOVER)}>
         {t('taskForm.cancel')}
       </Button>

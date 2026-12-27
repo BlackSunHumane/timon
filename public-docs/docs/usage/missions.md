@@ -630,6 +630,18 @@ The steps show in the panel (summarising, opening the new conversation, compacti
 
 In the conversation, a compaction is one quiet line: the tokens before and after, **Show the summary** for the summary the agent continues from, or **Open the new conversation** after a summary into a new one.
 
+## When the agent waits for your answer
+
+A question, a job plan, a permission or a terminal command that stops the agent shows right above the message box, wherever you are in the conversation. Its place in the thread says that something was asked; click that line to come back to it. Once you have answered, the question and your answer are read there.
+
+- **Fold** it to one line to keep reading. The line shows the question and how many are left. Folding decides nothing, and it stays folded until the agent's turn is over.
+- A long form scrolls inside its own area, and its buttons stay in view.
+- When several cards wait, they come one at a time, oldest first, with the number of those behind.
+
+You do not have to answer a question to go on. Write a message instead, or say it in a voice conversation: it goes to the agent at once, and the form is set aside. The agent is told that you did not answer and what you wrote. The form stays in the thread, marked as set aside.
+
+Only a message from you does this. The report of a delegated mission, a scheduled wake-up or another agent's message leaves the form open. A permission is never set aside by a message: the agent reads it once you have allowed or denied the request.
+
 ## Answering a card after it expired
 
 A permission or question card of an unattended mission expires when nobody answers it in time (**Delay before auto-deny** in Settings), when the agent stops waiting for it, or when the mission ends. The agent then goes on without the answer, but the card is not lost: it shows **Expired, you can still answer**, with its usual buttons or form.
