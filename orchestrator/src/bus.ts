@@ -184,6 +184,13 @@ export type BusEvent =
   | { kind: 'mission_outcome'; missionId: string; outcome: 'done' | 'blocked' | 'needs_decision'; at: number }
   /** A delegated job stopped without a conclusion: its pilot was told `no_conclusion`. */
   | { kind: 'mission_quiet'; missionId: string; at: number }
+  /** A whole job is over, stuck, or waits for a person (`job-events.ts`): once per
+   *  job, where `task_done` tells each step. `missionId` is the mission that started
+   *  it. For the plugins: the live stream never carries it, its words are a task's. */
+  | {
+      kind: 'job_settled'; missionId: string; job: { kind: 'task' | 'mission'; id: string }; agent: string; title: string | null;
+      outcome: 'done' | 'blocked' | 'failed' | 'needs_decision' | 'needs_person'; merged: boolean; summary: string | null; at: number;
+    }
   | { kind: 'task_done'; taskId: string }
   // A user pipeline step closed and its chain waits for a person's approval
   // (`chain-approval.ts`), then that person decided. Ids only: the step's

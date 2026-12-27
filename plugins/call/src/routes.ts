@@ -57,6 +57,7 @@ const RequestBody = schema((z) => z.object({
   askedMsAgo: z.number().int().min(0).max(3_600_000).default(0),
 }).strict());
 const EventsQuery = schema((z) => z.object({ after: z.coerce.number().int().min(0).max(1_000_000).default(0) }));
+const NewsBody = schema((z) => z.object({ again: z.string().trim().min(1).max(200) }).strict());
 const VisibilityBody = schema((z) => z.object({ hidden: z.boolean() }).strict());
 
 /** The caller's user id, or `null` once the refusal is sent. */
@@ -85,8 +86,9 @@ function callId(req: Request): string {
 /** A mission of the caller's. Someone else's and a missing one get the same answer. */
 function conversation(req: Request, missionId: string): Conversation {
   const viewer = timon.identity.viewerFromRequest(req);
-  if (!timon.missions.get(viewer, missionId)) throw missionNotFound();
-  return { missionId, events: () => timon.missions.events(viewer, missionId) };
+  const mission = timon.missions.get(viewer, missionId);
+  if (!mission) throw missionNotFound();
+  return { missionId, ownerId: mission.owner_user_id, events: () => timon.missions.events(viewer, missionId) };
 }
 
 /** Identity first, then every refusal in one place. */
@@ -145,6 +147,23 @@ export function registerRoutes(router: Router, calls: Calls): void {
     const id = callId(req);
     const { after } = valid(EventsQuery().safeParse(req.query), 'after must be a positive integer');
     res.json(calls.poll(userId, id, after));
+  }));
+
+  // The page alone hears a silence: it takes what waits when it can say it.
+  router.post('/api/call/:id/news', guarded((req, res, userId) => {
+    const id = callId(req);
+    const { again } = valid(NewsBody().safeParse(req.body ?? {}), 'again must be a short text');
+    res.json({ news: calls.takeNews(userId, id, again) });
+  }));
+
+  router.put('/api/call/:id/news', guarded((req, res, userId) => {
+    calls.giveBackNews(userId, callId(req));
+    res.status(204).end();
+  }));
+
+  router.delete('/api/call/:id/news', guarded((req, res, userId) => {
+    calls.muteNews(userId, callId(req));
+    res.status(204).end();
   }));
 
   router.post('/api/call/:id/visibility', guarded((req, res, userId) => {

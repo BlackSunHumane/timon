@@ -56,13 +56,13 @@ test('the answer is what the agent wrote after the delegated words, sub-agents a
     row('user', { message: { content: [{ type: 'tool_result', content: 'run the tests' }] } }),
     says('All green.'),
   ];
-  assert.deepEqual(turnAnswer(events, 'run the tests', 0), { text: 'Running them. All green.', over: false, last: events.at(-1)!.id });
+  assert.deepEqual(turnAnswer(events, 'run the tests', 0), { lines: ['Running them.', 'All green.'], over: false, last: events.at(-1)!.id });
   events.push(row('result', {}), says('A later turn.'));
-  assert.deepEqual(turnAnswer(events, ' run the tests ', 0), { text: 'Running them. All green.', over: true, last: events.at(-2)!.id });
+  assert.deepEqual(turnAnswer(events, ' run the tests ', 0), { lines: ['Running them.', 'All green.'], over: true, last: events.at(-2)!.id });
   // What came after that answer, and nothing of a sub-agent.
-  assert.equal(writtenSince(events, events.at(-2)!.id), 'A later turn.');
-  assert.equal(writtenSince(events, events[3]!.id), 'Running them. All green. A later turn.');
-  assert.equal(writtenSince(events, events.at(-1)!.id), '');
+  assert.deepEqual(writtenSince(events, events.at(-2)!.id), ['A later turn.']);
+  assert.deepEqual(writtenSince(events, events[3]!.id), ['Running them.', 'All green.', 'A later turn.']);
+  assert.deepEqual(writtenSince(events, events.at(-1)!.id), []);
 });
 
 test('words the mission does not hold yet, or held long before, answer nothing', () => {
@@ -70,7 +70,7 @@ test('words the mission does not hold yet, or held long before, answer nothing',
   assert.equal(turnAnswer(events, 'something else', 0), null);
   assert.equal(turnAnswer(events, 'continue', 2_000), null);
   events.push(user('continue', 3_000));
-  assert.deepEqual(turnAnswer(events, 'continue', 2_000), { text: '', over: false, last: events.at(-1)!.id });
+  assert.deepEqual(turnAnswer(events, 'continue', 2_000), { lines: [], over: false, last: events.at(-1)!.id });
 });
 
 test('a turn that ends is told to the calls until the package unloads, a cancelled one is not', async () => {

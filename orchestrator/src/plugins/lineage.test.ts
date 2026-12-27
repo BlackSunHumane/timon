@@ -19,6 +19,7 @@ import type { PluginMissionEvent } from './sdk-contract/missions.js';
 await import('../../tests/helpers/paid-license.js');
 await import('../../tests/helpers/claude-provider.js');
 const { createTestAccount, grantTestPermissions } = await import('../../tests/helpers/accounts.js');
+const { bus } = await import('../bus.js');
 const { db, dbApi } = await import('../db.js');
 const { agentDir } = await import('../paths.js');
 const { createProject } = await import('../projects.js');
@@ -289,6 +290,35 @@ test('a declared outcome and a job gone quiet are announced, with their origin, 
   ]);
   assert.equal((await ofMission(quiet)).mission.outcome, 'no_conclusion');
   assert.ok(!JSON.stringify(seen).includes('SECRET'));
+});
+
+test('the end of a job reaches its owner alone, where they may look, with both reads declared', async () => {
+  const plugin = await pluginWith([...READS, 'events:subscribe']);
+  const seen: PluginMissionEvent[] = [];
+  plugin.events.on('job_settled', (ev) => { seen.push(ev); });
+  for (const missing of READS) {
+    const undeclared = await pluginWith([...READS, 'events:subscribe'].filter((permission) => permission !== missing));
+    assert.throws(() => undeclared.events.on('job_settled', () => undefined), PluginPermissionError, missing);
+  }
+  const pilot = mission('x', 'Pilot');
+  const settled = (missionId: string, jobId: string, kind: 'task' | 'mission' = 'task') => bus.publish({
+    kind: 'job_settled', missionId, job: { kind, id: jobId }, agent: 'x-coder', title: 'Export', outcome: 'done',
+    merged: true, summary: 'It exports.', at: 1,
+  });
+  const job = task('x', 'Export', { creatorMissionId: pilot });
+  settled(pilot, job);
+  settled(pilot, mission('x', 'Delegated', { parent: pilot }), 'mission');
+  // Work of hers in a project she left, started from a mission she still reads, then the reverse.
+  settled(pilot, task('y', 'Left behind', { creatorMissionId: pilot }));
+  settled(mission('y', 'Pilot of Y'), job);
+  const stranger = createTestAccount(dbApi, { email: 'lineage-eve@test.local', name: 'eve', passwordHash: 'unused' });
+  settled(mission('x', 'Of an account without the plugin', { owner: stranger.id }), job);
+  await new Promise((done) => { setTimeout(done, 40); });
+  assert.deepEqual(seen.map((ev) => ev.kind === 'job_settled' && ev.job.kind), ['task', 'mission']);
+  assert.deepEqual(seen[0], {
+    kind: 'job_settled', missionId: pilot, job: { kind: 'task', id: job }, agent: 'x-coder', title: 'Export', outcome: 'done',
+    merged: true, summary: 'It exports.', at: 1, origin: { kind: 'system', id: null },
+  });
 });
 
 test('a long series is read page by page, with as many queries as a short one', async () => {

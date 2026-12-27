@@ -2114,6 +2114,8 @@ export function createPluginContext(
           // The event names a mission: receiving it is reading missions; the
           // transcript kinds carry what was said, which is a power of its own.
           assert(isPluginTranscriptEventKind(kind) ? 'missions:transcript' : 'missions:read');
+          // A job is most often a task: its title and its summary come from the Kanban.
+          if (kind === 'job_settled') assert('kanban:read');
           const missionEvents = host.missionEvents;
           if (!missionEvents) throw new Error('Mission events host unavailable');
           return ctx.effect(() => missionEvents.subscribe(id, kind, handler as PluginMissionEventHandler));

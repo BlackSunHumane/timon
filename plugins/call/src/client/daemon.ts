@@ -5,6 +5,7 @@
  */
 import type { CallInterlocutor, ClientContext, EngineRef, PlaybackReport, VoiceUtterance } from '@timon/system';
 import { turnText, type VoiceTurn } from './bridge.js';
+import type { News } from './news.js';
 
 /** Between two reads when the daemon says nothing: the heartbeat of the call, and what a cut stream would miss. */
 const BEAT_MS = 5_000;
@@ -62,6 +63,23 @@ export function tellHidden(callId: string, hidden: boolean): void {
 
 export function tellConversation(callId: string, missionId: string): void {
   void post(`${call(callId)}/conversation`, { missionId });
+}
+
+/** The jobs that settled and were not told yet: once taken, this page says them. `again`: how more on them is introduced later. */
+export async function takeNews(callId: string, again: string): Promise<readonly News[]> {
+  const res = await post(`${call(callId)}/news`, { again });
+  const { news } = res?.ok ? await bodyOf(res) : {};
+  return Array.isArray(news) ? news as News[] : [];
+}
+
+/** What was just taken could not be said: it waits at the daemon again. `false`: it did not hear of it. */
+export async function giveBackNews(callId: string): Promise<boolean> {
+  return (await request(`${call(callId)}/news`, { method: 'PUT', keepalive: true }))?.ok ?? false;
+}
+
+/** No more of them until the call ends. */
+export function muteNews(callId: string): void {
+  void request(`${call(callId)}/news`, { method: 'DELETE', keepalive: true });
 }
 
 export function tellPlayback(report: PlaybackReport): void {
@@ -167,7 +185,7 @@ export async function holdsMessage(missionId: string, input: string, after: numb
   });
 }
 
-export type CallEvent = { seq: number; utterance: VoiceUtterance; said: boolean };
+export type CallEvent = { seq: number; type: 'utterance'; utterance: VoiceUtterance; said: boolean } | { seq: number; type: 'news' };
 export type CallEnd = 'hung-up' | 'replaced' | 'expired' | 'stopped' | 'unreachable';
 
 /** `ctx.realtime`: the word of the daemon, on the stream every page of Timon already holds. */
