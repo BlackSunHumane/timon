@@ -8,7 +8,7 @@
  * announced, whatever is said next.
  */
 import type { QuestionForm } from '@timon/system';
-import { isRecommended, labelText, needsScreen, readAnswer, readConfirmation, type Question, type Reading } from './form-reader.js';
+import { isRecommended, labelText, needsScreen, readAnswer, readConfirmation, triesToAnswer, type Question, type Reading } from './form-reader.js';
 import type { Lexicon } from './form-words.js';
 import type { t as translate } from './strings.js';
 
@@ -76,6 +76,8 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
   let queue: WaitingCard[] = [];
   let waiting: readonly WaitingCard[] = [];
   const known = new Set<string>();
+  /** The forms only the screen may answer. */
+  const kept = new Set<string>();
   /** What the voice wrote for an answer: a choice made later replaces it, what the person typed stays. */
   const spoken = new Map<string, string>();
   /** A change made here is not one made on screen. */
@@ -189,8 +191,12 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
     for (const card of cards) {
       if (known.has(card.id)) continue;
       known.add(card.id);
-      if (card.questions && !needsScreen(card.questions, words)) queue.push(card);
-      else onlyScreen = true;
+      if (card.questions && !needsScreen(card.questions, words, card.message)) {
+        queue.push(card);
+        continue;
+      }
+      onlyScreen = true;
+      if (card.form) kept.add(card.id);
     }
     if (onlyScreen) say(t('form.onScreen', { agent: agent() }), false);
     // Settled elsewhere: closing it here moves the call on.
@@ -257,8 +263,20 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
     if (!active) next();
   }
 
+  /**
+   * Whether the words would answer a form kept for the screen. As a message, a
+   * bare "yes" would set the form aside and reach the agent as the very go-ahead
+   * the voice may not give.
+   */
+  const refused = (text: string): boolean => !active
+    && waiting.some((card) => kept.has(card.id) && triesToAnswer(text, card.questions ?? [], words));
+
   /** Whether it was an answer. Otherwise it is a message, and the form is left to it. */
   function hear(text: string): boolean {
+    if (refused(text)) {
+      say(t('form.onScreen', { agent: agent() }), false);
+      return true;
+    }
     const reading = read(text);
     const form = formOf();
     if (!active || !form || !reading) return false;
@@ -315,8 +333,11 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
     hear,
     /** Whether a form is being gone through. */
     active: (): boolean => active !== null,
+    /** Whether what the person says may be meant for a form, answered aloud or not. */
+    waits: (): boolean => active !== null || waiting.some((card) => kept.has(card.id)),
     /** How sure it is that these words answer the form, for words nobody handed over. */
     certain(text: string): 'yes' | 'later' | 'no' {
+      if (refused(text)) return 'yes';
       const reading = read(text);
       if (!reading || reading.kind === 'unclear' || reading.kind === 'other') return 'no';
       return reading.kind === 'text' ? 'later' : 'yes';

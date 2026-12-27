@@ -280,9 +280,9 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     const { request, consumed } = takeDelegation(transcript, announced ?? '');
     return consumed.length === 0 && fold(before.text).includes(fold(request));
   };
-  /** Ticks the form with what was said. `false`: it was no answer, or there is no form. */
+  /** Gives a form what was said to it. `false`: it was no answer, or there is no form. */
   const answerForm = (announced: string | null): boolean => {
-    if (!dialogue.active()) return false;
+    if (!dialogue.waits()) return false;
     const { state: next, request, consumed } = takeDelegation(transcript, announced ?? '');
     // Words said before the question may still be held: the engine's own cut is the answer when it is a clear one.
     const words = announced && dialogue.certain(announced) === 'yes' ? announced : request;

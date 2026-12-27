@@ -3,7 +3,7 @@
  * strict: what does not clearly name one answer is `unclear`, never a guess.
  */
 import type { QuestionForm } from '@timon/system';
-import { countWords, find, fold, positions, residue, saysOnly, strip, telling, type Lexicon } from './form-words.js';
+import { countWords, find, fold, mentions, positions, residue, saysOnly, strip, telling, type Lexicon } from './form-words.js';
 
 export type Question = QuestionForm['questions'][number];
 
@@ -199,12 +199,13 @@ export function readAnswer(text: string, questions: readonly Question[], index: 
     if (change?.kind === 'change' && change.question !== null && change.question !== index) return change;
     return asks(text, said, words) && countWords(said) >= MESSAGE_WORDS ? { kind: 'other' } : { kind: 'text' };
   }
+  // The label of one choice and nothing else is that choice, whatever its words mean elsewhere.
+  const same = options.flatMap((option, i) => (spokenForms(option.label, words).includes(said) ? [i] : []));
+  if (same.length === 1) return { kind: 'pick', choices: same, add: false };
   if (order) {
     // "Cancel", before a choice named "Cancel the job": either could be meant.
-    const same = options.some((option) => spokenForms(option.label, words).includes(said));
-    if (same) return { kind: 'pick', choices: options.flatMap((o, i) => (spokenForms(o.label, words).includes(said) ? [i] : [])).slice(0, 1), add: false };
     const { choices } = wordsSaid(said, options, words);
-    return choices.length > 0 ? unclear : order;
+    return same.length > 0 || choices.length > 0 ? unclear : order;
   }
   if (strip(said, words.agent).found) return { kind: 'other' };
   const own = strip(said, words.own);
@@ -214,7 +215,8 @@ export function readAnswer(text: string, questions: readonly Question[], index: 
   // "Yes" to a choice written in another language than the one spoken.
   for (const list of [words.yes, words.no]) {
     if (!saysOnly(fold(text), list, words)) continue;
-    const matching = options.flatMap((option, i) => (list.includes(fold(option.label).split(' ')[0]!) ? [i] : []));
+    const matching = options.flatMap((option, i) => (list.includes(fold(option.label).split(' ')[0]!)
+      || spokenForms(option.label, words).some((form) => list.includes(form)) ? [i] : []));
     return matching.length === 1 ? { kind: 'pick', choices: matching, add: false } : unclear;
   }
   return readChoice(text, said, question, words) ?? unmatched(text, said, words);
@@ -236,12 +238,24 @@ export function readConfirmation(text: string, questions: readonly Question[], w
   return unmatched(text, said, words);
 }
 
-/** Whether an answer would let the agent do something that cannot be taken back. */
-export function needsScreen(questions: readonly Question[], words: Lexicon): boolean {
-  return questions.some((question) => question.headerKey !== undefined
-    || (question.options ?? []).some((option) => {
-      const label = fold(option.label);
-      return option.labelKey !== undefined
-        || words.risky.some((risky) => find(label, risky) >= 0 || (risky.length >= 4 && ` ${label}`.includes(` ${risky}`)));
-    }));
+/**
+ * Whether an answer could let the agent do something that cannot be taken back.
+ * Every word of the form counts, not its choices alone: "Yes" says nothing of
+ * what it allows. A question that only mentions such a thing goes to the screen
+ * too: one form too many there costs less than a go-ahead given by mistake.
+ */
+export function needsScreen(questions: readonly Question[], words: Lexicon, message = ''): boolean {
+  const risky = (text: string | undefined): boolean => text !== undefined && mentions(fold(text), words.risky);
+  return risky(message) || questions.some((question) => question.headerKey !== undefined
+    || risky(question.question) || risky(question.header) || risky(question.placeholder)
+    || (question.options ?? []).some((option) => option.labelKey !== undefined || risky(option.label) || risky(option.description)));
+}
+
+/** Whether these words would answer a form kept for the screen: a yes, a no, or one of its choices. */
+export function triesToAnswer(text: string, questions: readonly Question[], words: Lexicon): boolean {
+  const said = fold(text);
+  if (saysOnly(said, words.yes, words) || saysOnly(said, words.no, words)) return true;
+  // "Yes, push it" is still a go-ahead; a longer sentence is an instruction of its own.
+  if (words.yes.some((yes) => find(said, yes) === 0) && residue(said, words) < MESSAGE_WORDS) return true;
+  return questions.some((_, i) => readAnswer(text, questions, i, words).kind === 'pick');
 }

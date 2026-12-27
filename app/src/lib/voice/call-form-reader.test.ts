@@ -10,17 +10,19 @@ type Reading = { kind: string; choices?: number[]; add?: boolean; question?: num
 type Reader = {
   readAnswer(text: string, questions: Question[], index: number, words: unknown): Reading;
   readConfirmation(text: string, questions: Question[], words: unknown, changing?: boolean): Reading;
-  needsScreen(questions: Question[], words: unknown): boolean;
+  needsScreen(questions: Question[], words: unknown, message?: string): boolean;
+  triesToAnswer(text: string, questions: Question[], words: unknown): boolean;
 };
 let readAnswer: Reader['readAnswer'];
 let readConfirmation: Reader['readConfirmation'];
 let needsScreen: Reader['needsScreen'];
+let triesToAnswer: Reader['triesToAnswer'];
 let heardWords: (tags: string[]) => unknown;
 let gist: (markdown: string) => string;
 let words: unknown;
 before(async () => {
   const all = await packageSources('call', CALL_SOURCES);
-  ({ readAnswer, readConfirmation, needsScreen } = all['client/form-reader'] as Reader);
+  ({ readAnswer, readConfirmation, needsScreen, triesToAnswer } = all['client/form-reader'] as Reader);
   ({ heardWords } = all['client/strings'] as { heardWords(tags: string[]): unknown });
   ({ gist } = all['client/form-dialogue'] as { gist(markdown: string): string });
   words = heardWords(['en']);
@@ -159,8 +161,65 @@ test('a choice that cannot be undone is for the screen, in any language', () => 
   assert.equal(needsScreen([ask('Left', 'Right'), ask('Supprimer la branche', 'La garder')], words), true);
   assert.equal(needsScreen([ask('删除分支', '保留')], words), true);
   assert.equal(needsScreen([{ question: 'Ready?', options: [{ label: 'Approve the plan', labelKey: 'askCard.planApprove' }] }], words), true);
-  assert.equal(needsScreen([{ question: 'Which file should I delete later?', options: [{ label: 'notes.md' }, { label: 'draft.md' }] }], words), false);
+  assert.equal(needsScreen([{ question: 'Which file should I delete later?', options: [{ label: 'notes.md' }, { label: 'draft.md' }] }], words), true);
   assert.equal(needsScreen([{ question: 'Which name?' }], words), false);
+});
+
+test('the go-ahead is looked for in the whole form, not in its choices alone', () => {
+  const yesNo = ask('Yes', 'No').options;
+  const kept = {
+    question: needsScreen([{ question: 'Shall I push the branch to GitHub?', options: yesNo }], words),
+    open: needsScreen([{ question: 'Shall I delete the production database?' }], words),
+    header: needsScreen([{ question: 'Shall I go on?', header: 'Deployment', options: yesNo }], words),
+    description: needsScreen([{ question: 'How do we finish?', options: [{ label: 'Option A', description: 'Push the branch to GitHub' }, { label: 'Option B' }] }], words),
+    message: needsScreen([{ question: 'Shall I go on?', options: yesNo }], words, 'The branch is ready.\n\nNext I would be **deleting** the old one.'),
+    neither: needsScreen([{ question: 'Shall I go on?', header: 'Tests', options: [{ label: 'Yes', description: 'Run the slow ones too' }, { label: 'No' }] }], words, 'The tests are quick.'),
+  };
+  assert.deepEqual(kept, { question: true, open: true, header: true, description: true, message: true, neither: false });
+});
+
+test('a verb is known however the question conjugates it, in every language', () => {
+  const asked = [
+    'Should it be pushed now?', 'Is it fine if I am removing the old folder?', 'Can this be sent to Dana?',
+    'Je pousse la branche sur le dépôt public ?', 'Veux-tu que j\'envoie le message ?', 'Est-ce que je peux la supprimer ?', 'On déploie ce soir ?', // french-ok: questions of an agent
+    'Darf ich den Branch löschen?', 'Soll die Seite veröffentlicht werden?', 'Wird die Mail abgeschickt?',
+    '¿Borro la rama?', '¿Quieres que envíe el correo?', '¿Subo los cambios?',
+    'Cancello il ramo?', 'Vuoi che pubblichi la pagina?', 'Lo invio adesso?',
+    'Zal ik de branch verwijderen?', 'Mag het bericht verstuurd worden?', 'Wordt de pagina gepubliceerd?',
+    'Czy mam usunąć gałąź?', 'Czy wysyłać wiadomość?', 'Wdrażamy dzisiaj?',
+    'Apago a branch?', 'Quer que eu envie o e-mail?', 'Publico a página?',
+    'ブランチを消していいですか？', 'mainにpushしていいですか？', 'メールを送りますか？',
+    '브랜치를 지울까요?', '메일을 보낼까요?', '지금 배포할까요?',
+    '要把分支删掉吗？', '现在推送吗？', '把邮件发给她吗？',
+  ];
+  assert.deepEqual(asked.filter((question) => !needsScreen([{ question }], words)), []);
+  const plain = [
+    'Which road do we take?', 'Is this field mandatory?', 'Which sentence reads better?', 'Which environment do the tests use?',
+    'Quelle couleur pour le bouton ?', 'Cela permet de gagner du temps, on continue ?', 'Le dossier est sur quel poste ?', // french-ok: questions of an agent
+    'Welche Farbe soll der Knopf haben?', '¿Qué color prefieres para el borrador?', 'Quale colore preferisci?', 'Welke kleur kies je?',
+    'Jaki kolor wybierasz?', 'Qual cor você prefere?', 'どの色にしますか？', '어떤 색으로 할까요?', '选哪个颜色？',
+  ];
+  assert.deepEqual(plain.filter((question) => needsScreen([{ question }], words)), []);
+});
+
+test('a label said whole is that choice, whatever its words mean elsewhere', () => {
+  reads(ask('Go ahead', 'Wait'), { 'Go ahead': '1', 'go ahead, please': '1', yes: '1', wait: '2', no: '2', 'No, wait.': '2', 'go ahead or wait': 'unclear' });
+  reads(ask('Do it now', 'Skip the tests', 'Something else'), { 'do it now': '1', 'skip the tests': '2', 'Something else.': '3', skip: 'unclear' });
+  reads(ask('Go ahead', 'Go ahead without the tests'), { 'go ahead': '1', 'go ahead without the tests': '2' });
+  reads(ask('Left', 'Right'), { 'that\'s right': 'unclear', yes: 'unclear' });
+  reads(ask('Stop: today', 'Stop: tomorrow'), { stop: 'unclear', 'the second': '2' });
+  reads(ask('Vas-y', 'Attends'), { 'vas-y': '1', attends: '2' }, heardWords(['fr'])); // french-ok: spoken answers
+});
+
+test('what would answer a form kept for the screen, and what is a message past it', () => {
+  const push = [{ question: 'Shall I push the branch?', options: ask('Yes', 'No').options }];
+  const table: Record<string, boolean> = {
+    yes: true, 'Yes, push it.': true, 'go ahead': true, no: true, 'the first one': true,
+    'Look at the failing tests first': false, 'what is on that branch?': false, 'yes but first run all the slow tests again': false,
+  };
+  assert.deepEqual(Object.fromEntries(Object.keys(table).map((said) => [said, triesToAnswer(said, push, words)])), table);
+  assert.equal(triesToAnswer('yes', [], words), true, 'the plan of a job has no question to read');
+  assert.equal(triesToAnswer('the staging one', [{ question: 'Which database should I delete?' }], words), false);
 });
 
 test('a message is said as one short sentence', () => {

@@ -83,6 +83,6 @@
     "cardinals": "one|two|three|four|five|six|seven|eight|nine|ten",
     "last": "last|last one",
     "recommended": "recommended|recommend|you recommend|recommendation",
-    "risky": "push|delete|remove|erase|publish|deploy|send|wipe"
+    "risky": "push*|delet*|remov*|erase*|erasing|wipe*|wiping|publish*|unpublish*|publication*|releas*|ship|shipping|deploy*|redeploy*|roll out|rollout*|send*|sent|resend*|post|posts|posted|posting|upload*|overwrit*|destroy*|discard*|drop|drops|dropped|dropping|purge*|purging|truncat*|reset*|rm|pay|pays|paying|payment*|buy|buying|purchas*|permission*|authoriz*|authoris*|allow|sudo|command*|terminal*|password*|passphrase*|passcode*|secret*|api key*|credential*"
   }
 }

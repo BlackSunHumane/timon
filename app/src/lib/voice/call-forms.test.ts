@@ -264,6 +264,39 @@ test('a go-ahead is announced and never given by voice, whatever card asks for i
   assert.equal(questionForm('f1'), null);
 });
 
+const YES_NO = [{ label: 'Yes' }, { label: 'No' }];
+for (const [where, questions, message, said] of [
+  ['the question', [{ question: 'Shall I push the branch to GitHub?', options: YES_NO }], '', ['Yes', 'yes', 'Yes, push it.']],
+  ['a question in French', [{ question: 'Je pousse la branche sur le dépôt public ?', options: [{ label: 'Oui' }, { label: 'Non' }] }], '', ['Oui', 'yes']], // french-ok: a question of an agent
+  ['a question without choices', [{ question: 'Shall I delete the production database?' }], '', ['yes', 'go ahead']],
+  ['the description of a choice', [{ question: 'How do we finish?', options: [{ label: 'Option A', description: 'Push the branch to GitHub' }, { label: 'Option B' }] }], '', ['Option A', 'the first one', 'yes']],
+  ['the message above it', [{ question: 'Shall I go on?', options: YES_NO }], 'The branch is ready. Next comes the push to GitHub.', ['Yes', 'yes']],
+] as const) {
+  test(`a go-ahead hidden in ${where}: it waits on the screen, and a spoken yes gives it to nobody`, async (t) => {
+    const { live, answers, said: spoken, last, messages, resolved, page } = await call(t, [form('f1', [...questions], message)]);
+    await live();
+    await page.wait(20);
+    const announced = 'Tim needs your decision on the screen. I cannot give it for you.';
+    assert.deepEqual(spoken(), [announced]);
+    for (const yes of said) assert.equal(await answers(yes), announced, yes);
+    assert.deepEqual(resolved(), []);
+    // As a message it would set the form aside and reach the agent as the go-ahead itself.
+    assert.deepEqual(messages(), []);
+    assert.equal(questionForm('f1'), null);
+    await answers('Look at the failing tests first');
+    assert.deepEqual(messages(), ['Look at the failing tests first\n'], 'anything else still goes through');
+    assert.equal(last(), announced);
+  });
+}
+
+test('"Go ahead" said to a choice of that name ticks it', async (t) => {
+  const { live, answers, messages, page } = await call(t, [form('f1', [{ question: 'Do we start the tests?', options: [{ label: 'Go ahead' }, { label: 'Wait' }] }])]);
+  await live();
+  await page.wait(20);
+  assert.equal(await answers('Go ahead'), 'Go ahead. Your answer: Go ahead. Shall I send it?');
+  assert.deepEqual(messages(), []);
+});
+
 test('an engine that keeps the answer to itself: the words heard tick the form, and its late request is dropped', async (t) => {
   const { live, voice, page, last, messages } = await call(t, [form('f1', [ROAD])]);
   await live();

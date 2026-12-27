@@ -83,6 +83,6 @@
     "cardinals": "uno/una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez",
     "last": "última|último",
     "recommended": "recomendada|recomendado|recomiendas|recomendación",
-    "risky": "push|subir|sube|borrar|borra|eliminar|elimina|suprimir|publicar|publica|desplegar|despliega|enviar|envía"
+    "risky": "push*|sube|subes|suba|subas|suban|subo|subir*|subimos|subamos|subido|subida|borrar*|borra|borras|borrado|borrada|borrados|borradas|borramos|borre|borres|borremos|borro|elimin*|suprim*|quitar*|quita|quitas|quitamos|quitemos|descart*|destru*|sobrescrib*|sobreescrib*|vaciar*|restablec*|publica*|publico|publique*|despleg*|desplieg*|envía*|envío*|envíe*|mandar*|manda|mandas|mando|mande|mandamos|comprar*|compra|compro|compre|pagar*|paga|pago|pague|permiso*|permites|permitir*|autoriz*|autoric*|comando*|terminal*|contraseña*|secreto*|clave api|clave de api"
   }
 }

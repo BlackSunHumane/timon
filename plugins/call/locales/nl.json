@@ -83,6 +83,6 @@
     "cardinals": "een/één|twee|drie|vier|vijf|zes|zeven|acht|negen|tien",
     "last": "laatste",
     "recommended": "aanbevolen|aangeraden|aanrader|aanbeveling",
-    "risky": "push|pushen|verwijder|verwijderen|wis|wissen|publiceer|publiceren|deploy|uitrollen|verstuur|versturen|stuur"
+    "risky": "push*|gepush*|verwijder*|wis|wissen|gewist|weggooi*|weg te gooien|weggegooi*|vernietig*|overschrijv*|overschreven|publice*|gepubliceer*|deploy*|gedeploy*|uitrol*|uit te rollen|uitgerold|stuur*|sturen|gestuurd|verstuur*|verstur*|opstur*|verzend*|verzonden|posten|gepost|upload*|geüpload*|kopen|koop|betaal*|betalen|toestemming*|toestaan|toe te staan|toegestaan|commando*|opdrachtregel*|terminal*|wachtwoord*|geheim*|api-sleutel*"
   }
 }

@@ -6,7 +6,11 @@
  * script written without spaces is searched as a run of characters.
  */
 
-/** Lists of a language, phrases separated by `|`, variants of one number by `/`. */
+/**
+ * Lists of a language, phrases separated by `|`, variants of one number by `/`.
+ * In `risky`, a phrase that ends with `*` is the start of a word: a question
+ * conjugates its verb, a label rarely does.
+ */
 export type SpokenWords = Readonly<Record<
   | 'yes' | 'no' | 'repeat' | 'skip' | 'cancel' | 'next' | 'back' | 'change' | 'all' | 'also' | 'own' | 'agent' | 'asks' | 'not'
   | 'filler' | 'ordinals' | 'cardinals' | 'last' | 'recommended' | 'risky',
@@ -64,6 +68,8 @@ const longestFirst = (phrases: Iterable<string>): string[] => [...new Set(phrase
 /** One list per kind of word, from every language the person may answer in. */
 export function lexicon(languages: readonly SpokenWords[]): Lexicon {
   const list = (key: keyof SpokenWords) => longestFirst(languages.flatMap((words) => words[key].split('|')).map(fold));
+  const starts = (key: keyof SpokenWords) => longestFirst(languages.flatMap((words) => words[key].split('|'))
+    .map((phrase) => `${fold(phrase)}${phrase.endsWith('*') ? '*' : ''}`));
   const numbers = (key: 'ordinals' | 'cardinals') => {
     const each = languages.map((words) => words[key].split('|').map((variants) => variants.split('/').map(fold)));
     return Array.from({ length: Math.max(0, ...each.map((one) => one.length)) }, (_, i) => longestFirst(each.flatMap((one) => one[i] ?? [])));
@@ -72,8 +78,13 @@ export function lexicon(languages: readonly SpokenWords[]): Lexicon {
     yes: list('yes'), no: list('no'), repeat: list('repeat'), skip: list('skip'), cancel: list('cancel'), next: list('next'),
     back: list('back'), change: list('change'), all: list('all'), also: list('also'), own: list('own'), agent: list('agent'),
     asks: list('asks'), not: list('not'), filler: list('filler'), last: list('last'), recommended: list('recommended'),
-    risky: list('risky'), ordinals: numbers('ordinals'), cardinals: numbers('cardinals'),
+    risky: starts('risky'), ordinals: numbers('ordinals'), cardinals: numbers('cardinals'),
   };
+}
+
+/** Whether a folded text has one of these phrases, `*` standing for any end of a word. */
+export function mentions(text: string, phrases: readonly string[]): boolean {
+  return phrases.some((phrase) => (phrase.endsWith('*') ? ` ${text}`.includes(` ${phrase.slice(0, -1)}`) : find(text, phrase) >= 0));
 }
 
 /** `text` without the phrases of a list. `found`: it had at least one. */
