@@ -16,10 +16,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchCapabilities } from '@/lib/capabilities';
 import { armAutoTour } from '@/lib/guided-tour';
-import { getLocale } from '@/lib/i18n';
+import { getLocale, t } from '@/lib/i18n';
+import { formatMsgTime } from '@/lib/message-time';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
 import { AI_STEP_FROM_WELCOME } from './onboarding-flow';
-import { forgetResume, markWelcomeLimited, markWelcomeSkipped, readResume, RESUME_KEY, setupEntry, welcomeLimited, type MainAgentStatus } from './setup-entry';
+import { forgetResume, markWelcomeLimited, markWelcomeSkipped, readResume, RESUME_KEY, setupEntry, takeFreeStart, welcomeLimited, type MainAgentStatus } from './setup-entry';
 import { requestSkip } from './setup-skip';
 import {
   readLimit, SILENT_AFTER_MS, setupTrouble, type SetupChatSignal, type SetupMissionState, type SetupTrouble,
@@ -48,6 +49,7 @@ const FAILURE_REASONS = ['signed_out', 'limit', 'model', 'unreachable', 'missing
 
 /** Which AI did not answer the start, and why as far as the daemon can tell. */
 export type SetupChatFailure = {
+  resetsAt?: number;
   ai: string;
   reason: (typeof FAILURE_REASONS)[number];
   /** Its card's name among the provider cards, when it has one. */
@@ -56,9 +58,20 @@ export type SetupChatFailure = {
 
 /** The refused start's own words; `null` from a daemon that says nothing of the AI. */
 export function startFailure(body: unknown): SetupChatFailure | null {
-  const { ai, reason, cli } = (body as { failure?: { ai?: unknown; reason?: unknown; cli?: unknown } | null } | null)?.failure ?? {};
+  const failure = (body as { failure?: { ai?: unknown; reason?: unknown; cli?: unknown } | null } | null)?.failure;
+  const { ai, reason, cli } = failure ?? {};
   if (typeof ai !== 'string' || !ai) return null;
-  return { ai, reason: FAILURE_REASONS.find((known) => known === reason) ?? 'unknown', ...(typeof cli === 'string' ? { cli } : {}) };
+  const resetsAt = reason === 'limit' && readLimit(failure)?.resetsAt;
+  return {
+    ai, reason: FAILURE_REASONS.find((known) => known === reason) ?? 'unknown',
+    ...(typeof cli === 'string' ? { cli } : {}), ...(resetsAt ? { resetsAt } : {}),
+  };
+}
+
+export function startFailureMessage(failure: SetupChatFailure): string {
+  return failure.resetsAt
+    ? t('setupChat.escape.limit.reachedUntil', { name: failure.ai, time: formatMsgTime(failure.resetsAt) })
+    : t(`setupChat.failed.${failure.reason}`, { name: failure.ai });
 }
 
 /** An AI to install or sign in to is repaired on the spot; trying again is enough for the others. */
@@ -206,10 +219,10 @@ export function useSetupChat(opts: {
       if (!leavingRef.current) setStage({ kind: 'unavailable', agent: agentHint ?? '' });
     }
   }, []);
-  const start = useCallback((agentHint: string | null) => open(agentHint, false), [open]);
+  const start = useCallback((agentHint: string | null) => open(agentHint, takeFreeStart()), [open]);
   const retry = useCallback(async (): Promise<void> => {
     const current = stageRef.current;
-    if (current.kind === 'chat') await open(current.agent, true);
+    if (current.kind === 'chat' || current.kind === 'unavailable') await open(current.agent, true);
   }, [open]);
 
   const finish = useCallback((next: MainAgentStatus) => {

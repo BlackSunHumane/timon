@@ -11,11 +11,11 @@ sidebar_position: 8
 
 On a server without a display, create the account from the terminal with `timon init` instead, then open the web interface to continue from the next step: see [Run Timon on a headless server](headless-server.md#2-create-your-account-first).
 
-Right after your account, the **Choose your AI** screen lists the AIs your agent can run on, in one list: the ones already connected first, then the ones installed on this computer, and the rest under **See more**. What you pick becomes your main agent's AI and model.
+After you create your account, **Choose your AI** lists connected AIs first, followed by those installed on this computer. Select **See more** for other options. If you have no AI installed, the full list opens automatically. Your choice sets your main agent’s AI and model.
 
 - **An AI is connected**: it is already selected. Click **Continue**, or select another one first.
 - **An AI is installed but not connected**: click **Sign in** on its row, or **Start for free**.
-- **No AI yet**: click **Start for free**, or open **See more** to install one you have an account for.
+- **No AI yet** — Click **Start for free** or install an AI you have an account for from the list.
 
 **Start for free** needs no account. Timon installs [opencode](../usage/opencode.md), a third-party tool, if it is missing, and your agent runs on its free DeepSeek model: your messages go to an outside provider, so do not give it confidential files. Nothing is installed before you click. Timon then checks that the model is still offered. If it is not, the screen says so and never picks another free model for you. If Timon cannot check, it says so and lets you continue: if the model turns out to be gone, nothing is sent, and the welcome says so and lets you [choose another AI](#if-your-ai-does-not-answer). Your agent starts in **Accept edits**, and [asks before it runs a command](../usage/opencode.md#on-a-free-model).
 

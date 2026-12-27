@@ -39,7 +39,7 @@ import { ProviderCliCards } from '@/components/provider-cli/provider-cli-cards';
 import { readyForSetupChat } from '@/lib/provider-clis';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
 import { openedFromOnboarding } from '@/components/onboarding/onboarding-flow';
-import { chooseAnotherAi, repairedByCards, useSetupChat, type SetupLeave } from '@/components/onboarding/setup-chat';
+import { chooseAnotherAi, repairedByCards, startFailureMessage, useSetupChat, type SetupLeave } from '@/components/onboarding/setup-chat';
 import { setupLanding } from './setup-landing';
 import { fetchCapabilities } from '@/lib/capabilities';
 import { SetupEscape } from './setup-escape';
@@ -218,7 +218,7 @@ export default function MainAgentSetupPage() {
           <h1 className="text-2xl font-semibold tracking-tight">{t('setupChat.unavailable.title')}</h1>
           <p role="alert" className="max-w-lg leading-relaxed text-muted-foreground">
             {stage.failure
-              ? t(`setupChat.failed.${stage.failure.reason}`, { name: stage.failure.ai })
+              ? startFailureMessage(stage.failure)
               : t('setupChat.unavailable.body', { settingsPath: settingsPath('models') })}
           </p>
           {repairedByCards(stage.failure) && (
@@ -229,7 +229,7 @@ export default function MainAgentSetupPage() {
             </div>
           )}
           <div className="flex flex-wrap items-center gap-4">
-            <Button type="button" disabled={busy} onClick={() => void chat.start(stage.agent)}>{t('setupChat.unavailable.retry')}</Button>
+            <Button type="button" disabled={busy} onClick={() => void chat.retry()}>{t('setupChat.unavailable.retry')}</Button>
             {!stage.failure && (
               <Button type="button" variant="outline" disabled={busy} onClick={() => settings.open({ category: 'models', tab: null })}>{t('setupChat.troubleshoot.openSettings')}</Button>
             )}

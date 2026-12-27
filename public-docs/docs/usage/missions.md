@@ -25,7 +25,7 @@ timon wait MISSION_ID --timeout=120
 
 `timon send` continues the conversation without stopping a turn; to change course during one, see [Writing while the agent works](#writing-while-the-agent-works).
 
-The top bar has a tab for each agent at work: its avatar, with a ring pulsing around it while it works, its state (thinking, needs you, done) and the elapsed time. The cross at the top right hides the tab until the agent's next mission; the pin at the bottom right keeps the tab in the bar even when the agent is idle. On a phone, the tabs have their own bar under the menu bar, which stays at the top of the screen when the menu bar hides as you scroll.
+Each agent at work has a tab in the top bar. It shows the agent’s avatar, state (thinking, needs you, done or failed) and elapsed time. A ring pulses around the avatar while the agent works. The cross at the top right hides the tab until the agent’s next mission. The pin at the bottom right keeps the tab visible even when the agent is idle. On a phone, the tabs have their own bar under the menu bar. It stays at the top of the screen when the menu bar hides as you scroll.
 
 To start a blank conversation, click the pen at the top of the missions list, **New conv** on the mission card, or the pen at the right of the strip above the message box. In a project with several agents, it opens the list of the project's agents — its main agent first, each with its role, the agent open already selected: press Enter to start over with it, or pick another agent to open a new mission with that one. An agent alone in its project, or with no project, starts over in one click.
 
@@ -552,6 +552,8 @@ Only cookies are copied. A site that keeps its sign-in in the page's own storage
 Chrome remembers its own sign-in, so running it again later is quick. Run it again if Google ends the session in the built-in browser.
 
 ## Choosing a model
+
+The button below the message box shows the model’s name when the catalogue provides one. Hover over the button to see the exact model identifier.
 
 Every place that lets you choose a model opens the same picker: the model chip of the chat bar, the agent editor's **LLM** tab, a Kanban task (its form and the chip on its card), a series' roles and fallbacks, a workflow's agent node, the fallback model of Auto switch and the conversation-title setting.
 

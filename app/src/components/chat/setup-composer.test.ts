@@ -4,6 +4,7 @@ import React, { createElement, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SetupComposer } from './setup-composer';
 import type { ChatComposerValue } from './composer';
+import { FREE_MODEL, invalidateBackendCatalog, refreshBackendCatalog, subscribeBackendCatalog } from '@/lib/backends';
 
 // The components of this tree rely on the automatic JSX runtime; the test runner compiles classic.
 Object.defineProperty(globalThis, 'React', { value: React, configurable: true, writable: true });
@@ -46,6 +47,24 @@ test('the setup composer holds the field, the model, the voice and send — noth
   assert.equal((html.match(/<button/g) ?? []).length, 3);
   assert.doesNotMatch(html, /type="file"/);
   assert.doesNotMatch(html, /terminal|attach|Paperclip/i);
+});
+
+test('the model button displays the catalogue label and keeps its slug in the tooltip', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    backends: [{ id: 'opencode', models: [{ slug: FREE_MODEL, label: 'DeepSeek Flash' }] }],
+  }));
+  const stop = subscribeBackendCatalog(() => {});
+  try {
+    refreshBackendCatalog();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const html = renderToStaticMarkup(createElement(SetupComposer, { value: value({ effModel: FREE_MODEL, effBackend: 'opencode' }) }));
+    assert.match(html, />DeepSeek Flash<\/span>/);
+    assert.ok(html.includes(`\n${FREE_MODEL}"`));
+    assert.ok(!html.includes(`>${FREE_MODEL}<`));
+  } finally {
+    stop();
+    invalidateBackendCatalog();
+  }
 });
 
 test('without a speech service the voice button is not offered; send waits for text', () => {

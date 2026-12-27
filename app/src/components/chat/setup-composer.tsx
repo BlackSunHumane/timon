@@ -9,7 +9,7 @@ import { ArrowUp, Mic, MicOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LlmMenu } from '@/components/chat/llm-menu';
 import { BrandMark } from '@/components/brand-mark';
-import { useBackendCatalog } from '@/lib/backends';
+import { modelLabel, useBackendCatalog } from '@/lib/backends';
 import { t } from '@/lib/i18n';
 import type { ChatComposerValue } from './composer';
 
@@ -57,14 +57,14 @@ export function SetupComposer({ value }: { value: ChatComposerValue }) {
           <button
             type="button"
             disabled={modelSwitching}
-            title={t('setupChat.model')}
+            title={`${t('setupChat.model')}\n${effModel}`}
             className="flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-[12px] text-muted-foreground transition-colors hover:bg-muted/60 disabled:opacity-50"
           >
             {(effEntry?.icon || effEntry?.brand) && (
               <BrandMark icon={effEntry.icon} brand={effEntry.brand} className="size-3.5 shrink-0" />
             )}
             <BrandMark slug={effModel} className="size-3.5 shrink-0" />
-            <span className="truncate">{effModel}</span>
+            <span className="truncate">{modelLabel(catalog, effBackend, effModel)}</span>
           </button>
         </LlmMenu>
         <span className="flex-1" />

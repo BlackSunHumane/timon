@@ -12,6 +12,27 @@ import { machineScopedStorage } from '@/lib/machines/machine-storage';
 /** The open setup conversation of this tab: a reload resumes it instead of starting another. */
 export const RESUME_KEY = 'timon.setup.chat';
 
+// The AI step and the welcome can be separate page loads. Consume the click
+// before the POST so a reload after a refusal cannot turn into another trial.
+const FREE_START_KEY = `${RESUME_KEY}.free`;
+
+export function rememberFreeStart(free: boolean): void {
+  try {
+    const storage = machineScopedStorage(sessionStorage);
+    if (free) storage.setItem(FREE_START_KEY, '1');
+    else storage.removeItem(FREE_START_KEY);
+  } catch { /* private mode */ }
+}
+
+export function takeFreeStart(): boolean {
+  try {
+    const storage = machineScopedStorage(sessionStorage);
+    if (storage.getItem(FREE_START_KEY) !== '1') return false;
+    storage.removeItem(FREE_START_KEY);
+    return true;
+  } catch { return false; }
+}
+
 export type MainAgentStatus = {
   status: 'pending' | 'complete';
   available: boolean;

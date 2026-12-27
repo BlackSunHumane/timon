@@ -17,6 +17,7 @@ import {
 import { prepareFree, readInventory, readPreviousAi, rememberAi, saveChoice, startingMode } from '../ai-setup';
 import { useOnboarding, useOnboardingBack } from '../onboarding-context';
 import { reopenedFromWelcome } from '../onboarding-flow';
+import { rememberFreeStart } from '../setup-entry';
 import { TelemetryNotice } from '../telemetry-notice';
 
 /** The row above the title: a small crowd of every skull, standing on one line. */
@@ -98,6 +99,7 @@ export function LlmStep(): ReactElement {
       await saveChoice(pick, startingMode(pick, inventory?.backends ?? []), controller.signal);
       if (!previous?.reopened) await rememberAi(pick.backend === FREE_BACKEND ? FREE_BACKEND : selected!);
       if (controller.signal.aborted) return;
+      rememberFreeStart(pick.backend === FREE_BACKEND);
       setOutcome(llmOutcome(pick, kind));
       next();
     } catch {
@@ -162,7 +164,8 @@ export function LlmStep(): ReactElement {
     </section>
   );
   const localRow = <>{localSection}{justFailed(OLLAMA_NAME, OLLAMA_NAME)}</>;
-  const more = !local.installed || rows.some((cli) => !cli.path);
+  const showAll = loaded && !installed && !local.installed && !freeRow && !picks.size;
+  const more = !showAll && (!local.installed || rows.some((cli) => !cli.path));
 
   return (
     <section className="flex max-h-full min-h-0 w-[min(520px,100%)] flex-col items-center gap-3 px-3 text-center" data-llm-step>
@@ -203,7 +206,7 @@ export function LlmStep(): ReactElement {
             </Fragment>
           ))}
           {local.installed && !local.pick && localRow}
-          {expanded && (
+          {(showAll || expanded) && (
             <div ref={moreRows} className="scroll-mb-12">
               {rows.filter((cli) => !cli.path).map((cli) => row(cli))}
               {!local.installed && localRow}
@@ -239,7 +242,7 @@ export function LlmStep(): ReactElement {
           {skip && !busy && (
             <>
               <p className="text-sm text-muted-foreground">{t('onboarding.llm.offline')}</p>
-              <Button type="button" variant="secondary" data-anyway onClick={() => { setOutcome(skipOutcome(list)); next(); }}>
+              <Button type="button" variant="secondary" data-anyway onClick={() => { rememberFreeStart(false); setOutcome(skipOutcome(list)); next(); }}>
                 {t('onboarding.llm.skip')}
               </Button>
             </>

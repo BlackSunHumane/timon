@@ -113,6 +113,14 @@ test('on a line (the top bar) the tabs sit side by side, pinned first, options o
   });
 });
 
+test('the top strip names the failure of a finished mission', async () => {
+  await mount({ orientation: 'horizontal', compact: true }, null, async ({ host }) => {
+    const tab = host.querySelector('[data-agent-tab="blog.coder"]')!;
+    assert.match(tab.textContent!, /failed/);
+    assert.match(tab.querySelector('a')!.title, /failed/);
+  }, [{ ...FEED[2], failed: true }]);
+});
+
 test('in a narrow column (the nav rail) the faces are stacked, pin and close moved to the menu', async () => {
   await mount({ orientation: 'vertical', compact: true }, null, async ({ host }) => {
     assert.ok(host.querySelector('[data-working-agents="avatar"]'));
