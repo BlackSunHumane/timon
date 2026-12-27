@@ -91,6 +91,8 @@
     "all": "todas|todos|todo",
     "allOf": "2=ambas|2=ambos|las #|los #|todas las #|todos los #",
     "amount": "",
+    "partly": "casi|medio|menos|aparte de|quitando|a excepción|excluyendo|tampoco|nada|demás|resto",
+    "but": "pero|sin embargo",
     "also": "también|además|más",
     "own": "mi respuesta es|yo diría|ninguna|ninguno|ninguna de ellas|otra cosa|otra respuesta|con mis palabras|ni una ni otra",
     "agent": "dile al agente|pregúntale al agente|para el agente",

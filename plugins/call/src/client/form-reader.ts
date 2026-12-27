@@ -19,12 +19,16 @@ export type Reading =
   | { kind: 'yes' | 'no' | 'repeat' | 'skip' | 'cancel' | 'next' | 'back' }
   /** `question` from 0; `null` when they did not say which. */
   | { kind: 'change'; question: number | null }
-  | { kind: 'unclear' }
+  /** `most`: all the choices but some, without a sure word on which. */
+  | { kind: 'unclear'; most?: true }
   /** About something else. */
   | { kind: 'other' };
 
 /** From this many telling words, what matches nothing is no failed answer: it is a message. */
 const MESSAGE_WORDS = 5;
+
+/** How many telling words may surround "all three". */
+const ROOM_AROUND_ALL = 5;
 
 const unclear: Reading = { kind: 'unclear' };
 
@@ -128,6 +132,60 @@ function readChange(said: string, questions: readonly Question[], words: Lexicon
   return named ? null : { kind: 'change', question: questions.length === 1 ? 0 : null };
 }
 
+/** A question back, whatever small words open it: "and why all three". */
+function asksAfterFiller(text: string, said: string, words: Lexicon): boolean {
+  const tokens = said.split(' ');
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (asks(text, tokens.slice(i).join(' '), words)) return true;
+    if (!words.filler.includes(tokens[i]!)) return false;
+  }
+  return false;
+}
+
+/**
+ * "And I tried all three", to a question that takes several answers. No list
+ * holds every verb, so the words around may be any: the choices are read back,
+ * and only a yes sends them. What denies, leaves some out or asks is not it.
+ * `null`: it is for the rest of the sentence to say.
+ */
+function readEvery(text: string, said: string, question: Question, lexicon: Lexicon): Reading | null {
+  const options = question.options ?? [];
+  if (question.multiSelect !== true || options.length === 0) return null;
+  const words = { ...lexicon, filler: lexicon.choosing };
+  const number = amountSaid(said, words.allOf, options.length, words);
+  if (number && number.count !== options.length) return null;
+  const phrase = number?.phrase ?? words.all.find((one) => find(said, one) >= 0);
+  // A choice may itself be called "All of them".
+  if (!phrase || options.some((option) => find(fold(option.label), phrase) >= 0)) return null;
+  const at = find(said, phrase);
+  const before = said.slice(0, at).trim();
+  const after = said.slice(at + phrase.length).trim();
+  const rest = `${before} ${after}`.trim();
+
+  // At the very end, "but" is a manner of speaking: "doe ze alle drie maar".
+  const but = words.but.some((one) => {
+    const from = find(after, one);
+    return from >= 0 && after.slice(from + one.length).trim() !== '';
+  });
+  if (but || strip(rest, words.partly).found) return { kind: 'unclear', most: true };
+  if (strip(rest, words.not).found || strip(rest, words.recommended).found) return null;
+  // "All of them, the last too", "one of the three", "all three, twice": the number is not alone.
+  if (positions(rest, options.length, words) || words.cardinals.slice(1).some((variants) => strip(rest, variants).found)
+    || strip(before, words.cardinals[0] ?? []).found) return null;
+
+  const labels = labelsSaid(rest, options, words);
+  const named = new Set([...labels.map((hit) => hit.choice), ...wordsSaid(strip(rest, labels.map((hit) => hit.form)).rest, options, words).choices]);
+  if (named.size > 0 && named.size < options.length) {
+    // "Linux, that's all" is Linux; "all three, above all Linux" is not sure.
+    return number ? { kind: 'unclear', most: true } : null;
+  }
+  if (asksAfterFiller(text, said, words)) return { kind: 'other' };
+  if (named.size === 0 && residue(rest, words) > ROOM_AROUND_ALL) return null;
+  // "All the tests are red" is about the tests: a bare "all" has at most a verb after it.
+  if (!number && strip(after, words.filler).rest.split(' ').filter(Boolean).length > 1) return null;
+  return { kind: 'pick', choices: options.map((_, i) => i), add: false };
+}
+
 function readChoice(text: string, said: string, question: Question, lexicon: Lexicon): Reading | null {
   // "I tick the third": the verb is how it is said, not what.
   const words = { ...lexicon, filler: lexicon.choosing };
@@ -139,6 +197,8 @@ function readChoice(text: string, said: string, question: Question, lexicon: Lex
   // Before the labels: "all three" is not the choice named "Three months".
   if (all?.count === options.length && residue(all.rest, words) === 0 && !strip(all.rest, words.not).found
     && !whole.some((hit) => find(hit.form, all.phrase) >= 0)) return everyOne;
+  const every = readEvery(text, said, question, lexicon);
+  if (every) return every;
   const beside = strip(said, whole.map((hit) => hit.form)).rest;
   const named = wordsSaid(beside, options, words);
   const choices = new Set(whole.map((hit) => hit.choice));
@@ -226,7 +286,9 @@ export function readAnswer(text: string, questions: readonly Question[], index: 
   const own = strip(said, words.own);
   if (own.found) return residue(own.rest, words) > 0 ? { kind: 'text' } : { kind: 'dictate' };
   const change = readChange(said, questions, words, false);
-  if (change && !(change.kind === 'unclear' && labelsSaid(said, options, words).length > 0)) return change;
+  // "J'ai corrigé les trois" holds the word of an order to correct, and orders nothing. // french-ok: a spoken answer
+  if (change && !(change.kind === 'unclear'
+    && (labelsSaid(said, options, words).length > 0 || readEvery(text, said, question, words)?.kind === 'pick'))) return change;
   // "Yes" to a choice written in another language than the one spoken.
   for (const list of [words.yes, words.no]) {
     if (!saysOnly(fold(text), list, words)) continue;
@@ -322,5 +384,9 @@ export function triesToAnswer(text: string, questions: readonly Question[], word
   if (yes && residue(said, words) < MESSAGE_WORDS) return true;
   const agreed = words.any.ok.find((phrase) => find(said, phrase) === 0);
   if (agreed !== undefined && residue(withoutMentions(said.slice(agreed.length).trim(), words.risky), words.any) <= 1) return true;
-  return ordersIt(said, questions, words, message) || questions.some((_, i) => readAnswer(text, questions, i, words).kind === 'pick');
+  return ordersIt(said, questions, words, message) || questions.some((_, i) => {
+    const reading = readAnswer(text, questions, i, words);
+    // "All but main" decides as much as a choice does.
+    return reading.kind === 'pick' || (reading.kind === 'unclear' && reading.most === true);
+  });
 }
