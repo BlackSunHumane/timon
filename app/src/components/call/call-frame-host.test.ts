@@ -209,6 +209,12 @@ test('the place the chat offers fits a phone and a low window: the strip whole, 
     assert.equal(rect(section).height, 0);
     assert.match(section.className, /pointer-events-none/);
     assert.doesNotMatch(section.className, /overflow-hidden/);
+    const { host, root } = page.strip();
+    assert.equal(host!.style.pointerEvents, 'none', 'the row beside the pill is the page\'s');
+    // A narrow chat gives the name's room to the bubble: it is still said, and in the title.
+    const name = Array.from(root.querySelectorAll('span')).find((node) => node.textContent === 'api.acme.com')!;
+    assert.equal(name.className, width < 480 ? 'sr' : 'service');
+    assert.equal(root.querySelector('.mic')!.getAttribute('title')!.includes('api.acme.com'), width < 480);
   }
 });
 
@@ -275,6 +281,8 @@ test('the frame moves by keyboard and pointer, stays on screen when the window s
   await page.call();
   const host = () => rect(page.strip().host!);
   const start = host();
+  const under = rect(document.querySelector<HTMLElement>('[data-timon-call-frame]')!);
+  assert.deepEqual([under.left, under.top, under.width], [start.left, start.top, start.width], 'the bar lies on the window, not above it');
   assert.equal(start.left + start.width, 1200 - 8);
   const grip = page.strip().root.querySelector<HTMLButtonElement>('.grip')!;
   await page.act(() => { grip.dispatchEvent(new page.dom.window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, composed: true })); });

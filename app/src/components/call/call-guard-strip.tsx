@@ -5,8 +5,11 @@ import { createPortal } from 'react-dom';
 import { GripVertical, Mic, MicOff, PhoneOff, Volume2, X } from 'lucide-react';
 import { t } from '@/lib/i18n';
 
-/** Height of the strip, above the frame it moves. */
+/** Height of the strip: the bar of the floating window, or the row that holds the pill. */
 export const GUARD_STRIP_H = 36;
+
+/** Under this width of the row the pill gives its room to what is drawn beside it: the service is said, not written. */
+const PILL_NAMES_FROM_PX = 480;
 
 export type GuardStripProps = {
   /** `ended`: nothing is captured any more, the strip only closes what is left on screen. */
@@ -15,6 +18,8 @@ export type GuardStripProps = {
   service: string;
   /** The device refused to play the voice: only a gesture starts it. */
   silent: boolean;
+  /** In the page's row: a pill at its end, the rest of the row left to the page. */
+  docked: boolean;
   box: { left: number; top: number; width: number };
   /** Hangs up, or closes the frame of a call already over. */
   onEnd(): void;
@@ -28,30 +33,37 @@ export type GuardStripProps = {
 
 /**
  * Its own sheet: the app's classes do not enter the shadow root. The theme's
- * custom properties do, they are inherited.
+ * custom properties do, they are inherited. The bar has the surface of the
+ * window it lies on, so its lower corners only show when a dialog covers the
+ * window and leaves the bar.
  */
 const STYLES = `
 :host { all: initial; }
 * { box-sizing: border-box; }
 .strip { display: flex; align-items: center; gap: 6px; width: 100%; height: 100%; padding: 0 4px 0 6px;
   font: 500 12px/1.2 var(--font-sans, system-ui), var(--font-cjk, system-ui), system-ui, sans-serif; color: hsl(var(--popover-foreground));
-  background: linear-gradient(hsl(var(--foreground) / 0.06) 0 100%), hsl(var(--popover)); border-radius: 12px 12px 0 0;
-  box-shadow: 0 2px 10px hsl(0 0% 0% / 0.12); clip-path: inset(-24px -24px 0 -24px);
+  background: hsl(var(--popover)); border-radius: 12px;
   user-select: none; -webkit-user-select: none; -webkit-app-region: no-drag; }
-.strip[data-alone] { border-radius: 12px; clip-path: none; }
+.strip[data-alone] { box-shadow: var(--shadow-3); }
 .strip[data-moves] { cursor: grab; touch-action: none; }
 .strip[data-moves]:active { cursor: grabbing; }
+.strip[data-docked] { width: max-content; max-width: 30%; height: 32px; margin: 2px 0 2px auto; padding: 0 1px 0 10px;
+  color: hsl(var(--foreground)); background: hsl(var(--background) / 0.9); border: 1px solid hsl(var(--border) / 0.6); border-radius: 9999px;
+  box-shadow: var(--shadow-1); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.strip[data-docked][data-compact] { max-width: none; }
 .service { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 svg { flex: none; display: block; width: 16px; height: 16px; }
-.mic { color: hsl(var(--destructive)); }
 .mic[data-state='muted'] { color: hsl(var(--muted-foreground)); }
-button { display: grid; place-items: center; flex: none; height: 28px; padding: 0; border: 0; border-radius: 8px;
+button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 9999px;
   font: inherit; color: inherit; background: transparent; cursor: pointer; }
+button:hover { background: hsl(var(--foreground) / 0.08); }
 button:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 1px; }
 .grip { width: 18px; color: hsl(var(--muted-foreground)); cursor: inherit; }
-.end { width: 36px; color: hsl(var(--destructive-foreground)); background: hsl(var(--destructive)); }
-.close, .hear { width: 32px; background: hsl(var(--foreground) / 0.08); }
+.grip:hover { background: transparent; }
+.end { color: hsl(var(--destructive)); }
+.end:hover, .end:active { color: hsl(var(--destructive-foreground)); background: hsl(var(--destructive)); }
+.hear { color: hsl(var(--primary)); background: hsl(var(--primary) / 0.15); }
 `;
 
 /** Gestures a dialog takes for a click outside: they stop here, or hanging up would also close it. */
@@ -84,7 +96,7 @@ function raise(host: HTMLElement): void {
  * paints: its state, who hears it, and the way to end it. Outside the bubble's
  * tree, in a closed shadow root, over the page and its dialogs.
  */
-export function CallGuardStrip({ state, service, silent, box, onEnd, onHear, move, alone }: GuardStripProps & {
+export function CallGuardStrip({ state, service, silent, docked, box, onEnd, onHear, move, alone }: GuardStripProps & {
   /** Nothing is painted under it. */
   alone: boolean;
 }): ReactElement | null {
@@ -110,12 +122,15 @@ export function CallGuardStrip({ state, service, silent, box, onEnd, onHear, mov
     const host = hostRef.current;
     if (!host) return;
     host.style.cssText = `position:fixed;inset:auto;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${GUARD_STRIP_H}px;`
-      // Explicit, against the `none` a modal dialog puts on the body.
-      + 'pointer-events:auto;z-index:2147483647;margin:0;padding:0;border:0;background:transparent;overflow:visible;-webkit-app-region:no-drag;';
-  }, [box.left, box.top, box.width, root]);
+      // Explicit, against the `none` a modal dialog puts on the body. Docked, the
+      // pill says it for itself: the row around it belongs to the page.
+      + `pointer-events:${docked ? 'none' : 'auto'};`
+      + 'z-index:2147483647;margin:0;padding:0;border:0;background:transparent;overflow:visible;-webkit-app-region:no-drag;';
+  }, [box.left, box.top, box.width, docked, root]);
 
   if (!root) return null;
   const status = t(state === 'ended' ? 'call.guard.ended' : state === 'muted' ? 'call.guard.muted' : 'call.guard.open');
+  const compact = docked && box.width < PILL_NAMES_FROM_PX;
   const Icon = state === 'open' ? Mic : MicOff;
   const end = t(state === 'ended' ? 'call.guard.close' : 'call.guard.hangUp');
   return createPortal(
@@ -126,7 +141,10 @@ export function CallGuardStrip({ state, service, silent, box, onEnd, onHear, mov
         role="group"
         aria-label={t('call.guard.label')}
         data-moves={move ? '' : undefined}
-        data-alone={alone ? '' : undefined}
+        data-alone={alone && !docked ? '' : undefined}
+        data-docked={docked ? '' : undefined}
+        data-compact={compact ? '' : undefined}
+        style={docked ? { pointerEvents: 'auto' } : undefined}
         // Keeps the caret where the person was typing: the strip needs no focus to be clicked.
         onMouseDown={(event) => event.preventDefault()}
         onPointerDown={(event) => { if (!(event.target as Element).closest('[data-action]')) move?.onPointerDown(event); }}
@@ -136,9 +154,9 @@ export function CallGuardStrip({ state, service, silent, box, onEnd, onHear, mov
             <GripVertical aria-hidden />
           </button>
         )}
-        {state !== 'ended' && <span className="mic" data-state={state} title={status}><Icon aria-hidden /></span>}
+        {state !== 'ended' && <span className="mic" data-state={state} title={compact ? `${status} · ${service}` : status}><Icon aria-hidden /></span>}
         <span className={state === 'ended' ? 'service' : 'sr'}>{status}</span>
-        {state !== 'ended' && <span className="service" title={service}>{service}</span>}
+        {state !== 'ended' && <span className={compact ? 'sr' : 'service'} title={service}>{service}</span>}
         {silent && state !== 'ended' && (
           <button type="button" className="hear" data-action="hear" aria-label={t('call.guard.hear')} title={t('call.guard.hear')} onClick={onHear}>
             <Volume2 aria-hidden />

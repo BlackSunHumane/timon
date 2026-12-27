@@ -1,8 +1,8 @@
 /**
  * What a call looks like. In its own conversation: the voice sphere alone, laid
  * over the composer, where the thread already shows the words. Elsewhere: who it
- * is with, what is happening, and the last words. The strip above, with the
- * microphone and the hang-up, is the core's.
+ * is with, what is happening, and the last words. The microphone and the
+ * hang-up are the core's: a pill beside the sphere, or the bar of the window.
  */
 import { createElement, type ReactElement } from 'react';
 import { MessageSquare, Mic, MicOff, Phone } from 'lucide-react';
@@ -15,15 +15,18 @@ export function CallBubble(): ReactElement {
   const speaking = call.activity === 'speaking';
   const working = call.pendingRequests > 0;
   if (docked) {
-    // The sphere takes no height: the place the chat keeps is the strip's. A
-    // quarter of it rises above, the rest covers the composer, which stays
-    // clickable through it.
+    // The sphere takes no height: the row the chat keeps holds the core's pill,
+    // at its right end. A quarter of the sphere rises into that row, the rest
+    // covers the composer, which stays clickable through it. 14rem in a chat,
+    // 10rem in a cell of a split screen; narrower still, it shrinks rather than
+    // reach the pill, 6.25rem wide at most there: at the foot of the row the
+    // sphere is 0.87 of its size across, hence 100/0.87.
     return (
       <div data-voice-stage="" className="pointer-events-none absolute inset-x-0 top-0 h-0 [container-type:inline-size]">
         <CallSphere
           working={working}
           speaking={speaking}
-          className="absolute left-1/2 top-0 size-[clamp(10rem,30cqw,14rem)] -translate-x-1/2 -translate-y-1/4"
+          className="absolute left-1/2 top-0 size-[max(5rem,min(clamp(10rem,52cqw-6.4rem,14rem),115cqw-14.5rem))] -translate-x-1/2 -translate-y-1/4"
         />
       </div>
     );
