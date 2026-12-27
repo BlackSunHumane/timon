@@ -391,8 +391,7 @@ When the agent asks you something during a conversation, or was already waiting 
 
 - Say "repeat", "skip", "go back", "change the second one" or "cancel" at any time.
 - Once every question has an answer, the voice reads your answers back. Nothing is sent before you say yes.
-- An answer that is not clear is asked again, never guessed.
-- Say something else, and it goes to the agent as a message: the form is [set aside](./missions.md#when-the-agent-waits-for-your-answer).
+- An answer that is not clear, such as "the first or the second", is never guessed. It goes to the agent as a message, like anything else you say: the form is [set aside](./missions.md#when-the-agent-waits-for-your-answer).
 
 A permission, a terminal command, a secret, a job plan, or a question with a choice such as pushing, publishing, sending or deleting is never answered by voice. The voice says that it waits on the screen, and you decide there.
 
