@@ -16,6 +16,8 @@ import type { chainStepOutcome, holdsForPerson } from './human-step.js';
 import { missionWaitReasons } from './mission-wait.js';
 import { nextStep } from './pipeline-evaluator.js';
 import type { taskDepsGate } from './task-deps-gate.js';
+import { isMirrorTask } from './task-mirror.js';
+import { accountBlock } from './users/account-access.js';
 
 // These gates load the dispatcher, which itself loads the wake loop.
 type Gates = {
@@ -59,7 +61,10 @@ function unfinishedOf(tasks: readonly TaskRow[]): TaskRow[] {
 /** Will this unfinished task go on without anybody's help? A gate that refuses
  *  it for good, or a repair that never comes, blocks it: that reports too. */
 function goesOnAlone(task: TaskRow, gates: Gates): boolean {
+  if (isMirrorTask(task)) return false;
   if (task.status === 'IN_PROGRESS') return true;
+  // A suspended account waits indefinitely. A disabled one reports a block.
+  if (accountBlock(task.owner_user_id) === 'suspended') return false;
   if (gates.holdsForPerson(task) || dbApi.publicationApprovalOfTask(task.id)?.status === 'pending') return false;
   const gate = gates.taskDepsGate(task);
   return gate.ok || gate.blockedReason !== null || gate.awaitingRepairSince !== undefined;

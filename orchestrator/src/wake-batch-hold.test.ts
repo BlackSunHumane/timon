@@ -12,7 +12,8 @@
  * `npm test -- src/wake-batch-hold.test.ts`
  */
 import './test-home.js';
-import '../tests/helpers/paid-license.js';
+import { paidTestLicense } from '../tests/helpers/paid-license.js';
+import { createTestAccount } from '../tests/helpers/accounts.js';
 import '../tests/helpers/no-load-gate.js';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
@@ -22,6 +23,9 @@ import { randomUUID } from 'node:crypto';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
+// Each case leaves a separate fake conversation open until teardown.
+process.env.TIMON_MAX_LIVE_MISSIONS = '50';
+process.env.TIMON_DAY_MAX_LIVE_MISSIONS = '50';
 const { getHost } = await import('./host/index.js');
 await import('../tests/helpers/claude-provider.js');
 
@@ -29,6 +33,10 @@ const { spawnAgent, upsertAgent } = await import('./agent.js');
 const { db, dbApi } = await import('./db.js');
 const { startTaskChain } = await import('./task-chain.js');
 const { startWake } = await import('./wake.js');
+const { missionWaitingFor } = await import('./mission-wait.js');
+const { setLicenseState } = await import('./license/runtime.js');
+const { unlicensed } = await import('./license/license.js');
+const { accountBlock } = await import('./users/account-access.js');
 type CreateOptions = NonNullable<Parameters<typeof dbApi.createTask>[3]>;
 
 const PILOT = 'hold.pilot';
@@ -117,6 +125,33 @@ const readsOf = (turn: string, needle: string): number => {
 const stopChain = startTaskChain();
 let stopWake = startWake();
 after(() => { stopWake(); stopChain(); });
+
+test('a pending ticket mirror cannot keep a series moving', async () => {
+  const pilot = await idlePilot();
+  const ticket = plan(pilot, 'ticket', { mirror: true });
+  const notes = plan(pilot, 'notes', { type: 'doc' });
+  assert.ok(dbApi.getTask(ticket)?.series_id);
+  assert.equal(dbApi.getTask(ticket)?.series_id, dbApi.getTask(notes)?.series_id);
+  assert.deepEqual(missionWaitingFor(pilot), [{ kind: 'task', id: notes }]);
+  close(notes, pilot, 'mirror-report');
+  await flushed();
+  assert.match(turnsOf(pilot)[0] ?? '', /mirror-report/);
+});
+
+test('a task suspended by the licence cannot keep a series moving', async () => {
+  const pilot = await idlePilot();
+  const member = createTestAccount(dbApi, { email: 'member@example.test', name: 'Member', passwordHash: 'unused' });
+  plan(pilot, 'suspended', { ownerUserId: member.id });
+  setLicenseState(unlicensed('missing'));
+  try {
+    assert.equal(accountBlock(member.id), 'suspended');
+    close(plan(pilot, 'notes', { type: 'doc' }), pilot, 'suspended-report');
+    await flushed();
+    assert.match(turnsOf(pilot)[0] ?? '', /suspended-report/);
+  } finally {
+    setLicenseState(paidTestLicense());
+  }
+});
 
 test('WK-07: a DONE return of a batch with active tasks is held; the same return outside a batch is delivered', { timeout: 30_000 }, async () => {
   const pilot = await idlePilot();
@@ -281,4 +316,28 @@ test('a restart keeps the held returns, however old, and delivers them with the 
   assert.ok(await until(() => turnsOf(pilot).length === 1));
   assert.match(turnsOf(pilot)[0]!, /early-report/);
   assert.match(turnsOf(pilot)[0]!, /last-report/);
+});
+
+test('a block carries only its own batch when neither has a series or a pilot mission', async () => {
+  const groupId = randomUUID();
+  const other = randomUUID();
+  function run(group: string, title: string) {
+    const taskId = plan(null, title, { groupId: group });
+    const runner = randomUUID();
+    dbApi.createMission(runner, WORKER, title, { channel: 'dispatcher' });
+    dbApi.assignTaskMission(taskId, runner);
+    dbApi.setMissionLineage(runner, { parentAgent: PILOT, taskId });
+    return taskId;
+  }
+  for (const group of [groupId, other]) {
+    plan(null, 'more to come', { groupId: group });
+    dbApi.updateTaskStatus(run(group, 'first'), 'DONE', { doneComment: 'slice-' + group });
+  }
+  dbApi.updateTaskStatus(run(groupId, 'stuck'), 'BLOCKED', { blockedReason: 'Missing batch input' });
+  const digest = () => [...children.keys()].flatMap(id => dbApi.listEvents(id))
+    .find(e => e.type === 'user' && e.payload.includes('Missing batch input'))?.payload;
+  assert.ok(await until(() => !!digest()), 'a new mission receives the block');
+  assert.ok(digest()!.includes('slice-' + groupId), 'the earlier return travels with the block');
+  assert.ok(!digest()!.includes('slice-' + other));
+  assert.ok(pendingFor('slice-' + other));
 });
