@@ -12,6 +12,8 @@ import type { Timon } from './timon.js';
 
 type Voice = Timon['voice'];
 type Utterance = Parameters<Voice['answer']>[1];
+type PageHandler = Parameters<Voice['onPage']>[0];
+type Page = Parameters<PageHandler>[2];
 
 export type CallLimits = {
   /** A call whose page stopped polling for this long is ended. */
@@ -66,7 +68,9 @@ type Happened =
   /** What the agent waits on changed: the page reads it with the person's own rights. `screen`: a card outside that list appeared. */
   | { type: 'cards'; screen: boolean }
   /** A job settled: the page takes the news once nobody speaks. */
-  | { type: 'news' };
+  | { type: 'news' }
+  /** Go to a page of Timon. `ask`: the card to follow once the person said yes; `null`, they already asked for it. */
+  | { type: 'page'; ask: string | null; path: string; params: Record<string, string> };
 export type CallEvent = { seq: number } & Happened;
 export type CallPoll = { events: CallEvent[]; ended: CallEndReason | null };
 
@@ -85,6 +89,10 @@ type Call = {
   heard: number;
   news: CallNews;
   notes: number;
+  /** A page the agent thought of: asked once its turn is over, after what it wrote. */
+  page: Page | null;
+  /** The last thing given to the voice: settles once it was said. */
+  told: Promise<unknown>;
   hidden: boolean;
   lastSeen: number;
 };
@@ -126,7 +134,7 @@ export function createCalls(deps: CallsDeps) {
     if (!deps.voice.begin(request, id, input.engine.pluginId, input.engine.engineId)) throw new Error('the call could not begin');
     const call: Call = {
       id, userId, ended: null, events: [], pending: new Map(), answered: new Map(), noted: new Set(), conversation: null, heard: 0,
-      news: createNews(), notes: 0, hidden: false, lastSeen: Date.now(),
+      news: createNews(), notes: 0, page: null, told: Promise.resolve(), hidden: false, lastSeen: Date.now(),
     };
     if (input.conversation) follow(call, input.conversation);
     calls.set(id, call);
@@ -142,6 +150,7 @@ export function createCalls(deps: CallsDeps) {
 
   function moveTo(call: Call, conversation: Conversation, heardUntil: number): void {
     if (call.conversation) call.news.clear();
+    call.page = null;
     call.conversation = conversation;
     call.heard = heardUntil;
   }
@@ -171,10 +180,13 @@ export function createCalls(deps: CallsDeps) {
   }
 
   /** Whether the engine said it. The page is told either way, once that is known. */
-  async function tell(call: Call, utterance: Utterance): Promise<boolean> {
-    const said = await deps.voice.answer(call.id, utterance);
-    if (!call.ended) push(call, { type: 'utterance', utterance, said });
-    return said;
+  function tell(call: Call, utterance: Utterance): Promise<boolean> {
+    const told = deps.voice.answer(call.id, utterance).then((said) => {
+      if (!call.ended) push(call, { type: 'utterance', utterance, said });
+      return said;
+    });
+    call.told = told;
+    return told;
   }
 
   function push(call: Call, event: Happened): void {
@@ -257,7 +269,35 @@ export function createCalls(deps: CallsDeps) {
       }
       // While a request waits, a turn that ends may be the start of its answer.
       if (waiting.length === 0 && call.conversation?.missionId === missionId) note(call, call.conversation);
+      if (call.conversation?.missionId === missionId) askPage(call);
     }
+  }
+
+  /**
+   * The agent of `missionId` sends its user to a page they may open. It opens at
+   * once when they are waiting for an answer to something they said, unless the
+   * agent says the idea is its own. Anything else is asked first.
+   */
+  const page: PageHandler = (userId, missionId, target, suggested) => {
+    const call = byUser.get(userId);
+    if (!call || call.conversation?.missionId !== missionId) return null;
+    const requested = [...call.pending.values()].some((asked) => asked.conversation.missionId === missionId);
+    if (suggested || !requested) {
+      call.page = target;
+      return 'asked';
+    }
+    call.page = null;
+    push(call, { type: 'page', ask: null, path: target.path, params: target.params });
+    return 'opened';
+  };
+
+  function askPage(call: Call): void {
+    const target = call.page;
+    if (!target) return;
+    call.page = null;
+    void call.told.catch(() => {}).then(() => {
+      if (!call.ended) push(call, { type: 'page', ask: target.id, path: target.path, params: target.params });
+    });
   }
 
   /** What the agent wrote without a spoken request: a typed message, a routine, a wake-up. */
@@ -336,5 +376,5 @@ export function createCalls(deps: CallsDeps) {
     for (const call of [...byUser.values()]) end(call, 'stopped');
   }
 
-  return { start, join, expect, turnEnded, cardsChanged, jobSettled, takeNews, giveBackNews, muteNews, poll, setHidden, stop, dispose };
+  return { start, join, expect, turnEnded, page, cardsChanged, jobSettled, takeNews, giveBackNews, muteNews, poll, setHidden, stop, dispose };
 }

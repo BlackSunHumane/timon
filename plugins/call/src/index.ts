@@ -26,6 +26,7 @@ export function apply(ctx: Context): void {
   registerRoutes(ctx.timon.http.router(), calls);
   // Package turned off or removed, daemon stopping: every engine is told its call is over.
   ctx.effect(() => () => calls.dispose());
+  ctx.timon.voice.onPage(calls.page);
   followTurnEnds(calls);
   followCards(calls);
   // The public API, as any plugin has it: it hands over the jobs of an account in that account's name.

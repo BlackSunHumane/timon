@@ -551,6 +551,11 @@ async function readCards(missionId) {
     return { id: card.id, missionId, form, questions: read ? questions : null, message: typeof card.form_message === "string" ? card.form_message : "" };
   });
 }
+async function settlePage(id, decision) {
+  const res = await post(`/api/ui/layout/proposals/${encodeURIComponent(id)}/resolve`, { decision, origin: "voice" }, false, AbortSignal.timeout(8e3));
+  if (res?.ok) return "done";
+  return res?.status === 409 && (await bodyOf(res)).error === "already_decided" ? "gone" : "failed";
+}
 function createBell(realtime, callId, signal) {
   let rung = false;
   let wake = () => {
@@ -688,7 +693,9 @@ import {
   chosenAccount,
   closeQuestionForm,
   currentAccount as currentAccount2,
+  navLabelOf,
   onQuestionForm,
+  openProposedPage,
   openQuestionForm,
   questionForm,
   requestNavigation,
@@ -1641,6 +1648,12 @@ var de_default = {
     gone: "Das Formular ist schon geschlossen.",
     onScreen: "{agent} braucht deine Entscheidung am Bildschirm. Ich kann sie dir nicht abnehmen."
   },
+  page: {
+    ask: "Soll ich die Seite {page} öffnen?",
+    askConversation: "Soll ich diese Unterhaltung öffnen?",
+    settings: "Einstellungen",
+    failed: "Ich konnte die Seite nicht öffnen."
+  },
   hear: {
     yes: "ja|jawohl|jep|genau|richtig|stimmt|korrekt|bestätigen|senden|sende|abschicken|schick ab|absenden|mach das",
     no: "nein|nee|nö|noch nicht|warte",
@@ -1751,6 +1764,12 @@ var en_default = {
     cancelled: "I closed the form without an answer.",
     gone: "That form is already closed.",
     onScreen: "{agent} needs your decision on the screen. I cannot give it for you."
+  },
+  page: {
+    ask: "Shall we go to {page}?",
+    askConversation: "Shall we open that conversation?",
+    settings: "Settings",
+    failed: "I could not open that page."
   },
   hear: {
     yes: "yes|yeah|yep|yup|sure|correct|exactly|that is right|that s right|confirm|submit|send|send it|send them|go ahead|do it",
@@ -1863,6 +1882,12 @@ var es_default = {
     gone: "Ese formulario ya está cerrado.",
     onScreen: "{agent} necesita tu decisión en la pantalla. No puedo darla por ti."
   },
+  page: {
+    ask: "¿Vamos a la página {page}?",
+    askConversation: "¿Abrimos esa conversación?",
+    settings: "Configuración",
+    failed: "No he podido abrir esa página."
+  },
   hear: {
     yes: "sí|claro|exacto|correcto|eso es|así es|confirmo|confirma|envía|enviar|envíalo|envíala|envíalos|envíalas|adelante|hazlo",
     no: "no|todavía no|aún no|espera",
@@ -1973,6 +1998,12 @@ var fr_default = {
     cancelled: "J’ai fermé le formulaire sans réponse.",
     gone: "Ce formulaire est déjà fermé.",
     onScreen: "{agent} a besoin de votre décision à l’écran. Je ne peux pas la donner à votre place."
+  },
+  page: {
+    ask: "On va sur la page {page} ?",
+    askConversation: "On ouvre cette conversation ?",
+    settings: "Paramètres",
+    failed: "Je n’ai pas pu ouvrir cette page."
   },
   hear: {
     yes: "oui|ouais|ouaip|exact|exactement|c’est ça|c’est bon|tout à fait|confirme|je confirme|valide|envoie|envoyer|envoyez|envoie-le|envoie-la|envoie-les|vas-y|allez-y",
@@ -2085,6 +2116,12 @@ var it_default = {
     gone: "Quel modulo è già chiuso.",
     onScreen: "{agent} ha bisogno della tua decisione sullo schermo. Non posso darla al posto tuo."
   },
+  page: {
+    ask: "Andiamo alla pagina {page}?",
+    askConversation: "Apriamo quella conversazione?",
+    settings: "Impostazioni",
+    failed: "Non sono riuscito ad aprire la pagina."
+  },
   hear: {
     yes: "sì|certo|esatto|esattamente|giusto|corretto|va bene così|confermo|conferma|invia|inviala|inviale|manda|procedi|vai",
     no: "no|non ancora|aspetta",
@@ -2195,6 +2232,12 @@ var ja_default = {
     cancelled: "回答せずにフォームを閉じました。",
     gone: "そのフォームはすでに閉じられています。",
     onScreen: "{agent}が画面でのご判断を必要としています。私が代わりに決めることはできません。"
+  },
+  page: {
+    ask: "「{page}」のページを開きますか？",
+    askConversation: "その会話を開きますか？",
+    settings: "設定",
+    failed: "ページを開けませんでした。"
   },
   hear: {
     yes: "はい|ええ|うん|そうです|その通り|正しい|送信して|送信|送って|確認",
@@ -2307,6 +2350,12 @@ var ko_default = {
     gone: "그 양식은 이미 닫혔습니다.",
     onScreen: "{agent} 에이전트가 화면에서 결정을 내려 주기를 기다립니다. 제가 대신 결정할 수는 없습니다."
   },
+  page: {
+    ask: "{page} 페이지로 갈까요?",
+    askConversation: "그 대화를 열까요?",
+    settings: "설정",
+    failed: "페이지를 열지 못했습니다."
+  },
   hear: {
     yes: "네|예|응|맞아요|맞습니다|그래요|보내|보내 줘|보내세요|보내주세요|전송|확인",
     no: "아니요|아니오|아니|아직|잠깐",
@@ -2417,6 +2466,12 @@ var nl_default = {
     cancelled: "Ik heb het formulier zonder antwoord gesloten.",
     gone: "Dat formulier is al gesloten.",
     onScreen: "{agent} heeft je beslissing op het scherm nodig. Die kan ik niet voor je nemen."
+  },
+  page: {
+    ask: "Zullen we naar de pagina {page} gaan?",
+    askConversation: "Zullen we dat gesprek openen?",
+    settings: "Instellingen",
+    failed: "Ik kon die pagina niet openen."
   },
   hear: {
     yes: "ja|jawel|jazeker|klopt|precies|juist|correct|bevestig|verstuur|versturen|stuur|stuur maar|ga je gang|doe maar",
@@ -2529,6 +2584,12 @@ var pl_default = {
     gone: "Ten formularz jest już zamknięty.",
     onScreen: "{agent} potrzebuje twojej decyzji na ekranie. Nie mogę podjąć jej za ciebie."
   },
+  page: {
+    ask: "Przejść do strony {page}?",
+    askConversation: "Otworzyć tę rozmowę?",
+    settings: "Ustawienia",
+    failed: "Nie udało się otworzyć tej strony."
+  },
   hear: {
     yes: "tak|jasne|dokładnie|zgadza się|potwierdzam|wyślij|wysyłaj|wysłać|dawaj|zrób to",
     no: "nie|jeszcze nie|czekaj|poczekaj",
@@ -2640,6 +2701,12 @@ var pt_BR_default = {
     gone: "Esse formulário já está fechado.",
     onScreen: "{agent} precisa da sua decisão na tela. Não posso decidir por você."
   },
+  page: {
+    ask: "Vamos para a página {page}?",
+    askConversation: "Vamos abrir essa conversa?",
+    settings: "Configurações",
+    failed: "Não consegui abrir essa página."
+  },
   hear: {
     yes: "sim|claro|exato|exatamente|correto|certo|isso|isso mesmo|confirmo|confirma|envia|enviar|envie|pode enviar|manda|pode mandar|vai em frente",
     no: "não|ainda não|espera",
@@ -2750,6 +2817,12 @@ var zh_CN_default = {
     cancelled: "我已关闭表单，没有提交回答。",
     gone: "这个表单已经关闭了。",
     onScreen: "{agent} 需要你在屏幕上做决定，我不能替你决定。"
+  },
+  page: {
+    ask: "要打开“{page}”页面吗？",
+    askConversation: "要打开那个对话吗？",
+    settings: "设置",
+    failed: "没能打开那个页面。"
   },
   hear: {
     yes: "是|是的|对|对的|没错|好的|确认|发送|发吧|提交",
@@ -2901,6 +2974,52 @@ function createCallNews(host, now = Date.now) {
       if (host.answering() && at - first < ANSWER_MS) return;
       void take();
     }
+  };
+}
+
+// src/client/pages.ts
+var LAPSE_MS = 3e4;
+function createPages({ words: words2, t: t2, open, nameOf, settle: settle2, say, after, over }) {
+  let asked = null;
+  const leave = () => {
+    asked = null;
+  };
+  const read = (text) => {
+    if (!asked) return null;
+    if (saysOnly(fold(text), words2.any.agrees, words2.any)) return "yes";
+    return saysOnly(fold(text), words2.any.refuses, words2.any) ? "no" : null;
+  };
+  return {
+    /** The daemon's word. `busy`: a form is being gone through, and a "yes" is for it. */
+    arrived({ ask, path, params }, busy) {
+      if (ask === null) {
+        leave();
+        open({ ask, path, params });
+        return;
+      }
+      if (busy) return;
+      const page = { ask, path, params };
+      asked = page;
+      after(LAPSE_MS, () => {
+        if (asked === page) leave();
+      });
+      say(params.mission ? t2("page.askConversation") : t2("page.ask", { page: nameOf(path) ?? path.slice(1).replace(/[/_-]+/g, " ") }), true);
+    },
+    active: () => asked !== null,
+    certain: (text) => read(text) ? "yes" : "no",
+    /** Whether it was an answer to the question. */
+    hear(text) {
+      const answer = read(text);
+      const page = asked;
+      if (!answer || !page) return false;
+      leave();
+      void settle2(page.ask, answer === "yes" ? "applied" : "dismissed").then((outcome) => {
+        if (over() || answer === "no") return;
+        if (outcome === "failed" || outcome === "done" && !open(page)) say(t2("page.failed"), false);
+      });
+      return true;
+    },
+    leave
   };
 }
 
@@ -3111,12 +3230,14 @@ var BRIEF = [
   "You listen and you speak. The agent does the work: pass on every request as the person said it, and never claim to have done something yourself.",
   "Until its answer reaches you, say only that it has the request. When it does, say it faithfully and briefly: the person has it in writing.",
   "You cannot look anything up or come back later on your own: what there is to say is brought to you. Never promise it.",
-  "When you are given a question of a form to read, read it as written, then pass on what the person answers word for word, however short. Never answer it for them.",
+  "When you are given a question to read, read it as written, then pass on what the person answers word for word, however short. Never answer it for them.",
+  "You can ask for a page of Timon, such as the board, the settings or a conversation: pass that on like any request, and it opens on their screen without a click.",
   "Answer yourself only small talk, or a question about what was just said.",
   "You may also be given the news of a job that has just finished, stopped or waits for the person: say it in one short sentence, once.",
   "Asked what is finished or where the work stands, pass the question on: only the agent knows. Asked to stop telling such news, just agree: it is taken care of."
 ].join("\n");
 var READ_FORM = "(From the form on the user’s screen. Say it as written, in the user’s language, then hand over whatever they answer, word for word, however short.)";
+var READ_PAGE = "(From Timon. Ask it as written, in the user’s language, then hand over whatever they answer, word for word, however short.)";
 var READ_ALOUD = "(From Timon. Say it as written, in the user’s language.)";
 var ANSWER_MS2 = 2500;
 var FREE_ANSWER_MS = 2e3;
@@ -3211,8 +3332,8 @@ function createSession(engine, start, host, realtime) {
     say({ id: `notice-${notices += 1}`, kind: "notice", text });
   };
   const news = createCallNews({
-    // Between two questions of a form, what the person says next is an answer to the last one.
-    busy: () => state !== "live" || !session || dialogue.active() || ["hearing", "speaking"].includes(activity()),
+    // After a question, what the person says next is an answer to it.
+    busy: () => state !== "live" || !session || dialogue.active() || pages.active() || ["hearing", "speaking"].includes(activity()),
     answering: () => pending.size > 0,
     take: async () => callId ? takeNews(callId, t("news.again")) : [],
     giveBack: async () => callId ? giveBackNews(callId) : false,
@@ -3279,11 +3400,12 @@ function createSession(engine, start, host, realtime) {
     if (seen.has(id)) return;
     seen.add(id);
     heardTurn += 1;
-    if (alreadyTaken(announced) || answerForm(announced)) return;
+    if (alreadyTaken(announced) || answer(announced)) return;
     const { state: next, request: request2, context, consumed, over: said } = takeDelegation(transcript, announced ?? "");
     const settled = !!request2 && news.settles(request2);
     let given = "";
     if (request2 && !settled) {
+      pages.leave();
       given = dialogue.leave();
       requestProblem = null;
       pending.set(id, t("noWrittenAnswer"));
@@ -3305,6 +3427,20 @@ function createSession(engine, start, host, realtime) {
   const readAloud = (text, before) => {
     notice(lease?.engine.capabilities.verbatim === false ? `${before} ${text}` : text);
   };
+  const words2 = heardWords([getLocale(), ...navigator.languages ?? []]);
+  const pages = createPages({
+    words: words2,
+    t,
+    open: openProposedPage,
+    nameOf: (path) => path === "/settings" ? t("page.settings") : navLabelOf(path),
+    settle: settlePage,
+    say(text, answerable) {
+      apply2(endRelay(transcript));
+      readAloud(text, answerable ? READ_PAGE : READ_ALOUD);
+    },
+    after: (ms, run2) => after(ms, run2),
+    over
+  });
   const dialogue = createDialogue({
     forms: {
       open: openQuestionForm,
@@ -3314,7 +3450,7 @@ function createSession(engine, start, host, realtime) {
       close: closeQuestionForm,
       onChange: onQuestionForm
     },
-    words: heardWords([getLocale(), ...navigator.languages ?? []]),
+    words: words2,
     t,
     agent: () => thread.who().label,
     say: (text, answerable) => readAloud(text, answerable ? READ_FORM : READ_ALOUD),
@@ -3340,14 +3476,15 @@ function createSession(engine, start, host, realtime) {
     const { request: request2, consumed } = takeDelegation(transcript, announced ?? "");
     return consumed.length === 0 && fold(before.text).includes(fold(request2));
   };
-  const answerForm = (announced) => {
-    if (!dialogue.waits()) return false;
+  const answer = (announced) => {
+    if (!pages.active() && !dialogue.waits()) return false;
     const { state: next, request: request2, consumed } = takeDelegation(transcript, announced ?? "");
-    const words2 = announced && dialogue.certain(announced) === "yes" ? announced : request2;
-    if (!words2 || !dialogue.hear(words2)) return false;
+    const asking = [announced, request2].some((text) => !!text && pages.certain(text) === "yes") ? pages : dialogue;
+    const said = announced && asking.certain(announced) === "yes" ? announced : request2;
+    if (!said || !asking.hear(said)) return false;
     apply2({
       state: { ...next, recent: transcript.recent },
-      journal: consumed.length > 0 ? consumed : [{ id: newTurnId(), speaker: "user", text: words2, lastAt: Date.now(), startMs: null, endMs: null }]
+      journal: consumed.length > 0 ? consumed : [{ id: newTurnId(), speaker: "user", text: said, lastAt: Date.now(), startMs: null, endMs: null }]
     });
     apply2(journalAnchored(transcript));
     host.turnsChanged();
@@ -3357,20 +3494,21 @@ function createSession(engine, start, host, realtime) {
   let heardTurn = 0;
   const listenForAnswer = () => {
     const turn = heardTurn += 1;
-    if (!dialogue.active()) return;
+    const waits = () => dialogue.active() || pages.active();
+    if (!waits()) return;
     const listen = (free) => {
-      if (turn !== heardTurn || over() || !dialogue.active()) return;
+      if (turn !== heardTurn || over() || !waits()) return;
       if (person) {
         after(ANSWER_MS2, () => listen(free));
         return;
       }
       const { request: request2 } = takeDelegation(transcript);
-      const sure = request2 ? dialogue.certain(request2) : "no";
+      const sure = !request2 ? "no" : pages.certain(request2) === "yes" ? "yes" : dialogue.certain(request2);
       if (sure === "later" && !free) {
         after(FREE_ANSWER_MS, () => listen(true));
         return;
       }
-      if (sure !== "no" && answerForm(null)) taken = { text: request2, at: Date.now() };
+      if (sure !== "no" && answer(null)) taken = { text: request2, at: Date.now() };
     };
     after(ANSWER_MS2, () => listen(false));
   };
@@ -3464,10 +3602,15 @@ function createSession(engine, start, host, realtime) {
       news.arrived();
       return;
     }
+    if (event.type === "page") {
+      pages.arrived(event, dialogue.active());
+      return;
+    }
     if (event.type !== "cards") {
       answered(event.utterance, event.said);
       return;
     }
+    pages.leave();
     if (event.screen) readAloud(t("form.onScreen", { agent: thread.who().label }), READ_ALOUD);
     void readForms();
   };
