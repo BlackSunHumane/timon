@@ -178,6 +178,9 @@ test('the brief carries the card: first name, language, the folder in use and th
   assert.match(brief, /Your name is "Nova"\. Speak first\./);
   assert.match(brief, /first name is "Camille"\./);
   assert.match(brief, /Speak French \(`fr`\)/);
+  assert.match(brief, /Address them formally \(vouvoiement\), never with the familiar pronoun, in everything they read: your question and its options/);
+  assert.match(setupBrief({ agent: 'Nova', userName: null, locale: 'de', cwd: null, directives: null }), /Address them informally/);
+  assert.doesNotMatch(setupBrief({ agent: 'Nova', userName: null, locale: 'en', cwd: null, directives: null }), /Address them/);
   assert.match(brief, /working folder is `\/home\/c\/code\/app`/);
   assert.match(brief, /every day at 08:00/);
   const bare = setupBrief({ agent: 'Nova', userName: null, locale: 'xx-unknown', cwd: null, directives: '  ' });

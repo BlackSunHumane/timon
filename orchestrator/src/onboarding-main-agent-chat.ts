@@ -61,6 +61,17 @@ export function languageName(locale: string): string {
 }
 
 /**
+ * How the interface addresses the person, in the languages that make it a
+ * choice. Said in the brief on top of the skill: a small model kept the rule in
+ * its messages and lost it in its very first question.
+ */
+const ADDRESS: Readonly<Record<string, string>> = Object.freeze({
+  fr: 'formally (vouvoiement), never with the familiar pronoun',
+  de: 'informally ("du"), never with the formal pronoun',
+  es: 'informally (tuteo), never with the formal pronoun',
+});
+
+/**
  * The first turn's brief: what the agent knows of the person and of itself when
  * it speaks first. Plain facts, read from the account and the agent's config —
  * the skill says what to do with them. The folder is the one the agent works
@@ -70,10 +81,12 @@ export function setupBrief(input: {
   agent: string; userName: string | null; locale: string; cwd: string | null; directives: string | null;
 }): string {
   const first = input.userName?.trim().split(/\s+/)[0] ?? '';
+  const address = ADDRESS[input.locale.split('-')[0]?.toLowerCase() ?? ''];
   const lines = [
     `Your name is "${input.agent}". Speak first.`,
     first ? `The user's first name is "${first}".` : 'The user did not give a first name: greet them without one.',
     `Speak ${languageName(input.locale)} (\`${input.locale}\`): they chose it on the first screen.`,
+    ...(address ? [`Address them ${address}, in everything they read: your question and its options first.`] : []),
     `Your preset is \`${onboardingPreset(input.directives)}\`: ask its question.`,
     input.cwd ? `Your working folder is \`${input.cwd}\`.` : 'You have no working folder yet.',
   ];
