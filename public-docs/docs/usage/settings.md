@@ -385,6 +385,21 @@ While the conversation runs:
 - The whole spoken exchange is written into the conversation as it happens, in bubbles tagged **voice**: your words as transcribed, and what GPT-Live said. They stay in the mission's history and come back when you reopen it.
 - When GPT-Live hands a request over, the agent also receives the recent spoken exchanges, so it knows what "that" refers to. GPT-Live in turn starts each conversation with the latest messages of the chat.
 
+### Answering the agent's questions by voice
+
+When the agent asks you something during a conversation, or was already waiting when you called, the voice reads its questions one at a time, with their choices. Answer with the name of a choice, its position ("the second one", "the first and the third" when several are allowed), or your own words after "my answer is". The form on screen is ticked as you go, and you can mix voice and mouse.
+
+- Say "repeat", "skip", "go back", "change the second one" or "cancel" at any time.
+- Once every question has an answer, the voice reads your answers back. Nothing is sent before you say yes.
+- An answer that is not clear is asked again, never guessed.
+- Say something else, and it goes to the agent as a message: the form is [set aside](./missions.md#when-the-agent-waits-for-your-answer).
+
+A permission, a terminal command, a secret, a job plan, or a question with a choice such as pushing, publishing, sending or deleting is never answered by voice. The voice says that it waits on the screen, and you decide there.
+
+If the agent cannot take your message yet, the voice says so, and the message goes through as soon as it can.
+
+### Lost connection, other pages and hanging up
+
 If the connection drops while you send a request, Timon checks the conversation without sending the request again. If you see **Delivery not confirmed**, check for a message to the agent or a reply before repeating yourself. A **voice** bubble alone only shows what Timon heard.
 
 If Timon confirms delivery but warns that the reply may not be read aloud, look for the written answer in the conversation. You do not need to ask again.
