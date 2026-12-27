@@ -8385,6 +8385,21 @@ export const dbApi = {
     for (const r of rows) out.set(r.task_id, r.status);
     return out;
   },
+  /** Which of these DONE tasks sent their closing comment to `agent`: their
+   *  latest return was read, or still waits in the inbox. */
+  tasksReturnedTo(agent: string, taskIds: readonly string[]): Set<string> {
+    if (taskIds.length === 0) return new Set();
+    const rows = db.prepare(
+      `SELECT json_extract(payload, '$.task_id') AS task_id, json_extract(payload, '$.task_status') AS task_status, status
+         FROM agent_messages
+        WHERE to_agent = ? AND json_valid(payload)
+          AND json_extract(payload, '$.kind') IN ('task_closed', 'mission_complete')
+          AND json_extract(payload, '$.task_id') IN (SELECT value FROM json_each(?))
+        ORDER BY created_at ASC, rowid ASC`,
+    ).all(agent, JSON.stringify(taskIds)) as { task_id: string; task_status: string; status: string }[];
+    const latest = new Map(rows.map((r) => [r.task_id, r.task_status === 'DONE' && ['pending', 'picked'].includes(r.status)]));
+    return new Set([...latest].filter(([, told]) => told).map(([id]) => id));
+  },
   /** Mark (or unmark) this mission's work return as already delivered to its pilot.
    *  Scoped to the CURRENT TURN: cleared when a turn starts, set when the return
    *  goes out (end of turn, or a message the agent wrote to its pilot itself).
@@ -10969,7 +10984,11 @@ export const dbApi = {
    *  EXEMPTION: a plain `msg` never expires. It never wakes anyone (see
    *  `callsForTurn`), so it is no part of the backlog this reaper protects a
    *  fresh orchestrator from, and the docs promise it waits in the inbox until
-   *  the recipient reads it (issue #489: 8 of 12 expired unread overnight). */
+   *  the recipient reads it (issue #489: 8 of 12 expired unread overnight).
+   *
+   *  EXEMPTION: the return of a task that still exists never expires. The wake
+   *  loop may hold it for hours, until nothing moves in its series, then
+   *  delivers it at once: its age never says that it is obsolete. */
   expireStalePending(maxAgeMs: number): number {
     const cutoff = Date.now() - maxAgeMs;
     const r = db
@@ -10977,7 +10996,10 @@ export const dbApi = {
         `UPDATE agent_messages SET status = 'expired'
           WHERE status = 'pending' AND created_at < ? AND kind <> 'msg'
             AND (to_mission IS NULL
-                 OR NOT EXISTS (SELECT 1 FROM missions WHERE missions.id = agent_messages.to_mission))`,
+                 OR NOT EXISTS (SELECT 1 FROM missions WHERE missions.id = agent_messages.to_mission))
+            AND NOT EXISTS (SELECT 1 FROM tasks WHERE tasks.id = CASE
+                  WHEN json_valid(payload) AND json_extract(payload, '$.kind') IN ('task_closed', 'mission_complete')
+                  THEN json_extract(payload, '$.task_id') END)`,
       )
       .run(cutoff);
     if (r.changes) bus.emit('mission_wait_changed');
