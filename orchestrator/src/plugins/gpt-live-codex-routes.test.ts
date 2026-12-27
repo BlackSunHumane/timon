@@ -27,9 +27,16 @@ const { invalidateSettingsCache, resolve, retiredSettingsInUse, setSetting } = a
 const { SESSION_COOKIE } = await import('../users/session.js');
 const { dbApi } = await import('../db.js');
 const { hashPassword } = await import('../users/password.js');
+const { createCalls } = await import('../../../plugins/call/src/calls.js');
+const { registerEngineRoutes } = await import('../../../plugins/gpt-live/src/codex/engine-routes.js');
 const { useTimon } = await import('../../../plugins/gpt-live/src/timon.js');
+const { useTimon: lendToCall } = await import('../../../plugins/call/src/timon.js');
 const { systemApi } = await import('../../tests/helpers/system-api.js');
-useTimon(await systemApi('gpt-live'));
+const { identityFromRequest, runPluginRequest } = await import('./als.js');
+const { callControl, voiceFor } = await import('./voice-facade.js');
+const system = await systemApi('gpt-live');
+useTimon(system);
+lendToCall(system);
 
 const TOKEN = 'witness-daemon-token';
 const FAKE = fileURLToPath(new URL('../../tests/fixtures/fake-app-server.mjs', import.meta.url));
@@ -40,6 +47,8 @@ process.env.CODEX_AUTH_DIR = dir;
 writeFileSync(join(dir, 'auth.json'), JSON.stringify({ tokens: { access_token: 'x' } }));
 let spawned = 0;
 let cliVersion: string | null = 'codex-cli 0.179.0';
+// As `apply` wires it: the chat page's calls, and the engine of the call package's.
+const calls = createCalls({ voice: system.voice, notes: false, limits: { idleMs: Infinity, hiddenIdleMs: Infinity } });
 const voice = createCodexVoice({
   launcher: {
     version: async () => cliVersion,
@@ -51,18 +60,32 @@ const voice = createCodexVoice({
   authFile: codexAuthFile,
   homeRoot: join(dir, 'runs'),
   limits: { pollWaitMs: 50 },
+  onEnded: calls.engineEnded,
 });
+const host = voiceFor('gpt-live', [{ id: 'gpt-live' }], () => {});
+host.onAnswer('gpt-live', voice.say);
+host.onCallEnded(voice.release);
+/** The call package's own hold on the calls. */
+const control = callControl();
 
 const app = express();
 app.use(createDaemonAuthMiddleware({ token: TOKEN, required: true }));
 app.use(express.json());
 registerUserRoutes(app, { setupPolicy: 'free' });
-registerCodexRoutes(app, voice);
+registerCodexRoutes(app, voice, calls);
+const engine = express.Router();
+engine.use((req, _res, next) => { runPluginRequest(identityFromRequest(req), next); });
+registerEngineRoutes(engine, voice, host.ownsCall);
+// Stands for `POST /api/call`: a call exists before its engine is asked anything.
+engine.post('/begin/:id', (req, res) => {
+  res.json({ begun: control.begin(req, req.params.id, 'gpt-live', String((req.body as { engine?: string }).engine)) });
+});
+app.use('/api/plugins/gpt-live', engine);
 
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const { port } = server.address() as AddressInfo;
-test.after(async () => { server.close(); await voice.dispose(); });
+test.after(async () => { server.close(); calls.dispose(); await voice.dispose(); });
 
 async function call(method: string, path: string, opts: { body?: unknown; cookie?: string; bearer?: string } = {}) {
   const headers: Record<string, string> = {};
@@ -108,6 +131,11 @@ const ROUTES: Array<[string, string, unknown?]> = [
   ['POST', `/api/gpt-live/codex/calls/${ID}/delegations`, { delegationId: 'h1', missionId: 'm', request: 'x', fallback: 'x' }],
   ['POST', `/api/gpt-live/codex/calls/${ID}/visibility`, { hidden: true }],
   ['DELETE', `/api/gpt-live/codex/calls/${ID}`],
+  ['GET', '/api/plugins/gpt-live/status'],
+  ['POST', `/api/plugins/gpt-live/calls/${ID}`, { sdp: 'v=0 offer' }],
+  ['GET', `/api/plugins/gpt-live/calls/${ID}/events`],
+  ['POST', `/api/plugins/gpt-live/calls/${ID}/say`, { text: 'x', kind: 'answer' }],
+  ['DELETE', `/api/plugins/gpt-live/calls/${ID}`],
 ];
 
 test('an anonymous caller, the daemon token and a user without the right are refused everywhere', async () => {
@@ -195,7 +223,7 @@ test('the daemon answers a delegation from a mission the caller may read, and fr
   dbApi.insertEvent('ada-mission', 'assistant', { type: 'assistant', message: { content: [{ type: 'text', text: '**All** green.' }] } });
   const said = (): string[] => readFileSync(join(dir, 'log.jsonl'), 'utf8').split('\n').filter((line) => line.includes('"thread/realtime/appendSpeech"'));
   const before = said().length;
-  voice.turnEnded('ada-mission');
+  calls.turnEnded('ada-mission');
   const limit = Date.now() + 5_000;
   while (said().length === before && Date.now() < limit) await new Promise((resolve) => setTimeout(resolve, 20));
   assert.match(said().at(-1) ?? '', /"text":"All green\."/);
@@ -204,4 +232,39 @@ test('the daemon answers a delegation from a mission the caller may read, and fr
   assert.equal(said().length, before + 1);
   await call('DELETE', url, { cookie: ada.cookie });
   await voice.settled();
+});
+
+test('the engine speaks for a call of the call package, for its owner alone and until it is over', async () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const base = `/api/plugins/gpt-live/calls/${id}`;
+  const as = (cookie: string) => (method: string, path: string, body?: unknown) => call(method, path, { cookie, body });
+  const byAda = as(ada.cookie);
+  const offer = { sdp: 'v=0 offer' };
+  const before = spawned;
+  const none = await byAda('POST', base, offer);
+  assert.deepEqual([none.status, none.json?.code], [404, 'gpt_live_codex_call_not_found'], 'no such call');
+
+  assert.equal((await byAda('POST', `/api/plugins/gpt-live/begin/${id}`, { engine: 'gpt-live' })).json?.begun, true);
+  for (const [method, path, body] of [
+    ['POST', base, offer], ['GET', `${base}/events`], ['POST', `${base}/say`, { text: 'x', kind: 'answer' }], ['DELETE', base],
+  ] as Array<[string, string, unknown?]>) {
+    assert.equal((await as(admin)(method, path, body)).status, 404, `${method} ${path}`);
+  }
+  assert.equal(spawned, before);
+  assert.equal((await byAda('POST', base, {})).status, 400);
+  const started = await byAda('POST', base, offer);
+  assert.deepEqual([started.status, started.json], [201, { sdp: 'v=0 answer to v=0 offer' }]);
+  assert.deepEqual((await byAda('GET', `${base}/events?after=0`)).json, { events: [], ended: null });
+
+  const said = (): string[] => readFileSync(join(dir, 'log.jsonl'), 'utf8').split('\n').filter((line) => line.includes('"thread/realtime/appendSpeech"'));
+  const count = said().length;
+  assert.equal(await control.answer(id, { id: 'r1', kind: 'answer', text: 'From the daemon.' }), true);
+  assert.equal((await byAda('POST', `${base}/say`, { text: 'From the page.', kind: 'answer' })).status, 204);
+  assert.equal((await byAda('POST', `${base}/say`, { text: 'x', kind: 'shout' })).status, 400);
+  assert.equal(said().length, count + 2);
+
+  control.end(id);
+  await voice.settled();
+  assert.equal((await byAda('GET', `${base}/events`)).status, 404);
+  assert.equal(await control.answer(id, { id: 'r2', kind: 'answer', text: 'Too late.' }), false);
 });

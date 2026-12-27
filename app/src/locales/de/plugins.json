@@ -536,6 +536,10 @@
         "label": "Vault",
         "description": "Obsidian-Vault: die Graph-Kachel im Cockpit und die Scheibe /brain."
       },
+      "call": {
+        "label": "Sprachanrufe",
+        "description": "Führt ein gesprochenes Gespräch mit einem Agenten, unabhängig von der Sprach-Engine. GPT-Live benötigt es."
+      },
       "gpt-live": {
         "label": "GPT-Live-Stimme",
         "description": "Live-Sprachunterhaltung mit einer Mission, angetrieben von OpenAI GPT-Live."

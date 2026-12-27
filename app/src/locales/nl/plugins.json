@@ -536,6 +536,10 @@
         "label": "Vault",
         "description": "Obsidian-vault: de graaftegel in de cockpit en de schijf /brain."
       },
+      "call": {
+        "label": "Spraakoproepen",
+        "description": "Houdt een gesproken gesprek met een agent bij, met welke spraakengine dan ook. GPT-Live heeft het nodig."
+      },
       "gpt-live": {
         "label": "GPT-Live-stem",
         "description": "Live spraakgesprek met een missie, aangedreven door OpenAI GPT-Live."

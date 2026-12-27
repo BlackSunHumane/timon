@@ -536,6 +536,10 @@
         "label": "볼트",
         "description": "Obsidian 볼트: 콕핏의 그래프 타일과 /brain 디스크."
       },
+      "call": {
+        "label": "음성 통화",
+        "description": "어떤 음성 엔진을 쓰든 에이전트와의 음성 대화를 관리합니다. GPT-Live에 필요합니다."
+      },
       "gpt-live": {
         "label": "GPT-Live 음성",
         "description": "OpenAI GPT-Live 기반의 미션과의 실시간 음성 대화."
