@@ -163,9 +163,9 @@ test('WK-07: a DONE return of a batch with active tasks is held; the same return
   assert.ok(pendingFor('held batch slice'), 'still pending: held while the batch is active');
   assert.equal(turnsOf(pilot).length, 0, 'not delivered on its own');
 
-  // The same kind of return outside any batch is urgent: delivered, and the
-  // held one rides along with it.
-  close(plan(pilot, 'lone'), pilot, 'lone chore');
+  // The same kind of return outside any batch and any series is urgent:
+  // delivered, and the held one rides along with it.
+  close(plan(null, 'lone'), pilot, 'lone chore');
   assert.ok(await until(() => turnsOf(pilot).length === 1), 'an urgent return is delivered');
   assert.match(turnsOf(pilot)[0]!, /lone chore/);
   assert.match(turnsOf(pilot)[0]!, /held batch slice/, 'the held return goes out with the next digest');
@@ -218,6 +218,154 @@ test('a merge with nothing planned after it wakes the pilot while the rest of it
   close(merge, pilot, 'merge-report', { mergedCommitSha: 'b'.repeat(40) });
   assert.ok(await until(() => turnsOf(pilot).length === 1), 'it may have something to launch');
   assert.match(turnsOf(pilot)[0]!, /merge-report/);
+});
+
+/** Stands for the 30 s sweep, and for a restart of the daemon. */
+function restart(): void {
+  stopWake();
+  stopWake = startWake();
+}
+const says = (turn: string | undefined, ...reports: string[]): void => {
+  for (const report of reports) assert.equal(readsOf(turn ?? '', report), 1, `${report} is read once`);
+};
+
+test('the independent tasks of a series wake their pilot once, across a restart', { timeout: 30_000 }, async () => {
+  const pilot = await idlePilot();
+  const ids = Array.from({ length: 4 }, (_, i) => plan(pilot, `part ${i}`));
+  close(ids[0]!, pilot, 'part-0-end');
+  close(ids[1]!, pilot, 'part-1-end');
+  await flushed();
+  assert.equal(turnsOf(pilot).length, 0, 'two parts still run');
+
+  restart();
+  await flushed();
+  assert.equal(turnsOf(pilot).length, 0, 'a restart delivers nothing early');
+  close(ids[2]!, pilot, 'part-2-end');
+  await flushed();
+  assert.equal(turnsOf(pilot).length, 0);
+
+  close(ids[3]!, pilot, 'part-3-end');
+  assert.ok(await until(() => turnsOf(pilot).length === 1), 'the last part ends the series');
+  endTurn(pilot);
+  await flushed();
+  assert.equal(turnsOf(pilot).length, 1, 'one turn for the whole series');
+  says(turnsOf(pilot)[0], ...ids.map((_, i) => `part-${i}-end`));
+});
+
+test('a block in the middle of independent tasks wakes at once, and the rest is still one wake', { timeout: 30_000 }, async () => {
+  const pilot = await idlePilot();
+  const [first, stuck, third, last] = ['first', 'stuck', 'third', 'last'].map((title) => plan(pilot, title));
+  close(first!, pilot, 'first-end');
+  await flushed();
+  assert.equal(turnsOf(pilot).length, 0);
+  dbApi.updateTaskStatus(stuck!, 'BLOCKED', { blockedReason: 'API key missing' });
+  assert.ok(await until(() => turnsOf(pilot).length === 1), 'a block does not wait');
+  assert.match(turnsOf(pilot)[0]!, /API key missing/);
+  says(turnsOf(pilot)[0], 'first-end');
+  endTurn(pilot);
+
+  close(third!, pilot, 'third-end');
+  await flushed();
+  assert.equal(turnsOf(pilot).length, 1, 'the last task still runs');
+  close(last!, pilot, 'last-end');
+  assert.ok(await until(() => turnsOf(pilot).length === 2));
+  says(turnsOf(pilot)[1], 'third-end', 'last-end');
+});
+
+test('a pilot that adds tasks on the way is woken when the last of them ends', { timeout: 30_000 }, async () => {
+  const pilot = await idlePilot();
+  const first = plan(pilot, 'first');
+  const second = plan(pilot, 'second');
+  close(first, pilot, 'first-end');
+  const added = plan(pilot, 'added');
+  close(second, pilot, 'second-end');
+  await flushed();
+  assert.equal(turnsOf(pilot).length, 0, 'the added task runs');
+  close(added, pilot, 'added-end');
+  assert.ok(await until(() => turnsOf(pilot).length === 1));
+  says(turnsOf(pilot)[0], 'first-end', 'second-end', 'added-end');
+});
+
+test('a pilot is not left waiting when the task it added cannot start', { timeout: 30_000 }, async () => {
+  const pilot = await idlePilot();
+  const first = plan(pilot, 'first');
+  const running = plan(pilot, 'running');
+  close(first, pilot, 'first-end');
+  plan(pilot, 'added behind the other', { deps: [running] });
+  await flushed();
+  assert.equal(turnsOf(pilot).length, 0);
+  // A person stops it: no recap leaves, and what was added now waits for ever.
+  dbApi.updateTaskStatus(running, 'BLOCKED', { blockedReason: 'stopped', byPerson: true });
+  restart();
+  assert.ok(await until(() => turnsOf(pilot).length === 1), 'nothing moves any more');
+  says(turnsOf(pilot)[0], 'first-end');
+});
+
+test('the task that carries the pilot itself does not hold the returns it waits for', { timeout: 30_000 }, async () => {
+  const pilot = await idlePilot();
+  const own = plan(pilot, 'the whole plan');
+  dbApi.assignTaskMission(own, pilot);
+  dbApi.updateTaskStatus(own, 'IN_PROGRESS');
+  const other = plan(pilot, 'other part');
+  close(plan(pilot, 'part'), pilot, 'part-end');
+  await flushed();
+  assert.equal(turnsOf(pilot).length, 0, 'the other part runs');
+  close(other, pilot, 'other-end');
+  assert.ok(await until(() => turnsOf(pilot).length === 1), 'only the pilot is left, and it waits for these');
+  says(turnsOf(pilot)[0], 'part-end', 'other-end');
+});
+
+test('two series of one pilot do not wait for each other', { timeout: 30_000 }, async () => {
+  const pilot = await idlePilot();
+  const seriesId = randomUUID();
+  plan(pilot, 'long work of the first series');
+  const other = plan(pilot, 'second series, part one', { seriesId });
+  const last = plan(pilot, 'second series, part two', { seriesId });
+  assert.notEqual(dbApi.getTask(other)?.series_id, pilot);
+  close(other, pilot, 'other-one');
+  await flushed();
+  assert.equal(turnsOf(pilot).length, 0, 'its own series still runs');
+  close(last, pilot, 'other-two');
+  assert.ok(await until(() => turnsOf(pilot).length === 1), 'the first series runs on, the second is over');
+  says(turnsOf(pilot)[0], 'other-one', 'other-two');
+});
+
+for (const [what, rest] of [
+  ['a documentation task', { type: 'doc' }],
+  ['a task planned for later', { scheduledAt: Date.now() + 86_400_000 }],
+] as const) {
+  test(`${what} is not worth keeping a result from the pilot`, { timeout: 30_000 }, async () => {
+    const pilot = await idlePilot();
+    plan(pilot, 'rest', rest);
+    close(plan(pilot, 'only task'), pilot, 'only-end');
+    assert.ok(await until(() => turnsOf(pilot).length === 1));
+    says(turnsOf(pilot)[0], 'only-end');
+  });
+}
+
+test('an independent end that leaves something to do wakes the pilot while the series runs', { timeout: 30_000 }, async () => {
+  const pilot = await idlePilot();
+  plan(pilot, 'still to run');
+  close(plan(pilot, 'second look', { type: 'review' }), pilot, 'verdict: changes_requested');
+  assert.ok(await until(() => turnsOf(pilot).length === 1), 'a refused review is a decision');
+  endTurn(pilot);
+  await flushed();
+
+  // Its merge is the pilot's to create, and no batch recap will ask for it.
+  const part = plan(pilot, 'part to merge by hand', { type: 'code', pipeline: 'code-group' });
+  dbApi.setTaskWorktree(part, `${process.env.TIMON_HOME}/gone`, 'feat/part', 'main');
+  close(part, pilot, 'unmerged-end');
+  assert.ok(await until(() => turnsOf(pilot).length === 2), 'nobody else will merge that branch');
+  says(turnsOf(pilot)[1], 'unmerged-end');
+  endTurn(pilot);
+  await flushed();
+
+  const base = plan(pilot, 'base');
+  const after = plan(pilot, 'after the base', { deps: [base] });
+  close(base, pilot, 'base-end');
+  close(after, pilot, 'after-end');
+  assert.ok(await until(() => turnsOf(pilot).length === 3), 'a plan that reached its end is not independent');
+  says(turnsOf(pilot)[2], 'base-end', 'after-end');
 });
 
 test('a chain broken between code and review wakes the pilot, though its batch and its plan look alive', { timeout: 30_000 }, async () => {

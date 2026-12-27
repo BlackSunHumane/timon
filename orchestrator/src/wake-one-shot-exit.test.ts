@@ -140,9 +140,10 @@ test('one project report after three coders, an idle reap, wake restart and a fi
   let stop = startWake();
   try {
     const { pilot, project, returns } = await delegateProject();
+    // Each in its own series: one series would hold the first two for the third.
     const tasks = ['First', 'Second', 'Third'].map((title) => {
       const id = randomUUID();
-      dbApi.createTask(id, title, 'ow.reviewer', { type: 'code', creatorMissionId: project });
+      dbApi.createTask(id, title, 'ow.reviewer', { type: 'code', creatorMissionId: project, seriesId: randomUUID() });
       return id;
     });
     await finishTurn(project, 'Coders started.');

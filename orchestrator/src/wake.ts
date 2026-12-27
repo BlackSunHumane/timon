@@ -57,7 +57,8 @@ import { composePrompt } from './prompt-presentation.js';
  *     Past the threshold → escalate to the user directly (notifyUser) instead of
  *     re-waking, to break a re-queue → re-block → wake loop.
  *   - Wake economy: a return that calls for no decision (the chain continues
- *     on its own, or it is a `doc` task) does not consume an orchestrator turn
+ *     on its own, it is a `doc` task, or an independent task ended well beside
+ *     others of its series) does not consume an orchestrator turn
  *     by itself — it is HELD while its series still has work moving, and
  *     travels with the next return that does (see splitByUrgency). A BLOCKED
  *     task, a `changes_requested` verdict, a merge without proof or a chain
@@ -1032,9 +1033,11 @@ function wakesPilot(ret: ReturnPayload, task: TaskRow, work: WorkReader): boolea
   if (!isUrgentReturn(ret, dbApi.hasFollowUpTask(task.id), reviewChainDefinition(ret), reviewChainStepId(ret))) return false;
   if (needsDecision(ret)) return true;
   // The chain ended well. The pilot has nothing to launch while its batch goes
-  // on (the whole group sends one recap, `evaluateGroupCompleteForTask`), or
-  // when the plan already holds what comes next. Otherwise it may: wake it.
-  return !(ret.group_id && dbApi.groupHasActiveTasks(ret.group_id)) && !work.nextIsPlanned(task);
+  // on (the whole group sends one recap, `evaluateGroupCompleteForTask`), when
+  // the plan already holds what comes next, or while the rest of the series
+  // runs beside an independent task. Otherwise it may: wake it.
+  return !(ret.group_id && dbApi.groupHasActiveTasks(ret.group_id)) && !work.nextIsPlanned(task)
+    && !work.restOfSeriesRuns(task);
 }
 
 /** Where a message is delivered: the mission that takes it, else the work it
