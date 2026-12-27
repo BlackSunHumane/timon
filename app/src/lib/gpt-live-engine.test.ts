@@ -48,6 +48,7 @@ async function setup(t: TestContext, opts: { status?: unknown; accounts?: () => 
     if (path === 'status') return Response.json(opts.status ?? READY);
     if (path === 'accounts') return opts.accounts?.() ?? Response.json({ accounts: [] });
     if (path.includes('/events?')) return new Promise<Response>((resolve) => { answerPoll = resolve; });
+    if (path.endsWith('/trouble')) return new Response(null, { status: 204 });
     if (path.endsWith('/say')) return opts.say?.() ?? new Response(null, { status: 204 });
     return init.method === 'POST' ? opts.open?.() ?? Response.json({ sdp: 'answer' }, { status: 201 }) : new Response(null, { status: 204 });
   }, realtime);
@@ -272,6 +273,7 @@ test('a session that ends by itself says why, once, and leaves nothing running',
   const page = await setup(t);
   await page.start();
   page.link().channel.dispatchEvent(new Event('close'));
+  assert.match(JSON.stringify(page.sent.find((call) => call.url.endsWith('/trouble'))?.body), /its channel closed/, 'the daemon has it for its log');
   await page.poll({ events: [], ended: { error: limit } });
   await until(() => page.link().closed, 'the end');
   assert.deepEqual(page.events, [{ type: 'ended', reason: 'limit' }]);

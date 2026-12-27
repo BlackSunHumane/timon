@@ -2,7 +2,7 @@
 import { installPackageStyles, scopedToPackage } from "@timon/system";
 
 // timon:styles
-var styles_default = ":where([data-timon-in-gpt-live]) .mt-0\\.5, :where([data-timon-in-gpt-live]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-gpt-live]) .flex, :where([data-timon-in-gpt-live]).flex {\ndisplay: flex\n}\n:where([data-timon-in-gpt-live]) .hidden, :where([data-timon-in-gpt-live]).hidden {\ndisplay: none\n}\n:where([data-timon-in-gpt-live]) .h-7, :where([data-timon-in-gpt-live]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-gpt-live]) .w-40, :where([data-timon-in-gpt-live]).w-40 {\nwidth: 10rem\n}\n:where([data-timon-in-gpt-live]) .min-w-0, :where([data-timon-in-gpt-live]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-gpt-live]) .flex-wrap, :where([data-timon-in-gpt-live]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-gpt-live]) .items-center, :where([data-timon-in-gpt-live]).items-center {\nalign-items: center\n}\n:where([data-timon-in-gpt-live]) .justify-between, :where([data-timon-in-gpt-live]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-gpt-live]) .gap-3, :where([data-timon-in-gpt-live]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-gpt-live]) .gap-6, :where([data-timon-in-gpt-live]).gap-6 {\ngap: 1.5rem\n}\n:where([data-timon-in-gpt-live]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-gpt-live]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-gpt-live]) .text-\\[12px\\], :where([data-timon-in-gpt-live]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-gpt-live]) .text-\\[13px\\], :where([data-timon-in-gpt-live]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-gpt-live]) .font-medium, :where([data-timon-in-gpt-live]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-gpt-live]) .leading-snug, :where([data-timon-in-gpt-live]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-gpt-live]) .text-amber-600, :where([data-timon-in-gpt-live]).text-amber-600 {\n--tw-text-opacity: 1;\ncolor: rgb(217 119 6 / var(--tw-text-opacity, 1))\n}\n:where([data-timon-in-gpt-live]) .text-destructive, :where([data-timon-in-gpt-live]).text-destructive {\ncolor: hsl(var(--destructive))\n}\n:where([data-timon-in-gpt-live]) .text-emerald-600, :where([data-timon-in-gpt-live]).text-emerald-600 {\n--tw-text-opacity: 1;\ncolor: rgb(5 150 105 / var(--tw-text-opacity, 1))\n}\n:where([data-timon-in-gpt-live]) .text-muted-foreground, :where([data-timon-in-gpt-live]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-gpt-live]) .ring, :where([data-timon-in-gpt-live]).ring {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-gpt-live]) .filter, :where([data-timon-in-gpt-live]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-gpt-live]) .paused, :where([data-timon-in-gpt-live]).paused {\nanimation-play-state: paused\n}";
+var styles_default = ":where([data-timon-in-gpt-live]) .mt-0\\.5, :where([data-timon-in-gpt-live]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-gpt-live]) .flex, :where([data-timon-in-gpt-live]).flex {\ndisplay: flex\n}\n:where([data-timon-in-gpt-live]) .hidden, :where([data-timon-in-gpt-live]).hidden {\ndisplay: none\n}\n:where([data-timon-in-gpt-live]) .h-7, :where([data-timon-in-gpt-live]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-gpt-live]) .w-40, :where([data-timon-in-gpt-live]).w-40 {\nwidth: 10rem\n}\n:where([data-timon-in-gpt-live]) .min-w-0, :where([data-timon-in-gpt-live]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-gpt-live]) .flex-wrap, :where([data-timon-in-gpt-live]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-gpt-live]) .items-center, :where([data-timon-in-gpt-live]).items-center {\nalign-items: center\n}\n:where([data-timon-in-gpt-live]) .justify-between, :where([data-timon-in-gpt-live]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-gpt-live]) .gap-3, :where([data-timon-in-gpt-live]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-gpt-live]) .gap-6, :where([data-timon-in-gpt-live]).gap-6 {\ngap: 1.5rem\n}\n:where([data-timon-in-gpt-live]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-gpt-live]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-gpt-live]) .text-\\[12px\\], :where([data-timon-in-gpt-live]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-gpt-live]) .text-\\[13px\\], :where([data-timon-in-gpt-live]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-gpt-live]) .font-medium, :where([data-timon-in-gpt-live]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-gpt-live]) .leading-snug, :where([data-timon-in-gpt-live]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-gpt-live]) .text-amber-600, :where([data-timon-in-gpt-live]).text-amber-600 {\n--tw-text-opacity: 1;\ncolor: rgb(217 119 6 / var(--tw-text-opacity, 1))\n}\n:where([data-timon-in-gpt-live]) .text-destructive, :where([data-timon-in-gpt-live]).text-destructive {\ncolor: hsl(var(--destructive))\n}\n:where([data-timon-in-gpt-live]) .text-emerald-600, :where([data-timon-in-gpt-live]).text-emerald-600 {\n--tw-text-opacity: 1;\ncolor: rgb(5 150 105 / var(--tw-text-opacity, 1))\n}\n:where([data-timon-in-gpt-live]) .text-muted-foreground, :where([data-timon-in-gpt-live]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-gpt-live]) .ring, :where([data-timon-in-gpt-live]).ring {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-gpt-live]) .filter, :where([data-timon-in-gpt-live]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-gpt-live]) .running, :where([data-timon-in-gpt-live]).running {\nanimation-play-state: running\n}\n:where([data-timon-in-gpt-live]) .paused, :where([data-timon-in-gpt-live]).paused {\nanimation-play-state: paused\n}";
 
 // src/client/daemon.ts
 var BEAT_MS = 5e3;
@@ -121,6 +121,10 @@ async function sayInSession(api, callId, text2, kind) {
     return false;
   }
 }
+function reportTrouble(api, callId, what) {
+  void api(`${call(callId)}/trouble`, { ...json({ what: what.slice(0, 300) }), keepalive: true }).catch(() => {
+  });
+}
 function closeSession(api, callId) {
   void api(call(callId), { method: "DELETE", keepalive: true }).catch(() => {
   });
@@ -168,7 +172,7 @@ function readChannelEvent(data) {
     case "started":
       return { kind: "started" };
     case "closed":
-      return { kind: "closed" };
+      return { kind: "closed", reason: [raw.reason, raw.code, raw.error?.code, raw.error?.message].map(text).filter(Boolean).join(", ") || null };
     case "input_transcript.added":
     case "output_transcript.added": {
       const delta = text(raw.item?.text);
@@ -193,7 +197,7 @@ function readChannelEvent(data) {
       };
     }
     case "error":
-      return { kind: "error", message: text(raw.error?.message) ?? "unknown error" };
+      return { kind: "error", message: [raw.error?.type, raw.error?.code, raw.error?.message].map(text).filter(Boolean).join(", ") || "unknown error" };
     default:
       return IGNORED.has(name) ? { kind: "ignored" } : unknown;
   }
@@ -607,10 +611,12 @@ async function startSession(api, realtime, options) {
         if (gate.fromChannel(event.id, Date.now())) request(event.id, event.request);
         return;
       case "closed":
+        reportTrouble(api, callId, `the service closed the session, ${event.reason ?? "no reason given"}`);
         after(REASON_MS, () => end(null));
         return;
       case "error":
         console.warn(`[gpt-live] ${event.message}`);
+        reportTrouble(api, callId, `the service told an error, ${event.message}`);
         return;
       case "unknown":
         if (!unknown.has(event.type)) console.info(`[gpt-live] unknown event: ${event.type}`);
@@ -634,7 +640,9 @@ async function startSession(api, realtime, options) {
     if (!over && typeof data === "string") onMessage(data);
   });
   channel.addEventListener("close", () => {
-    if (!over) after(REASON_MS, () => end("unreachable"));
+    if (over) return;
+    reportTrouble(api, callId, `its channel closed, link ${peer.connectionState}, ice ${peer.iceConnectionState}`);
+    after(REASON_MS, () => end("unreachable"));
   });
   const tick = setInterval(() => {
     const now = Date.now();

@@ -57,7 +57,10 @@ function afterAnswer() {
     send({ id: 900, method: 'execCommandApproval', params: {} });
   }
   if (scenario === 'refresh') refreshAuth();
-  if (scenario === 'dies') setTimeout(() => process.exit(1), 30);
+  if (scenario === 'dies') {
+    process.stderr.write('INFO realtime websocket received close frame: code=1000\nINFO said aloud\n');
+    setTimeout(() => process.exit(1), 30);
+  }
   if (scenario === 'closes') notify('thread/realtime/closed', { threadId, reason: 'usage limit reached' });
   if (scenario === 'drops' || scenario === 'spent') {
     notify('thread/realtime/error', { threadId, message: 'the stream broke' });

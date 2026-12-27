@@ -14,6 +14,12 @@ test('the SDP answer is read, a shape that is not one only names its type', () =
   assert.equal(readNotice('thread/realtime/started', { threadId: 't' }), null);
 });
 
+test('words refused by a session that is gone say it is over, another error says nothing', () => {
+  const error = (message: string) => readNotice('error', { threadId: 't', turnId: 'u', willRetry: false, error: { message } });
+  assert.deepEqual(error('conversation is not running'), { kind: 'closed', threadId: 't', reason: 'conversation is not running' });
+  assert.equal(error('a turn failed'), null);
+});
+
 test('both shapes of a delegation give the same request', () => {
   const handoff = readNotice('thread/realtime/itemAdded', {
     threadId: 't', item: { type: 'handoff_request', handoff_id: 'h', input_transcript: ' build it ' },

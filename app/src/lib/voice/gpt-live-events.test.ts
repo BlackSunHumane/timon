@@ -7,7 +7,8 @@ const read = (event: Record<string, unknown>) => readChannelEvent(JSON.stringify
 
 test('the session opening and closing, with its prefix', () => {
   assert.deepEqual(read({ type: 'session.started' }), { kind: 'started' });
-  assert.deepEqual(read({ type: 'session.closed' }), { kind: 'closed' });
+  assert.deepEqual(read({ type: 'session.closed' }), { kind: 'closed', reason: null });
+  assert.deepEqual(read({ type: 'session.closed', reason: 'expired', error: { code: 'x1', message: 'over' } }), { kind: 'closed', reason: 'expired, x1, over' });
 });
 
 test('items added, a delegation that carries the request', () => {
@@ -41,6 +42,7 @@ test('what is not an event is ignored, and an error keeps its message', () => {
     assert.deepEqual(readChannelEvent(data), { kind: 'ignored' });
   }
   assert.deepEqual(read({ type: 'error', error: { message: 'no' } }), { kind: 'error', message: 'no' });
+  assert.deepEqual(read({ type: 'error', error: { type: 'server_error', code: 'c', message: 'no' } }), { kind: 'error', message: 'server_error, c, no' });
 });
 
 test('one delegation announced by both sources counts once, the channel first', () => {

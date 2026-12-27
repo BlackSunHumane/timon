@@ -193,6 +193,13 @@ var Message = schema((z) => z.object({
 }));
 var MAX_LINE_CHARS = 4 * 1024 * 1024;
 var KILL_AFTER_MS = 2e3;
+var LINK_LINE = /realtime websocket (?:closed|received close frame|receive failed|read failed)[^\r\n]*|live sideband transport lost[^\r\n]*|panicked at \S+/;
+var LINK_LOG = "warn,codex_api::endpoint::realtime_websocket=info";
+var KEPT_LINES = 4;
+function linkLine(line) {
+  const found = LINK_LINE.exec(line.replace(/\u001b\[[0-9;]*m/g, ""));
+  return found ? found[0].replace(/\s*\b(?:call_id|url)[=:]\s*\S+/g, "").replace(/\b(?:https?|wss?):\/\/\S+/g, "[address]").slice(0, 160) : null;
+}
 var RpcError = class extends Error {
   constructor(rpcCode, message) {
     super(message);
@@ -210,19 +217,24 @@ var AppServer = class {
     });
     child.stdout?.setEncoding("utf8");
     child.stdout?.on("data", (chunk) => this.read(chunk));
-    child.stderr?.resume();
+    child.stderr?.setEncoding("utf8");
+    child.stderr?.on("data", (chunk) => this.readLog(chunk));
     child.stdin?.on("error", () => {
     });
     child.stdout?.on("error", () => {
     });
     child.stderr?.on("error", () => {
     });
-    child.on("error", () => this.end());
-    child.on("exit", () => this.end());
+    child.on("error", (error) => this.end(error.code ?? "it could not run"));
+    child.on("exit", (code, signal) => this.end(signal ? `signal ${signal}` : `code ${code}`));
   }
   child;
   handlers;
   buffer = "";
+  logRest = "";
+  logged = [];
+  /** Why this side closed the process, when nobody asked it to. */
+  refusal = null;
   nextId = 0;
   pending = /* @__PURE__ */ new Map();
   gone = false;
@@ -232,6 +244,18 @@ var AppServer = class {
   exited;
   markExited = () => {
   };
+  /** What the CLI last logged of its link, oldest first. */
+  linkLines() {
+    return this.logged;
+  }
+  readLog(chunk) {
+    const lines = (this.logRest + chunk).split("\n");
+    this.logRest = lines.pop().slice(0, 2e3);
+    for (const line of lines) {
+      const link = linkLine(line);
+      if (link) this.logged = [...this.logged, link].slice(-KEPT_LINES);
+    }
+  }
   request(method, params, timeoutMs) {
     if (this.gone || this.closing) return Promise.reject(new RpcError(null, "the app-server is gone"));
     const id = ++this.nextId;
@@ -271,6 +295,7 @@ var AppServer = class {
       this.receive(line);
     }
     if (this.buffer.length > MAX_LINE_CHARS) {
+      this.refusal = `it sent a line of ${this.buffer.length} characters`;
       this.buffer = "";
       this.close();
     }
@@ -305,12 +330,12 @@ var AppServer = class {
     }
     this.pending.clear();
   }
-  end() {
+  end(how) {
     if (this.gone) return;
     this.gone = true;
     if (this.killTimer) clearTimeout(this.killTimer);
     this.failPending();
-    this.handlers.exit();
+    this.handlers.exit(this.refusal ?? how);
     this.markExited();
   }
 };
@@ -391,6 +416,8 @@ var Id = schema((z) => z.string().min(1).max(200));
 var Sdp = schema((z) => z.object({ threadId: ThreadId(), sdp: z.string().min(1).max(MAX_SDP_CHARS) }));
 var Turn = schema((z) => z.object({ threadId: ThreadId(), turn: z.object({ id: Id() }) }));
 var Failure = schema((z) => z.object({ threadId: ThreadId(), message: z.string() }));
+var Refusal = schema((z) => z.object({ threadId: ThreadId(), error: z.object({ message: z.string() }) }));
+var NOT_RUNNING = "conversation is not running";
 var Closed = schema((z) => z.object({ threadId: ThreadId(), reason: z.string().nullable().optional() }));
 var Item = schema((z) => z.object({ threadId: ThreadId(), item: z.object({ type: z.string().max(100) }).passthrough() }));
 var HandoffRequest = schema((z) => z.object({ handoff_id: Id(), input_transcript: z.string().optional() }));
@@ -438,6 +465,11 @@ function readNotice(method, params) {
     case "thread/realtime/error": {
       const parsed = Failure().safeParse(params);
       return parsed.success ? { kind: "failed", ...parsed.data } : { kind: "unknown", type: safeType(method) };
+    }
+    // Words given to a session that is gone are accepted, then refused here.
+    case "error": {
+      const parsed = Refusal().safeParse(params);
+      return parsed.success && parsed.data.error.message === NOT_RUNNING ? { kind: "closed", threadId: parsed.data.threadId, reason: NOT_RUNNING } : null;
     }
     case "thread/realtime/closed": {
       const parsed = Closed().safeParse(params);
@@ -524,7 +556,7 @@ var AccountAnswer = schema((z) => z.object({ account: z.object({ type: z.string(
 var ThreadAnswer = schema((z) => z.object({ thread: z.object({ id: z.string().min(1).max(200) }) }));
 var FAILURES = { usage_limit: usageLimit, refused, incompatible, failed };
 function quoted(message) {
-  const said = message.split("\n")[0].slice(0, 200).replace(/\bBearer\s+\S+|\b(?:sk-|eyJ)[\w.-]+/g, "[hidden]");
+  const said = message.split("\n")[0].slice(0, 300).replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\bBearer\s+\S+|\b(?:sk-|eyJ)[\w.-]+/g, "[hidden]");
   return said && !said.includes("v=0") ? `: ${said}` : "";
 }
 function toVoiceError(error) {
@@ -536,9 +568,12 @@ function toVoiceError(error) {
 }
 function logTrouble(call, what) {
   const now = Date.now();
-  const since = call.delegatedAt === null ? "" : `, ${now - call.delegatedAt} ms after a request`;
-  console.warn(`[gpt-live] ${Math.round((now - call.startedAt) / 1e3)} s into a call${since}: ${what}`);
+  const since = (at, of) => at === null ? "" : `, ${now - at} ms after ${of}`;
+  const when = `${since(call.delegatedAt, "a request")}${since(call.toldAt, "words given to the voice")}`;
+  const link = call.server?.linkLines() ?? [];
+  console.warn(`[gpt-live] ${Math.round((now - call.startedAt) / 1e3)} s into a call${when} (${call.opening}): ${what}${link.length ? ` [codex: ${link.join(" | ")}]` : ""}`);
 }
+var MAX_REPORTS = 10;
 function createCodexVoice(deps) {
   const limits = { ...DEFAULT_LIMITS, ...deps.limits };
   const calls = /* @__PURE__ */ new Map();
@@ -676,11 +711,11 @@ function createCodexVoice(deps) {
     call.account = account.id;
     call.home = createVoiceHome(deps.homeRoot, account.authFile);
     const server = new AppServer(
-      deps.launcher.spawn(APP_SERVER_ARGS, { cwd: call.home.work, env: { ...voiceEnv(), CODEX_HOME: call.home.dir } }),
+      deps.launcher.spawn(APP_SERVER_ARGS, { cwd: call.home.work, env: { ...voiceEnv(), RUST_LOG: LINK_LOG, CODEX_HOME: call.home.dir } }),
       {
         notification: (method, params) => onNotification(call, method, params),
-        exit: () => {
-          if (call.live && !call.ended) logTrouble(call, "the codex process stopped");
+        exit: (how) => {
+          if (call.live && !call.ended) logTrouble(call, `the codex process stopped (${how})`);
           end(call, call.closing ?? stopped());
         }
       }
@@ -715,13 +750,15 @@ function createCodexVoice(deps) {
     });
     answer.catch(() => {
     });
+    const initialItems = toInitialItems(input.history);
+    call.opening = `opened with ${initialItems.length} messages, ${initialItems.reduce((sum, { text }) => sum + Buffer.byteLength(text, "utf8"), 0)} bytes`;
     await rpc("thread/realtime/start", {
       threadId: call.threadId,
       outputModality: "audio",
       version: "v3",
       clientManagedHandoffs: true,
       includeStartupContext: false,
-      initialItems: toInitialItems(input.history),
+      initialItems,
       prompt: input.prompt,
       transport: { type: "webrtc", sdp: input.sdp }
     });
@@ -752,8 +789,11 @@ function createCodexVoice(deps) {
       events: [],
       delegated: /* @__PURE__ */ new Set(),
       unknown: /* @__PURE__ */ new Set(),
-      startedAt: 0,
+      startedAt: Date.now(),
       delegatedAt: null,
+      toldAt: null,
+      opening: "not opened yet",
+      reported: 0,
       trouble: null,
       closing: null,
       answer: null,
@@ -787,9 +827,9 @@ function createCodexVoice(deps) {
   }
   async function push(call, text) {
     if (call.ended || call.closing || !call.server || !call.threadId) throw callNotFound();
+    call.toldAt = Date.now();
     try {
       await call.server.request("thread/realtime/appendSpeech", { threadId: call.threadId, text }, limits.rpcMs);
-      call.trouble = null;
     } catch (error) {
       const failure = toVoiceError(error);
       if (call.trouble !== null) void letGo(call, failure.code === usageLimit().code ? failure : sessionClosed());
@@ -809,6 +849,12 @@ function createCodexVoice(deps) {
       console.warn("[gpt-live] the voice did not take an answer");
       return false;
     }
+  }
+  function report(userId, callId, what) {
+    const call = owned(userId, callId);
+    if (call.reported >= MAX_REPORTS) return;
+    call.reported += 1;
+    logTrouble(call, `told by its page${quoted(what)}`);
   }
   function stop(userId, callId) {
     end(owned(userId, callId), null);
@@ -844,7 +890,7 @@ function createCodexVoice(deps) {
   async function settled() {
     await Promise.all([...ending]);
   }
-  return { status, accounts, start, poll, speak, say, stop, release, dispose, settled };
+  return { status, accounts, start, poll, speak, say, report, stop, release, dispose, settled };
 }
 
 // src/prompt.ts
@@ -938,6 +984,7 @@ var SayBody = schema((z) => z.object({
   text: z.string().trim().min(1).max(4e3),
   kind: z.enum(["answer", "note", "notice"])
 }).strict());
+var TroubleBody = schema((z) => z.object({ what: z.string().trim().min(1).max(300) }).strict());
 function caller(req, res) {
   const { forbidden, isPersonAuth, rejectIfDenied, requireAuth } = timon.identity;
   if (!requireAuth(req, res)) return null;
@@ -1032,6 +1079,21 @@ function registerRoutes(router, voice, ownsCall) {
     }
     try {
       await voice.speak(call.userId, call.id, parsed.data.text);
+      res.status(204).end();
+    } catch (error) {
+      refuse(res, error);
+    }
+  });
+  router.post("/calls/:id/trouble", (req, res) => {
+    const call = owner(req, res);
+    if (!call) return;
+    const parsed = TroubleBody().safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json(apiError2("gpt_live_session_invalid", "a text (300 characters max) is required"));
+      return;
+    }
+    try {
+      voice.report(call.userId, call.id, parsed.data.what);
       res.status(204).end();
     } catch (error) {
       refuse(res, error);

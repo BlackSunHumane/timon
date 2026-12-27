@@ -17,6 +17,8 @@ const Id = schema((z) => z.string().min(1).max(200));
 const Sdp = schema((z) => z.object({ threadId: ThreadId(), sdp: z.string().min(1).max(MAX_SDP_CHARS) }));
 const Turn = schema((z) => z.object({ threadId: ThreadId(), turn: z.object({ id: Id() }) }));
 const Failure = schema((z) => z.object({ threadId: ThreadId(), message: z.string() }));
+const Refusal = schema((z) => z.object({ threadId: ThreadId(), error: z.object({ message: z.string() }) }));
+const NOT_RUNNING = 'conversation is not running';
 const Closed = schema((z) => z.object({ threadId: ThreadId(), reason: z.string().nullable().optional() }));
 const Item = schema((z) => z.object({ threadId: ThreadId(), item: z.object({ type: z.string().max(100) }).passthrough() }));
 const HandoffRequest = schema((z) => z.object({ handoff_id: Id(), input_transcript: z.string().optional() }));
@@ -85,6 +87,13 @@ export function readNotice(method: string, params: unknown): CodexNotice | null 
     case 'thread/realtime/error': {
       const parsed = Failure().safeParse(params);
       return parsed.success ? { kind: 'failed', ...parsed.data } : { kind: 'unknown', type: safeType(method) };
+    }
+    // Words given to a session that is gone are accepted, then refused here.
+    case 'error': {
+      const parsed = Refusal().safeParse(params);
+      return parsed.success && parsed.data.error.message === NOT_RUNNING
+        ? { kind: 'closed', threadId: parsed.data.threadId, reason: NOT_RUNNING }
+        : null;
     }
     case 'thread/realtime/closed': {
       const parsed = Closed().safeParse(params);

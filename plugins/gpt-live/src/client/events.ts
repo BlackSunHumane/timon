@@ -17,7 +17,8 @@ export type ChannelEvent =
    *  event carries no words; `offsetMs` places it on the timeline the
    *  transcripts are stamped with. */
   | { kind: 'delegation'; id: string; target: string | null; request: string; offsetMs: number | null }
-  | { kind: 'closed' }
+  /** `reason`: what the service gives for it, `null` when it gives nothing. */
+  | { kind: 'closed'; reason: string | null }
   | { kind: 'error'; message: string }
   | { kind: 'ignored' }
   | { kind: 'unknown'; type: string };
@@ -28,7 +29,9 @@ type Raw = {
   end_ms?: unknown;
   offset_ms?: unknown;
   item?: { id?: unknown; text?: unknown; target?: unknown; content?: unknown };
-  error?: { message?: unknown };
+  reason?: unknown;
+  code?: unknown;
+  error?: { message?: unknown; type?: unknown; code?: unknown };
 };
 
 /** Known and of no use here, with or without the `session.` prefix. */
@@ -73,7 +76,7 @@ export function readChannelEvent(data: string): ChannelEvent {
     case 'started':
       return { kind: 'started' };
     case 'closed':
-      return { kind: 'closed' };
+      return { kind: 'closed', reason: [raw.reason, raw.code, raw.error?.code, raw.error?.message].map(text).filter(Boolean).join(', ') || null };
     case 'input_transcript.added':
     case 'output_transcript.added': {
       const delta = text(raw.item?.text);
@@ -98,7 +101,7 @@ export function readChannelEvent(data: string): ChannelEvent {
       };
     }
     case 'error':
-      return { kind: 'error', message: text(raw.error?.message) ?? 'unknown error' };
+      return { kind: 'error', message: [raw.error?.type, raw.error?.code, raw.error?.message].map(text).filter(Boolean).join(', ') || 'unknown error' };
     default:
       return IGNORED.has(name) ? { kind: 'ignored' } : unknown;
   }

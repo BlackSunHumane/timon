@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { CodexAccount } from '../../../plugins/gpt-live/src/codex/accounts.js';
+import { linkLine } from '../../../plugins/gpt-live/src/codex/app-server.js';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-voice-calls-'));
 process.env.TIMON_API_TOKEN = 'mission-token';
@@ -283,9 +284,28 @@ for (const [name, scenario, limits, code] of [
     assert.deepEqual(r.voice.poll('ada', callId, 0).ended?.error?.code, code);
     assert.ok(warned.some((line) => line.includes('into a call')), 'the log says what ended it');
     assert.ok(!warned.join('\n').includes('v=0'));
+    if (scenario === 'dies') assert.match(warned.join('\n'), /the codex process stopped \(code 1\) \[codex: realtime websocket received close frame: code=1000\]/);
     await r.voice.dispose();
   });
 }
+
+test('of what the CLI logs, only how the link was lost is read', () => {
+  assert.equal(linkLine('2026 INFO codex_api::x: said aloud'), null);
+  assert.equal(linkLine('WARN live sideband transport lost; reconnecting: closed call_id=rtc_1'), 'live sideband transport lost; reconnecting: closed');
+  assert.equal(linkLine("thread 'main' panicked at src/a.rs:1:2: said aloud"), 'panicked at src/a.rs:1:2:');
+});
+
+test('what a page reports is logged on one line, without a token, and a few times only', async (t) => {
+  const warned: string[] = [];
+  t.mock.method(console, 'warn', (line: string) => { warned.push(line); });
+  const r = rig();
+  const { callId } = await r.start('ada');
+  for (let n = 0; n < 20; n += 1) r.voice.report('ada', callId, 'an error\u001b[2J Bearer abc\nsecond');
+  const told = warned.filter((line) => line.includes('told by its page'));
+  assert.equal(told.length, 10);
+  assert.match(told[0]!, /told by its page: an error \[2J \[hidden\]$/);
+  await r.voice.dispose();
+});
 
 test('an error told by a session that does not close is logged, and the call goes on', async (t) => {
   const warned: string[] = [];

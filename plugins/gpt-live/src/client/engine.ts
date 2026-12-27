@@ -7,7 +7,7 @@
  * spoken turns are written are the call's business, not this file's.
  */
 import type { VoiceEngine, VoiceEngineEvent, VoiceEngineSession, VoiceErrorCode, VoiceStartOptions } from '@timon/system';
-import { closeSession, openSession, readAccounts, readStatus, sayInSession, watchSession, type Api, type CodexStatus, type Realtime } from './daemon.js';
+import { closeSession, openSession, readAccounts, readStatus, reportTrouble, sayInSession, watchSession, type Api, type CodexStatus, type Realtime } from './daemon.js';
 import { createDelegationGate, readChannelEvent, type Speaker } from './events.js';
 import { missionFacts } from './facts.js';
 import { t } from './strings.js';
@@ -187,11 +187,13 @@ async function startSession(api: Api, realtime: Realtime, options: VoiceStartOpt
         if (gate.fromChannel(event.id, Date.now())) request(event.id, event.request);
         return;
       case 'closed':
+        reportTrouble(api, callId, `the service closed the session, ${event.reason ?? 'no reason given'}`);
         // Closed maybe for a reason only the daemon knows: it gets the time to say it.
         after(REASON_MS, () => end(null));
         return;
       case 'error':
         console.warn(`[gpt-live] ${event.message}`);
+        reportTrouble(api, callId, `the service told an error, ${event.message}`);
         return;
       case 'unknown':
         if (!unknown.has(event.type)) console.info(`[gpt-live] unknown event: ${event.type}`);
@@ -213,7 +215,11 @@ async function startSession(api: Api, realtime: Realtime, options: VoiceStartOpt
   // The event channel must exist before the offer, or it is not negotiated.
   const channel = peer.createDataChannel('oai-events');
   channel.addEventListener('message', ({ data }) => { if (!over && typeof data === 'string') onMessage(data); });
-  channel.addEventListener('close', () => { if (!over) after(REASON_MS, () => end('unreachable')); });
+  channel.addEventListener('close', () => {
+    if (over) return;
+    reportTrouble(api, callId, `its channel closed, link ${peer.connectionState}, ice ${peer.iceConnectionState}`);
+    after(REASON_MS, () => end('unreachable'));
+  });
   const tick = setInterval(() => {
     const now = Date.now();
     if (now - spokeAt <= QUIET_MS) return;
