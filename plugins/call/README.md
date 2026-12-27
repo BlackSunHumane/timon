@@ -24,8 +24,10 @@ Browser half, `src/client.tsx`:
   not clear; the words it knows are the `hear` lists of `locales/`. A card that
   asks for a go-ahead is announced only, and so is a question whose choices
   amount to a yes or a no, whatever it asks.
-- `client/transcript.ts`, `client/journal.ts`: the spoken turns, on screen then
-  in the mission's history.
+- `client/bridge.ts`, `client/turns.ts`, `client/thread.ts`: the spoken turns, on
+  screen then in the mission's history, under the agent's name. What the voice
+  says between a request and its written answer, or reads out of that answer, is
+  written as `relay`: kept for the record, never shown.
 - `client/bubble.tsx`, `client/settings.tsx`: the call on screen (slot
   `call.bubble`, which another plugin may take) and its settings.
 

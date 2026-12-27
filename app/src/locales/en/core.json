@@ -3593,15 +3593,15 @@
     }
   },
   "voiceCall": {
-    "start": "Start a voice conversation ({engine})",
+    "start": "Start a voice conversation",
     "stop": "End the voice conversation",
     "connecting": "Connecting the voice conversation…",
     "live": "Voice conversation in progress",
     "dictationStopped": "Dictation stopped: a voice call has the microphone.",
     "dictationBlocked": "A voice call has the microphone. End it to dictate.",
     "tag": "voice",
-    "userHint": "Spoken during a {engine} conversation (transcription)",
-    "agentHint": "Said aloud by {engine}"
+    "userHint": "Spoken during a voice conversation (transcription)",
+    "agentHint": "Said aloud during a voice conversation"
   },
   "triggersPage": {
     "actions": {

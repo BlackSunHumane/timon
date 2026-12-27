@@ -149,6 +149,7 @@ function emptyTranscript() {
     aside: [],
     recent: [],
     relaying: false,
+    awaited: false,
     heardUntil: null,
     noise: ""
   };
@@ -182,7 +183,7 @@ function close(state, speaker) {
   if (empty(turn)) return { state: closed, journal: [] };
   if (speaker === "user") return { state: { ...closed, held: [...closed.held, turn] }, journal: [] };
   if (closed.open.user && turn.hidden) return { state: { ...closed, aside: [...closed.aside, turn] }, journal: [] };
-  return settle(closed, [turn]);
+  return settle({ ...closed, relaying: closed.relaying || closed.awaited && !closed.open.user }, [turn]);
 }
 function chain(first, next) {
   const second = next(first.state);
@@ -283,6 +284,9 @@ function startRelay(state) {
   const step = close(state, "voice");
   return { state: { ...step.state, relaying: true }, journal: step.journal };
 }
+function awaitAnswer(state, awaited) {
+  return { ...state, awaited, relaying: awaited || state.relaying };
+}
 function endRelay(state) {
   const step = close(state, "voice");
   return { state: { ...step.state, relaying: false }, journal: step.journal };
@@ -363,7 +367,7 @@ function takeDelegation(state, announced = "") {
   const anchor = (turn) => {
     const said = turn.speaker === "voice" && !turn.relay && (turn.hidden || consumed.length > 0 && from !== null && turn.startMs !== null && turn.startMs >= from);
     if (!said) return turn;
-    const anchored = { ...shown(turn), anchored: true };
+    const anchored = { ...shown(turn), anchored: true, relay: true };
     over.push(anchored);
     return anchored;
   };
@@ -1185,7 +1189,7 @@ function gist(markdown) {
   return short(sentence?.[0] ?? text, MAX_MESSAGE);
 }
 var ended = (text) => /[.!?…:。！？]$/.test(text) ? text : `${text}.`;
-function createDialogue({ forms, words: words2, t: t2, agent, say, after }) {
+function createDialogue({ forms, words: words2, t: t2, say, after }) {
   let active = null;
   let queue = [];
   let waiting = [];
@@ -1266,7 +1270,7 @@ function createDialogue({ forms, words: words2, t: t2, agent, say, after }) {
       active = { id: card.id, mode: "asking", index: 0, recapped: "" };
       const message = gist(card.message);
       const opening = [
-        form.questions.length > 1 ? t2("form.opensMany", { agent: agent(), count: form.questions.length }) : t2("form.opens", { agent: agent() }),
+        form.questions.length > 1 ? t2("form.opensMany", { count: form.questions.length }) : t2("form.opens"),
         ...message ? [ended(message)] : []
       ].join(" ");
       const open = form.questions.findIndex((_, i) => !answerOf(form, i));
@@ -1306,7 +1310,7 @@ function createDialogue({ forms, words: words2, t: t2, agent, say, after }) {
       onlyScreen = true;
       if (card.form) kept.add(card.id);
     }
-    if (onlyScreen) say(t2("form.onScreen", { agent: agent() }), false);
+    if (onlyScreen) say(t2("form.onScreen"), false);
     if (active && !here.has(active.id)) {
       const { id } = active;
       forms.close(id);
@@ -1350,7 +1354,7 @@ ${index}`, text);
     if (active?.id === id) active = null;
     const { status } = await sending;
     if (status === "done") {
-      say(t2(how === "submit" ? "form.sent" : "form.cancelled", { agent: agent() }), false);
+      say(t2(how === "submit" ? "form.sent" : "form.cancelled"), false);
     } else if (status === "failed") {
       const held = forms.get(id);
       if (!active && held?.status === "open") {
@@ -1373,7 +1377,7 @@ ${index}`, text);
     const reading = read(text);
     const form = formOf();
     if (refused(text, reading)) {
-      const notice = t2("form.onScreen", { agent: agent() });
+      const notice = t2("form.onScreen");
       if (reading) again(notice);
       else say(notice, false);
       return true;
@@ -1405,7 +1409,7 @@ ${index}`, text);
         again();
         return true;
       case "screen":
-        say(t2("form.onScreen", { agent: agent() }), false);
+        say(t2("form.onScreen"), false);
         return true;
       case "cancel":
         void settle2(form.id, "cancel");
@@ -1602,7 +1606,7 @@ var de_default = {
     muted: "In Ordnung, bis zum Ende des Anrufs melde ich keine Aufgaben mehr."
   },
   didNotCatch: "Das habe ich nicht verstanden. Kannst du es wiederholen?",
-  noWrittenAnswer: "Der Agent hat ohne schriftliche Antwort abgeschlossen.",
+  noWrittenAnswer: "Ich bin fertig, habe aber keine Antwort geschrieben.",
   stillLoading: "Die Unterhaltung wird noch geladen. Versuche es gleich noch einmal.",
   notLoaded: "Die Unterhaltung konnte nicht geladen werden, es wurde nichts gesendet.",
   tooMany: "Es warten schon zu viele Anfragen. Versuche es erneut, sobald eine erledigt ist.",
@@ -1625,11 +1629,11 @@ var de_default = {
     crashed: "Die Sprach-Engine funktioniert nicht mehr.",
     unsupported: "Die Sprach-Engine funktioniert nicht mit dieser Version."
   },
-  busy: "{agent} ist gerade beschäftigt. Deine Nachricht geht raus, sobald eine angenommen wird.",
-  heldByCard: "{agent} wartet auf deine Entscheidung am Bildschirm und liest deine Nachricht danach.",
+  busy: "Ich bin gerade beschäftigt. Deine Nachricht geht raus, sobald ich eine annehmen kann.",
+  heldByCard: "Ich warte auf deine Entscheidung am Bildschirm und lese deine Nachricht danach.",
   form: {
-    opens: "{agent} hat eine Frage an dich.",
-    opensMany: "{agent} hat {count} Fragen an dich.",
+    opens: "Ich habe eine Frage an dich.",
+    opensMany: "Ich habe {count} Fragen an dich.",
     position: "Frage {n} von {count}.",
     choices: "Zur Auswahl stehen: {choices}.",
     several: "Du kannst mehrere wählen.",
@@ -1642,11 +1646,11 @@ var de_default = {
     recapMany: "Deine Antworten: {answers}. Soll ich sie senden?",
     given: "Antworten, die ich schon gegeben, aber nicht bestätigt hatte: {answers}",
     whichChange: "Welche Frage möchtest du ändern?",
-    sent: "An {agent} gesendet.",
+    sent: "Gesendet.",
     sendFailed: "Deine Antworten sind nicht angekommen. Sag ja, um es noch einmal zu versuchen.",
     cancelled: "Ich habe das Formular ohne Antwort geschlossen.",
     gone: "Das Formular ist schon geschlossen.",
-    onScreen: "{agent} braucht deine Entscheidung am Bildschirm. Ich kann sie dir nicht abnehmen."
+    onScreen: "Ich brauche deine Entscheidung am Bildschirm. Per Stimme geht das nicht."
   },
   page: {
     ask: "Soll ich die Seite {page} öffnen?",
@@ -1719,7 +1723,7 @@ var en_default = {
     muted: "OK, no more job news until the end of the call."
   },
   didNotCatch: "I did not catch that. Could you say it again?",
-  noWrittenAnswer: "The agent finished without a written answer.",
+  noWrittenAnswer: "I finished without writing an answer.",
   stillLoading: "The conversation is still loading. Try again in a moment.",
   notLoaded: "The conversation could not be loaded, so nothing was sent.",
   tooMany: "Too many requests are already waiting. Try again once one is done.",
@@ -1742,11 +1746,11 @@ var en_default = {
     crashed: "The voice engine stopped working.",
     unsupported: "The voice engine does not work with this version."
   },
-  busy: "{agent} is in the middle of something. Your message goes through as soon as it can take one.",
-  heldByCard: "{agent} is waiting for your decision on the screen, and reads your message after that.",
+  busy: "I am in the middle of something. Your message goes through as soon as I can take one.",
+  heldByCard: "I am waiting for your decision on the screen, and will read your message after that.",
   form: {
-    opens: "{agent} has a question for you.",
-    opensMany: "{agent} has {count} questions for you.",
+    opens: "I have a question for you.",
+    opensMany: "I have {count} questions for you.",
     position: "Question {n} of {count}.",
     choices: "The choices are: {choices}.",
     several: "You can pick more than one.",
@@ -1759,11 +1763,11 @@ var en_default = {
     recapMany: "Your answers: {answers}. Shall I send them?",
     given: "Answers I had already given, not confirmed: {answers}",
     whichChange: "Which question do you want to change?",
-    sent: "Sent to {agent}.",
+    sent: "Sent.",
     sendFailed: "Your answers did not go through. Say yes to try again.",
     cancelled: "I closed the form without an answer.",
     gone: "That form is already closed.",
-    onScreen: "{agent} needs your decision on the screen. I cannot give it for you."
+    onScreen: "I need your decision on the screen. It cannot be given by voice."
   },
   page: {
     ask: "Shall we go to {page}?",
@@ -1836,7 +1840,7 @@ var es_default = {
     muted: "De acuerdo, no anunciaré más tareas hasta el final de la llamada."
   },
   didNotCatch: "No te he entendido. ¿Puedes repetirlo?",
-  noWrittenAnswer: "El agente terminó sin una respuesta escrita.",
+  noWrittenAnswer: "He terminado sin escribir una respuesta.",
   stillLoading: "La conversación aún se está cargando. Inténtalo de nuevo en un momento.",
   notLoaded: "No se pudo cargar la conversación, así que no se envió nada.",
   tooMany: "Ya hay demasiadas peticiones en espera. Inténtalo cuando termine alguna.",
@@ -1859,11 +1863,11 @@ var es_default = {
     crashed: "El motor de voz dejó de funcionar.",
     unsupported: "El motor de voz no funciona con esta versión."
   },
-  busy: "{agent} está en pleno trabajo. Tu mensaje saldrá en cuanto pueda recibir uno.",
-  heldByCard: "{agent} espera tu decisión en la pantalla y leerá tu mensaje después.",
+  busy: "Estoy en pleno trabajo. Tu mensaje saldrá en cuanto pueda recibir uno.",
+  heldByCard: "Espero tu decisión en la pantalla y leeré tu mensaje después.",
   form: {
-    opens: "{agent} tiene una pregunta para ti.",
-    opensMany: "{agent} tiene {count} preguntas para ti.",
+    opens: "Tengo una pregunta para ti.",
+    opensMany: "Tengo {count} preguntas para ti.",
     position: "Pregunta {n} de {count}.",
     choices: "Las opciones son: {choices}.",
     several: "Puedes elegir varias.",
@@ -1876,11 +1880,11 @@ var es_default = {
     recapMany: "Tus respuestas: {answers}. ¿Las envío?",
     given: "Respuestas que ya había dado, sin confirmar: {answers}",
     whichChange: "¿Qué pregunta quieres cambiar?",
-    sent: "Enviado a {agent}.",
+    sent: "Enviado.",
     sendFailed: "Tus respuestas no se han enviado. Di sí para volver a intentarlo.",
     cancelled: "He cerrado el formulario sin respuesta.",
     gone: "Ese formulario ya está cerrado.",
-    onScreen: "{agent} necesita tu decisión en la pantalla. No puedo darla por ti."
+    onScreen: "Necesito tu decisión en la pantalla. No se puede dar por voz."
   },
   page: {
     ask: "¿Vamos a la página {page}?",
@@ -1953,7 +1957,7 @@ var fr_default = {
     muted: "D’accord, je n’annonce plus rien jusqu’à la fin de l’appel."
   },
   didNotCatch: "Je n’ai pas compris. Pouvez-vous répéter ?",
-  noWrittenAnswer: "L'agent a terminé sans réponse écrite.",
+  noWrittenAnswer: "J’ai terminé sans écrire de réponse.",
   stillLoading: "La conversation est encore en cours de chargement. Réessayez dans un instant.",
   notLoaded: "La conversation n’a pas pu être chargée : rien n’a été envoyé.",
   tooMany: "Trop de demandes attendent déjà. Réessayez quand l’une d’elles sera terminée.",
@@ -1976,11 +1980,11 @@ var fr_default = {
     crashed: "Le moteur vocal a cessé de fonctionner.",
     unsupported: "Le moteur vocal ne fonctionne pas avec cette version."
   },
-  busy: "{agent} est en plein travail. Votre message part dès qu’il peut en recevoir un.",
-  heldByCard: "{agent} attend votre décision à l’écran, et lira votre message juste après.",
+  busy: "Je suis en plein travail. Votre message part dès que je peux en recevoir un.",
+  heldByCard: "J’attends votre décision à l’écran, et je lirai votre message juste après.",
   form: {
-    opens: "{agent} a une question pour vous.",
-    opensMany: "{agent} a {count} questions pour vous.",
+    opens: "J’ai une question pour vous.",
+    opensMany: "J’ai {count} questions pour vous.",
     position: "Question {n} sur {count}.",
     choices: "Les choix sont : {choices}.",
     several: "Vous pouvez en choisir plusieurs.",
@@ -1993,11 +1997,11 @@ var fr_default = {
     recapMany: "Vos réponses : {answers}. Je les envoie ?",
     given: "Réponses que j’avais déjà données, sans les confirmer : {answers}",
     whichChange: "Quelle question voulez-vous changer ?",
-    sent: "Envoyé à {agent}.",
+    sent: "C’est envoyé.",
     sendFailed: "Vos réponses ne sont pas parties. Dites oui pour réessayer.",
     cancelled: "J’ai fermé le formulaire sans réponse.",
     gone: "Ce formulaire est déjà fermé.",
-    onScreen: "{agent} a besoin de votre décision à l’écran. Je ne peux pas la donner à votre place."
+    onScreen: "J’ai besoin de votre décision à l’écran. Elle ne peut pas se donner à la voix."
   },
   page: {
     ask: "On va sur la page {page} ?",
@@ -2070,7 +2074,7 @@ var it_default = {
     muted: "Va bene, non annuncio più nulla fino alla fine della chiamata."
   },
   didNotCatch: "Non ho capito. Puoi ripetere?",
-  noWrittenAnswer: "L’agente ha terminato senza una risposta scritta.",
+  noWrittenAnswer: "Ho terminato senza scrivere una risposta.",
   stillLoading: "La conversazione è ancora in caricamento. Riprova tra un momento.",
   notLoaded: "Non è stato possibile caricare la conversazione: non è stato inviato nulla.",
   tooMany: "Ci sono già troppe richieste in attesa. Riprova quando una sarà conclusa.",
@@ -2093,11 +2097,11 @@ var it_default = {
     crashed: "Il motore vocale ha smesso di funzionare.",
     unsupported: "Il motore vocale non funziona con questa versione."
   },
-  busy: "{agent} è nel mezzo di un lavoro. Il tuo messaggio parte appena può riceverne uno.",
-  heldByCard: "{agent} aspetta la tua decisione sullo schermo e leggerà il messaggio subito dopo.",
+  busy: "Sono nel mezzo di un lavoro. Il tuo messaggio parte appena posso riceverne uno.",
+  heldByCard: "Aspetto la tua decisione sullo schermo e leggerò il messaggio subito dopo.",
   form: {
-    opens: "{agent} ha una domanda per te.",
-    opensMany: "{agent} ha {count} domande per te.",
+    opens: "Ho una domanda per te.",
+    opensMany: "Ho {count} domande per te.",
     position: "Domanda {n} di {count}.",
     choices: "Le scelte sono: {choices}.",
     several: "Puoi sceglierne più di una.",
@@ -2110,11 +2114,11 @@ var it_default = {
     recapMany: "Le tue risposte: {answers}. Le invio?",
     given: "Risposte che avevo già dato, non confermate: {answers}",
     whichChange: "Quale domanda vuoi cambiare?",
-    sent: "Inviato a {agent}.",
+    sent: "Inviato.",
     sendFailed: "Le tue risposte non sono partite. Di’ sì per riprovare.",
     cancelled: "Ho chiuso il modulo senza risposta.",
     gone: "Quel modulo è già chiuso.",
-    onScreen: "{agent} ha bisogno della tua decisione sullo schermo. Non posso darla al posto tuo."
+    onScreen: "Ho bisogno della tua decisione sullo schermo. Non si può dare a voce."
   },
   page: {
     ask: "Andiamo alla pagina {page}?",
@@ -2187,7 +2191,7 @@ var ja_default = {
     muted: "わかりました。この通話が終わるまで、作業のお知らせはしません。"
   },
   didNotCatch: "聞き取れませんでした。もう一度お願いします。",
-  noWrittenAnswer: "エージェントは文章での回答なしで完了しました。",
+  noWrittenAnswer: "文章での回答を書かずに完了しました。",
   stillLoading: "会話を読み込んでいます。少し待ってからもう一度お試しください。",
   notLoaded: "会話を読み込めなかったため、何も送信していません。",
   tooMany: "待機中の依頼が多すぎます。いずれかが終わってからもう一度お試しください。",
@@ -2210,11 +2214,11 @@ var ja_default = {
     crashed: "音声エンジンが停止しました。",
     unsupported: "音声エンジンはこのバージョンでは動作しません。"
   },
-  busy: "{agent}は作業中です。受け取れるようになりしだい、メッセージを渡します。",
-  heldByCard: "{agent}は画面でのご判断を待っています。メッセージはそのあとで読まれます。",
+  busy: "今は作業中です。受け取れるようになりしだい、メッセージを受け取ります。",
+  heldByCard: "画面でのご判断を待っています。メッセージはそのあとで読みます。",
   form: {
-    opens: "{agent}から質問があります。",
-    opensMany: "{agent}から{count}件の質問があります。",
+    opens: "質問があります。",
+    opensMany: "質問が{count}件あります。",
     position: "{count}件中{n}件目の質問です。",
     choices: "選択肢は次のとおりです。{choices}。",
     several: "複数選べます。",
@@ -2227,11 +2231,11 @@ var ja_default = {
     recapMany: "回答は次のとおりです。{answers}。送信しますか？",
     given: "すでに答えていた内容（未確認）：{answers}",
     whichChange: "どの質問を変更しますか？",
-    sent: "{agent}に送信しました。",
+    sent: "送信しました。",
     sendFailed: "回答を送信できませんでした。もう一度試すなら「はい」と言ってください。",
     cancelled: "回答せずにフォームを閉じました。",
     gone: "そのフォームはすでに閉じられています。",
-    onScreen: "{agent}が画面でのご判断を必要としています。私が代わりに決めることはできません。"
+    onScreen: "画面でのご判断が必要です。音声では決定できません。"
   },
   page: {
     ask: "「{page}」のページを開きますか？",
@@ -2304,7 +2308,7 @@ var ko_default = {
     muted: "알겠습니다. 통화가 끝날 때까지 작업 소식을 알리지 않겠습니다."
   },
   didNotCatch: "잘 듣지 못했습니다. 다시 말씀해 주시겠어요?",
-  noWrittenAnswer: "에이전트가 글로 된 답변 없이 작업을 마쳤습니다.",
+  noWrittenAnswer: "글로 된 답변 없이 작업을 마쳤습니다.",
   stillLoading: "대화를 아직 불러오는 중입니다. 잠시 후 다시 시도하세요.",
   notLoaded: "대화를 불러오지 못해 아무것도 보내지 않았습니다.",
   tooMany: "이미 대기 중인 요청이 너무 많습니다. 하나가 끝나면 다시 시도하세요.",
@@ -2327,11 +2331,11 @@ var ko_default = {
     crashed: "음성 엔진이 작동을 멈췄습니다.",
     unsupported: "음성 엔진이 이 버전에서 작동하지 않습니다."
   },
-  busy: "{agent} 에이전트가 작업 중입니다. 메시지를 받을 수 있게 되는 대로 전달됩니다.",
-  heldByCard: "{agent} 에이전트가 화면에서 결정을 기다리고 있습니다. 메시지는 그다음에 읽습니다.",
+  busy: "지금 작업 중입니다. 메시지를 받을 수 있게 되는 대로 받겠습니다.",
+  heldByCard: "화면에서 결정을 내려 주시기를 기다리고 있습니다. 메시지는 그다음에 읽겠습니다.",
   form: {
-    opens: "{agent} 에이전트가 질문이 있습니다.",
-    opensMany: "{agent} 에이전트가 질문 {count}개를 보냈습니다.",
+    opens: "질문이 있습니다.",
+    opensMany: "질문이 {count}개 있습니다.",
     position: "{count}개 중 {n}번째 질문입니다.",
     choices: "선택지는 다음과 같습니다. {choices}.",
     several: "여러 개를 고를 수 있습니다.",
@@ -2344,11 +2348,11 @@ var ko_default = {
     recapMany: "답변은 다음과 같습니다. {answers}. 보낼까요?",
     given: "이미 말했지만 확인하지 않은 답변: {answers}",
     whichChange: "어느 질문을 바꿀까요?",
-    sent: "{agent} 에이전트에게 보냈습니다.",
+    sent: "보냈습니다.",
     sendFailed: "답변을 보내지 못했습니다. 다시 시도하려면 “네”라고 말씀해 주세요.",
     cancelled: "답변 없이 양식을 닫았습니다.",
     gone: "그 양식은 이미 닫혔습니다.",
-    onScreen: "{agent} 에이전트가 화면에서 결정을 내려 주기를 기다립니다. 제가 대신 결정할 수는 없습니다."
+    onScreen: "화면에서 결정해 주셔야 합니다. 음성으로는 결정할 수 없습니다."
   },
   page: {
     ask: "{page} 페이지로 갈까요?",
@@ -2421,7 +2425,7 @@ var nl_default = {
     muted: "Goed, ik meld geen taken meer tot het einde van het gesprek."
   },
   didNotCatch: "Dat heb ik niet verstaan. Kun je het herhalen?",
-  noWrittenAnswer: "De agent is klaar zonder geschreven antwoord.",
+  noWrittenAnswer: "Ik ben klaar, maar heb geen antwoord geschreven.",
   stillLoading: "Het gesprek wordt nog geladen. Probeer het zo opnieuw.",
   notLoaded: "Het gesprek kon niet worden geladen, er is niets verzonden.",
   tooMany: "Er wachten al te veel verzoeken. Probeer het opnieuw als er een klaar is.",
@@ -2444,11 +2448,11 @@ var nl_default = {
     crashed: "De spraakengine werkt niet meer.",
     unsupported: "De spraakengine werkt niet met deze versie."
   },
-  busy: "{agent} is ergens mee bezig. Je bericht gaat door zodra er een kan worden aangenomen.",
-  heldByCard: "{agent} wacht op je beslissing op het scherm en leest je bericht daarna.",
+  busy: "Ik ben ergens mee bezig. Je bericht gaat door zodra ik er een kan aannemen.",
+  heldByCard: "Ik wacht op je beslissing op het scherm en lees je bericht daarna.",
   form: {
-    opens: "{agent} heeft een vraag voor je.",
-    opensMany: "{agent} heeft {count} vragen voor je.",
+    opens: "Ik heb een vraag voor je.",
+    opensMany: "Ik heb {count} vragen voor je.",
     position: "Vraag {n} van {count}.",
     choices: "De keuzes zijn: {choices}.",
     several: "Je kunt er meer dan één kiezen.",
@@ -2461,11 +2465,11 @@ var nl_default = {
     recapMany: "Je antwoorden: {answers}. Zal ik ze versturen?",
     given: "Antwoorden die ik al had gegeven, niet bevestigd: {answers}",
     whichChange: "Welke vraag wil je wijzigen?",
-    sent: "Verstuurd naar {agent}.",
+    sent: "Verstuurd.",
     sendFailed: "Je antwoorden zijn niet verstuurd. Zeg ja om het opnieuw te proberen.",
     cancelled: "Ik heb het formulier zonder antwoord gesloten.",
     gone: "Dat formulier is al gesloten.",
-    onScreen: "{agent} heeft je beslissing op het scherm nodig. Die kan ik niet voor je nemen."
+    onScreen: "Ik heb je beslissing op het scherm nodig. Dat kan niet met je stem."
   },
   page: {
     ask: "Zullen we naar de pagina {page} gaan?",
@@ -2538,7 +2542,7 @@ var pl_default = {
     muted: "Dobrze, do końca rozmowy nie będzie więcej wiadomości o zadaniach."
   },
   didNotCatch: "Nie zrozumiałem. Czy możesz powtórzyć?",
-  noWrittenAnswer: "Agent zakończył bez pisemnej odpowiedzi.",
+  noWrittenAnswer: "Praca skończona, ale bez pisemnej odpowiedzi.",
   stillLoading: "Rozmowa wciąż się wczytuje. Spróbuj ponownie za chwilę.",
   notLoaded: "Nie udało się wczytać rozmowy, więc nic nie wysłano.",
   tooMany: "Zbyt wiele próśb już czeka. Spróbuj ponownie, gdy któraś się zakończy.",
@@ -2561,11 +2565,11 @@ var pl_default = {
     crashed: "Silnik głosowy przestał działać.",
     unsupported: "Silnik głosowy nie działa z tą wersją."
   },
-  busy: "{agent} jest w trakcie pracy. Twoja wiadomość zostanie przekazana, gdy tylko będzie to możliwe.",
-  heldByCard: "{agent} czeka na twoją decyzję na ekranie i przeczyta wiadomość zaraz potem.",
+  busy: "Jestem w trakcie pracy. Twoja wiadomość zostanie przekazana, gdy tylko będę móc ją przyjąć.",
+  heldByCard: "Czekam na twoją decyzję na ekranie i przeczytam wiadomość zaraz potem.",
   form: {
-    opens: "{agent} ma do ciebie pytanie.",
-    opensMany: "{agent} ma do ciebie pytania, razem {count}.",
+    opens: "Mam do ciebie pytanie.",
+    opensMany: "Mam do ciebie pytania, razem {count}.",
     position: "Pytanie {n} z {count}.",
     choices: "Do wyboru: {choices}.",
     several: "Możesz wybrać więcej niż jedną odpowiedź.",
@@ -2578,11 +2582,11 @@ var pl_default = {
     recapMany: "Twoje odpowiedzi: {answers}. Wysłać?",
     given: "Odpowiedzi, których już udzielono, bez potwierdzenia: {answers}",
     whichChange: "Które pytanie chcesz zmienić?",
-    sent: "Wysłano do: {agent}.",
+    sent: "Wysłano.",
     sendFailed: "Odpowiedzi nie zostały wysłane. Powiedz tak, aby spróbować ponownie.",
     cancelled: "Formularz został zamknięty bez odpowiedzi.",
     gone: "Ten formularz jest już zamknięty.",
-    onScreen: "{agent} potrzebuje twojej decyzji na ekranie. Nie mogę podjąć jej za ciebie."
+    onScreen: "Potrzebuję twojej decyzji na ekranie. Nie można jej podjąć głosem."
   },
   page: {
     ask: "Przejść do strony {page}?",
@@ -2655,7 +2659,7 @@ var pt_BR_default = {
     muted: "Certo, não vou anunciar mais tarefas até o fim da chamada."
   },
   didNotCatch: "Não entendi. Você pode repetir?",
-  noWrittenAnswer: "O agente terminou sem uma resposta escrita.",
+  noWrittenAnswer: "Terminei sem escrever uma resposta.",
   stillLoading: "A conversa ainda está carregando. Tente de novo em instantes.",
   notLoaded: "Não foi possível carregar a conversa, então nada foi enviado.",
   tooMany: "Já há pedidos demais esperando. Tente de novo quando um terminar.",
@@ -2678,11 +2682,11 @@ var pt_BR_default = {
     crashed: "O motor de voz parou de funcionar.",
     unsupported: "O motor de voz não funciona com esta versão."
   },
-  busy: "{agent} está no meio de um trabalho. Sua mensagem segue assim que puder ser recebida.",
-  heldByCard: "{agent} está esperando sua decisão na tela e lê sua mensagem depois disso.",
+  busy: "Estou no meio de um trabalho. Sua mensagem segue assim que eu puder receber uma.",
+  heldByCard: "Estou esperando sua decisão na tela e leio sua mensagem depois disso.",
   form: {
-    opens: "{agent} tem uma pergunta para você.",
-    opensMany: "{agent} tem {count} perguntas para você.",
+    opens: "Tenho uma pergunta para você.",
+    opensMany: "Tenho {count} perguntas para você.",
     position: "Pergunta {n} de {count}.",
     choices: "As opções são: {choices}.",
     several: "Você pode escolher mais de uma.",
@@ -2695,11 +2699,11 @@ var pt_BR_default = {
     recapMany: "Suas respostas: {answers}. Posso enviar?",
     given: "Respostas que eu já tinha dado, sem confirmar: {answers}",
     whichChange: "Qual pergunta você quer mudar?",
-    sent: "Enviado para {agent}.",
+    sent: "Enviado.",
     sendFailed: "Suas respostas não foram enviadas. Diga sim para tentar de novo.",
     cancelled: "Fechei o formulário sem resposta.",
     gone: "Esse formulário já está fechado.",
-    onScreen: "{agent} precisa da sua decisão na tela. Não posso decidir por você."
+    onScreen: "Preciso da sua decisão na tela. Não dá para decidir por voz."
   },
   page: {
     ask: "Vamos para a página {page}?",
@@ -2772,7 +2776,7 @@ var zh_CN_default = {
     muted: "好的,通话结束前不再播报任务消息。"
   },
   didNotCatch: "我没听清,可以再说一遍吗?",
-  noWrittenAnswer: "智能体已完成,但没有书面回复。",
+  noWrittenAnswer: "我已完成，但没有写下回复。",
   stillLoading: "对话仍在加载,请稍后再试。",
   notLoaded: "无法加载对话,因此没有发送任何内容。",
   tooMany: "等待中的请求过多,请等其中一个完成后再试。",
@@ -2795,11 +2799,11 @@ var zh_CN_default = {
     crashed: "语音引擎已停止工作。",
     unsupported: "语音引擎不支持此版本。"
   },
-  busy: "{agent} 正忙。等它能接收消息时，会立即转达。",
-  heldByCard: "{agent} 正在等你在屏幕上做决定，之后才会读你的消息。",
+  busy: "我正忙。等我能接收消息时，会立即收到你的消息。",
+  heldByCard: "我正在等你在屏幕上做决定，之后会读你的消息。",
   form: {
-    opens: "{agent} 有个问题要问你。",
-    opensMany: "{agent} 有 {count} 个问题要问你。",
+    opens: "我有个问题要问你。",
+    opensMany: "我有 {count} 个问题要问你。",
     position: "第 {n} 个问题，共 {count} 个。",
     choices: "选项有：{choices}。",
     several: "可以选多个。",
@@ -2812,11 +2816,11 @@ var zh_CN_default = {
     recapMany: "你的回答是：{answers}。要发送吗？",
     given: "我之前已给出、尚未确认的回答：{answers}",
     whichChange: "你想改哪个问题？",
-    sent: "已发送给 {agent}。",
+    sent: "已发送。",
     sendFailed: "回答没有发出去。说“是”再试一次。",
     cancelled: "我已关闭表单，没有提交回答。",
     gone: "这个表单已经关闭了。",
-    onScreen: "{agent} 需要你在屏幕上做决定，我不能替你决定。"
+    onScreen: "需要你在屏幕上做决定，无法用语音决定。"
   },
   page: {
     ask: "要打开“{page}”页面吗？",
@@ -3058,7 +3062,7 @@ function createRequests(thread, host) {
 ${item.text}` : item.text;
       if (missionId) await thread.settled(WRITTEN_MS);
       const before = missionId ? await lastEventId(missionId) : null;
-      host.delegated([...item.consumed, ...item.over].map((turn) => turn.id));
+      host.delegated(item.consumed.map((turn) => turn.id));
       show(item, false);
       const at = Date.now();
       const res = missionId ? await sendRequest(missionId, input, item.context) : await startMission(who, input, item.context);
@@ -3191,18 +3195,13 @@ function hasBubble(turn) {
 function turnsChange(before, after) {
   const same = before.length === after.length && before.every((turn, i) => {
     const now = after[i];
-    return turn === now || turn.id === now.id && !!turn.anchored === !!now.anchored && hasBubble(turn) === hasBubble(now);
+    return turn === now || turn.id === now.id && hasBubble(turn) === hasBubble(now);
   });
   if (!same) return "turns";
   return before.some((turn, i) => turn.text !== after[i].text && hasBubble(turn)) ? "words" : "none";
 }
 function threadTurns(turns) {
-  return turns.filter(hasBubble).map((turn) => ({
-    id: turn.id,
-    speaker: turn.speaker,
-    text: turnText(turn),
-    ...turn.anchored ? { anchored: true } : {}
-  }));
+  return turns.filter(hasBubble).map((turn) => ({ id: turn.id, speaker: turn.speaker, text: turnText(turn) }));
 }
 var BUBBLE_TURNS = 6;
 function bubbleTurns(before, state) {
@@ -3225,16 +3224,17 @@ function bubbleTurns(before, state) {
 var IDLE_TICK_MS = 300;
 var HISTORY_MS = 3e3;
 var REASON_MS = 1500;
-var BRIEF = [
-  "You are the voice of a conversation between a person and an agent that works for them in writing.",
-  "You listen and you speak. The agent does the work: pass on every request as the person said it, and never claim to have done something yourself.",
-  "Until its answer reaches you, say only that it has the request. When it does, say it faithfully and briefly: the person has it in writing.",
+var briefFor = (agent) => [
+  `You are ${agent}, the agent this person works with, and this is your voice. Speak as ${agent}, in the first person.`,
+  `Asked who you are, say that you are ${agent}. Never introduce yourself by the name of a voice service, a model or a company. You are an AI: never claim to be a person. Asked which service carries your voice, say that the voice settings of Timon name it.`,
+  "You listen and you speak. The work is done in writing, in the same conversation: pass on every request as the person said it, and never claim to have done something yourself. Only the written answer says what was done.",
+  "Until the written answer reaches you, say only that the request is taken. When it does, say it faithfully and briefly: the person has it in writing.",
   "You cannot look anything up or come back later on your own: what there is to say is brought to you. Never promise it.",
   "When you are given a question to read, read it as written, then pass on what the person answers word for word, however short. Never answer it for them.",
   "You can ask for a page of Timon, such as the board, the settings or a conversation: pass that on like any request, and it opens on their screen without a click.",
   "Answer yourself only small talk, or a question about what was just said.",
   "You may also be given the news of a job that has just finished, stopped or waits for the person: say it in one short sentence, once.",
-  "Asked what is finished or where the work stands, pass the question on: only the agent knows. Asked to stop telling such news, just agree: it is taken care of."
+  "Asked what is finished or where the work stands, pass the question on: you do not know it by yourself. Asked to stop telling such news, just agree: it is taken care of."
 ].join("\n");
 var READ_FORM = "(From the form on the user’s screen. Say it as written, in the user’s language, then hand over whatever they answer, word for word, however short.)";
 var READ_PAGE = "(From Timon. Ask it as written, in the user’s language, then hand over whatever they answer, word for word, however short.)";
@@ -3243,6 +3243,7 @@ var ANSWER_MS2 = 2500;
 var FREE_ANSWER_MS = 2e3;
 var LATE_REQUEST_MS = 1e4;
 var CARDS_RETRY_MS = 1500;
+var MAX_NAME = 80;
 var newTurnId = () => `v_${crypto.randomUUID().replace(/-/g, "")}`;
 function createSession(engine, start, host, realtime) {
   const { pluginId, engineId, label } = engine;
@@ -3328,8 +3329,19 @@ function createSession(engine, start, host, realtime) {
       console.warn("[call] the engine could not say what it was given");
     });
   };
+  let replied = null;
   const notice = (text) => {
+    if (replied === null) apply2(endRelay(transcript));
+    else replied = true;
     say({ id: `notice-${notices += 1}`, kind: "notice", text });
+  };
+  const noLongerAwaited = (id) => {
+    const waited = pending.delete(id);
+    transcript = awaitAnswer(transcript, pending.size > 0);
+    return waited;
+  };
+  const withdraw = (said) => {
+    if (said.length > 0) host.event({ type: "delegated", ids: said.map((turn) => turn.id) });
   };
   const news = createCallNews({
     // After a question, what the person says next is an answer to it.
@@ -3356,7 +3368,7 @@ function createSession(engine, start, host, realtime) {
         const waiting = () => !over() && pending.has(asked.id);
         void expectAnswer(callId, registration, sentAt, waiting).catch(() => null).then((kind) => {
           void readForms();
-          if (kind === "answer" || over() || !pending.delete(asked.id)) return;
+          if (kind === "answer" || over() || !noLongerAwaited(asked.id)) return;
           if (kind === "note") {
             paint();
             return;
@@ -3372,14 +3384,14 @@ function createSession(engine, start, host, realtime) {
       host.event({ type: "sent", missionId, draftKey: thread.who().draftKey });
       if (over()) return;
       apply2(journalAnchored(transcript));
-      if (dialogue.held()) notice(t("heldByCard", { agent: thread.who().label }));
+      if (dialogue.held()) notice(t("heldByCard"));
       paint();
     },
     delayed() {
-      if (!over()) notice(t(dialogue.held() ? "heldByCard" : "busy", { agent: thread.who().label }));
+      if (!over()) notice(t(dialogue.held() ? "heldByCard" : "busy"));
     },
     failed(asked, why) {
-      pending.delete(asked.id);
+      noLongerAwaited(asked.id);
       thread.write(asked.consumed.length ? asked.consumed : [{
         id: newTurnId(),
         speaker: "user",
@@ -3410,14 +3422,15 @@ function createSession(engine, start, host, realtime) {
       requestProblem = null;
       pending.set(id, t("noWrittenAnswer"));
     }
-    apply2({ state: next, journal: [] });
+    apply2({ state: pending.has(id) ? awaitAnswer(next, true) : next, journal: [] });
     flushScreen();
+    withdraw(said);
     if (!request2) {
       notice(t("didNotCatch"));
       return;
     }
-    if (!settled && requests.add({ id, text: [request2, given].filter(Boolean).join("\n\n"), context, consumed, over: said })) return;
-    pending.delete(id);
+    if (!settled && requests.add({ id, text: [request2, given].filter(Boolean).join("\n\n"), context, consumed })) return;
+    noLongerAwaited(id);
     thread.write(consumed);
     apply2(journalAnchored(transcript));
     host.turnsChanged();
@@ -3434,10 +3447,7 @@ function createSession(engine, start, host, realtime) {
     open: openProposedPage,
     nameOf: (path) => path === "/settings" ? t("page.settings") : navLabelOf(path),
     settle: settlePage,
-    say(text, answerable) {
-      apply2(endRelay(transcript));
-      readAloud(text, answerable ? READ_PAGE : READ_ALOUD);
-    },
+    say: (text, answerable) => readAloud(text, answerable ? READ_PAGE : READ_ALOUD),
     after: (ms, run2) => after(ms, run2),
     over
   });
@@ -3452,7 +3462,6 @@ function createSession(engine, start, host, realtime) {
     },
     words: words2,
     t,
-    agent: () => thread.who().label,
     say: (text, answerable) => readAloud(text, answerable ? READ_FORM : READ_ALOUD),
     after: (ms, run2) => after(ms, run2)
   });
@@ -3478,15 +3487,22 @@ function createSession(engine, start, host, realtime) {
   };
   const answer = (announced) => {
     if (!pages.active() && !dialogue.waits()) return false;
-    const { state: next, request: request2, consumed } = takeDelegation(transcript, announced ?? "");
+    const { state: next, request: request2, consumed, over: said } = takeDelegation(transcript, announced ?? "");
     const asking = [announced, request2].some((text) => !!text && pages.certain(text) === "yes") ? pages : dialogue;
-    const said = announced && asking.certain(announced) === "yes" ? announced : request2;
-    if (!said || !asking.hear(said)) return false;
+    const reply = announced && asking.certain(announced) === "yes" ? announced : request2;
+    if (!reply) return false;
+    replied = false;
+    const heard = asking.hear(reply);
+    const answers = replied;
+    replied = null;
+    if (!heard) return false;
     apply2({
       state: { ...next, recent: transcript.recent },
-      journal: consumed.length > 0 ? consumed : [{ id: newTurnId(), speaker: "user", text: said, lastAt: Date.now(), startMs: null, endMs: null }]
+      journal: consumed.length > 0 ? consumed : [{ id: newTurnId(), speaker: "user", text: reply, lastAt: Date.now(), startMs: null, endMs: null }]
     });
+    withdraw(said);
     apply2(journalAnchored(transcript));
+    if (answers) apply2(endRelay(transcript));
     host.turnsChanged();
     paint();
     return true;
@@ -3514,9 +3530,9 @@ function createSession(engine, start, host, realtime) {
   };
   const answered = (utterance, said) => {
     const written = utterance.text !== pending.get(utterance.id);
-    pending.delete(utterance.id);
+    noLongerAwaited(utterance.id);
     if (requestProblem?.id === utterance.id) requestProblem = null;
-    if (written) apply2(startRelay(transcript));
+    apply2(written ? startRelay(transcript) : endRelay(transcript));
     news.speaking();
     if (!said) say(utterance);
     paint();
@@ -3611,7 +3627,7 @@ function createSession(engine, start, host, realtime) {
       return;
     }
     pages.leave();
-    if (event.screen) readAloud(t("form.onScreen", { agent: thread.who().label }), READ_ALOUD);
+    if (event.screen) readAloud(t("form.onScreen"), READ_ALOUD);
     void readForms();
   };
   const daemonEnded = (reason) => {
@@ -3741,7 +3757,8 @@ function createSession(engine, start, host, realtime) {
     if (now && now !== missionId) tellConversation(opened, now);
     const said = await history;
     if (over()) return;
-    const { label: agent, backend, model } = thread.who();
+    const { label: label2, backend, model } = thread.who();
+    const agent = label2.replace(/\s+/g, " ").trim().slice(0, MAX_NAME);
     hear = createHearing(newTurnId);
     const plan = await planned;
     if (over()) return;
@@ -3755,7 +3772,7 @@ function createSession(engine, start, host, realtime) {
       language: getLocale(),
       microphone: held.microphone,
       output: held.output,
-      brief: BRIEF,
+      brief: briefFor(agent),
       context: { history: said, facts: { agent, ...backend ? { backend } : {}, ...model ? { model } : {} } },
       signal: held.signal,
       onEvent: listener

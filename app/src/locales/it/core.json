@@ -3048,15 +3048,15 @@
     }
   },
   "voiceCall": {
-    "start": "Avvia una conversazione vocale ({engine})",
+    "start": "Avvia una conversazione vocale",
     "stop": "Termina la conversazione vocale",
     "connecting": "Connessione della conversazione vocale…",
     "live": "Conversazione vocale in corso",
     "dictationStopped": "Dettatura interrotta: una chiamata vocale usa il microfono.",
     "dictationBlocked": "Una chiamata vocale usa il microfono. Terminala per dettare.",
     "tag": "voce",
-    "userHint": "Detto durante una conversazione {engine} (trascrizione)",
-    "agentHint": "Detto a voce da {engine}"
+    "userHint": "Detto durante una conversazione vocale (trascrizione)",
+    "agentHint": "Detto a voce durante una conversazione vocale"
   },
   "triggersPage": {
     "actions": {

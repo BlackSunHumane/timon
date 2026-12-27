@@ -3048,15 +3048,15 @@
     }
   },
   "voiceCall": {
-    "start": "音声会話を開始 ({engine})",
+    "start": "音声会話を開始",
     "stop": "音声会話を終了",
     "connecting": "音声会話に接続中…",
     "live": "音声会話中",
     "dictationStopped": "音声入力を停止しました: 音声通話がマイクを使用しています。",
     "dictationBlocked": "音声通話がマイクを使用しています。音声入力するには通話を終了してください。",
     "tag": "音声",
-    "userHint": "{engine} の会話中に話した内容 (文字起こし)",
-    "agentHint": "{engine} が読み上げた内容"
+    "userHint": "音声会話中に話した内容 (文字起こし)",
+    "agentHint": "音声会話中に読み上げた内容"
   },
   "triggersPage": {
     "actions": {

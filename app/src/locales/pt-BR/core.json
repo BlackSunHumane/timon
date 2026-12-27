@@ -3048,15 +3048,15 @@
     }
   },
   "voiceCall": {
-    "start": "Iniciar uma conversa por voz ({engine})",
+    "start": "Iniciar uma conversa por voz",
     "stop": "Encerrar a conversa por voz",
     "connecting": "Conectando a conversa por voz…",
     "live": "Conversa por voz em andamento",
     "dictationStopped": "Ditado interrompido: uma chamada de voz está usando o microfone.",
     "dictationBlocked": "Uma chamada de voz está usando o microfone. Encerre-a para ditar.",
     "tag": "voz",
-    "userHint": "Falado durante uma conversa {engine} (transcrição)",
-    "agentHint": "Dito em voz alta pelo {engine}"
+    "userHint": "Falado durante uma conversa por voz (transcrição)",
+    "agentHint": "Dito em voz alta durante uma conversa por voz"
   },
   "triggersPage": {
     "actions": {

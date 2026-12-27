@@ -20,7 +20,7 @@ It comes from the page: the engine's own routes check that it is still the perso
 
 > `readonly` **brief**: `string`
 
-How a voice must behave in Timon: pass work on, never claim to have done it.
+Whose voice it is, by name, and how it must behave in Timon: pass work on, never claim to have done it.
 
 ***
 

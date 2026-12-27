@@ -3048,15 +3048,15 @@
     }
   },
   "voiceCall": {
-    "start": "Een spraakgesprek starten ({engine})",
+    "start": "Een spraakgesprek starten",
     "stop": "Spraakgesprek beëindigen",
     "connecting": "Spraakgesprek verbinden…",
     "live": "Spraakgesprek bezig",
     "dictationStopped": "Dicteren gestopt: een spraakgesprek gebruikt de microfoon.",
     "dictationBlocked": "Een spraakgesprek gebruikt de microfoon. Beëindig het om te dicteren.",
     "tag": "stem",
-    "userHint": "Uitgesproken tijdens een {engine}-gesprek (transcriptie)",
-    "agentHint": "Hardop gezegd door {engine}"
+    "userHint": "Uitgesproken tijdens een spraakgesprek (transcriptie)",
+    "agentHint": "Hardop gezegd tijdens een spraakgesprek"
   },
   "triggersPage": {
     "actions": {

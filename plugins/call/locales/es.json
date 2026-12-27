@@ -31,7 +31,7 @@
     "muted": "De acuerdo, no anunciaré más tareas hasta el final de la llamada."
   },
   "didNotCatch": "No te he entendido. ¿Puedes repetirlo?",
-  "noWrittenAnswer": "El agente terminó sin una respuesta escrita.",
+  "noWrittenAnswer": "He terminado sin escribir una respuesta.",
   "stillLoading": "La conversación aún se está cargando. Inténtalo de nuevo en un momento.",
   "notLoaded": "No se pudo cargar la conversación, así que no se envió nada.",
   "tooMany": "Ya hay demasiadas peticiones en espera. Inténtalo cuando termine alguna.",
@@ -54,11 +54,11 @@
     "crashed": "El motor de voz dejó de funcionar.",
     "unsupported": "El motor de voz no funciona con esta versión."
   },
-  "busy": "{agent} está en pleno trabajo. Tu mensaje saldrá en cuanto pueda recibir uno.",
-  "heldByCard": "{agent} espera tu decisión en la pantalla y leerá tu mensaje después.",
+  "busy": "Estoy en pleno trabajo. Tu mensaje saldrá en cuanto pueda recibir uno.",
+  "heldByCard": "Espero tu decisión en la pantalla y leeré tu mensaje después.",
   "form": {
-    "opens": "{agent} tiene una pregunta para ti.",
-    "opensMany": "{agent} tiene {count} preguntas para ti.",
+    "opens": "Tengo una pregunta para ti.",
+    "opensMany": "Tengo {count} preguntas para ti.",
     "position": "Pregunta {n} de {count}.",
     "choices": "Las opciones son: {choices}.",
     "several": "Puedes elegir varias.",
@@ -71,11 +71,11 @@
     "recapMany": "Tus respuestas: {answers}. ¿Las envío?",
     "given": "Respuestas que ya había dado, sin confirmar: {answers}",
     "whichChange": "¿Qué pregunta quieres cambiar?",
-    "sent": "Enviado a {agent}.",
+    "sent": "Enviado.",
     "sendFailed": "Tus respuestas no se han enviado. Di sí para volver a intentarlo.",
     "cancelled": "He cerrado el formulario sin respuesta.",
     "gone": "Ese formulario ya está cerrado.",
-    "onScreen": "{agent} necesita tu decisión en la pantalla. No puedo darla por ti."
+    "onScreen": "Necesito tu decisión en la pantalla. No se puede dar por voz."
   },
   "page": {
     "ask": "¿Vamos a la página {page}?",

@@ -41,8 +41,6 @@ export function useDraftKey(agent: string, missionId: string | null, ready: bool
 }
 
 export type ComposerCall = {
-  /** The engine's own name. */
-  readonly engine: string;
   readonly state: 'idle' | 'connecting' | 'live' | 'reconnecting';
   readonly toggle: () => void;
 };
@@ -52,7 +50,7 @@ export function useChatCall({ who, loaded, onTurns, onDelegated, onSent }: {
   /** The messages on screen are this conversation's: until then a turn would be drawn above them. */
   loaded: () => boolean;
   onTurns: (turns: readonly CallTurn[]) => void;
-  /** These turns are now a message: their bubbles go. */
+  /** These turns are now a message, or announced its answer: their bubbles go. */
   onDelegated: (ids: readonly string[]) => void;
   /** A spoken request reached the mission of this conversation, maybe its first. */
   onSent: (missionId: string) => void;
@@ -94,6 +92,5 @@ export function useChatCall({ who, loaded, onTurns, onDelegated, onSent }: {
     else callControl()?.start(here);
   }, []);
   const state = isCallOf(view, who) ? view.call!.state : 'idle';
-  const { engine } = view;
-  return { call: engine === null ? null : { engine, state, toggle }, redraw };
+  return { call: view.engine === null ? null : { state, toggle }, redraw };
 }

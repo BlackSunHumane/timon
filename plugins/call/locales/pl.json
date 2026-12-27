@@ -31,7 +31,7 @@
     "muted": "Dobrze, do końca rozmowy nie będzie więcej wiadomości o zadaniach."
   },
   "didNotCatch": "Nie zrozumiałem. Czy możesz powtórzyć?",
-  "noWrittenAnswer": "Agent zakończył bez pisemnej odpowiedzi.",
+  "noWrittenAnswer": "Praca skończona, ale bez pisemnej odpowiedzi.",
   "stillLoading": "Rozmowa wciąż się wczytuje. Spróbuj ponownie za chwilę.",
   "notLoaded": "Nie udało się wczytać rozmowy, więc nic nie wysłano.",
   "tooMany": "Zbyt wiele próśb już czeka. Spróbuj ponownie, gdy któraś się zakończy.",
@@ -54,11 +54,11 @@
     "crashed": "Silnik głosowy przestał działać.",
     "unsupported": "Silnik głosowy nie działa z tą wersją."
   },
-  "busy": "{agent} jest w trakcie pracy. Twoja wiadomość zostanie przekazana, gdy tylko będzie to możliwe.",
-  "heldByCard": "{agent} czeka na twoją decyzję na ekranie i przeczyta wiadomość zaraz potem.",
+  "busy": "Jestem w trakcie pracy. Twoja wiadomość zostanie przekazana, gdy tylko będę móc ją przyjąć.",
+  "heldByCard": "Czekam na twoją decyzję na ekranie i przeczytam wiadomość zaraz potem.",
   "form": {
-    "opens": "{agent} ma do ciebie pytanie.",
-    "opensMany": "{agent} ma do ciebie pytania, razem {count}.",
+    "opens": "Mam do ciebie pytanie.",
+    "opensMany": "Mam do ciebie pytania, razem {count}.",
     "position": "Pytanie {n} z {count}.",
     "choices": "Do wyboru: {choices}.",
     "several": "Możesz wybrać więcej niż jedną odpowiedź.",
@@ -71,11 +71,11 @@
     "recapMany": "Twoje odpowiedzi: {answers}. Wysłać?",
     "given": "Odpowiedzi, których już udzielono, bez potwierdzenia: {answers}",
     "whichChange": "Które pytanie chcesz zmienić?",
-    "sent": "Wysłano do: {agent}.",
+    "sent": "Wysłano.",
     "sendFailed": "Odpowiedzi nie zostały wysłane. Powiedz tak, aby spróbować ponownie.",
     "cancelled": "Formularz został zamknięty bez odpowiedzi.",
     "gone": "Ten formularz jest już zamknięty.",
-    "onScreen": "{agent} potrzebuje twojej decyzji na ekranie. Nie mogę podjąć jej za ciebie."
+    "onScreen": "Potrzebuję twojej decyzji na ekranie. Nie można jej podjąć głosem."
   },
   "page": {
     "ask": "Przejść do strony {page}?",

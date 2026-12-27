@@ -31,7 +31,7 @@
     "muted": "Goed, ik meld geen taken meer tot het einde van het gesprek."
   },
   "didNotCatch": "Dat heb ik niet verstaan. Kun je het herhalen?",
-  "noWrittenAnswer": "De agent is klaar zonder geschreven antwoord.",
+  "noWrittenAnswer": "Ik ben klaar, maar heb geen antwoord geschreven.",
   "stillLoading": "Het gesprek wordt nog geladen. Probeer het zo opnieuw.",
   "notLoaded": "Het gesprek kon niet worden geladen, er is niets verzonden.",
   "tooMany": "Er wachten al te veel verzoeken. Probeer het opnieuw als er een klaar is.",
@@ -54,11 +54,11 @@
     "crashed": "De spraakengine werkt niet meer.",
     "unsupported": "De spraakengine werkt niet met deze versie."
   },
-  "busy": "{agent} is ergens mee bezig. Je bericht gaat door zodra er een kan worden aangenomen.",
-  "heldByCard": "{agent} wacht op je beslissing op het scherm en leest je bericht daarna.",
+  "busy": "Ik ben ergens mee bezig. Je bericht gaat door zodra ik er een kan aannemen.",
+  "heldByCard": "Ik wacht op je beslissing op het scherm en lees je bericht daarna.",
   "form": {
-    "opens": "{agent} heeft een vraag voor je.",
-    "opensMany": "{agent} heeft {count} vragen voor je.",
+    "opens": "Ik heb een vraag voor je.",
+    "opensMany": "Ik heb {count} vragen voor je.",
     "position": "Vraag {n} van {count}.",
     "choices": "De keuzes zijn: {choices}.",
     "several": "Je kunt er meer dan één kiezen.",
@@ -71,11 +71,11 @@
     "recapMany": "Je antwoorden: {answers}. Zal ik ze versturen?",
     "given": "Antwoorden die ik al had gegeven, niet bevestigd: {answers}",
     "whichChange": "Welke vraag wil je wijzigen?",
-    "sent": "Verstuurd naar {agent}.",
+    "sent": "Verstuurd.",
     "sendFailed": "Je antwoorden zijn niet verstuurd. Zeg ja om het opnieuw te proberen.",
     "cancelled": "Ik heb het formulier zonder antwoord gesloten.",
     "gone": "Dat formulier is al gesloten.",
-    "onScreen": "{agent} heeft je beslissing op het scherm nodig. Die kan ik niet voor je nemen."
+    "onScreen": "Ik heb je beslissing op het scherm nodig. Dat kan niet met je stem."
   },
   "page": {
     "ask": "Zullen we naar de pagina {page} gaan?",

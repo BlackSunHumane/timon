@@ -3048,15 +3048,15 @@
     }
   },
   "voiceCall": {
-    "start": "Sprachunterhaltung starten ({engine})",
+    "start": "Sprachunterhaltung starten",
     "stop": "Sprachunterhaltung beenden",
     "connecting": "Sprachunterhaltung wird verbunden…",
     "live": "Sprachunterhaltung läuft",
     "dictationStopped": "Diktat beendet: Ein Sprachanruf nutzt das Mikrofon.",
     "dictationBlocked": "Ein Sprachanruf nutzt das Mikrofon. Beenden Sie ihn, um zu diktieren.",
     "tag": "Stimme",
-    "userHint": "Während einer {engine}-Unterhaltung gesprochen (Transkription)",
-    "agentHint": "Von {engine} laut gesagt"
+    "userHint": "Während einer Sprachunterhaltung gesprochen (Transkription)",
+    "agentHint": "Während einer Sprachunterhaltung laut gesagt"
   },
   "triggersPage": {
     "actions": {

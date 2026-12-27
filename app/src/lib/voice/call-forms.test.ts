@@ -67,11 +67,11 @@ test('one choice: the form is read, ticked, read back, and sent after a yes', as
   await live();
   state.cards = [form('f1', [ROAD], '**Two roads** lead there. I can take either.')];
   await changed();
-  assert.equal(last(), 'Tim has a question for you. Two roads lead there. Which road? The choices are: 1, Left, recommended; 2, Right.');
+  assert.equal(last(), 'I have a question for you. Two roads lead there. Which road? The choices are: 1, Left, recommended; 2, Right.');
   assert.equal(await answers('the second one'), 'Right. Your answer: Right. Shall I send it?');
   assert.equal(questionForm('f1')!.picks['Which road?'], 'Right', 'ticked in the form on screen');
   assert.deepEqual(resolved(), []);
-  assert.equal(await answers('Yes, send it.'), 'Sent to Tim.');
+  assert.equal(await answers('Yes, send it.'), 'Sent.');
   assert.deepEqual(resolved(), [{ behavior: 'allow', origin: 'ui_form_submit', updatedInput: { answers: { 'Which road?': 'Right' } } }]);
   assert.deepEqual(messages(), [], 'the agent gets the form, not the words');
   await page.until(() => page.posted('/voice-transcript').length >= 2, 'the words kept in the conversation');
@@ -82,7 +82,7 @@ test('four questions in a row, of every kind, with a correction before they leav
   const { live, answers, last, resolved } = await call(t, [form('f4', [ROAD, SYSTEMS, NAME, DAY])]);
   await live();
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.match(last(), /^Tim has 4 questions for you\. Question 1 of 4\. Which road\?/, 'a form already open when the call starts');
+  assert.match(last(), /^I have 4 questions for you\. Question 1 of 4\. Which road\?/, 'a form already open when the call starts');
   assert.match(await answers('Left'), /^Left\. Question 2 of 4\. Which systems\? .*You can pick more than one\.$/);
   assert.equal(questionForm('f4')!.tab, 1, 'the form on screen follows');
   assert.equal(await answers('the first and the third'), 'Linux, Windows. Question 3 of 4. Which name? Answer in your own words.');
@@ -263,7 +263,7 @@ test('a form begun by hand goes on from there; one answered on screen moves the 
   assert.match(last(), /Question 2 of 2\. Which name\?/);
   state.cards = cards.slice(1);
   await changed();
-  assert.match(last(), /^Tim has a question for you\. Which day\?/);
+  assert.match(last(), /^I have a question for you\. Which day\?/);
   assert.equal(questionForm('f1')!.status, 'closed');
 });
 
@@ -275,7 +275,7 @@ test('answers that did not leave: said, and a yes tries again', async (t) => {
   state.resolve = () => Response.json({ error: 'down' }, { status: 503 });
   assert.equal(await answers('yes'), 'Your answers did not go through. Say yes to try again.');
   state.resolve = () => Response.json({ ok: true });
-  assert.equal(await answers('yes'), 'Sent to Tim.');
+  assert.equal(await answers('yes'), 'Sent.');
   assert.equal(resolved().length, 2);
 });
 
@@ -286,11 +286,11 @@ test('a go-ahead is announced and never given by voice, whatever card asks for i
   const { live, answers, said, messages, resolved, state, changed, page } = await call(t, [permission]);
   await live();
   await page.wait(20);
-  const announced = 'Tim needs your decision on the screen. I cannot give it for you.';
+  const announced = 'I need your decision on the screen. It cannot be given by voice.';
   assert.deepEqual(said(), [announced]);
   for (const yes of ['yes', 'allow it', 'the first one']) await answers(yes);
   assert.deepEqual(messages(), ['yes\n', 'allow it\n', 'the first one\n'], 'ordinary messages');
-  assert.match(said().at(-1)!, /waiting for your decision on the screen, and reads your message after that/, 'said as it is');
+  assert.match(said().at(-1)!, /waiting for your decision on the screen, and will read your message after that/, 'said as it is');
   for (const card of [push, plan]) {
     state.cards = [card];
     await changed();
@@ -322,7 +322,7 @@ for (const [where, questions, message, said] of [
     const { live, answers, said: spoken, last, messages, resolved, page } = await call(t, [form('f1', [...questions], message)]);
     await live();
     await page.wait(20);
-    const announced = 'Tim needs your decision on the screen. I cannot give it for you.';
+    const announced = 'I need your decision on the screen. It cannot be given by voice.';
     assert.deepEqual(spoken(), [announced]);
     for (const yes of said) assert.equal(await answers(yes), announced, yes);
     assert.deepEqual(resolved(), []);
@@ -340,12 +340,12 @@ test('a form for the screen beside one read aloud: a spoken yes is nobody\'s, an
   const { live, answers, messages, resolved, page } = await call(t, [push, form('f2', [ROAD])]);
   await live();
   await page.wait(20);
-  const again = 'Tim needs your decision on the screen. I cannot give it for you. Which road? The choices are: 1, Left, recommended; 2, Right.';
+  const again = 'I need your decision on the screen. It cannot be given by voice. Which road? The choices are: 1, Left, recommended; 2, Right.';
   for (const yes of ['yes', 'OK', 'push it', 'oui']) assert.equal(await answers(yes), again, yes);
   assert.deepEqual(messages(), []);
   assert.equal(questionForm('f2')!.picks['Which road?'], '');
   assert.match(await answers('the second one'), /^Right\. Your answer: Right\. Shall I send it\?$/, 'still answered aloud');
-  assert.equal(await answers('okay'), 'Tim needs your decision on the screen. I cannot give it for you. Your answer: Right. Shall I send it?');
+  assert.equal(await answers('okay'), 'I need your decision on the screen. It cannot be given by voice. Your answer: Right. Shall I send it?');
   await answers('yes');
   assert.deepEqual(resolved().map((body) => body.updatedInput), [{ answers: { 'Which road?': 'Right' } }], 'the yes to what was read back');
   assert.deepEqual(messages(), []);
@@ -355,7 +355,7 @@ test('a question without choices: a bare yes is for the screen, own words are an
   const { live, answers, messages, resolved, page } = await call(t, [form('f1', [{ question: 'Shall I repaint it all?' }])]);
   await live();
   await page.wait(20);
-  for (const yes of ['yes', 'OK']) assert.equal(await answers(yes), 'Tim needs your decision on the screen. I cannot give it for you.');
+  for (const yes of ['yes', 'OK']) assert.equal(await answers(yes), 'I need your decision on the screen. It cannot be given by voice.');
   assert.equal(await answers('only the kitchen'), 'only the kitchen. Your answer: only the kitchen. Shall I send it?');
   assert.deepEqual([messages(), resolved()], [[], []]);
 });
@@ -405,10 +405,10 @@ test('an engine that words things its own way is told to read the form as writte
   const { live, page, last, state, changed } = await call(t, [form('f1', [ROAD])], false);
   await live();
   await page.wait(20);
-  assert.match(last(), /^\(From the form on the user’s screen\. .*hand over whatever they answer.*\) Tim has a question for you\./);
+  assert.match(last(), /^\(From the form on the user’s screen\. .*hand over whatever they answer.*\) I have a question for you\./);
   state.cards = [{ id: 'p1', mission_id: 'm1', tool_name: 'Bash', created_at: 9, input: {} }];
   await changed();
-  assert.match(last(), /^\(From Timon\. Say it as written.*\) Tim needs your decision/);
+  assert.match(last(), /^\(From Timon\. Say it as written.*\) I need your decision/);
 });
 
 test('an agent that takes no message yet: the person hears what is true, once', async (t) => {
@@ -421,7 +421,7 @@ test('an agent that takes no message yet: the person hears what is true, once', 
   voice.heard('Run the tests');
   voice.tell({ type: 'request', requestId: 'r1', text: null });
   await page.until(() => page.posted('/send').length === 2, 'the second try');
-  assert.deepEqual(voice.state.said.map((one) => one.text), ['Tim is in the middle of something. Your message goes through as soon as it can take one.']);
+  assert.deepEqual(voice.state.said.map((one) => one.text), ['I am in the middle of something. Your message goes through as soon as I can take one.']);
   busy = false;
   await page.until(() => page.told.at(-1)?.type === 'sent', 'the word of it');
 });
