@@ -1460,7 +1460,8 @@
       "taskBlocked": "Taak geblokkeerd",
       "taskReturn": "Taakupdate",
       "missionReturn": "Missieterugkoppeling",
-      "agentMessage": "Agentbericht"
+      "agentMessage": "Agentbericht",
+      "welcomeRetry": "Nieuwe poging na de gebruikslimiet"
     },
     "returnCard": {
       "details": "Details",

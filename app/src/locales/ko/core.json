@@ -1460,7 +1460,8 @@
       "taskBlocked": "작업 차단됨",
       "taskReturn": "작업 업데이트",
       "missionReturn": "미션 결과",
-      "agentMessage": "에이전트 메시지"
+      "agentMessage": "에이전트 메시지",
+      "welcomeRetry": "사용 한도 도달 후 재시도"
     },
     "returnCard": {
       "details": "세부 정보",

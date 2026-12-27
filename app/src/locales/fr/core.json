@@ -1585,7 +1585,8 @@
       "taskBlocked": "Tâche bloquée",
       "taskReturn": "Suivi de tâche",
       "missionReturn": "Retour de mission",
-      "agentMessage": "Message d'agent"
+      "agentMessage": "Message d'agent",
+      "welcomeRetry": "Nouvel essai après la limite d’utilisation"
     },
     "returnCard": {
       "details": "Détails",

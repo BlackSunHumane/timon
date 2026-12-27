@@ -26,6 +26,18 @@ test('runtime instructions are collapsed and the actual response stays outside t
   setLocale('en');
 });
 
+test('the retry of a welcome cut by a usage limit reads as one translated line, its English folded', () => {
+  const text = '[setup] You had reached your usage limit, and the user now asks you to try again.';
+  const origin = { kind: 'system', presentation: { version: 1, parts: [{ kind: 'instruction', label: 'welcomeRetry', text }] } };
+  for (const [tag, title] of [['en', /Retry after the usage limit/], ['fr', /Nouvel essai après la limite d’utilisation/]] as const) {
+    setLocale(tag);
+    const html = renderPromptText(text, origin);
+    assert.match(/<summary[^>]*>(.*?)<\/summary>/.exec(html)![1]!, title);
+    assert.doesNotMatch(html.replace(/<details[\s\S]*<\/details>/, ''), /usage limit/);
+  }
+  setLocale('en');
+});
+
 test('missing, invalid and mismatched metadata never drops or collapses human content', () => {
   const text = prefix + 'An example supplied by the user';
   for (const origin of [undefined, null, {}, { kind: 'human' },

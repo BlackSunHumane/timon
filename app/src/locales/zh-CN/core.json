@@ -1489,7 +1489,8 @@
       "taskBlocked": "任务受阻",
       "taskReturn": "任务进展",
       "missionReturn": "任务会话结果",
-      "agentMessage": "智能体消息"
+      "agentMessage": "智能体消息",
+      "welcomeRetry": "达到用量上限后重试"
     },
     "returnCard": {
       "details": "详情",

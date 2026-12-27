@@ -1585,7 +1585,8 @@
       "taskBlocked": "Task blocked",
       "taskReturn": "Task update",
       "missionReturn": "Mission return",
-      "agentMessage": "Agent message"
+      "agentMessage": "Agent message",
+      "welcomeRetry": "Retry after the usage limit"
     },
     "returnCard": {
       "details": "Details",

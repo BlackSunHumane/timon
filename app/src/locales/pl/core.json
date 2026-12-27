@@ -1460,7 +1460,8 @@
       "taskBlocked": "Zadanie zablokowane",
       "taskReturn": "Aktualizacja zadania",
       "missionReturn": "Powrót misji",
-      "agentMessage": "Wiadomość agenta"
+      "agentMessage": "Wiadomość agenta",
+      "welcomeRetry": "Ponowna próba po osiągnięciu limitu użycia"
     },
     "returnCard": {
       "details": "Szczegóły",
