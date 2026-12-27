@@ -23,7 +23,7 @@ Silence now, listening goes on.
 
 > **say**(`utterance`): `Promise`\<`"interrupted"` \| `"said"` \| `"dropped"`\>
 
-Resolves when the voice took it: `said`, cut by the person, or dropped by the end of the call.
+Lasts as long as the reading, then says how it went: `said` to the end, cut by the person, or dropped by the end of the call.
 
 #### Parameters
 
