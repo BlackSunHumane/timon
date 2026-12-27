@@ -116,7 +116,9 @@ import { admitAgentMessage, clearAgentPairs, isHumanInput, resetAgentPairs } fro
 import { isMirrorTask } from './task-mirror.js';
 import { readStoredRemoteOrigin, type RemoteOrigin } from './remote-origin.js';
 import { integrationOfTask } from './chain-landing.js';
-import { approvalUnsettled, awaitsApproval } from './chain-approval.js';
+import { approvalStateOf, approvalUnsettled, awaitsApproval } from './chain-approval.js';
+import { chainStepOutcome, holdsForPerson } from './human-step.js';
+import { taskDepsGate } from './task-deps-gate.js';
 import { integrationTargetLabel, usesIntegrationBranch } from './git-integration.js';
 import { pluginActivity, type PluginActivity } from './plugins/plugin-activity.js';
 import { isPluginOwner, PLUGIN_OWNER_PREFIX } from './users/api-tokens.js';
@@ -553,16 +555,8 @@ function workSeriesOf(
   agent: string,
 ): { seriesId: string; pilotMissionId: string | null } | null {
   const fromMission = seriesPilotOf(msg, agent);
-  if (fromMission || msg.from_agent !== WAKE_SENDER) return fromMission;
-  let taskId: unknown;
-  try {
-    const p: unknown = JSON.parse(msg.payload);
-    if (typeof p !== 'object' || p === null || (p as { kind?: unknown }).kind !== 'wake_recap') return null;
-    taskId = (p as { task_id?: unknown }).task_id;
-  } catch {
-    return null;
-  }
-  const task = typeof taskId === 'string' ? dbApi.getTask(taskId) : null;
+  if (fromMission) return fromMission;
+  const task = recapTaskOf(msg);
   if (!task?.series_id) return null;
   const pilotId = task.creator_mission_id ?? dbApi.seriesPilotMission(task.series_id);
   const pilot = pilotId ? dbApi.getMission(pilotId) : null;
@@ -1020,7 +1014,7 @@ function splitByUrgency(messages: AgentMessageRow[]): {
 } {
   const leaving: AgentMessageRow[] = [];
   const held: AgentMessageRow[] = [];
-  const work = workReader();
+  const work = workReader({ approvalStateOf, chainStepOutcome, holdsForPerson, taskDepsGate });
   for (const m of messages) {
     const ret = returnPayloadOf(m);
     const task = returnedTaskOf(m);
@@ -1050,8 +1044,19 @@ function destinationOf(msg: AgentMessageRow, agent: string): string {
   if (mission) return mission;
   const task = returnedTaskOf(msg);
   if (task) return workKeyOf(task);
-  const series = workSeriesOf(msg, agent)?.seriesId;
-  return series ? `series:${series}` : '';
+  const series = seriesPilotOf(msg, agent)?.seriesId;
+  if (series) return `series:${series}`;
+  const anchor = recapTaskOf(msg);
+  return anchor ? workKeyOf(anchor) : '';
+}
+
+function recapTaskOf(msg: AgentMessageRow): TaskRow | undefined {
+  if (msg.from_agent !== WAKE_SENDER) return;
+  try {
+    const recap: unknown = JSON.parse(msg.payload);
+    if (recap && typeof recap === 'object' && 'kind' in recap && recap.kind === 'wake_recap'
+      && 'task_id' in recap && typeof recap.task_id === 'string') return dbApi.getTask(recap.task_id);
+  } catch { /* An unreadable recap carries no work. */ }
 }
 
 async function flushWake(agent: string): Promise<void> {

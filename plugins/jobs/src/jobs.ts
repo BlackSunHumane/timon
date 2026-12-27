@@ -98,13 +98,13 @@ export async function readJobs(ctx: PluginContext, ref?: Ref, includeParts = fal
     }
   };
   await tasks('IN_PROGRESS');
+  await tasks('BLOCKED');
   await tasks('PENDING');
   for (const row of await ctx.missions.list({ limit: 50 })) {
     if (row && typeof row === 'object' && 'id' in row && typeof row.id === 'string') {
       seeds.push({ kind: 'mission', id: row.id });
     }
   }
-  await tasks('BLOCKED');
   await tasks('DONE');
 
   const jobs = [];

@@ -24,7 +24,7 @@ Removing the package unloads its router and withdraws its MCP server.
   Neither route nor tool accepts an account id.
 
 The overview takes up to 20 distinct jobs from open questions and approvals,
-in-progress tasks, pending tasks, 50 recent missions, blocked tasks and
+in-progress tasks, blocked tasks, pending tasks, 50 recent missions and
 completed tasks, in that order. Each task status contributes up to 25
 candidates. For blocked and completed tasks, Jobs sorts each SDK list by
 last status change (creation time if unavailable) before taking 25. The SDK

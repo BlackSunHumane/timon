@@ -207,7 +207,7 @@ export function owesReturn(m: Pick<MissionRow, 'id' | 'return_owed' | 'return_no
 // parent, verification root or dependency. UNION bounds malformed cycles.
 const taskOwners = db.prepare(`
   WITH RECURSIVE lineage(id, status, ancestor) AS (
-    SELECT id, status, id FROM tasks WHERE status IN ('PENDING', 'IN_PROGRESS')
+    SELECT id, status, id FROM tasks WHERE status IN ('PENDING', 'IN_PROGRESS') AND mirror = 0
     UNION
     SELECT l.id, l.status, COALESCE(t.parent_task_id, t.verification_root_id,
       CASE WHEN t.type IN ('review', 'merge', 'doc') AND json_valid(t.deps) THEN json_extract(t.deps, '$[0]') END)
