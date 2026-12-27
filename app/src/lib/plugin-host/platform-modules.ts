@@ -36,7 +36,7 @@ const SYSTEM_NAMES = [
   'agentLabel', 'agentOptions', 'agentsInMission', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted',
   'apiErrorMessage', 'apiErrorMessageOrNull', 'apiLevelVerdict', 'approvalPill', 'autoColor', 'backendShortName', 'blocCrew',
   'blockedForLine', 'boardTaskQuery', 'cachedUiZoom', 'callEngines', 'callHost', 'canEditTaskModel', 'canMarkMerged', 'cardPrimary', 'chatHref', 'chatMissionHref',
-  'checkoutBranch', 'chooseEngine', 'chosenEngine', 'cleanMachineName', 'commandsProblem', 'computerAppMode', 'connectorCategories', 'consentRequest', 'copyToClipboard', 'countByUrgency',
+  'checkoutBranch', 'chooseAccount', 'chooseEngine', 'chosenAccount', 'chosenEngine', 'cleanMachineName', 'commandsProblem', 'computerAppMode', 'connectorCategories', 'consentRequest', 'copyToClipboard', 'countByUrgency',
   'createProjectStatusStore', 'crewFaces', 'currentAccount', 'cwdValue', 'daemonMessageText', 'dateTimeFormat', 'defaultLookFor',
   'deleteWorkspaceAfterConfirm', 'desktopBridge', 'detectTerminalPlatform', 'dispatchWaitLine', 'dropConfirmText', 'dropDoneText',
   'effectiveProgress', 'faceFrame', 'fetchTelemetryPreference', 'fetchTerminalStatus', 'filterBoardTasks', 'filterByLanding',

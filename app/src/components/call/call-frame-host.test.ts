@@ -13,7 +13,7 @@ const ref = { pluginId: 'acme', engineId: 'acme-voice' };
 const commands: CallCommands = { hangUp() {}, setMuted() {}, interrupt() {}, restart() {}, openConversation() {}, requestSize() {} };
 const view: CallView = {
   phase: 'live', activity: 'listening', muted: false, startedAt: 0, interlocutor: { agent: 'a', label: 'A', missionId: 'm1' },
-  engine: { id: 'acme-voice', label: 'Acme' }, turns: [], pendingRequests: 0, problem: null,
+  engine: { id: 'acme-voice', label: 'Acme', account: null }, turns: [], pendingRequests: 0, problem: null,
 };
 
 async function mount(t: TestContext) {
@@ -257,6 +257,9 @@ test('a bubble that crashes gives way to the product one, and one with nothing l
   await page.act(() => { lease.setMuted(true); });
   assert.match(page.strip().root.textContent ?? '', /Microphone muted/);
   assert.match(page.strip().root.textContent ?? '', /api\.acme\.com/);
+  // The account comes after the service, which it can neither replace nor hide.
+  await page.act(() => { lease.publish({ ...view, engine: { ...view.engine, account: 'Work' } }, commands); });
+  assert.equal(page.strip().root.querySelector('.service')?.textContent, 'api.acme.com · Work');
   assert.throws(() => lease.publish({ ...view, interlocutor: null as never }, commands));
   page.seen.broken = true;
   await page.act(() => { lease.publish({ ...view, activity: 'speaking' }, commands); });

@@ -30,7 +30,7 @@ test('a bubble crash restores the product for the rest of the call without hangi
     call: {
       phase: 'live', activity: 'listening', muted: false, startedAt: 0,
       interlocutor: { agent: 'agent', label: 'Agent', missionId: null },
-      engine: { id: 'my-engine', label: 'Test' }, turns: [], pendingRequests: 0, problem: null,
+      engine: { id: 'my-engine', label: 'Test', account: null }, turns: [], pendingRequests: 0, problem: null,
     },
     commands: { hangUp() { ended = true; }, interrupt() {}, restart() {}, setMuted() {}, requestSize() {}, openConversation() {} },
     docked: false, size: 'mini', levels: () => ({ person: 0, voice: 0 }),

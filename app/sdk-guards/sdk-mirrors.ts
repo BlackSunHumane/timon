@@ -72,6 +72,7 @@ type _ProjectSettingsSectionOptions = Assert<Equals<ProjectSettingsSectionOption
 
 type _VoiceAvailability = Assert<Equals<Voice.VoiceAvailability, Sdk.VoiceAvailability>>;
 type _VoiceErrorCode = Assert<Equals<Voice.VoiceErrorCode, Sdk.VoiceErrorCode>>;
+type _VoiceAccount = Assert<Equals<Voice.VoiceAccount, Sdk.VoiceAccount>>;
 type _VoiceLanguages = Assert<Equals<Voice.VoiceLanguages, Sdk.VoiceLanguages>>;
 type _VoiceMicrophone = Assert<Equals<Voice.VoiceMicrophone, Sdk.VoiceMicrophone>>;
 type _VoiceOutput = Assert<Equals<Voice.VoiceOutput, Sdk.VoiceOutput>>;

@@ -4,7 +4,14 @@ import { ENGINE_ID_RE, MAX_DICTATION_TEXT, MAX_LABEL, MAX_MESSAGE, readLanguages
 export type VoiceAvailability = { state: 'ready' | 'needs-setup' | 'unavailable'; reason?: string };
 
 export type VoiceErrorCode =
-  | 'unavailable' | 'needs-setup' | 'busy' | 'denied' | 'quota' | 'network' | 'crashed' | 'unsupported';
+  | 'unavailable' | 'needs-setup' | 'busy' | 'denied' | 'quota' | 'account' | 'network' | 'crashed' | 'unsupported';
+
+export type VoiceAccount = {
+  readonly id: string;
+  readonly label: string;
+  readonly usable: boolean;
+  readonly reopensAt?: number;
+};
 
 export type VoiceLanguages = {
   readonly codes: readonly string[];
@@ -43,6 +50,7 @@ export type VoiceEngineEvent =
 
 export type VoiceStartOptions = {
   readonly callId: string;
+  readonly account: string | null;
   readonly language: string | null;
   readonly microphone: VoiceMicrophone;
   readonly output: VoiceOutput;
@@ -71,6 +79,7 @@ export type VoiceEngine = {
     readonly verbatim: boolean;
   };
   availability(): Promise<VoiceAvailability>;
+  accounts?(): Promise<readonly VoiceAccount[]>;
   start(options: VoiceStartOptions): Promise<VoiceEngineSession>;
 };
 
@@ -112,7 +121,7 @@ export type CallView = {
   readonly muted: boolean;
   readonly startedAt: number | null;
   readonly interlocutor: { readonly agent: string; readonly label: string; readonly missionId: string | null };
-  readonly engine: { readonly id: string; readonly label: string };
+  readonly engine: { readonly id: string; readonly label: string; readonly account: string | null };
   readonly turns: readonly { id: string; speaker: 'person' | 'voice'; text: string; open: boolean }[];
   readonly pendingRequests: number;
   readonly problem: { readonly code: VoiceErrorCode; readonly message: string } | null;
@@ -139,7 +148,9 @@ export const VOICE_ENGINE_SLOT = 'voice.engine';
 export const SPEECH_ENGINE_SLOT = 'speech.engine';
 export const CALL_BUBBLE_SLOT = 'call.bubble';
 
-const codes: readonly VoiceErrorCode[] = ['unavailable', 'needs-setup', 'busy', 'denied', 'quota', 'network', 'crashed', 'unsupported'];
+const codes: readonly VoiceErrorCode[] = ['unavailable', 'needs-setup', 'busy', 'denied', 'quota', 'account', 'network', 'crashed', 'unsupported'];
+const MAX_ACCOUNTS = 50;
+const MAX_ACCOUNT_ID = 200;
 
 function identifier(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 214 && !!value.trim();
@@ -204,6 +215,19 @@ export function readSpeechVoices(value: unknown): SpeechVoice[] | null {
   return voices;
 }
 
+/** An engine's answer to `accounts()`. One malformed entry refuses the list: a choice is never shown amputated. */
+export function readVoiceAccounts(value: unknown): VoiceAccount[] | null {
+  if (!Array.isArray(value) || value.length > MAX_ACCOUNTS) return null;
+  const accounts: VoiceAccount[] = [];
+  for (const raw of value) {
+    const { id, label, usable, reopensAt } = record(raw) ?? {};
+    if (!identifier(id) || id.length > MAX_ACCOUNT_ID || accounts.some(account => account.id === id)) return null;
+    if (!identifier(label) || label.length > MAX_LABEL || typeof usable !== 'boolean' || !timestamp(reopensAt)) return null;
+    accounts.push({ id, label, usable, ...(reopensAt === undefined ? {} : { reopensAt }) });
+  }
+  return accounts;
+}
+
 /** Capture identity once. The plugin cannot change the destination by mutating its engine object. */
 export function readEngine(kind: 'voice', value: VoiceEngine | undefined): VoiceEngine;
 export function readEngine(kind: 'speech', value: SpeechEngine | undefined): SpeechEngine;
@@ -216,8 +240,12 @@ export function readEngine(kind: 'voice' | 'speech', value: VoiceEngine | Speech
       const base = { id, label, languages, availability: availability.bind(value) };
       if (kind === 'voice' && 'capabilities' in value) {
         const { bargeIn, verbatim } = value.capabilities ?? {};
-        if (typeof bargeIn === 'boolean' && typeof verbatim === 'boolean') {
-          return Object.freeze({ ...base, capabilities: { bargeIn, verbatim }, start: value.start.bind(value) });
+        const { accounts } = value;
+        if (typeof bargeIn === 'boolean' && typeof verbatim === 'boolean' && (accounts === undefined || typeof accounts === 'function')) {
+          return Object.freeze({
+            ...base, capabilities: { bargeIn, verbatim }, start: value.start.bind(value),
+            ...(accounts ? { accounts: accounts.bind(value) } : {}),
+          });
         }
       }
       if (kind === 'speech' && 'voices' in value && typeof value.voices === 'function') {

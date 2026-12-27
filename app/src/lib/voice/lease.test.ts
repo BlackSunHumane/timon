@@ -20,10 +20,10 @@ const ref = { pluginId: 'acme', engineId: 'acme-voice' };
 const commands: CallCommands = { hangUp() {}, setMuted() {}, interrupt() {}, restart() {}, openConversation() {}, requestSize() {} };
 const view: CallView = {
   phase: 'live', activity: 'listening', muted: false, startedAt: 0, interlocutor: { agent: 'a', label: 'A', missionId: null },
-  engine: { id: 'acme-voice', label: 'Acme' }, turns: [], pendingRequests: 0, problem: null,
+  engine: { id: 'acme-voice', label: 'Acme', account: null }, turns: [], pendingRequests: 0, problem: null,
 };
 const options = (lease: CallLease, signal = new AbortController().signal): VoiceStartOptions => ({
-  callId: 'c', language: null, microphone: lease.microphone, output: lease.output, brief: '', context: null, signal, onEvent() {},
+  callId: 'c', account: null, language: null, microphone: lease.microphone, output: lease.output, brief: '', context: null, signal, onEvent() {},
 });
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
