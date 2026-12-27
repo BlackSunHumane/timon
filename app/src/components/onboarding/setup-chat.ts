@@ -19,7 +19,7 @@ import { armAutoTour } from '@/lib/guided-tour';
 import { getLocale } from '@/lib/i18n';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
 import { AI_STEP_FROM_WELCOME } from './onboarding-flow';
-import { markWelcomeLimited, markWelcomeSkipped, readResume, RESUME_KEY, setupEntry, welcomeLimited, type MainAgentStatus } from './setup-entry';
+import { forgetResume, markWelcomeLimited, markWelcomeSkipped, readResume, RESUME_KEY, setupEntry, welcomeLimited, type MainAgentStatus } from './setup-entry';
 import { requestSkip } from './setup-skip';
 import {
   readLimit, SILENT_AFTER_MS, setupTrouble, type SetupChatSignal, type SetupMissionState, type SetupTrouble,
@@ -73,8 +73,24 @@ export function repairedByCards(failure: SetupChatFailure | undefined): boolean 
  * daemon knows whether the AI changed, and hands it back when it did not.
  */
 export function chooseAnotherAi(go: (href: string) => void = (href) => window.location.assign(href)): void {
-  try { machineScopedStorage(sessionStorage).removeItem(RESUME_KEY); } catch { /* private mode */ }
+  forgetResume();
   go(AI_STEP_FROM_WELCOME);
+}
+
+const missionStatusPath = (missionId: string): string => `/api/ui/missions/${encodeURIComponent(missionId)}?view=status`;
+
+/**
+ * The conversation this tab kept, unless the daemon has never heard of it: an
+ * instance reset under an open tab gives its new agent the same name, and the
+ * tab would resume a welcome that is gone. Any other answer keeps it.
+ */
+async function knownResume(fetcher: Fetcher): Promise<ReturnType<typeof readResume>> {
+  const resume = readResume();
+  if (!resume) return null;
+  const res = await fetcher(missionStatusPath(resume.missionId), { cache: 'no-store' }).catch(() => null);
+  if (res?.status !== 404) return resume;
+  forgetResume();
+  return null;
 }
 
 /**
@@ -206,36 +222,45 @@ export function useSetupChat(opts: {
   }, []);
 
   // Where are we: a conversation already open (a reload), a named agent whose chat never started, or no agent yet.
-  // Once per mount, and only once on screen: the start below is the one a mission costs.
+  const enter = useCallback(async (): Promise<void> => {
+    try {
+      const res = await fetcherRef.current(MAIN_AGENT_STATUS_PATH, { cache: 'no-store' });
+      if (!res.ok) throw new Error(String(res.status));
+      const current = await res.json() as MainAgentStatus;
+      const entry = chatStepEntry(current, await knownResume(fetcherRef.current));
+      setStatus(current);
+      if (entry.kind === 'done') { leavingRef.current = true; leaveRef.current('done'); return; }
+      if (entry.kind === 'startChat') { void start(entry.agent); return; }
+      setStage(entry);
+    } catch {
+      // The daemon did not answer: the start says it the way a refused start does, unless the caller has a form for it.
+      setStage(statusFailure.current === 'unnamed' ? { kind: 'unnamed' } : { kind: 'unavailable', agent: '' });
+    }
+  }, [start]);
+  // Once per mount, and only once on screen: the start above is the one a mission costs.
   const entered = useRef(false);
   useEffect(() => {
     if (!shown || entered.current) return;
     entered.current = true;
-    void (async () => {
-      try {
-        const res = await fetcherRef.current(MAIN_AGENT_STATUS_PATH, { cache: 'no-store' });
-        if (!res.ok) throw new Error(String(res.status));
-        const current = await res.json() as MainAgentStatus;
-        setStatus(current);
-        const entry = chatStepEntry(current, readResume());
-        if (entry.kind === 'done') { leavingRef.current = true; leaveRef.current('done'); return; }
-        if (entry.kind === 'startChat') { void start(entry.agent); return; }
-        setStage(entry);
-      } catch {
-        // The daemon did not answer: the start says it the way a refused start does, unless the caller has a form for it.
-        setStage(statusFailure.current === 'unnamed' ? { kind: 'unnamed' } : { kind: 'unavailable', agent: '' });
-      }
-    })();
-  }, [shown, start]);
+    void enter();
+  }, [shown, enter]);
+  /** The conversation on screen vanished from the daemon, which was reset under this tab: entered afresh, once. */
+  const reentered = useRef(false);
 
   // The conversation's mission: one that ended (a reload included) will never call `setup_finish`.
   const missionId = stage.kind === 'chat' ? stage.missionId : null;
   useEffect(() => {
     if (!missionId) return;
     const readMission = (): void => {
-      void fetcherRef.current(`/api/ui/missions/${encodeURIComponent(missionId)}?view=status`, { cache: 'no-store' })
+      void fetcherRef.current(missionStatusPath(missionId), { cache: 'no-store' })
         .then(async (r) => {
-          if (r.status === 404) { setMission({ status: 'missing' }); setPollFailures(0); return; }
+          if (r.status === 404) {
+            forgetResume();
+            if (!reentered.current && !leavingRef.current) { reentered.current = true; setStage({ kind: 'loading' }); void enter(); return; }
+            setMission({ status: 'missing' });
+            setPollFailures(0);
+            return;
+          }
           if (!r.ok) throw new Error(String(r.status));
           const m = await r.json() as { status?: unknown; liveness?: unknown; usage_limit?: unknown };
           const limit = readLimit(m.usage_limit);
@@ -253,7 +278,7 @@ export function useSetupChat(opts: {
     const missionTimer = setInterval(readMission, POLL_MS);
     const silentTimer = setTimeout(() => setWaitedLong(true), SILENT_AFTER_MS);
     return () => { clearInterval(missionTimer); clearTimeout(silentTimer); };
-  }, [missionId]);
+  }, [missionId, enter]);
 
   // The agent ends the step by itself; meanwhile the daemon's status brings the team it recruits.
   const chatOpen = stage.kind === 'chat';

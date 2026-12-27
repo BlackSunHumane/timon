@@ -53,6 +53,10 @@ export function readResume(): { agent: string; missionId: string } | null {
   } catch { return null; }
 }
 
+export function forgetResume(): void {
+  try { machineScopedStorage(sessionStorage).removeItem(RESUME_KEY); } catch { /* private mode */ }
+}
+
 /**
  * The setup conversation the reader skipped, kept on this machine: a later visit
  * of the TIMs page reopens a welcome that ended, never one walked out of (the
