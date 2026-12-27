@@ -381,6 +381,30 @@ test('an account without mcp:manage sees the connectors and no gesture that chan
   }
 });
 
+test('the count beside Installed leaves out what fails in Claude, as the tab does', async () => {
+  const m = await mount('/plugins/connectors/connected', world({
+    servers: [{ id: 'mine', name: 'Mine', transport_type: 'stdio', last_status: 'failed' }, local('broken', 'failed')],
+  }));
+  try {
+    const { ConnectorsConnectedScreen } = await import('./screens/connected-screen');
+    const { usePluginsNav } = await import('../plugins-nav');
+    const { PluginsAreaProvider } = await import('../area-data');
+    const React = await import('react');
+    const area = { installed: [], views: [], catalogOn: true } as never;
+    const Count = () => {
+      const entry = usePluginsNav(null).views.find((view) => view.id === 'installed');
+      return React.createElement('p', { 'data-installed-count': String(entry?.count ?? '') });
+    };
+    await m.render(() => React.createElement(PluginsAreaProvider, { value: area },
+      React.createElement(Count), React.createElement(ConnectorsConnectedScreen)));
+    await m.until(() => /Mine/.test(m.text()), 'the list');
+    assert.equal(document.querySelector('[data-installed-count]')?.getAttribute('data-installed-count'), '1');
+    assert.equal(document.querySelector('[data-connectors-to-fix]')?.getAttribute('data-connectors-to-fix'), '1');
+  } finally {
+    await m.unmount();
+  }
+});
+
 test('a section a plugin adds to mcp.featured is still painted', async () => {
   const { declareSlot, register, resetSlotsForTests } = await import('@/lib/plugin-host/slots');
   const { MCP_FEATURED_SLOT, useMcpTab } = await import('@/lib/mcp-tab-context');

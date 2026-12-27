@@ -22,6 +22,7 @@ import { usePluginsArea } from './area-data';
 import { useBrowseEntries, useSpaceRights } from './browse';
 import { useInstallFile } from './install-entry';
 import { proEntry } from './pro-entry';
+import { ownConnectors } from './connectors/source';
 import { originLabel } from './skills/source';
 import { useAreaSources } from './sources';
 import { SpaceNav, type SpaceEntry, type SpaceGesture, type SpaceModel } from './space-nav';
@@ -76,7 +77,8 @@ export function usePluginsNav(installFile: SpaceGesture | null): SpaceModel {
   const mcp = connectorsLocation(pathname);
   const skill = skillsLocation(pathname);
   const updates = rights.plugins ? views.filter((view) => view.update).length : 0;
-  const waiting = rights.connectors ? connectors.filter((entry) => entry.item.state === 'attention').length : 0;
+  // As on the "My connectors" tab: a failure of Claude's is nothing to fix here.
+  const waiting = rights.connectors ? ownConnectors(connectors).toFix.length : 0;
   const onDiscover = space === 'skills' ? skill.view === 'home'
     : space === 'connectors' ? mcp.view === 'home' : plugins.view === 'home';
   // With the module off, the area's home is the installed list. The modules are
