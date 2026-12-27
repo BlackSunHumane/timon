@@ -12,10 +12,11 @@ import type { ProviderCli } from '@/lib/provider-clis';
 import { t } from '@/lib/i18n';
 import {
   aiChoices, EMPTY_INVENTORY, llmOutcome, OLLAMA_DOWNLOAD_URL, OLLAMA_NAME, skipOutcome,
-  type AiError, type AiPick, type FreeStep, type Inventory,
+  type AiError, type AiPick, type FreeStep, type Inventory, type PreviousAi,
 } from '../llm-choice';
-import { prepareFree, readInventory, saveChoice, startingMode } from '../ai-setup';
+import { prepareFree, readInventory, readPreviousAi, rememberAi, saveChoice, startingMode } from '../ai-setup';
 import { useOnboarding, useOnboardingBack } from '../onboarding-context';
+import { reopenedFromWelcome } from '../onboarding-flow';
 import { TelemetryNotice } from '../telemetry-notice';
 
 /** The row above the title: a small crowd of every skull, standing on one line. */
@@ -35,12 +36,19 @@ export function LlmStep(): ReactElement {
   const [inventory, setInventory] = useState<Inventory>();
   const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && !navigator.onLine);
   const [expanded, setExpanded] = useState(false);
-  const [preferred, setPreferred] = useState<string | null>(null);
+  const [previous, setPrevious] = useState<PreviousAi>();
+  const [preferred, setPreferred] = useState<string | null>();
   const [busy, setBusy] = useState<FreeStep>();
   const [error, setError] = useState<AiError>();
   const action = useRef<AbortController | null>(null);
+  const moreRows = useRef<HTMLDivElement>(null);
   const onBackends = useCallback((answer: ProviderCli[] | null) => setList(answer), []);
 
+  useEffect(() => {
+    let live = true;
+    void readPreviousAi(reopenedFromWelcome(window.location.search)).then((value) => { if (live) setPrevious(value); });
+    return () => { live = false; };
+  }, []);
   useEffect(() => {
     if (!list) return;
     const controller = new AbortController();
@@ -59,14 +67,18 @@ export function LlmStep(): ReactElement {
       action.current?.abort();
     };
   }, []);
+  // The rows unfolded land below the fold on a small screen: bring them in, or the click seems to do nothing.
+  useEffect(() => { if (expanded) moreRows.current?.scrollIntoView?.({ block: 'nearest' }); }, [expanded]);
   useOnboardingBack(() => busy === 'saving');
-  const { local } = inventory ?? EMPTY_INVENTORY;
-  const { rows, picks, unproven, selected, ready, free, installed, skip } = aiChoices(
-    list ?? [], inventory ?? EMPTY_INVENTORY, preferred, offline, error,
+  // Nothing is selected before the earlier choice is known: the selection would jump.
+  const known = previous && inventory ? inventory : EMPTY_INVENTORY;
+  const { local } = known;
+  const { rows, picks, unproven, selected, ready, free, freeRow, freeBeside, failed, installed, skip } = aiChoices(
+    list ?? [], known, preferred, offline, error, previous,
   );
-  const loaded = list === null || (!!list && !!inventory);
-  // The free offer's trouble says nothing once another AI is chosen.
-  const shownError = ready && error !== 'saveFailed' ? undefined : error;
+  const loaded = !!previous && (list === null || (!!list && !!inventory));
+  // The free offer's trouble says nothing once another AI is chosen, unless the offer is still on screen.
+  const shownError = ready && selected !== FREE_BACKEND && !freeBeside && error !== 'saveFailed' ? undefined : error;
 
   async function choose(pick: AiPick, kind: 'connected' | 'unproven' | 'local') {
     if (action.current) return;
@@ -84,6 +96,7 @@ export function LlmStep(): ReactElement {
       saving = true;
       setBusy('saving');
       await saveChoice(pick, startingMode(pick, inventory?.backends ?? []), controller.signal);
+      if (!previous?.reopened) await rememberAi(pick.backend === FREE_BACKEND ? FREE_BACKEND : selected!);
       if (controller.signal.aborted) return;
       setOutcome(llmOutcome(pick, kind));
       next();
@@ -108,7 +121,25 @@ export function LlmStep(): ReactElement {
     </Button>
   );
 
-  const localRow = (
+  /** Said under the row of the AI the welcome came back from. */
+  const justFailed = (row: string, label: string) => failed === row && (
+    <p data-just-failed={row} className="pb-2 pl-[52px] pr-2 text-xs text-amber-700 dark:text-amber-300">{t('onboarding.llm.justFailed', { name: label })}</p>
+  );
+
+  const freeOffer = (
+    <>
+      {failed === FREE_BACKEND && (
+        <p data-just-failed={FREE_BACKEND} className="text-xs text-amber-700 dark:text-amber-300">{t('onboarding.llm.justFailed', { name: 'OpenCode' })}</p>
+      )}
+      <Button type="button" variant={installed || freeBeside ? 'secondary' : 'default'} data-free
+        onClick={() => void choose({ backend: FREE_BACKEND, model: FREE_MODEL }, 'connected')}>
+        {freeBeside || !error ? t('onboarding.llm.free') : error === 'unverified' ? t('onboarding.continue') : t('providerClis.retry')}
+      </Button>
+      <p className="max-w-[420px] text-xs leading-relaxed text-muted-foreground">{t('onboarding.llm.notice')}</p>
+    </>
+  );
+
+  const localSection = (
     <section aria-label={OLLAMA_NAME} data-ollama className="flex items-center gap-3 rounded-xl p-2 hover:bg-muted/50">
       <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background">
         <BrandMark brand="ollama" className="size-4" />
@@ -130,6 +161,7 @@ export function LlmStep(): ReactElement {
       )}
     </section>
   );
+  const localRow = <>{localSection}{justFailed(OLLAMA_NAME, OLLAMA_NAME)}</>;
   const more = !local.installed || rows.some((cli) => !cli.path);
 
   return (
@@ -147,11 +179,20 @@ export function LlmStep(): ReactElement {
       </div>
       <ProviderCliCards mode="onboarding" disabled={!!busy} onBackends={onBackends} renderRows={(row) => (
         <>
-          {rows.filter((cli) => picks.has(cli.name)).map((cli) => row(cli, select(cli.name, cli.label)))}
+          {freeRow && (
+            <div data-free-row>
+              {row(freeRow, select(FREE_BACKEND, freeRow.label))}
+              <p className="pb-2 pl-[52px] pr-2 text-xs text-muted-foreground">{t('onboarding.llm.freeChosen')}</p>
+            </div>
+          )}
+          {rows.filter((cli) => picks.has(cli.name)).map((cli) => (
+            <Fragment key={cli.name}>{row(cli, select(cli.name, cli.label))}{justFailed(cli.name, cli.label)}</Fragment>
+          ))}
           {local.pick && localRow}
           {rows.filter((cli) => cli.path && !picks.has(cli.name)).map((cli, i) => (
             <Fragment key={cli.name}>
               {row(cli, selected === cli.name ? select(cli.name, cli.label) : undefined, !ready && i === 0)}
+              {justFailed(cli.name, cli.label)}
               {unproven.has(cli.name) && selected !== cli.name && (
                 <button type="button" disabled={!!busy} data-unproven={cli.name}
                   className="mb-2 ml-[52px] block text-left text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
@@ -162,15 +203,23 @@ export function LlmStep(): ReactElement {
             </Fragment>
           ))}
           {local.installed && !local.pick && localRow}
-          {more && (
-            <button type="button" className="flex w-full items-center justify-center gap-1 rounded-xl py-2.5 text-sm font-medium hover:bg-muted"
-              aria-expanded={expanded} onClick={() => setExpanded(!expanded)} data-more>
-              {expanded ? t('onboarding.llm.less') : t('onboarding.llm.more')}
-              <ChevronDown className={expanded ? 'size-4 rotate-180' : 'size-4'} aria-hidden />
-            </button>
+          {expanded && (
+            <div ref={moreRows} className="scroll-mb-12">
+              {rows.filter((cli) => !cli.path).map((cli) => row(cli))}
+              {!local.installed && localRow}
+            </div>
           )}
-          {expanded && rows.filter((cli) => !cli.path).map((cli) => row(cli))}
-          {expanded && !local.installed && localRow}
+          {more && (
+            // Held at the bottom of the list: on a small screen it was cut, and nothing said there was more.
+            // It covers the list's own padding (`p-1.5`), so no row shows through under it.
+            <div className="sticky -bottom-1.5 -mx-1.5 -mb-1.5 bg-card p-1.5">
+              <button type="button" className="flex w-full items-center justify-center gap-1 rounded-xl py-2.5 text-sm font-medium hover:bg-muted"
+                aria-expanded={expanded} onClick={() => setExpanded(!expanded)} data-more>
+                {expanded ? t('onboarding.llm.less') : t('onboarding.llm.more')}
+                <ChevronDown className={expanded ? 'size-4 rotate-180' : 'size-4'} aria-hidden />
+              </button>
+            </div>
+          )}
         </>
       )} />
       {loaded && (
@@ -179,19 +228,14 @@ export function LlmStep(): ReactElement {
           {busy ? (
             <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" aria-hidden />{t(`onboarding.llm.${busy}`)}</p>
           ) : ready ? (
-            <Button type="button" className="gap-2" data-continue
-              onClick={() => void choose(ready, selected === OLLAMA_NAME ? 'local' : unproven.has(selected!) ? 'unproven' : 'connected')}>
-              {t('onboarding.continue')}<ArrowRight className="size-4" aria-hidden />
-            </Button>
-          ) : free ? (
             <>
-              <Button type="button" variant={installed ? 'secondary' : 'default'} data-free
-                onClick={() => void choose({ backend: FREE_BACKEND, model: FREE_MODEL }, 'connected')}>
-                {error === 'unverified' ? t('onboarding.continue') : error ? t('providerClis.retry') : t('onboarding.llm.free')}
+              <Button type="button" className="gap-2" data-continue
+                onClick={() => void choose(ready, selected === OLLAMA_NAME ? 'local' : unproven.has(selected!) ? 'unproven' : 'connected')}>
+                {t('onboarding.continue')}<ArrowRight className="size-4" aria-hidden />
               </Button>
-              <p className="max-w-[420px] text-xs leading-relaxed text-muted-foreground">{t('onboarding.llm.notice')}</p>
+              {freeBeside && freeOffer}
             </>
-          ) : null}
+          ) : free ? freeOffer : null}
           {skip && !busy && (
             <>
               <p className="text-sm text-muted-foreground">{t('onboarding.llm.offline')}</p>

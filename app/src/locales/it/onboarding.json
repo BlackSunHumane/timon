@@ -10,7 +10,7 @@
     },
     "splash": {
       "title": "Il tuo team di IA,\na casa tua.",
-      "subtitle": "Agenti che lavorano sulla tua macchina, con gli abbonamenti IA che paghi già.",
+      "subtitle": "Agenti che lavorano sulla tua macchina, con l’IA che scegli tu.",
       "hint": "Psst, puoi afferrarli."
     },
     "language": {
@@ -53,6 +53,8 @@
       "more": "Mostra altro",
       "free": "Inizia gratis",
       "unproven": "Hai già effettuato l’accesso? Usa {name}",
+      "freeChosen": "Gratis, con DeepSeek",
+      "justFailed": "{name} non ha funzionato poco fa.",
       "notice": "Timon installa OpenCode, uno strumento di terze parti, se manca, e invia i tuoi messaggi a un fornitore esterno per usare DeepSeek senza account.",
       "offline": "Il tuo agente non risponderà finché non sarà disponibile un’IA.",
       "skip": "Continua senza IA",

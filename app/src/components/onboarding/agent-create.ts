@@ -25,9 +25,11 @@ export type MainAgentState = {
   look: unknown;
   /** `config.role`: the default look the mascot starts from when none was picked. */
   role: string | null;
+  /** The AI it runs on: the one that failed, when the welcome sends back to the AI step. */
+  backend: string | null;
 };
 
-const EMPTY: MainAgentState = { name: null, named: false, look: null, role: null };
+const EMPTY: MainAgentState = { name: null, named: false, look: null, role: null, backend: null };
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
 
@@ -47,6 +49,7 @@ export async function loadMainAgent(fetcher: Fetcher = fetch): Promise<MainAgent
       ...state,
       look: agent.look ?? null,
       role: text(agent.role),
+      backend: text(agent.backend),
     };
   } catch {
     return EMPTY;

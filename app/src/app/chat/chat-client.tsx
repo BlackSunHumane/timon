@@ -8829,7 +8829,7 @@ const Thinking = memo(function Thinking({
   // Show the current activity (last tool name) when available so the
   // user sees what claude is actually doing between bubbles — otherwise
   // a long stretch of "thinking" looks like a frozen UI.
-  const label = hint ? `running ${toolLabel(hint)}` : 'thinking';
+  const label = hint ? i18n('chatCards.runningTool', { tool: toolLabel(hint) }) : i18n('chatCards.thinking');
   const agentShown = useAgentLabel(agentName);
   // Same skin as the agent bubbles it stands in for: a frame here while the
   // replies are flat made the indicator the only boxed thing in the thread.

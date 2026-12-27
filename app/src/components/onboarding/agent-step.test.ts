@@ -48,7 +48,7 @@ test('a refused name writes nothing else; a refused config is told apart', async
 
 test('the main agent is read as it stands; an unreachable daemon is an empty agent', async () => {
   const state = await loadMainAgent(daemon().fetcher);
-  assert.deepEqual(state, { name: '_main', named: false, look: null, role: null });
+  assert.deepEqual(state, { name: '_main', named: false, look: null, role: null, backend: 'claude' });
   const down = await loadMainAgent(async () => { throw new Error('offline'); });
   assert.equal(down.name, null);
 });
@@ -89,7 +89,11 @@ async function withDom<T>(run: (dom: Dom, react: typeof import('react')) => Prom
   }
 }
 
-type Rendered = { host: HTMLElement; calls: Call[]; nexts: () => number; react: typeof import('react'); dom: Dom };
+type Rendered = {
+  host: HTMLElement; calls: Call[]; nexts: () => number; react: typeof import('react'); dom: Dom;
+  /** The page loaded again: a new step, the same tab's session storage. */
+  reload: () => Promise<void>;
+};
 
 async function renderStep(run: (r: Rendered) => Promise<void>, override?: Answer): Promise<void> {
   await withDom(async (dom, React) => {
@@ -107,11 +111,19 @@ async function renderStep(run: (r: Rendered) => Promise<void>, override?: Answer
     };
     const host = document.getElementById('root');
     assert.ok(host);
-    const root = createRoot(host);
-    try {
+    let root = createRoot(host);
+    const mount = async (): Promise<void> => {
       await React.act(async () => { root.render(React.createElement(OnboardingProvider, { value: nav }, React.createElement(AgentStep))); });
       await settle(React);
-      await run({ host, calls: fake.calls, nexts: () => nexts, react: React, dom });
+    };
+    const reload = async (): Promise<void> => {
+      await React.act(async () => { root.unmount(); });
+      root = createRoot(host);
+      await mount();
+    };
+    try {
+      await mount();
+      await run({ host, calls: fake.calls, nexts: () => nexts, react: React, dom, reload });
     } finally {
       await React.act(async () => { root.unmount(); });
       globalThis.fetch = savedFetch;
@@ -179,6 +191,42 @@ test('surprise draws both, then the typed name and chosen look survive a new job
     assert.match(String(patchOf(r.calls)?.directives), /^Onboarding preset: code\n/);
     assert.equal(r.nexts(), 1);
   });
+});
+
+test('a reload keeps the job, the name and the look being chosen, until the agent is made or the instance is another one', async () => {
+  let account = 'u1';
+  await renderStep(async (r) => {
+    const chosen = (): Record<string, string | undefined> => ({
+      name: q<HTMLInputElement>(r.host, '[data-agent-name]').value,
+      preset: q(r.host, '[data-preset][aria-pressed=true]').dataset.preset,
+      shape: q(r.host, 'button[data-shape][aria-pressed=true]').dataset.shape,
+      color: q(r.host, 'button[data-color][aria-pressed=true]').dataset.color,
+    });
+    const drawn = chosen().name;
+    await r.reload();
+    assert.equal(chosen().name, drawn, 'a drawn name nobody changed is kept too');
+    await r.react.act(async () => {
+      const input = q<HTMLInputElement>(r.host, '[data-agent-name]');
+      Object.getOwnPropertyDescriptor(r.dom.window.HTMLInputElement.prototype, 'value')?.set?.call(input, 'Zelda');
+      input.dispatchEvent(new r.dom.window.Event('input', { bubbles: true }));
+    });
+    await click(r, '[data-preset="write"]');
+    await click(r, 'button[data-shape="gem"]');
+    await click(r, 'button[data-color="#3fa9ff"]');
+    const mine = { name: 'Zelda', preset: 'write', shape: 'gem', color: '#3fa9ff' };
+    assert.deepEqual(chosen(), mine);
+    await r.reload();
+    assert.deepEqual(chosen(), mine);
+
+    account = 'u2';
+    await r.reload();
+    assert.notEqual(chosen().name, 'Zelda', 'an instance reset under the tab starts afresh');
+    assert.equal(chosen().preset, 'custom');
+
+    await click(r, '[data-create]');
+    assert.equal(r.nexts(), 1);
+    assert.equal(r.dom.window.sessionStorage.length, 0, 'the agent is made: nothing left to remember');
+  }, (c) => (c.url === '/api/ui/auth/me' ? Response.json({ user: { id: account }, needsSetup: false }) : undefined));
 });
 
 test('styling the code mascot keeps only the chosen part when switching jobs', async () => {

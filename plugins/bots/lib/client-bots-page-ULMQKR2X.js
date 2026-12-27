@@ -80,7 +80,7 @@ function BotsPage() {
     },
     /* @__PURE__ */ createElement(PanelLeft, { className: "size-3.5" }),
     selectedBot ? agentLabel(selectedBot) : t("bots.showRail")
-  ), selectedBot && /* @__PURE__ */ createElement(
+  ), selectedBot && chatMode !== "welcome" && chatMode !== "hold" && /* @__PURE__ */ createElement(
     CloisonnementStrip,
     {
       bot: selectedBot,

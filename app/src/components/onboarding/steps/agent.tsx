@@ -7,10 +7,11 @@ import { isAgentLook, normalizeAgentLook } from '@/components/mascot/agent-look'
 import { usePrefersReducedMotion } from '@/components/mascot/agent-mascot';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { creationPatch, initialDraft, lookOf, namePool, PRESETS, randomName, surprise } from '../agent-draft';
+import { creationPatch, initialDraft, lookOf, namePool, parseAgentDraft, PRESETS, randomName, surprise } from '../agent-draft';
 import { createMainAgent, loadMainAgent } from '../agent-create';
 import { IdentityCard } from '../agent/identity-card';
 import { useOnboarding } from '../onboarding-context';
+import { clearDraft, draftOwner, readDraft, writeDraft } from '../setup-draft';
 
 const ICONS = { assist: ClipboardList, code: CodeXml, watch: Telescope, write: Feather, custom: SlidersHorizontal };
 const SEED_NAMES = new Set(['_main', 'timon.main']);
@@ -18,7 +19,10 @@ const SEED_NAMES = new Set(['_main', 'timon.main']);
 export function AgentStep(): ReactElement {
   const { next } = useOnboarding();
   const reduced = usePrefersReducedMotion();
-  const [draft, setDraft] = useState(initialDraft);
+  const [blank] = useState(initialDraft);
+  const [draft, setDraft] = useState(blank);
+  /** Whose draft it is, known once the kept one was read: nothing is written before, nor once the agent is made. */
+  const owner = useRef<string | null>(null);
   const [jump, setJump] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,21 +33,29 @@ export function AgentStep(): ReactElement {
 
   useEffect(() => {
     let live = true;
-    void loadMainAgent().then((state) => {
+    void Promise.all([loadMainAgent(), draftOwner()]).then(([state, account]) => {
       if (!live) return;
+      // What this tab was drawing up before a reload, or before "Back".
+      const kept = parseAgentDraft(readDraft(account).agent);
+      owner.current = account;
       const name = state.named && state.name && !SEED_NAMES.has(state.name.toLowerCase())
         ? state.name : randomName(poolRef.current, '');
       const saved = isAgentLook(state.look) ? normalizeAgentLook(state.look) : null;
-      setDraft((d) => ({
-        ...d, name: d.name || name,
-        customLook: saved ? { shape: saved.shape, color: saved.color, eyes: saved.eyes, ...d.customLook } : d.customLook,
-      }));
+      setDraft((now) => {
+        // A choice made before the answer came stays the last word.
+        const d = kept && now === blank ? kept : now;
+        return {
+          ...d, name: d.name || name,
+          customLook: saved ? { shape: saved.shape, color: saved.color, eyes: saved.eyes, ...d.customLook } : d.customLook,
+        };
+      });
     });
     return () => {
       live = false;
       if (leaving.current !== null) window.clearTimeout(leaving.current);
     };
-  }, []);
+  }, [blank]);
+  useEffect(() => { writeDraft(owner.current, { agent: draft }); }, [draft]);
 
   const bounce = (): void => setJump((n) => n + 1);
   const shownName = draft.name.trim();
@@ -60,6 +72,8 @@ export function AgentStep(): ReactElement {
       setBusy(false);
       return;
     }
+    owner.current = null;
+    clearDraft();
     bounce();
     // Let the mascot land before the conversation opens.
     leaving.current = window.setTimeout(next, reduced ? 0 : 520);

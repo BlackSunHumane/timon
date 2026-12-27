@@ -81,6 +81,10 @@ type DaemonState = {
   ended?: boolean;
   /** The usage limit its AI met. */
   limit?: { ai: string; resets_at: number | null } | null;
+  /** The conversation a start opens; `mission-1` when absent. */
+  opens?: string;
+  /** Conversations this daemon has never heard of: the instance was reset. */
+  unknown?: string[];
 };
 
 function daemon(state: DaemonState): { calls: Call[]; fetcher: (input: string, init?: RequestInit) => Promise<Response> } {
@@ -98,9 +102,10 @@ function daemon(state: DaemonState): { calls: Call[]; fetcher: (input: string, i
         return Response.json({ status: 'complete' });
       }
       if (call.url === '/api/ui/setup/main-agent/chat') {
-        return state.chat === 'ok' ? Response.json({ mission_id: 'mission-1', agent: 'nova' }, { status: 201 }) : Response.json({ error: 'chat_unavailable', failure: state.failure }, { status: 503 });
+        return state.chat === 'ok' ? Response.json({ mission_id: state.opens ?? 'mission-1', agent: 'nova' }, { status: 201 }) : Response.json({ error: 'chat_unavailable', failure: state.failure }, { status: 503 });
       }
       if (state.clis && call.url === '/api/ui/backends/provider-clis') return Response.json({ backends: state.clis, jobs: {}, updateCheck: true });
+      if (state.unknown?.some((id) => call.url.startsWith(`/api/ui/missions/${id}`))) return Response.json({ error: 'mission_not_found' }, { status: 404 });
       if (state.limit && call.url.startsWith('/api/ui/missions/')) return Response.json({ status: 'running', liveness: 'interrupted', usage_limit: state.limit });
       if (call.url.startsWith('/api/ui/missions/')) return Response.json(state.ended ? { status: 'failed', liveness: 'ended' } : { status: 'running', liveness: 'alive' });
       return Response.json({ error: 'not_found' }, { status: 404 });
@@ -213,6 +218,56 @@ test('a reload finds the conversation already open instead of starting another',
     assert.equal(starts(calls), 1, 'started on the first visit only');
     assert.equal(props()?.missionId, 'mission-1');
   }, { mounts: 2 });
+});
+
+test('a tab left open across a reset leaves the conversation the daemon lost, and starts the new one', async () => {
+  const state: DaemonState = { named: true, status: 'pending', chat: 'ok' };
+  await renderWelcome(state, async ({ host, react, calls, props }) => {
+    assert.equal(props()?.missionId, 'mission-1');
+    state.unknown = ['mission-1'];
+    state.opens = 'mission-2';
+    await settle(react, 2700);
+    assert.equal(props()?.missionId, 'mission-2', 'the new instance\'s own welcome');
+    assert.equal(starts(calls), 2);
+    assert.equal(host.querySelector('[data-welcome-escape] [role="alert"]'), null, 'nothing stopped, nothing to restart');
+  });
+});
+
+test('a tab left open across a reset goes back to the agent step when the new instance has no agent yet', async () => {
+  const state: DaemonState = { named: true, status: 'pending', chat: 'ok' };
+  await renderWelcome(state, async ({ react, calls, unnamed }) => {
+    state.unknown = ['mission-1'];
+    state.named = false;
+    await settle(react, 2700);
+    assert.equal(unnamed(), 1);
+    assert.equal(starts(calls), 1);
+  });
+});
+
+test('a reload after a reset forgets the conversation this tab kept', async () => {
+  await withDom(async () => {
+    const { RESUME_KEY } = await import('@/components/onboarding/setup-entry');
+    sessionStorage.setItem(RESUME_KEY, JSON.stringify({ agent: 'nova', missionId: 'old' }));
+    const fake = daemon({ named: true, status: 'pending', chat: 'ok', unknown: ['old'] });
+    const React = await import('react');
+    const { createRoot } = await import('react-dom/client');
+    const { useSetupChat } = await import('@/components/onboarding/setup-chat');
+    const { readResume } = await import('@/components/onboarding/setup-entry');
+    const seen: string[] = [];
+    function Harness(): null {
+      const { stage } = useSetupChat({ fetcher: fake.fetcher });
+      if (stage.kind === 'chat') seen.push(stage.missionId);
+      return null;
+    }
+    const host = document.getElementById('root');
+    assert.ok(host);
+    const root = createRoot(host);
+    await React.act(async () => { root.render(React.createElement(Harness)); });
+    await settle(React);
+    assert.ok(seen.length > 0 && seen.every((id) => id === 'mission-1'), 'the lost conversation never shows');
+    assert.equal(readResume()?.missionId, 'mission-1');
+    await React.act(async () => { root.unmount(); });
+  });
 });
 
 test('the welcome reaches the daemon through the browser\'s own fetch', async () => {

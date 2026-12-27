@@ -1,4 +1,4 @@
-import { defaultLookFor, SHAPES, type AgentLook } from '@/components/mascot/agent-look';
+import { defaultLookFor, isLookEyes, isLookFur, isLookShape, SHAPES, type AgentLook } from '@/components/mascot/agent-look';
 import { pick, type Random } from '@/components/mascot/random-look';
 
 export const PRESETS = ['assist', 'code', 'watch', 'write', 'custom'] as const;
@@ -16,6 +16,22 @@ export type AgentDraft = {
 
 export function initialDraft(): AgentDraft {
   return { name: '', preset: 'custom', customLook: {} };
+}
+
+/** A draft read back from the tab (`setup-draft.ts`): each part that is not valid any more is left out, `null` when it is no draft at all. */
+export function parseAgentDraft(raw: unknown): AgentDraft | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { name, preset, customLook } = raw as Record<string, unknown>;
+  const look = typeof customLook === 'object' && customLook !== null ? customLook as Record<string, unknown> : {};
+  return {
+    name: typeof name === 'string' ? name : '',
+    preset: PRESETS.find((known) => known === preset) ?? 'custom',
+    customLook: {
+      ...(isLookShape(look.shape) ? { shape: look.shape } : {}),
+      ...(isLookFur(look.color) ? { color: look.color as AgentLook['color'] } : {}),
+      ...(isLookEyes(look.eyes) ? { eyes: look.eyes } : {}),
+    },
+  };
 }
 
 export function lookOf({ preset, customLook }: AgentDraft): AgentLook {
