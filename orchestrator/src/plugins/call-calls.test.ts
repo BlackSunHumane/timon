@@ -109,6 +109,27 @@ test('the answer goes to the engine at the end of the turn, and the page is told
   assert.deepEqual(said, ['answer: All green.', 'answer: Nothing written.']);
 });
 
+test('retrying a pending registration keeps the original request and the current conversation', async (t) => {
+  const { calls, said, start } = rig(t);
+  const first = mission();
+  const next = mission('m2');
+  const id = start('ada');
+  first.asked('first');
+  calls.expect('ada', id, 'r1', request(first, 'first'));
+  calls.expect('ada', id, 'r2', request(next, 'second'));
+  calls.expect('ada', id, 'r1', { ...request(first, 'first'), askedAt: Date.now() + 60_000 });
+  first.turn('One.');
+  calls.turnEnded('m1');
+  next.asked('second');
+  next.turn('Two.');
+  calls.turnEnded('m2');
+  next.turn('Still here.');
+  calls.turnEnded('m2');
+  await settle();
+  assert.deepEqual(said, ['answer: One.', 'answer: Two.', 'note: Still here.']);
+  assert.deepEqual((await calls.poll('ada', id, 0)).events.map(({ utterance }) => utterance.id), ['r1', 'r2', 'note-1']);
+});
+
 test('the page is told of an answer once the engine is done with it, not before', async (t) => {
   let release!: (value: boolean) => void;
   const { calls, said, start } = rig(t, () => new Promise<boolean>((resolve) => { release = resolve; }));

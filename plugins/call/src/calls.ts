@@ -177,9 +177,11 @@ export function createCalls(deps: CallsDeps) {
   /** The page names the mission working on a request: its answer goes to the voice at the end of the turn. */
   function expect(userId: string, callId: string, requestId: string, asked: Asked): void {
     const call = liveCall(userId, callId);
-    if (call.answered.has(requestId)) return;
+    // The page can lose the acknowledgement and register again, even after
+    // another request. Keep the original mission, time and place in the queue.
+    if (call.pending.has(requestId) || call.answered.has(requestId)) return;
     follow(call, asked.conversation);
-    if (!call.pending.has(requestId) && call.pending.size >= MAX_PENDING) {
+    if (call.pending.size >= MAX_PENDING) {
       call.pending.delete(call.pending.keys().next().value!);
     }
     call.pending.set(requestId, asked);

@@ -216,9 +216,9 @@ function createCalls(deps) {
   }
   function expect(userId, callId2, requestId, asked) {
     const call = liveCall(userId, callId2);
-    if (call.answered.has(requestId)) return;
+    if (call.pending.has(requestId) || call.answered.has(requestId)) return;
     follow(call, asked.conversation);
-    if (!call.pending.has(requestId) && call.pending.size >= MAX_PENDING) {
+    if (call.pending.size >= MAX_PENDING) {
       call.pending.delete(call.pending.keys().next().value);
     }
     call.pending.set(requestId, asked);
