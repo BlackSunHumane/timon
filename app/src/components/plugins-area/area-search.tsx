@@ -153,7 +153,7 @@ export function AreaSearch({ band = false }: {
     : t(everywhere ? 'pluginsArea.sidebar.searchEverywhereLabel' : `pluginsArea.sidebar.searchLabels.${space}`);
 
   return (
-    <div ref={box} className="relative min-w-0">
+    <div ref={box} className="relative min-w-0 [container-type:inline-size]">
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
       <input
         ref={input}
@@ -166,9 +166,11 @@ export function AreaSearch({ band = false }: {
         aria-keyshortcuts={VIEW_SEARCH_KEYSHORTCUTS}
         className={cn(
           'w-full text-ellipsis border border-transparent pl-9 outline-none placeholder:text-muted-foreground focus:border-ring/60 [@media_(pointer:coarse)]:text-[16px] [&::-webkit-search-cancel-button]:hidden',
+          // Folded in the head, there is no room for a word.
+          '[@container_(max-width:170px)]:placeholder:text-transparent',
           // The room of the shortcut is kept with or without it: nothing moves when it shows.
           band ? 'h-11 rounded-[15px] bg-card pr-9 text-[14px]'
-            : 'h-9 rounded-full bg-card pr-[60px] text-[13.5px] [.light_&]:shadow-[0_1px_2px_hsl(20_25%_30%/0.05),0_8px_24px_-16px_hsl(20_30%_30%/0.22)]',
+            : 'h-9 [@media_(pointer:coarse)]:h-10 rounded-full bg-card pr-[60px] text-[13.5px] [.light_&]:shadow-[0_1px_2px_hsl(20_25%_30%/0.05),0_8px_24px_-16px_hsl(20_30%_30%/0.22)]',
         )}
       />
       {!band && !text && hint && (

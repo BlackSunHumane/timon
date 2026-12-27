@@ -11,19 +11,19 @@
 import { useContext, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { VoiceDestinationLines } from '@/components/dictation/voice-destination-lines';
 import type { MarketplacePageValue } from '@/components/marketplace/marketplace-context';
 import { CatalogPermissionLines, CatalogTrustBadge } from '@/components/plugin-install-catalog';
 import { PluginKindBadge } from '@/components/plugin-kind-badge';
 import { PluginTeamMembers } from '@/components/plugin-team-installations';
 import { useOptionalPluginsArea, type PluginsArea } from '@/components/plugins-area/area-data';
-import { AreaBackButton } from '@/components/plugins-area/area-nav';
+import { AreaBackLine } from '@/components/plugins-area/area-nav';
 import { PluginBrings } from '@/components/plugins-area/brings';
 import { PluginCover } from '@/components/plugins-area/cover';
 import { HeadingBar, TileOnCover } from '@/components/plugins-area/cover-heading';
 import { PluginTile, RowList } from '@/components/plugins-area/pieces';
-import { READING_COLUMN } from '@/components/plugins-area/column';
+import { AREA_COLUMN, SCREEN_TOP, TOUCH_TARGET } from '@/components/plugins-area/column';
 import { pluginCoverSource } from '@/components/plugins-area/plugin-banner';
 import { ProBenefits } from '@/components/plugins-area/pro-plugin';
 import { ProGate, ProUpgradeActions, useProStanding } from '@/components/plugins-area/pro-actions';
@@ -321,7 +321,7 @@ export function AuthorText({ html, testId }: { html: string; testId: string }): 
   return (
     <div
       data-testid={testId}
-      className="chat-bubble rounded-xl bg-card px-6 py-5 text-[13.5px] [&_a]:break-words [&_pre]:max-w-full [&_pre]:overflow-x-auto"
+      className="chat-bubble rounded-xl bg-card px-6 py-5 text-[13.5px] [&>:is(p,ul,ol,blockquote)]:max-w-[88ch] [&_a]:break-words [&_pre]:max-w-full [&_pre]:overflow-x-auto"
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );
@@ -390,15 +390,8 @@ export function PluginPageView({ page }: { page: MarketplacePageValue | null }):
   const shown = tabs.includes(tab) ? tab : 'overview';
 
   return (
-    <div className={cn(READING_COLUMN, 'pb-16 pt-5')} data-testid="marketplace-page" data-state={local?.state ?? 'unknown'}>
-      {local
-        ? (
-          <Button type="button" variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={local.back}>
-            <ArrowLeft aria-hidden />
-            {t('pluginsPlugin.back')}
-          </Button>
-        )
-        : <AreaBackButton />}
+    <div className={cn(AREA_COLUMN, SCREEN_TOP, 'pb-16')} data-testid="marketplace-page" data-state={local?.state ?? 'unknown'}>
+      <AreaBackLine />
 
       {local?.loading && <p className="mt-6 text-sm text-muted-foreground">{t('common.loading')}</p>}
       {local?.error && (
@@ -418,9 +411,9 @@ export function PluginPageView({ page }: { page: MarketplacePageValue | null }):
           {model.pro && <PageGate view={view} />}
 
           <Tabs value={shown} onValueChange={(next) => setTab(next as PageTab)}>
-            <TabsList className="h-auto max-w-full justify-start overflow-x-auto scrollbar-none rounded-xl bg-card">
+            <TabsList className="h-auto max-w-full flex-wrap justify-start rounded-xl bg-card">
               {tabs.map((name) => (
-                <TabsTrigger key={name} value={name} className="gap-1.5 max-[480px]:gap-1 max-[480px]:px-1.5 max-[480px]:text-[12.5px]" data-tab={name}>
+                <TabsTrigger key={name} value={name} className={cn('gap-1.5 max-[480px]:gap-1 max-[480px]:px-1.5 max-[480px]:text-[12.5px]', TOUCH_TARGET)} data-tab={name}>
                   {t(`pluginsPlugin.tabs.${name}`)}
                   {name === 'permissions' && model.permissions.length > 0 && <span className="tabular-nums text-muted-foreground">{model.permissions.length}</span>}
                 </TabsTrigger>
@@ -466,12 +459,12 @@ export function InstalledControls(): ReactElement | null {
   if (!view?.installed || !area) return null;
   const shown = tab === 'permissions' ? 'permissions' : 'settings';
   return (
-    <div className={cn(READING_COLUMN, 'pb-16 pt-5')} data-testid="plugin-manage">
+    <div className={cn(AREA_COLUMN, 'pb-16 pt-5')} data-testid="plugin-manage">
       <Tabs value={shown} onValueChange={(next) => setTab(next as PageTab)}>
         <div className="flex flex-wrap items-center gap-4">
           <TabsList className="h-auto rounded-xl bg-card">
-            <TabsTrigger value="settings">{t('pluginsPlugin.tabs.settings')}</TabsTrigger>
-            <TabsTrigger value="permissions">{t('pluginsPlugin.tabs.permissions')}</TabsTrigger>
+            <TabsTrigger value="settings" className={TOUCH_TARGET}>{t('pluginsPlugin.tabs.settings')}</TabsTrigger>
+            <TabsTrigger value="permissions" className={TOUCH_TARGET}>{t('pluginsPlugin.tabs.permissions')}</TabsTrigger>
           </TabsList>
           <span className="ml-auto flex items-center gap-2 text-[13px] text-muted-foreground">
             {view.name}

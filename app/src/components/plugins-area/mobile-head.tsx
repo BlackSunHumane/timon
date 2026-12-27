@@ -104,7 +104,7 @@ function Head(): ReactElement {
               key={option.id}
               href={option.href}
               aria-label={t('pluginsArea.mobile.removeFilter', { name: option.label })}
-              className={`flex h-8 items-center gap-1.5 rounded-full bg-foreground pl-3 pr-2.5 text-[13px] font-medium text-background ${FOCUS}`}
+              className={`flex h-10 items-center gap-1.5 rounded-full bg-foreground pl-3 pr-2.5 text-[13px] font-medium text-background ${FOCUS}`}
             >
               {option.label}
               <X className="size-3.5" aria-hidden />
