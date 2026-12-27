@@ -79,6 +79,8 @@ type DaemonState = {
   clis?: object[];
   /** The conversation's mission is dead. */
   ended?: boolean;
+  /** The usage limit its AI met. */
+  limit?: { ai: string; resets_at: number | null } | null;
 };
 
 function daemon(state: DaemonState): { calls: Call[]; fetcher: (input: string, init?: RequestInit) => Promise<Response> } {
@@ -99,6 +101,7 @@ function daemon(state: DaemonState): { calls: Call[]; fetcher: (input: string, i
         return state.chat === 'ok' ? Response.json({ mission_id: 'mission-1', agent: 'nova' }, { status: 201 }) : Response.json({ error: 'chat_unavailable', failure: state.failure }, { status: 503 });
       }
       if (state.clis && call.url === '/api/ui/backends/provider-clis') return Response.json({ backends: state.clis, jobs: {}, updateCheck: true });
+      if (state.limit && call.url.startsWith('/api/ui/missions/')) return Response.json({ status: 'running', liveness: 'interrupted', usage_limit: state.limit });
       if (call.url.startsWith('/api/ui/missions/')) return Response.json(state.ended ? { status: 'failed', liveness: 'ended' } : { status: 'running', liveness: 'alive' });
       return Response.json({ error: 'not_found' }, { status: 404 });
     },
@@ -297,6 +300,58 @@ test('a conversation that died offers another AI too, and is not resumed on the 
     await react.act(async () => { choose.click(); });
     assert.equal(chosen.length, 1);
     assert.equal(readResume(), null);
+  });
+});
+
+test('a usage limit in mid-welcome: the same AI goes on in the same conversation, another one is only a click away', async () => {
+  const state: DaemonState = { named: true, status: 'pending', chat: 'ok', limit: { ai: 'Claude Code', resets_at: null } };
+  await renderWelcome(state, async ({ host, react, calls, chosen, props }) => {
+    const alert = () => host.querySelector('[data-welcome-escape] [role="alert"] p')?.textContent;
+    assert.equal(alert(), 'Claude Code has reached its usage limit.', 'a reload says it too');
+    assert.equal(starts(calls), 1);
+    assert.equal(buttonNamed(host, 'Restart the conversation'), undefined);
+    assert.ok(buttonNamed(host, 'Skip the welcome'));
+
+    // Still dry: said again, in the same conversation.
+    const retry = async () => {
+      const button = buttonNamed(host, 'Try again');
+      assert.ok(button);
+      await react.act(async () => { button.click(); });
+      await settle(react);
+    };
+    await retry();
+    const posts = () => calls.filter((c) => c.method === 'POST');
+    assert.deepEqual(posts().map((c) => (c.body as { retry?: boolean }).retry), [undefined, true]);
+    assert.ok(posts().every((c) => c.url === '/api/ui/setup/main-agent/chat'), 'the agent is left as it is');
+    assert.equal(alert(), 'Claude Code has reached its usage limit.');
+
+    // The quota back: the notice still in the thread raises nothing.
+    state.limit = null;
+    await retry();
+    const conversation = props();
+    assert.equal(conversation?.missionId, 'mission-1');
+    await react.act(async () => { conversation?.onAgentSpoke(); conversation?.onSetupTrouble('interrupted'); });
+    assert.equal(host.querySelector('[data-welcome-escape]')?.getAttribute('data-welcome-escape'), 'quiet');
+    assert.deepEqual(chosen, []);
+  }, { mounts: 2 });
+
+  await renderWelcome({ ...state, limit: { ai: 'Claude Code', resets_at: null } }, async ({ host, react, calls, chosen }) => {
+    const { readResume } = await import('@/components/onboarding/setup-entry');
+    const choose = buttonNamed(host, 'Choose another AI');
+    assert.ok(choose);
+    await react.act(async () => { choose.click(); });
+    assert.deepEqual(chosen, ['/onboarding?step=llm&from=welcome']);
+    assert.equal(readResume(), null, 'the daemon decides which conversation to come back to');
+    assert.equal(starts(calls), 1, 'nothing starts before an AI is picked');
+  });
+});
+
+test('another interruption is told as before', async () => {
+  await renderWelcome({ named: true, status: 'pending', chat: 'ok' }, async ({ host, react, props }) => {
+    await react.act(async () => { props()?.onSetupTrouble('interrupted'); });
+    assert.match(host.querySelector('[data-welcome-escape] [role="alert"]')?.textContent ?? '', /The conversation was interrupted/);
+    assert.equal(buttonNamed(host, 'Choose another AI'), undefined);
+    assert.equal(buttonNamed(host, 'Try again'), undefined);
   });
 });
 

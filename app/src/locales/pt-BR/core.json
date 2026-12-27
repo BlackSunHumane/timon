@@ -3239,6 +3239,10 @@
       "skip": "Pular esta etapa",
       "restart": "Reiniciar a conversa",
       "skipFailed": "Não foi possível pular esta etapa. Tente novamente em instantes.",
+      "limit": {
+        "reached": "{name} atingiu o limite de uso.",
+        "reachedUntil": "{name} atingiu o limite de uso (disponível novamente: {time})."
+      },
       "tool_error": {
         "title": "Seu assistente não consegue usar o Timon",
         "body": "As solicitações dele estão sendo recusadas, então ele não consegue terminar de se configurar. Pule esta etapa: você poderá dar um nome a ele e moldar seu caráter depois, na página dele."

@@ -3239,6 +3239,10 @@
       "skip": "Diesen Schritt überspringen",
       "restart": "Unterhaltung neu starten",
       "skipFailed": "Dieser Schritt konnte nicht übersprungen werden. Versuche es gleich erneut.",
+      "limit": {
+        "reached": "{name} hat das Nutzungslimit erreicht.",
+        "reachedUntil": "{name} hat das Nutzungslimit erreicht (wieder verfügbar: {time})."
+      },
       "tool_error": {
         "title": "Dein Assistent kann Timon nicht nutzen",
         "body": "Seine Anfragen werden abgelehnt, daher kann er seine Einrichtung nicht abschließen. Überspringe diesen Schritt: Name und Charakter kannst du später auf seiner Seite festlegen."

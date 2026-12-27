@@ -3239,6 +3239,10 @@
       "skip": "Omitir este paso",
       "restart": "Reiniciar la conversación",
       "skipFailed": "No se pudo omitir este paso. Vuelve a intentarlo en un momento.",
+      "limit": {
+        "reached": "{name} ha alcanzado su límite de uso.",
+        "reachedUntil": "{name} ha alcanzado su límite de uso (disponible de nuevo: {time})."
+      },
       "tool_error": {
         "title": "Tu asistente no puede usar Timon",
         "body": "Sus solicitudes se están rechazando, así que no puede terminar de configurarse. Omite este paso: podrás ponerle nombre y definir su carácter más tarde, desde su página."

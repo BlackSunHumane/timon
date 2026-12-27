@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chatTroubleSignal, DISCONNECTED_AFTER, SILENT_AFTER_MS, setupTrouble, type SetupTroubleInput } from './setup-trouble';
+import { chatTroubleSignal, DISCONNECTED_AFTER, readLimit, SILENT_AFTER_MS, setupTrouble, type SetupTroubleInput } from './setup-trouble';
 
 const calm: SetupTroubleInput = { signal: null, mission: { status: 'running', liveness: 'working' }, pollFailures: 0, spoke: true, elapsedMs: 0 };
 
@@ -23,6 +23,28 @@ test('a dead mission offers to start over, whatever else was said', () => {
   assert.deepEqual(setupTrouble({ ...calm, mission: { status: 'running', liveness: 'interrupted' } }), { level: 'prominent', reason: 'ended', canRestart: true });
   assert.deepEqual(setupTrouble({ ...calm, signal: 'ended' }), { level: 'prominent', reason: 'ended', canRestart: true });
   assert.deepEqual(setupTrouble({ ...calm, signal: 'spawn_failed' }), { level: 'prominent', reason: 'interrupted', canRestart: true });
+});
+
+test('a usage limit is read from the field of the mission, before anything else that was said', () => {
+  const limit = { ai: 'Claude Code', resetsAt: 1_800_000_000_000 };
+  const cut = { status: 'running', liveness: 'interrupted', limit };
+  for (const signal of [null, 'interrupted', 'tool_error', 'ended'] as const) {
+    assert.deepEqual(setupTrouble({ ...calm, signal, mission: cut }), { level: 'prominent', reason: 'limit', limit }, String(signal));
+  }
+  // The process freed since: the conversation is still whole.
+  assert.equal((setupTrouble({ ...calm, mission: { ...cut, status: 'terminated' } }) as { reason?: string }).reason, 'limit');
+  // Never guessed: a notice alone, or an interruption with no limit, is what it was.
+  assert.deepEqual(setupTrouble({ ...calm, signal: 'interrupted', mission: { status: 'running', limit: null } }), { level: 'prominent', reason: 'interrupted', canRestart: false });
+
+  assert.deepEqual(readLimit({ ai: 'Codex', resets_at: 12 }), { ai: 'Codex', resetsAt: 12 });
+  assert.deepEqual(readLimit({ ai: 'Codex', resets_at: null }), { ai: 'Codex', resetsAt: null });
+  for (const none of [undefined, null, {}, 'limit', { ai: '' }]) assert.equal(readLimit(none), null);
+});
+
+test('once the AI answers again, the notice the limit left does not call the conversation interrupted', () => {
+  assert.deepEqual(setupTrouble({ ...calm, signal: 'interrupted', metLimit: true }), { level: 'quiet' });
+  assert.deepEqual(setupTrouble({ ...calm, signal: 'tool_error', metLimit: true }), { level: 'prominent', reason: 'tool_error', canRestart: false });
+  assert.deepEqual(setupTrouble({ ...calm, signal: 'interrupted', metLimit: true, mission: { status: 'failed' } }), { level: 'prominent', reason: 'ended', canRestart: true });
 });
 
 test('silence after the delay, and a daemon that stopped answering, are trouble too', () => {

@@ -3239,6 +3239,10 @@
       "skip": "Deze stap overslaan",
       "restart": "Gesprek opnieuw starten",
       "skipFailed": "Deze stap kon niet worden overgeslagen. Probeer het zo opnieuw.",
+      "limit": {
+        "reached": "{name} heeft de gebruikslimiet bereikt.",
+        "reachedUntil": "{name} heeft de gebruikslimiet bereikt (weer beschikbaar: {time})."
+      },
       "tool_error": {
         "title": "Je assistent kan Timon niet gebruiken",
         "body": "Zijn verzoeken worden geweigerd, dus hij kan zijn configuratie niet afronden. Sla deze stap over: je kunt hem later op zijn pagina een naam en karakter geven."

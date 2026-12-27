@@ -84,6 +84,19 @@ test('every route refuses an anonymous caller', async () => {
   }
 });
 
+test('only a person signed in as superadmin starts the welcome or asks it to go on', async () => {
+  const member = createTestAccount(dbApi, { email: 'sc-member@example.com', name: 'member', passwordHash: 'x', isSuperadmin: false });
+  const before = dbApi.listRunningMissions().map((m) => m.id);
+  const ask = (who: Fake | null, body: unknown = { locale: 'en', retry: true }) => call('POST', '/api/setup/main-agent/chat', who, body);
+  assert.equal((await ask(null)).status, 401);
+  assert.equal((await ask({ kind: 'session', userId: member.id })).status, 403);
+  // The welcome's own mission, and any other of the same account.
+  assert.equal((await ask(agentOf('sc-chat'))).status, 403);
+  assert.equal((await ask(agentOf('sc-plain'))).status, 403);
+  assert.equal((await ask(asAdmin, { retry: 'yes' })).status, 400);
+  assert.deepEqual(dbApi.listRunningMissions().map((m) => m.id), before, 'nothing stopped, nothing started');
+});
+
 test('the agent\'s tools are not a browser\'s, and a browser\'s routes are not the agent\'s', async () => {
   assert.equal((await call('POST', '/api/setup/agent/finish', asAdmin, {})).status, 403);
   assert.equal((await call('POST', '/api/setup/agent/soul', asAdmin, { soul: 'x' })).status, 403);
@@ -118,7 +131,13 @@ test('a start no AI answered names the AI and the reason, without the message of
   writeFileSync(file, JSON.stringify({ backend: 'absent-cli', cwd: '/tmp' }));
   recordMainAgentAiChoice();
   try {
-    const refused = await call('POST', '/api/setup/main-agent/chat', asAdmin, { locale: 'en' });
+    // An account of its own: a start closes the welcomes its account left behind, nobody else's.
+    const starter = createTestAccount(dbApi, { email: 'sc-starter@example.com', name: 'starter', passwordHash: 'x', isSuperadmin: true });
+    dbApi.createMission('sc-left', '_main', 'setup', { channel: SETUP_CHANNEL }, starter.id);
+    const refused = await call('POST', '/api/setup/main-agent/chat', { kind: 'session', userId: starter.id }, { locale: 'en' });
+    assert.notEqual(dbApi.getMission('sc-left')?.status, 'running');
+    assert.equal(dbApi.getMission('sc-chat')?.status, 'running');
+    assert.equal(dbApi.getMission('sc-other')?.status, 'running');
     assert.equal(refused.status, 503);
     assert.deepEqual(refused.json, { error: 'chat_unavailable', failure: { ai: 'absent-cli', reason: 'unknown' } });
   } finally {

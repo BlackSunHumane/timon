@@ -13,12 +13,22 @@
 /** What the chat itself reported (`ChatClient` `onSetupTrouble`). */
 export type SetupChatSignal = 'tool_error' | 'interrupted' | 'spawn_failed' | 'ended';
 
+/** The usage limit the AI met, as the daemon says it (`usage_limit`): `resetsAt` in epoch ms when the provider announced it. */
+export type SetupLimit = { ai: string; resetsAt: number | null };
+
 export type SetupMissionState = {
   /** `missions.status`: anything but `running` is a conversation that will not answer. */
   status: string | null;
   /** `missionLiveness` of the daemon, when it sent one. */
   liveness?: string | null;
+  limit?: SetupLimit | null;
 };
+
+/** The mission's `usage_limit`; `null` when it met none, and from a daemon that says nothing of it. */
+export function readLimit(raw: unknown): SetupLimit | null {
+  const { ai, resets_at: resetsAt } = (raw ?? {}) as { ai?: unknown; resets_at?: unknown };
+  return typeof ai === 'string' && ai ? { ai, resetsAt: typeof resetsAt === 'number' ? resetsAt : null } : null;
+}
 
 export type SetupTroubleInput = {
   signal: SetupChatSignal | null;
@@ -30,13 +40,19 @@ export type SetupTroubleInput = {
   spoke: boolean;
   /** Time since the conversation was put on screen. */
   elapsedMs: number;
+  /**
+   * This conversation met a usage limit before. The notice it left stays in the thread once the AI
+   * answers again: it no longer says the conversation is interrupted, the mission's own state does.
+   */
+  metLimit?: boolean;
 };
 
 export type SetupTroubleReason = 'tool_error' | 'interrupted' | 'ended' | 'silent' | 'disconnected';
 
 export type SetupTrouble =
   | { level: 'quiet' }
-  | { level: 'prominent'; reason: SetupTroubleReason; canRestart: boolean };
+  | { level: 'prominent'; reason: SetupTroubleReason; canRestart: boolean }
+  | { level: 'prominent'; reason: 'limit'; limit: SetupLimit };
 
 /**
  * The daemon already waits up to 60 s for the first turn before it answers the
@@ -53,12 +69,14 @@ function missionDead(mission: SetupMissionState | null): boolean {
 }
 
 export function setupTrouble(input: SetupTroubleInput): SetupTrouble {
-  // A dead mission comes first: it is the only case where starting over helps.
+  // Before a dead mission: the conversation is whole, and goes on with the same AI later or starts over with another now.
+  if (input.mission?.limit) return { level: 'prominent', reason: 'limit', limit: input.mission.limit };
+  // Then a dead mission: it is the only case where starting over helps.
   if (missionDead(input.mission) || input.signal === 'ended' || input.signal === 'spawn_failed') {
     return { level: 'prominent', reason: input.signal === 'spawn_failed' ? 'interrupted' : 'ended', canRestart: true };
   }
   if (input.signal === 'tool_error') return { level: 'prominent', reason: 'tool_error', canRestart: false };
-  if (input.signal === 'interrupted') return { level: 'prominent', reason: 'interrupted', canRestart: false };
+  if (input.signal === 'interrupted' && !input.metLimit) return { level: 'prominent', reason: 'interrupted', canRestart: false };
   if (input.pollFailures >= DISCONNECTED_AFTER) return { level: 'prominent', reason: 'disconnected', canRestart: false };
   if (!input.spoke && input.elapsedMs >= SILENT_AFTER_MS) return { level: 'prominent', reason: 'silent', canRestart: false };
   return { level: 'quiet' };

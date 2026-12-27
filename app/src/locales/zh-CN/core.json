@@ -3305,6 +3305,10 @@
       "skip": "跳过此步骤",
       "restart": "重新开始对话",
       "skipFailed": "无法跳过此步骤，请稍后重试。",
+      "limit": {
+        "reached": "{name} 已达到使用上限。",
+        "reachedUntil": "{name} 已达到使用上限（恢复时间：{time}）。"
+      },
       "tool_error": {
         "title": "你的助手无法使用 Timon",
         "body": "助手的请求遭到拒绝，无法完成自我设置。你可以跳过此步骤，稍后在助手页面为它取名并设定性格。"

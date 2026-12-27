@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button';
 import { ProviderCliCards } from '@/components/provider-cli/provider-cli-cards';
 import { stepHref } from '@/components/onboarding/onboarding-flow';
 import { chooseAnotherAi, repairedByCards, useSetupChat, type SetupChat } from '@/components/onboarding/setup-chat';
+import { SetupLimitNotice } from '@/components/onboarding/setup-limit';
 import type { EndedWelcome } from './ended-welcome';
 import type { SetupChatSignal } from '@/components/onboarding/setup-trouble';
 import { t } from '@/lib/i18n';
@@ -153,6 +154,17 @@ function WelcomeEscape({ chat, onChooseAi }: { chat: SetupChat; onChooseAi: () =
         >
           {t('bots.welcomeSkip')}
         </button>
+      ) : trouble.reason === 'limit' ? (
+        <div role="alert" className="w-full space-y-2 rounded-xl bg-muted p-3">
+          <SetupLimitNotice
+            limit={trouble.limit}
+            busy={chat.busy}
+            skipLabel={t('bots.welcomeSkip')}
+            onChooseAi={onChooseAi}
+            onRetry={() => void chat.retry()}
+            onSkip={() => void chat.skip()}
+          />
+        </div>
       ) : (
         <div role="alert" className="w-full space-y-2 rounded-xl bg-muted p-3">
           <p className="text-sm font-medium">{t(`setupChat.escape.${trouble.reason}.title`)}</p>

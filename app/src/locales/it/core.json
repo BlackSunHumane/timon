@@ -3239,6 +3239,10 @@
       "skip": "Salta questo passaggio",
       "restart": "Riavvia la conversazione",
       "skipFailed": "Impossibile saltare questo passaggio. Riprova tra un momento.",
+      "limit": {
+        "reached": "{name} ha raggiunto il limite di utilizzo.",
+        "reachedUntil": "{name} ha raggiunto il limite di utilizzo (di nuovo disponibile: {time})."
+      },
       "tool_error": {
         "title": "Il tuo assistente non può usare Timon",
         "body": "Le sue richieste vengono rifiutate, quindi non può finire di configurarsi. Salta questo passaggio: potrai dargli un nome e modellarne il carattere più tardi, dalla sua pagina."

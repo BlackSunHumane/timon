@@ -14,24 +14,30 @@
  * setup — and only while the step is pending. After `setup_finish` they refuse.
  */
 import { randomUUID } from 'node:crypto';
-import { availableSeededLlmDefaults, BackendExhaustedError, isRunning, killAgent, loadConfig, patchAgentConfig, spawnAgent, type KillOrigin } from './agent.js';
+import {
+  availableSeededLlmDefaults, BackendExhaustedError, getTurnState, isRunning, killAgent, killAgentAndWait, loadConfig, patchAgentConfig,
+  respawnWithResume, sendToAgent, spawnAgent, type KillOrigin,
+} from './agent.js';
 import { isAuthFailureEvent } from './backend-breaker.js';
 import { interruptionForCooldown } from './backend-fallback.js';
 import { backendBinaryAvailable, checkBackendBinaries } from './backends/binary-check.js';
 import { catalogBackend } from './backends/catalog.js';
 import { defaultBackendName } from './backends/index.js';
+import { splitBackendInstance } from './backends/instance-id.js';
 import { providerSignedOut } from './backends/sign-in-state.js';
 import { bus, type BusEvent } from './bus.js';
 import { dbApi, type MissionRow } from './db.js';
 import { composeChatTurn } from './chat-attachments.js';
 import { deliverLate } from './late-delivery.js';
 import { mainAgentName } from './main-agent.js';
-import { mainAgentAiChosen, SETUP_CHANNEL } from './onboarding-ai-choice.js';
+import { missionBackend, missionUsageLimit } from './mission-usage-limit.js';
+import { mainAgentAiChosen, mainAgentAiChosenAt, notedWelcome, noteWelcome, SETUP_CHANNEL } from './onboarding-ai-choice.js';
 import { mainAgentOnboardingPending, MainAgentSetupError } from './onboarding-main-agent.js';
 import { firstResultTools, onboardingPreset } from './onboarding-preset.js';
 import { rateLimitFromEvent } from './rate-limit.js';
 import { expandSlashCommand } from './slash.js';
 import { classifyTurnFailure, isFailedResult, resultFailureText } from './turn-retry.js';
+import type { UserEventOrigin } from './user-origin.js';
 
 export { SETUP_CHANNEL };
 export const SETUP_CHAT_SKILL = 'timon-main-agent-setup';
@@ -113,33 +119,122 @@ export function openSetupMission(
   return open[0]?.id ?? null;
 }
 
-/** One start at a time per account: the page and a second tab asking together get the same conversation. */
-const starting = new Map<string, Promise<{ missionId: string; agent: string; resumed: boolean }>>();
+/** Its last turn met the usage limit of its AI, and nothing has been under way since. */
+function cutByLimit(mission: MissionRow): boolean {
+  return missionUsageLimit(mission, getTurnState(mission.id)?.turnActive ?? false) !== null;
+}
 
 /**
- * Opens the conversation, or hands back the one already open
- * (`openSetupMission`, `resumed: true`): starts a mission whose first turn is the bundled skill. The skill is
+ * The welcome to come back to: the open one, else the one a usage limit cut. A
+ * window reopens hours later, long after the idle reaper freed the process, and
+ * the conversation it holds can still be resumed.
+ */
+function welcomeToResume(ownerUserId: string, agent: string): MissionRow | null {
+  const open = openSetupMission(ownerUserId, agent);
+  if (open) return dbApi.getMission(open) ?? null;
+  const noted = notedWelcome();
+  const cut = noted ? dbApi.getMission(noted) : undefined;
+  return cut && cut.source_channel === SETUP_CHANNEL && cut.agent_name === agent && cut.owner_user_id === ownerUserId
+    && cutByLimit(cut) ? cut : null;
+}
+
+const backendOf = (agent: string): string => loadConfig(agent).backend ?? defaultBackendName();
+
+/**
+ * Does this conversation run on the AI the person wants? Only a choice made
+ * since it started can say no: Timon's own fallback, or a model picked in the
+ * chat itself, moved the conversation on purpose. The same AI chosen again is
+ * no change, whatever its model: that one applies at the next message.
+ */
+function runsOnChosenAi(mission: MissionRow, agent: string): boolean {
+  const chosenAt = mainAgentAiChosenAt();
+  if (chosenAt === null || chosenAt <= mission.started_at) return true;
+  const chosen = splitBackendInstance(backendOf(agent));
+  const runs = splitBackendInstance(missionBackend(mission));
+  return runs.backend === chosen.backend && (!chosen.accountId || chosen.accountId === runs.accountId);
+}
+
+type StartedChat = { missionId: string; agent: string; resumed: boolean };
+
+/** One start at a time per account: the page and a second tab asking together get the same conversation. */
+const starting = new Map<string, { backend: string; started: Promise<StartedChat> }>();
+
+/**
+ * Opens the conversation, or hands back the one to come back to
+ * (`welcomeToResume`, `resumed: true`): starts a mission whose first turn is the bundled skill. The skill is
  * expanded the way a typed `/command` is; the turn is marked by origin so the
  * chat can keep it out of the transcript — the user should meet an agent that
  * speaks first.
+ *
+ * Another AI chosen since replaces the conversation: the old one is stopped, then the
+ * welcome starts over on the new one, from the same card. `retry` is the person asking the
+ * AI that met its limit to go on.
  */
 export async function startSetupChat(
-  input: { ownerUserId: string; locale: string },
+  input: { ownerUserId: string; locale: string; retry?: boolean },
   opts: { firstTurnMs?: number } = {},
-): Promise<{ missionId: string; agent: string; resumed: boolean }> {
+): Promise<StartedChat> {
+  for (;;) {
+    // Read again at every pass: the wait below may have seen the step answered.
+    if (!mainAgentOnboardingPending()) throw new MainAgentSetupError('step_not_pending');
+    const agent = mainAgentName();
+    if (!agent) throw new MainAgentSetupError('main_agent_unavailable');
+    const open = welcomeToResume(input.ownerUserId, agent);
+    if (open && runsOnChosenAi(open, agent)) {
+      if (input.retry) await retryCutWelcome(open);
+      return { missionId: open.id, agent, resumed: true };
+    }
+    const backend = backendOf(agent);
+    const pending = starting.get(input.ownerUserId);
+    if (pending?.backend === backend) return await pending.started;
+    // A start on the AI chosen before: let it settle, then judge what it left.
+    if (pending) { await pending.started.catch(() => null); continue; }
+    const started = replaceSetupChat(agent, input, opts);
+    starting.set(input.ownerUserId, { backend, started });
+    try {
+      return await started;
+    } finally {
+      starting.delete(input.ownerUserId);
+    }
+  }
+}
+
+/** The new welcome, once no earlier one of this account is left: two would both greet, and both write the agent's character. */
+async function replaceSetupChat(
+  agent: string,
+  input: { ownerUserId: string; locale: string },
+  opts: { firstTurnMs?: number },
+): Promise<StartedChat> {
+  for (const mission of dbApi.listRunningMissions()) {
+    if (mission.source_channel !== SETUP_CHANNEL || mission.agent_name !== agent || mission.owner_user_id !== input.ownerUserId) continue;
+    if (!await killAgentAndWait(mission.id, { source: 'setup: the welcome starts over' })) {
+      throw new Error(`the previous welcome ${mission.id.slice(0, 8)} did not stop`);
+    }
+  }
+  // Skipped while the old one was stopping: nothing to start any more.
   if (!mainAgentOnboardingPending()) throw new MainAgentSetupError('step_not_pending');
-  const agent = mainAgentName();
-  if (!agent) throw new MainAgentSetupError('main_agent_unavailable');
-  const open = openSetupMission(input.ownerUserId, agent);
-  if (open) return { missionId: open, agent, resumed: true };
-  const pending = starting.get(input.ownerUserId);
-  if (pending) return await pending;
-  const started = spawnSetupChat(agent, input, opts);
-  starting.set(input.ownerUserId, started);
+  return await spawnSetupChat(agent, input, opts);
+}
+
+const RETRY_MESSAGE = '[setup] You had reached your usage limit, and the user now asks you to try again. '
+  + 'Carry on with the welcome where it stopped: their last message may still be waiting for your answer.';
+
+/** The welcomes being asked to go on: a second click must not send the message twice. */
+const retrying = new Set<string>();
+
+/** Same conversation, same AI. A limit still there is no failure: the mission says it again, and the screen reads it there. */
+async function retryCutWelcome(mission: MissionRow): Promise<void> {
+  if (!cutByLimit(mission) || retrying.has(mission.id)) return;
+  retrying.add(mission.id);
+  const origin: UserEventOrigin = { kind: 'system', from: 'orchestrator', mission_id: mission.id };
+  const turn = { replayContext: true };
   try {
-    return await started;
+    const sent = await sendToAgent(mission.id, RETRY_MESSAGE, undefined, origin, null, undefined, turn);
+    if (sent === 'no_live_process') await respawnWithResume(mission.id, RETRY_MESSAGE, undefined, origin, null, undefined, turn);
+  } catch (error) {
+    if (!(error instanceof BackendExhaustedError)) throw error;
   } finally {
-    starting.delete(input.ownerUserId);
+    retrying.delete(mission.id);
   }
 }
 
@@ -188,10 +283,14 @@ async function spawnSetupChat(
       continue;
     }
     // Still thinking at the deadline is not a failure: the wizard keeps its loader up.
-    if (await first.outcome !== 'failed') return { missionId, agent, resumed: false };
+    if (await first.outcome !== 'failed') {
+      noteWelcome(missionId);
+      return { missionId, agent, resumed: false };
+    }
     failure = new SetupChatFailed(backend, first.reason() ?? failureOf(backend, config.model), 'its first turn failed');
     console.warn(`[setup-chat] ${failure.message}`);
-    killAgent(missionId, { source: 'setup: first turn failed', detail: backend });
+    // To its end: a retry clicked at once would otherwise find it dying and resume it.
+    await killAgentAndWait(missionId, { source: 'setup: first turn failed', detail: backend });
   }
   throw failure ?? new Error('no backend answered the setup conversation');
 }

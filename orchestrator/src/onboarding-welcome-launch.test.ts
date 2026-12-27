@@ -14,16 +14,19 @@ await import('../tests/helpers/paid-license.js');
 const { witnessCli } = await import('../tests/helpers/witness-cli.js');
 const WITNESS_CLI = witnessCli(tmpdir(), 'welcome-witness-cli');
 
-const { upsertAgent, patchAgentConfig, killAgent, isRunning, loadConfig, missionToolRules, sendToAgent } = await import('./agent.js');
-const { clearBackendCooldown } = await import('./backend-fallback.js');
+const {
+  upsertAgent, patchAgentConfig, getTurnState, killAgent, isRunning, loadConfig, missionToolRules, sendToAgent, spawnAgent,
+} = await import('./agent.js');
+const { clearBackendCooldown, noteBackendRateLimit } = await import('./backend-fallback.js');
+const { missionUsageLimit } = await import('./mission-usage-limit.js');
 const { getHost } = await import('./host/index.js');
 const { dbApi } = await import('./db.js');
 const { registerDialect, registerProfile } = await import('./backends/registry.js');
 const { MAIN_AGENT_KEY } = await import('./main-agent.js');
 const { TEAM_STATE_KEY } = await import('./onboarding-team-state.js');
-const { forgetMainAgentAiChoice, mainAgentAiChosen } = await import('./onboarding-ai-choice.js');
+const { forgetMainAgentAiChoice, forgetWelcome, mainAgentAiChosen } = await import('./onboarding-ai-choice.js');
 const { mainAgentOnboardingPending, noteMainAgentAiChoice, skipMainAgent } = await import('./onboarding-main-agent.js');
-const { SetupChatFailed, setupChatMission, startSetupChat, stopSetupChat } = await import('./onboarding-main-agent-chat.js');
+const { SETUP_CHANNEL, SetupChatFailed, setupChatMission, startSetupChat, stopSetupChat } = await import('./onboarding-main-agent-chat.js');
 
 const { seedBundledSkills } = await import('./skills.js');
 seedBundledSkills();
@@ -34,14 +37,15 @@ const launches: Array<{ backend: string | undefined; allowed: readonly string[];
 type Result = { subtype: string; is_error: boolean; result?: string; error?: string; api_error_status?: number };
 const OK: Result = { subtype: 'success', is_error: false, result: 'ok' };
 const LIMIT: Result = { subtype: 'error', is_error: true, error: 'The free quota is used up', api_error_status: 429 };
-/** How the first turn ends on a backend; the next one always meets the quota. */
+/** How the first turn ends on a backend; the next one always meets the quota, which is back for the ones after. */
 const firstTurn = new Map<string, Result>();
 
 const script = (first: Result): string => `
 const out = (e) => console.log(JSON.stringify(e));
+let turns = 0;
 out({ type: 'system', payload: { subtype: 'init', session_id: 'welcome-session' } });
 out({ type: 'result', payload: ${JSON.stringify(first)} });
-process.stdin.on('data', () => out({ type: 'result', payload: ${JSON.stringify(LIMIT)} }));
+process.stdin.on('data', () => out({ type: 'result', payload: turns++ ? ${JSON.stringify(OK)} : ${JSON.stringify(LIMIT)} }));
 `;
 
 const dialect: Dialect = {
@@ -137,6 +141,7 @@ async function fresh(t: TestContext, model: string | null | undefined, first: Re
   stopSetupChat({ source: 'test' });
   await until(() => !open.some(isRunning), 'the end of the open welcomes');
   forgetMainAgentAiChoice();
+  forgetWelcome();
   for (const backend of ['welcome-launch', 'claude']) clearBackendCooldown(backend);
   firstTurn.clear();
   firstTurn.set('welcome-launch', first);
@@ -193,6 +198,125 @@ test('a quota met later in the welcome does not move a chosen AI either, and mov
   await new Promise((r) => setTimeout(r, 200));
   assert.deepEqual(ran(), ['welcome-launch']);
   assert.equal(dbApi.getMission(missionId)?.backend_override ?? null, null);
+});
+
+const limitOf = (id: string) => {
+  const mission = dbApi.getMission(id);
+  assert.ok(mission);
+  return missionUsageLimit(mission, getTurnState(id)?.turnActive ?? false);
+};
+const retry = () => startSetupChat({ ownerUserId: admin.id, locale: 'fr', retry: true }, { firstTurnMs: 5_000 });
+const liveWelcomes = () => dbApi.listRunningMissions().filter((m) => m.source_channel === SETUP_CHANNEL).map((m) => m.id);
+/** What the "Choose your AI" step does. */
+async function choose(backend: string): Promise<void> {
+  // The choice is dated to the millisecond: later than the start it follows.
+  await new Promise((r) => setTimeout(r, 5));
+  patchAgentConfig(AGENT, { backend, model: undefined });
+  noteMainAgentAiChoice(AGENT);
+}
+/** A welcome on the AI the person chose, whose second turn met the quota. */
+async function cutWelcome(t: TestContext): Promise<string> {
+  await fresh(t, undefined, OK);
+  noteMainAgentAiChoice(AGENT);
+  const { missionId } = await start();
+  await sendToAgent(missionId, 'hello');
+  await until(() => limitOf(missionId) !== null, 'the usage limit of the welcome');
+  return missionId;
+}
+const asked = (id: string) => dbApi.listEvents(id).filter((e) => e.type === 'user' && e.payload.includes('asks you to try again')).length;
+
+test('a welcome cut by the limit says which AI and when it reopens, and goes on with the same one', async (t) => {
+  const missionId = await cutWelcome(t);
+  assert.deepEqual(limitOf(missionId), { ai: 'Welcome', resets_at: null }, 'no time announced: none invented');
+  const resetsAt = Date.now() + 3_600_000;
+  noteBackendRateLimit('welcome-launch', { kind: 'rate_limit', window: 'five_hour', resetsAt, source: 'event', pending: false });
+  assert.deepEqual(limitOf(missionId), { ai: 'Welcome', resets_at: resetsAt });
+
+  // Back from the AI step without a change, then with the same AI picked again.
+  const same = { missionId, agent: AGENT, resumed: true };
+  assert.deepEqual(await start(), same);
+  await choose('welcome-launch');
+  assert.deepEqual(await start(), same);
+  assert.equal(asked(missionId), 0, 'coming back asks the AI nothing');
+
+  // Still dry: the same conversation, still cut.
+  assert.deepEqual(await retry(), same);
+  assert.ok(limitOf(missionId));
+
+  clearBackendCooldown('welcome-launch');
+  assert.deepEqual(await Promise.all([retry(), retry()]), [same, same]);
+  await until(() => limitOf(missionId) === null && dbApi.missionTurnEnded(missionId), 'the welcome going on');
+  assert.equal(asked(missionId), 1, 'clicked twice, asked once');
+  assert.deepEqual(await retry(), same);
+  assert.equal(asked(missionId), 1, 'a welcome that goes on is asked nothing');
+  assert.deepEqual(ran(), ['welcome-launch']);
+});
+
+test('the process freed while the limit lasted, the same conversation is still the one to come back to', async (t) => {
+  const missionId = await cutWelcome(t);
+  killAgent(missionId, { source: 'test: idle reap' });
+  await until(() => !isRunning(missionId), 'the end of the process');
+  assert.ok(limitOf(missionId), 'a reload still reads the limit');
+  assert.deepEqual(await start(), { missionId, agent: AGENT, resumed: true });
+  assert.equal(isRunning(missionId), false, 'coming back starts nothing');
+  clearBackendCooldown('welcome-launch');
+  assert.deepEqual(await retry(), { missionId, agent: AGENT, resumed: true });
+  await until(() => isRunning(missionId) && limitOf(missionId) === null, 'the welcome resumed');
+  assert.deepEqual(liveWelcomes(), [missionId]);
+});
+
+test('another AI chosen after the limit replaces the welcome: one alive, the card kept, the person\'s own missions untouched', async (t) => {
+  const old = await cutWelcome(t);
+  clearBackendCooldown('welcome-launch');
+  const own = await spawnAgent(AGENT, 'my own work', undefined, { ownerUserId: admin.id });
+  // Whatever fails below: a process left alive would hold the whole file.
+  t.after(async () => {
+    killAgent(own, { source: 'test' });
+    await until(() => !isRunning(own), 'the end of the other mission');
+  });
+  await until(() => dbApi.missionTurnEnded(own), 'the turn of the other mission');
+  const look = { shape: 'hex', color: '#d4a373', eyes: 'pill', acc: 'none' } as const;
+  patchAgentConfig(AGENT, { directives: 'Onboarding preset: watch\nYou follow topics.', look });
+
+  assert.equal((await start()).missionId, old, 'no other AI without a choice');
+  await choose('claude');
+  const [first, second] = await Promise.all([start(), start()]);
+  assert.notEqual(first.missionId, old);
+  assert.equal(second.missionId, first.missionId, 'two tabs asking together meet one agent');
+  assert.equal(isRunning(old), false);
+  assert.deepEqual(liveWelcomes(), [first.missionId]);
+  assert.equal(isRunning(own), true);
+  const launch = launches.at(-1)!;
+  assert.equal(launch.backend, 'claude');
+  assert.match(launch.message, /Your name is "Nova"/);
+  assert.match(launch.message, /Your preset is `watch`/);
+  assert.match(launch.message, /You follow topics\./);
+  assert.deepEqual(loadConfig(AGENT).look, look);
+  // Another tab still showing the old conversation asks to try again: the new one, left alone.
+  assert.deepEqual(await retry(), { missionId: first.missionId, agent: AGENT, resumed: true });
+  assert.equal(asked(first.missionId) + asked(old), 0);
+});
+
+test('another interruption is no limit, and a conversation Timon itself moved is not started over', async (t) => {
+  await fresh(t, undefined, OK);
+  noteMainAgentAiChoice(AGENT);
+  const { missionId } = await start();
+  for (const reason of ['stopped', 'crash', 'backend_unavailable', 'overloaded'] as const) {
+    dbApi.setMissionInterrupted(missionId, reason);
+    assert.equal(limitOf(missionId), null, reason);
+    assert.equal((await retry()).missionId, missionId);
+  }
+  assert.equal(asked(missionId), 0);
+  // Dead of it: started over, as before.
+  killAgent(missionId, { source: 'test' });
+  await until(() => !isRunning(missionId), 'the end of the mission');
+  assert.equal((await start()).resumed, false);
+
+  await fresh(t, undefined, OK);
+  const seeded = (await start()).missionId;
+  await sendToAgent(seeded, 'hello');
+  await until(() => ran().includes('claude') && isRunning(seeded), 'the fallback nobody chose');
+  assert.deepEqual(await start(), { missionId: seeded, agent: AGENT, resumed: true });
 });
 
 test('a skipped welcome closes the step: its mission may not finish it a second time, nor start another', async (t) => {

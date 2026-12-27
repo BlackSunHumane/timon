@@ -3239,6 +3239,10 @@
       "skip": "Pomiń ten krok",
       "restart": "Zacznij rozmowę od nowa",
       "skipFailed": "Nie udało się pominąć tego kroku. Spróbuj ponownie za chwilę.",
+      "limit": {
+        "reached": "Limit użycia {name} został wyczerpany.",
+        "reachedUntil": "Limit użycia {name} został wyczerpany (ponownie dostępne: {time})."
+      },
       "tool_error": {
         "title": "Twój asystent nie może używać Timon",
         "body": "Jego żądania są odrzucane, więc nie może dokończyć swojej konfiguracji. Pomiń ten krok: nazwę i charakter możesz mu nadać później, na jego stronie."

@@ -144,6 +144,7 @@ export default function MainAgentSetupPage() {
       error={skipError}
       onSkip={skip}
       onRestart={() => { if (stage.kind === 'chat') void chat.start(stage.agent); }}
+      onRetry={() => void chat.retry()}
       onChooseAi={() => chooseAnotherAi()}
     />
   );
