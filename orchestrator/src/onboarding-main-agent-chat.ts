@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { availableSeededLlmDefaults, BackendExhaustedError, isRunning, killAgent, loadConfig, patchAgentConfig, spawnAgent, type KillOrigin } from './agent.js';
 import { isAuthFailureEvent } from './backend-breaker.js';
 import { interruptionForCooldown } from './backend-fallback.js';
-import { backendBinaryAvailable } from './backends/binary-check.js';
+import { backendBinaryAvailable, checkBackendBinaries } from './backends/binary-check.js';
 import { catalogBackend } from './backends/catalog.js';
 import { defaultBackendName } from './backends/index.js';
 import { providerSignedOut } from './backends/sign-in-state.js';
@@ -202,10 +202,13 @@ export type SetupChatFailureReason = 'signed_out' | 'limit' | 'model' | 'unreach
 /** No AI answered. Names the last one tried: the one the agent is set to, and that a retry starts on. */
 export class SetupChatFailed extends Error {
   readonly ai: string;
+  /** The program it runs on, the name of its card (`/api/host/provider-clis`). Absent when no provider of this install claims it. */
+  readonly cli: string | undefined;
   constructor(backend: string, readonly reason: SetupChatFailureReason, detail: string) {
     super(`${backend} did not answer the setup conversation (${reason}): ${detail}`);
     this.name = 'SetupChatFailed';
     this.ai = catalogBackend(backend)?.label ?? backend;
+    this.cli = checkBackendBinaries().find((binary) => binary.backends.includes(backend))?.cmd;
   }
 }
 

@@ -158,7 +158,7 @@ test('an AI the person chose is never replaced when its first turn fails, with o
     const before = chosen();
     await assert.rejects(start(), (error: unknown) => {
       assert.ok(error instanceof SetupChatFailed);
-      assert.deepEqual([error.ai, error.reason], ['Welcome', 'limit']);
+      assert.deepEqual([error.ai, error.reason, error.cli], ['Welcome', 'limit', WITNESS_CLI]);
       return true;
     });
     assert.deepEqual(chosen(), before);
