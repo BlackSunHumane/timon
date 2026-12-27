@@ -117,6 +117,8 @@ export function createCalls(deps: CallsDeps) {
   function end(call: Call, reason: CallEndReason): void {
     if (call.ended) return;
     call.ended = reason;
+    // Nobody hung up: the log says which side let go of it, and since when its page was silent.
+    if (reason !== 'hung-up') console.warn(`[call] a call ended (${reason}), last heard of ${Date.now() - call.lastSeen} ms ago`);
     if (byUser.get(call.userId) === call) byUser.delete(call.userId);
     call.pending.clear();
     deps.voice.end(call.id);

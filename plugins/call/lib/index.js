@@ -561,6 +561,7 @@ function createCalls(deps) {
   function end(call, reason) {
     if (call.ended) return;
     call.ended = reason;
+    if (reason !== "hung-up") console.warn(`[call] a call ended (${reason}), last heard of ${Date.now() - call.lastSeen} ms ago`);
     if (byUser.get(call.userId) === call) byUser.delete(call.userId);
     call.pending.clear();
     deps.voice.end(call.id);

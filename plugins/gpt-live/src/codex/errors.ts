@@ -55,5 +55,9 @@ export const callNotFound = (): VoiceError => new VoiceError(404,
 export const maxDuration = (): VoiceError => new VoiceError(410,
   apiError('gpt_live_codex_max_duration', 'the voice call reached its maximum length'));
 
+/** Nothing here is broken: the service let go of the session. */
+export const sessionClosed = (): VoiceError => new VoiceError(410,
+  apiError('gpt_live_codex_closed', 'the service ended the voice session'));
+
 export const stopped = (): VoiceError => new VoiceError(410,
   apiError('gpt_live_codex_stopped', 'the Codex voice session stopped'));

@@ -41,6 +41,7 @@
   "notOpened": "통화를 시작하지 못했습니다.",
   "microphoneLost": "마이크 연결이 끊어졌습니다.",
   "endedLimit": "통화가 최대 시간에 도달했습니다.",
+  "endedService": "음성 서비스가 통화를 중단했습니다.",
   "dropped": "통화가 중단되었습니다.",
   "replaced": "다른 창이나 기기가 통화를 이어받았습니다.",
   "problem": {

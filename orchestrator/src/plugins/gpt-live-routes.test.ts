@@ -137,7 +137,7 @@ test('an anonymous caller, the daemon token, an agent and a user without the rig
   const url = `${ROOT}/calls/00000000-0000-4000-8000-000000000000`;
   for (const [method, path, body] of [
     ['GET', `${ROOT}/status`], ['GET', `${ROOT}/accounts`], ['POST', url, OFFER], ['GET', `${url}/events`],
-    ['POST', `${url}/say`, { text: 'x', kind: 'answer' }], ['DELETE', url],
+    ['POST', `${url}/say`, { text: 'x', kind: 'answer' }], ['POST', `${url}/trouble`, { what: 'x' }], ['DELETE', url],
   ] as Array<[string, string, unknown?]>) {
     assert.equal((await call(method, path, { body })).status, 401, `${method} ${path}`);
     assert.equal((await call(method, path, { body, bearer: TOKEN })).status, 403, `${method} ${path}`);
@@ -190,7 +190,8 @@ test('the engine speaks for a call of the call package, for its owner alone and 
   const { id, url } = await begun(ada.cookie, 3);
   // The administrator included.
   for (const [method, path, body] of [
-    ['POST', url, OFFER], ['GET', `${url}/events`], ['POST', `${url}/say`, { text: 'x', kind: 'answer' }], ['DELETE', url],
+    ['POST', url, OFFER], ['GET', `${url}/events`], ['POST', `${url}/say`, { text: 'x', kind: 'answer' }],
+    ['POST', `${url}/trouble`, { what: 'x' }], ['DELETE', url],
   ] as Array<[string, string, unknown?]>) {
     assert.equal((await by(admin)(method, path, body)).status, 404, `${method} ${path}`);
   }
@@ -206,6 +207,8 @@ test('the engine speaks for a call of the call package, for its owner alone and 
   assert.equal(await control.answer(id, { id: 'r1', kind: 'answer', text: 'From the daemon.' }), true);
   assert.equal((await byAda('POST', `${url}/say`, { text: 'From the page.', kind: 'answer' })).status, 204);
   assert.equal((await byAda('POST', `${url}/say`, { text: 'x', kind: 'shout' })).status, 400);
+  assert.equal((await byAda('POST', `${url}/trouble`, { what: 'the service told an error' })).status, 204);
+  assert.equal((await byAda('POST', `${url}/trouble`, { what: 'x'.repeat(301) })).status, 400);
   assert.equal(said().length, 2);
 
   control.end(id);

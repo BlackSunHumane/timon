@@ -41,6 +41,7 @@
   "notOpened": "Der Anruf konnte nicht gestartet werden.",
   "microphoneLost": "Das Mikrofon wurde getrennt.",
   "endedLimit": "Der Anruf hat seine maximale Dauer erreicht.",
+  "endedService": "Der Anruf wurde vom Sprachdienst unterbrochen.",
   "dropped": "Der Anruf wurde unterbrochen.",
   "replaced": "Der Anruf wurde von einem anderen Fenster oder Gerät übernommen.",
   "problem": {

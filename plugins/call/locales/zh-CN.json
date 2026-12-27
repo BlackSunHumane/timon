@@ -41,6 +41,7 @@
   "notOpened": "无法开始通话。",
   "microphoneLost": "麦克风已断开。",
   "endedLimit": "通话已达到最长时长。",
+  "endedService": "语音服务中断了通话。",
   "dropped": "通话已中断。",
   "replaced": "通话已被另一个窗口或设备接管。",
   "problem": {

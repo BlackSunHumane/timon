@@ -68,6 +68,8 @@ const MAX_NAME = 80;
 
 const newTurnId = (): string => `v_${crypto.randomUUID().replace(/-/g, '')}`;
 
+type Opener = (account: string | null, listener: (event: VoiceEngineEvent) => void) => Promise<VoiceEngineSession>;
+
 export type SessionHost = {
   /** The state of the call, or the conversation it is with. */
   viewChanged(): void;
@@ -435,8 +437,9 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
         return;
       case 'ended':
         // The engine is done, the call is not: only this ends it, and frees the microphone.
+        console.warn(`[call] ${engineId}: ended (${event.reason})`);
         if (event.reason === 'limit') fail('unavailable', t('endedLimit'));
-        else if (!problem) fail('network', t('dropped'));
+        else if (!problem) fail('network', t(event.reason === 'service' ? 'endedService' : 'dropped'));
         lease?.release();
     }
   };
@@ -520,43 +523,107 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     },
   };
 
+  /** The session listened to: one given up for another account is not heard any more. */
+  let listened = 0;
+  /** An account of this call only waits for its limit to end. */
+  let limited = false;
+
   /**
-   * Opens the engine on the first account that takes the call, each tried once.
-   * An account refused before the call is live is no failure while another is
-   * left: what the engine said of it is kept back. `null`: none took it, and why
+   * Opens the engine on the first account that takes the call, each tried once
+   * in the whole call. A refused account is no failure while another is left:
+   * the next one takes over, during the call too. `null`: none took it, and why
    * is on screen.
    */
-  async function connect(
-    attempts: readonly Attempt[], open: (id: string | null, listener: (event: VoiceEngineEvent) => void) => Promise<VoiceEngineSession>,
-  ): Promise<VoiceEngineSession | null> {
-    const connecting = () => state === 'connecting';
-    let limited = false;
+  async function connect(attempts: readonly Attempt[], open: Opener): Promise<VoiceEngineSession | null> {
     for (const [index, attempt] of attempts.entries()) {
-      const left = index < attempts.length - 1;
-      const kept: VoiceEngineEvent[] = [];
+      const rest = attempts.slice(index + 1);
+      const mine = listened += 1;
       let starting = true;
+      let refused = false;
       account = attempt.label;
       paint();
       try {
         const ready = await open(attempt.id, (event) => {
+          if (mine !== listened || refused) return;
           const refusal = event.type === 'error' && event.fatal && (event.code === 'quota' || event.code === 'account');
           if (refusal && event.code === 'quota') limited = true;
-          if (starting && left && connecting() && (refusal || kept.length > 0)) kept.push(event);
-          else onEvent(event);
+          if (!refusal || rest.length === 0) { onEvent(event); return; }
+          refused = true;
+          console.warn(`[call] ${engineId}: ${event.message}, another account is tried`);
+          if (!starting) void moveOn(event.code, rest);
         });
         starting = false;
-        for (const event of kept) onEvent(event);
-        return ready;
+        if (!refused) return ready;
+        ready.stop();
+        if (over()) return null;
       } catch {
         if (over()) return null;
-        if (kept.length > 0) continue;
-        // One of them only waits for its limit to end: that is what the person can count on.
+        if (refused) continue;
+        // What the person can count on is the end of that limit.
         if (limited && problem?.code === 'account') fail('quota');
         else if (!problem) fail('crashed');
         return null;
       }
     }
     return null;
+  }
+
+  /** What the call does not wait for longer than its history. */
+  const within = <T>(read: Promise<T>, fallback: T): Promise<T> =>
+    Promise.race([read, new Promise<T>((resolve) => { after(HISTORY_MS, () => resolve(fallback)); })]);
+  const saidBefore = (missionId: string | null): Promise<History> =>
+    (missionId ? within(readHistory(missionId), []) : Promise.resolve([]));
+  const accountsOf = (held: CallLease) => Promise.resolve(held.engine.accounts?.() ?? null).catch(() => null);
+
+  function opener(held: CallLease, onCall: string, history: History): Opener {
+    const { label, backend, model } = thread.who();
+    const agent = label.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
+    return (id, listener) => held.engine.start({
+      callId: onCall, account: id, language: getLocale(), microphone: held.microphone, output: held.output, brief: briefFor(agent),
+      context: { history, facts: { agent, ...(backend ? { backend } : {}), ...(model ? { model } : {}) } },
+      signal: held.signal, onEvent: listener,
+    });
+  }
+
+  /** `from`: the account the person believes the call runs on. */
+  function goLive(ready: VoiceEngineSession, from: string | null): void {
+    session = ready;
+    if (account && from && account !== from) host.told(t('accountSwitched', { from, to: account }));
+    setState('live');
+    for (const utterance of early.splice(0)) say(utterance);
+    // Already open when the person called.
+    void readForms();
+  }
+
+  /** The service refused the account in the middle of the call: the same call goes on with another one. */
+  async function moveOn(code: VoiceErrorCode, rest: readonly Attempt[]): Promise<void> {
+    const held = lease;
+    const onCall = callId;
+    if (over() || !held || !onCall) return;
+    const from = account;
+    listened += 1;
+    try { session?.stop(); } catch { console.warn('[call] the engine did not stop cleanly'); }
+    session = null;
+    problem = null;
+    person = null;
+    voice = null;
+    setState('reconnecting');
+    // The next session counts its audio time from zero, and starts from what is written.
+    const said = flushAll(transcript);
+    apply({ state: awaitAnswer(said.state, pending.size > 0), journal: said.journal });
+    const [listed, history] = await Promise.all([within(accountsOf(held), null), saidBefore(thread.who().missionId)]);
+    if (over()) return;
+    // One known to be exhausted would only cut the call again.
+    const able = listed ? rest.filter(({ id }) => listed.some((one) => one.id === id && one.usable)) : rest;
+    hear = createHearing(newTurnId);
+    const ready = await connect(able, opener(held, onCall, history));
+    if (over()) { ready?.stop(); return; }
+    if (!ready) {
+      if (!problem) fail(limited ? 'quota' : code);
+      held.release();
+      return;
+    }
+    goLive(ready, from);
   }
 
   async function run(held: CallLease): Promise<void> {
@@ -568,13 +635,10 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     held.onPlayback(tellPlayback);
     paint();
     const { missionId } = thread.who();
-    const history = missionId
-      ? Promise.race([readHistory(missionId), new Promise<History>((resolve) => { after(HISTORY_MS, () => resolve([])); })])
-      : Promise.resolve<History>([]);
+    const history = saidBefore(missionId);
     const user = currentAccount();
     // Read at each call: an account may have reached its limit, or been withdrawn, since the last one.
-    const planned = Promise.resolve(held.engine.accounts?.() ?? null).catch(() => null)
-      .then((listed) => planAccounts(listed, user ? chosenAccount(user, engine) : null));
+    const planned = accountsOf(held).then((listed) => planAccounts(listed, user ? chosenAccount(user, engine) : null));
     const opened = await openCall(engine, missionId);
     if (over()) { if (opened) closeCall(opened); return; }
     if (!opened) { fail('unavailable', t('notOpened')); held.release(); return; }
@@ -588,8 +652,6 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     if (now && now !== missionId) tellConversation(opened, now);
     const said = await history;
     if (over()) return;
-    const { label, backend, model } = thread.who();
-    const agent = label.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
     hear = createHearing(newTurnId);
     const plan = await planned;
     if (over()) return;
@@ -597,22 +659,12 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
       chooseAccount(user, engine, null);
       host.told(t('accountGone', { account: plan.gone.label }));
     }
-    const ready = await connect(plan.attempts, (id, listener) => held.engine.start({
-      callId: opened, account: id, language: getLocale(), microphone: held.microphone, output: held.output, brief: briefFor(agent),
-      context: { history: said, facts: { agent, ...(backend ? { backend } : {}), ...(model ? { model } : {}) } },
-      signal: held.signal, onEvent: listener,
-    }));
+    const ready = await connect(plan.attempts, opener(held, opened, said));
     if (over()) { ready?.stop(); return; }
     if (!ready) { held.release(); return; }
-    session = ready;
-    const { expected } = plan;
-    if (account && expected.label && account !== expected.label) host.told(t('accountSwitched', { from: expected.label, to: account }));
     const idle = setInterval(tick, IDLE_TICK_MS);
     held.signal.addEventListener('abort', () => clearInterval(idle), { once: true });
-    setState('live');
-    for (const utterance of early.splice(0)) say(utterance);
-    // Already open when the person called.
-    void readForms();
+    goLive(ready, plan.expected.label);
   }
 
   return {

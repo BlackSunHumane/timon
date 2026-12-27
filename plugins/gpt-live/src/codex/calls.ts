@@ -8,11 +8,11 @@
  */
 import type { ChildProcess } from 'node:child_process';
 import { schema, timon } from '../timon.js';
-import { readReopening, type CodexAccount } from './accounts.js';
-import { AppServer, RpcError } from './app-server.js';
+import { readReopening, readUsage, type CodexAccount } from './accounts.js';
+import { AppServer, LINK_LOG, RpcError } from './app-server.js';
 import {
-  accountUnavailable, callNotFound, cliMissing, cliOutdated, failed, incompatible, maxDuration, noAccount, refused, signedOut,
-  stopped, usageLimit, VoiceError, type ApiErrorBody,
+  accountUnavailable, callNotFound, cliMissing, cliOutdated, failed, incompatible, maxDuration, noAccount, refused, sessionClosed,
+  signedOut, stopped, usageLimit, VoiceError, type ApiErrorBody,
 } from './errors.js';
 import { createVoiceHome, isChatGptSignIn, removeVoiceHome, returnRefreshedAuth, sweepVoiceHomes, type VoiceHome } from './home.js';
 import { classifyFailure, readNotice } from './notices.js';
@@ -149,6 +149,16 @@ type Call = {
   delegated: Set<string>;
   unknown: Set<string>;
   startedAt: number;
+  /** For the log: when the last delegation came, when words were last given to the voice, what it opened with. */
+  delegatedAt: number | null;
+  toldAt: number | null;
+  opening: string;
+  /** Lines its page added to the log. */
+  reported: number;
+  /** The last error told by a session that did not close: it may still be there, or not. */
+  trouble: string | null;
+  /** The service let go of the session: what the call ends with, once its account was asked about its limit. */
+  closing: VoiceError | null;
   answer: { resolve: (sdp: string) => void; reject: (error: Error) => void } | null;
   /** Resolves when the process is gone and its folder removed. */
   done: Promise<void>;
@@ -156,15 +166,31 @@ type Call = {
 
 const FAILURES = { usage_limit: usageLimit, refused, incompatible, failed } as const;
 
+/** What the service said, for the log: first line only, never one that carries an SDP, and no token. */
+function quoted(message: string): string {
+  const said = message.split('\n')[0]!.slice(0, 300).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\bBearer\s+\S+|\b(?:sk-|eyJ)[\w.-]+/g, '[hidden]');
+  return said && !said.includes('v=0') ? `: ${said}` : '';
+}
+
 function toVoiceError(error: unknown): VoiceError {
   if (error instanceof VoiceError) return error;
   const message = error instanceof Error ? error.message : '';
   const kind = classifyFailure(message, error instanceof RpcError ? error.rpcCode : null);
-  // First line only, and never one that carries an SDP.
-  const said = message.split('\n')[0]!.slice(0, 200);
-  console.warn(`[gpt-live] codex call failed (${kind})${said && !said.includes('v=0') ? `: ${said}` : ''}`);
+  console.warn(`[gpt-live] codex call failed (${kind})${quoted(message)}`);
   return FAILURES[kind]();
 }
+
+/** Something nobody asked for happened to a call in progress: the page cannot say what, this line does. */
+function logTrouble(call: Call, what: string): void {
+  const now = Date.now();
+  const since = (at: number | null, of: string): string => (at === null ? '' : `, ${now - at} ms after ${of}`);
+  const when = `${since(call.delegatedAt, 'a request')}${since(call.toldAt, 'words given to the voice')}`;
+  const link = call.server?.linkLines() ?? [];
+  console.warn(`[gpt-live] ${Math.round((now - call.startedAt) / 1_000)} s into a call${when} (${call.opening}): ${what}${link.length ? ` [codex: ${link.join(' | ')}]` : ''}`);
+}
+
+/** A page says what its own channel told it, a few times a call. */
+const MAX_REPORTS = 10;
 
 export type CodexVoiceDeps = {
   launcher: CodexLauncher;
@@ -217,11 +243,26 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
   }
 
   /** Asked once, of the process that was just refused. Without an answer, the account is only known to be refused. */
-  async function noteReopening(call: Call): Promise<void> {
-    if (!call.account || !call.server || call.ended) return;
+  async function askUsage(call: Call): Promise<ReturnType<typeof readUsage>> {
+    if (!call.account || !call.server || call.ended) return null;
     const answer = await call.server.request('account/rateLimits/read', {}, limits.reopeningMs).catch(() => null);
+    const usage = readUsage(answer);
     const reopensAt = readReopening(answer);
-    if (reopensAt !== null) reopenings.set(call.account, reopensAt);
+    if (reopensAt !== null && usage?.spent) reopenings.set(call.account, reopensAt);
+    return usage;
+  }
+
+  /**
+   * The service let go of a call in progress, and seldom says why: its account
+   * is asked, while the process is there to, whether its limit is what ended it.
+   */
+  async function letGo(call: Call, failure: VoiceError): Promise<void> {
+    if (call.closing || call.ended) return;
+    call.closing = failure;
+    const usage = await askUsage(call);
+    if (call.ended) return;
+    logTrouble(call, `its account has used ${usage ? `${usage.used}${usage.spent ? ', nothing is left' : ''}` : 'an unknown share of its limit'}`);
+    end(call, usage?.spent ? usageLimit() : failure);
   }
 
   /** Ends a call once, whoever asks first. */
@@ -275,6 +316,7 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
       case 'delegation': {
         if (call.delegated.has(notice.id)) return;
         call.delegated.add(notice.id);
+        call.delegatedAt = Date.now();
         call.events.push({ seq: call.events.length + 1, type: 'delegation', id: notice.id, request: notice.request });
         deps.changed(call.userId, call.id);
         return;
@@ -287,8 +329,16 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
           call.answer = null;
           return;
         }
-        const kind = classifyFailure(said);
-        end(call, kind === 'failed' && notice.kind === 'closed' ? stopped() : FAILURES[kind]());
+        // The end itself often names nothing: the error told just before does.
+        const kind = classifyFailure(notice.kind === 'closed' ? `${said} ${call.trouble ?? ''}` : said);
+        logTrouble(call, `the session ${notice.kind === 'failed' ? 'told an error' : 'closed'} (${kind})${quoted(said)}`);
+        // Codex 0.179 drops the session for any error of the service, a passing
+        // one included, but says so apart: `closed` ends the call, not the error.
+        if (notice.kind === 'failed' && kind !== 'usage_limit') {
+          call.trouble = said;
+          return;
+        }
+        void letGo(call, kind === 'usage_limit' ? usageLimit() : kind === 'refused' ? refused() : sessionClosed());
       }
     }
   }
@@ -318,10 +368,13 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     call.account = account.id;
     call.home = createVoiceHome(deps.homeRoot, account.authFile);
     const server = new AppServer(
-      deps.launcher.spawn(APP_SERVER_ARGS, { cwd: call.home.work, env: { ...voiceEnv(), CODEX_HOME: call.home.dir } }),
+      deps.launcher.spawn(APP_SERVER_ARGS, { cwd: call.home.work, env: { ...voiceEnv(), RUST_LOG: LINK_LOG, CODEX_HOME: call.home.dir } }),
       {
         notification: (method, params) => onNotification(call, method, params),
-        exit: () => end(call, stopped()),
+        exit: (how) => {
+          if (call.live && !call.ended) logTrouble(call, `the codex process stopped (${how})`);
+          end(call, call.closing ?? stopped());
+        },
       },
     );
     call.server = server;
@@ -354,13 +407,15 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     const answer = new Promise<string>((resolve, reject) => { call.answer = { resolve, reject }; });
     // Rejected by `end` or by an error notice, possibly before it is awaited.
     answer.catch(() => {});
+    const initialItems = toInitialItems(input.history);
+    call.opening = `opened with ${initialItems.length} messages, ${initialItems.reduce((sum, { text }) => sum + Buffer.byteLength(text, 'utf8'), 0)} bytes`;
     await rpc('thread/realtime/start', {
       threadId: call.threadId,
       outputModality: 'audio',
       version: 'v3',
       clientManagedHandoffs: true,
       includeStartupContext: false,
-      initialItems: toInitialItems(input.history),
+      initialItems,
       prompt: input.prompt,
       transport: { type: 'webrtc', sdp: input.sdp },
     });
@@ -383,7 +438,7 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     if (previous) end(previous, null);
     const call: Call = {
       id: callId, userId, account: null, server: null, home: null, threadId: null, live: false, ended: null, events: [], delegated: new Set(),
-      unknown: new Set(), startedAt: 0, answer: null, done: Promise.resolve(),
+      unknown: new Set(), startedAt: Date.now(), delegatedAt: null, toldAt: null, opening: 'not opened yet', reported: 0, trouble: null, closing: null, answer: null, done: Promise.resolve(),
     };
     // Taken before the first await, so two starts cannot both keep a process.
     calls.set(call.id, call);
@@ -397,7 +452,7 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
       return sdp;
     } catch (error) {
       const refusal = toVoiceError(error);
-      if (refusal.code === usageLimit().code) await noteReopening(call);
+      if (refusal.code === usageLimit().code) await askUsage(call);
       end(call, failed());
       forget(call);
       throw refusal;
@@ -418,11 +473,15 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
   }
 
   async function push(call: Call, text: string): Promise<void> {
-    if (call.ended || !call.server || !call.threadId) throw callNotFound();
+    if (call.ended || call.closing || !call.server || !call.threadId) throw callNotFound();
+    call.toldAt = Date.now();
     try {
       await call.server.request('thread/realtime/appendSpeech', { threadId: call.threadId, text }, limits.rpcMs);
     } catch (error) {
-      throw toVoiceError(error);
+      const failure = toVoiceError(error);
+      // It told an error, and now takes nothing: it is over, without having said so.
+      if (call.trouble !== null) void letGo(call, failure.code === usageLimit().code ? failure : sessionClosed());
+      throw failure;
     }
   }
 
@@ -448,6 +507,14 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     }
   }
 
+  /** What the page's own channel was told by the service, or that it closed: the log is where a cut call is explained. */
+  function report(userId: string, callId: string, what: string): void {
+    const call = owned(userId, callId);
+    if (call.reported >= MAX_REPORTS) return;
+    call.reported += 1;
+    logTrouble(call, `told by its page${quoted(what)}`);
+  }
+
   function stop(userId: string, callId: string): void {
     end(owned(userId, callId), null);
   }
@@ -462,9 +529,11 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     const now = Date.now();
     for (const call of byUser.values()) {
       if (!call.live) continue;
-      if (now - call.startedAt > limits.maxCallMs) end(call, maxDuration());
+      if (now - call.startedAt > limits.maxCallMs) {
+        logTrouble(call, 'the maximum length is reached');
+        end(call, maxDuration());
       // A sign-in refreshed during a long call reaches the account at once.
-      else if (call.home) returnRefreshedAuth(call.home.dir);
+      } else if (call.home) returnRefreshedAuth(call.home.dir);
     }
   }, limits.sweepMs);
   sweep.unref();
@@ -479,7 +548,10 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
   async function dispose(): Promise<void> {
     clearInterval(sweep);
     process.off('exit', onProcessExit);
-    for (const call of [...byUser.values()]) end(call, stopped());
+    for (const call of [...byUser.values()]) {
+      if (call.live) logTrouble(call, 'the voice plugin stops');
+      end(call, stopped());
+    }
     await settled();
   }
 
@@ -488,5 +560,5 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     await Promise.all([...ending]);
   }
 
-  return { status, accounts, start, poll, speak, say, stop, release, dispose, settled };
+  return { status, accounts, start, poll, speak, say, report, stop, release, dispose, settled };
 }

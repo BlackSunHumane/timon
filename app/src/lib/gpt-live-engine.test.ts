@@ -48,6 +48,7 @@ async function setup(t: TestContext, opts: { status?: unknown; accounts?: () => 
     if (path === 'status') return Response.json(opts.status ?? READY);
     if (path === 'accounts') return opts.accounts?.() ?? Response.json({ accounts: [] });
     if (path.includes('/events?')) return new Promise<Response>((resolve) => { answerPoll = resolve; });
+    if (path.endsWith('/trouble')) return new Response(null, { status: 204 });
     if (path.endsWith('/say')) return opts.say?.() ?? new Response(null, { status: 204 });
     return init.method === 'POST' ? opts.open?.() ?? Response.json({ sdp: 'answer' }, { status: 201 }) : new Response(null, { status: 204 });
   }, realtime);
@@ -241,7 +242,7 @@ test('hanging up closes everything at once, sends no event and tells the daemon 
   assert.equal(page.detached(), 1);
   page.link().receive(spoke(0, 100, 'late'));
   page.link().channel.dispatchEvent(new Event('close'));
-  await new Promise((resolve) => setTimeout(resolve, 1_600));
+  await new Promise((resolve) => setTimeout(resolve, 3_600));
   assert.equal(page.events.length, before);
   const last = page.sent.at(-1)!;
   assert.deepEqual([last.method, last.url, last.keepalive], ['DELETE', 'calls/call%2F1', true]);
@@ -253,6 +254,8 @@ test('a session that ends by itself says why, once, and leaves nothing running',
   const cases: Array<[unknown, VoiceEngineEvent[]]> = [
     [{ error: limit }, [{ type: 'ended', reason: 'limit' }]],
     [{ error: null }, [{ type: 'ended', reason: 'service' }]],
+    // The engine is fine: no error, or the person would read that it is broken.
+    [{ error: { error: 'x', code: 'gpt_live_codex_closed' } }, [{ type: 'ended', reason: 'service' }]],
     [{ error: { error: 'x', code: 'gpt_live_codex_usage_limit' } }, [
       { type: 'error', code: 'quota', message: 'gpt_live_codex_usage_limit', fatal: true }, { type: 'ended', reason: 'error' }]],
     [{ error: { error: 'x', code: 'gpt_live_codex_stopped' } }, [
@@ -270,6 +273,7 @@ test('a session that ends by itself says why, once, and leaves nothing running',
   const page = await setup(t);
   await page.start();
   page.link().channel.dispatchEvent(new Event('close'));
+  assert.match(JSON.stringify(page.sent.find((call) => call.url.endsWith('/trouble'))?.body), /its channel closed/, 'the daemon has it for its log');
   await page.poll({ events: [], ended: { error: limit } });
   await until(() => page.link().closed, 'the end');
   assert.deepEqual(page.events, [{ type: 'ended', reason: 'limit' }]);

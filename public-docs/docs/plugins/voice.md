@@ -42,7 +42,7 @@ A voice engine whose service runs on accounts can implement `accounts()`. It ret
 
 With at least two accounts, the call settings offer **Automatic** or one of them, kept for each person and engine. `start()` then receives the ID in `account`; `null` means the usual account. Check on your host half that the person may use that account: the ID comes from the page.
 
-To refuse an account, report a fatal `error` event, then reject `start()`. With the code `quota` (its limit is reached) or `account` (it can no longer be used), Timon starts the engine again on the next account, once each, before the call is live. Any other code ends the call. Timon never changes the account of a live call. Consent covers the service, not the account: choosing another one does not ask again.
+To refuse an account, report a fatal `error` event, then reject `start()`. With the code `quota` (its limit is reached) or `account` (it can no longer be used), Timon starts the engine again on the next account, once each. Report the same event when the service refuses the account during the call: Timon stops that session, tells the person and calls `start()` again with the same `callId`, the next account that is `usable` and the latest history. Any other code ends the call. When the service closes a session for another reason, report `ended` with the reason `service`: `crashed` tells the person that your engine is broken. Consent covers the service, not the account: choosing another one does not ask again.
 
 ## Call bubble
 

@@ -153,6 +153,11 @@ export async function sayInSession(api: Api, callId: string, text: string, kind:
   }
 }
 
+/** For the daemon's log: what the service told this page of its trouble. */
+export function reportTrouble(api: Api, callId: string, what: string): void {
+  void api(`${call(callId)}/trouble`, { ...json({ what: what.slice(0, 300) }), keepalive: true }).catch(() => { /* a line less in the log */ });
+}
+
 /** `keepalive`: still sent while the page is being closed. */
 export function closeSession(api: Api, callId: string): void {
   void api(call(callId), { method: 'DELETE', keepalive: true }).catch(() => { /* the call package ends a call nobody asks about */ });

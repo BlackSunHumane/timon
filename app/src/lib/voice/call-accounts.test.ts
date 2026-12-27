@@ -1,6 +1,6 @@
 /**
  * Which of an engine's accounts a call opens on: the person's choice, else the
- * usual one, and the next one when a limit is reached before the call is live.
+ * usual one, and the next one when a limit is reached, before the call is live or during it.
  */
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
@@ -127,12 +127,50 @@ test('a failure that is not the account’s is not tried on another one', async 
   assert.deepEqual(page.tried, ['home']);
 });
 
-test('a limit reached during a live call ends it: the account never changes under the person', async (t) => {
+const spent = { type: 'error', code: 'quota', message: 'raw detail', fatal: true } as const;
+
+test('a limit reached during the call: the same call goes on with the next account, and the person is told', async (t) => {
   const page = await rig(t, [home, work]);
   await page.live();
-  page.voice.tell({ type: 'error', code: 'quota', message: 'raw detail', fatal: true });
+  const first = page.voice.state.options!;
+  page.voice.heard('and then');
+  page.voice.tell(spent);
+  assert.equal(page.voice.state.stopped, 1, 'the refused session is closed');
+  await page.until(() => page.tried.length === 2 && page.view()?.phase === 'live', 'the next account');
+  assert.deepEqual(page.tried, ['home', 'work']);
+  assert.equal(page.view()!.engine.account, 'Work');
+  assert.equal(page.view()!.problem, null);
+  assert.deepEqual(page.infos, ['Home is not available right now. This call runs on Work.']);
+  assert.equal(page.voice.state.options!.callId, first.callId);
+  assert.equal(page.posted('/api/ui/call').length, 1);
+  assert.equal(page.media.streams.length, 1);
+  assert.equal(page.track().readyState, 'live');
+  // What the first session still says is about a session nobody listens to.
+  first.onEvent({ type: 'ended', reason: 'error' });
+  assert.equal(page.view()!.phase, 'live');
+});
+
+test('a limit reached during the call, and no other account that can answer: the call ends on that limit, with the time', async (t) => {
+  const soon = Date.now() + HOUR;
+  let listed: VoiceAccount[] = [home, work];
+  const page = await rig(t, async () => listed);
+  await page.live();
+  listed = [{ ...home, usable: false, reopensAt: soon }, { ...work, usable: false, reopensAt: soon + HOUR }];
+  page.voice.tell(spent);
+  await page.until(() => /You can call again from/.test(page.view()?.problem?.message ?? ''), 'the time');
+  assert.deepEqual(page.tried, ['home'], 'an account known to be exhausted would only cut the call again');
+  assert.equal(page.view()!.phase, 'ended');
+  assert.equal(page.track().readyState, 'ended');
+});
+
+test('each account is tried once a call, so two exhausted ones never take turns', async (t) => {
+  const page = await rig(t, [home, work]);
+  await page.live();
+  page.voice.tell(spent);
+  await page.until(() => page.tried.length === 2 && page.view()?.phase === 'live', 'the next account');
+  page.voice.tell(spent);
   await page.until(() => page.view()?.phase === 'ended', 'the end');
-  assert.deepEqual(page.tried, ['home']);
+  assert.deepEqual(page.tried, ['home', 'work']);
   assert.equal(page.view()!.problem!.code, 'quota');
 });
 

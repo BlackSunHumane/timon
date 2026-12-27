@@ -13,7 +13,7 @@ const quiet = (t: import('node:test').TestContext) => { t.mock.method(console, '
 test('a call opens on its conversation, with what was said in it, and an engine the package never names', async (t) => {
   const voice = puppet();
   const page = await callRig(t, voice.engine, { history: [
-    { id: 1, type: 'user', timestamp: 1, payload: { message: { content: 'Rename it' } } },
+    { id: 1, type: 'user', timestamp: 1, payload: { message: { content: 'Rename it\n\n<voice_conversation>User: an older subject</voice_conversation>' } } },
     { id: 2, type: 'user', timestamp: 2, payload: { origin: { agent: 'x' }, message: { content: 'from another agent' } } },
     { id: 3, type: 'assistant', timestamp: 3, payload: { message: { content: [{ type: 'text', text: 'Done.' }, { type: 'tool_use' }] } } },
     { id: 4, type: 'assistant', timestamp: 4, payload: { parent_tool_use_id: 'p', message: { content: [{ type: 'text', text: 'a sub-agent' }] } } },

@@ -41,6 +41,7 @@
   "notOpened": "Nie udało się rozpocząć rozmowy.",
   "microphoneLost": "Mikrofon został odłączony.",
   "endedLimit": "Rozmowa osiągnęła maksymalną długość.",
+  "endedService": "Usługa głosowa przerwała rozmowę.",
   "dropped": "Rozmowa została przerwana.",
   "replaced": "Rozmowę przejęło inne okno lub urządzenie.",
   "problem": {

@@ -41,6 +41,8 @@ const SayBody = schema((z) => z.object({
   kind: z.enum(['answer', 'note', 'notice']),
 }).strict());
 
+const TroubleBody = schema((z) => z.object({ what: z.string().trim().min(1).max(300) }).strict());
+
 /** The caller's user id, or `null` once the refusal is sent. */
 function caller(req: Request, res: Response): string | null {
   const { forbidden, isPersonAuth, rejectIfDenied, requireAuth } = timon.identity;
@@ -140,7 +142,21 @@ export function registerRoutes(router: Router, voice: CodexVoice, ownsCall: Owns
     }
   });
 
-  router.delete('/calls/:id', (req: Request, res: Response) => {
+  // For the log alone: the page hears of some ends the daemon is not told of.
+  router.post('/calls/:id/trouble', (req: Request, res: Response) => {
+    const call = owner(req, res);
+    if (!call) return;
+    const parsed = TroubleBody().safeParse(req.body ?? {});
+    if (!parsed.success) { res.status(400).json(apiError('gpt_live_session_invalid', 'a text (300 characters max) is required')); return; }
+    try {
+      voice.report(call.userId, call.id, parsed.data.what);
+      res.status(204).end();
+    } catch (error) {
+      refuse(res, error);
+    }
+  });
+
+  router.delete('/calls/:id',(req: Request, res: Response) => {
     const call = owner(req, res);
     if (!call) return;
     try {

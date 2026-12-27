@@ -52,7 +52,7 @@ The person can cut the voice by speaking.
 Only for an engine that runs on accounts: those the signed-in person may
 use, their usual one first, 50 at most. With two or more, the person picks
 one or leaves it to Timon, which starts the engine again on the next one when
-a start is refused. Never during a live call.
+an account is refused, at the start or during the call. Each is tried once a call.
 
 #### Returns
 
