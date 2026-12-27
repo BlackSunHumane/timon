@@ -2,9 +2,10 @@
 import { installPackageStyles, scopedToPackage } from "@timon/system";
 
 // timon:styles
-var styles_default = ":where([data-timon-in-gpt-live]) .mt-0\\.5, :where([data-timon-in-gpt-live]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-gpt-live]) .flex, :where([data-timon-in-gpt-live]).flex {\ndisplay: flex\n}\n:where([data-timon-in-gpt-live]) .hidden, :where([data-timon-in-gpt-live]).hidden {\ndisplay: none\n}\n:where([data-timon-in-gpt-live]) .h-7, :where([data-timon-in-gpt-live]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-gpt-live]) .w-40, :where([data-timon-in-gpt-live]).w-40 {\nwidth: 10rem\n}\n:where([data-timon-in-gpt-live]) .min-w-0, :where([data-timon-in-gpt-live]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-gpt-live]) .flex-wrap, :where([data-timon-in-gpt-live]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-gpt-live]) .items-center, :where([data-timon-in-gpt-live]).items-center {\nalign-items: center\n}\n:where([data-timon-in-gpt-live]) .justify-between, :where([data-timon-in-gpt-live]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-gpt-live]) .gap-3, :where([data-timon-in-gpt-live]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-gpt-live]) .gap-6, :where([data-timon-in-gpt-live]).gap-6 {\ngap: 1.5rem\n}\n:where([data-timon-in-gpt-live]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-gpt-live]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-gpt-live]) .text-\\[12px\\], :where([data-timon-in-gpt-live]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-gpt-live]) .text-\\[13px\\], :where([data-timon-in-gpt-live]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-gpt-live]) .font-medium, :where([data-timon-in-gpt-live]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-gpt-live]) .leading-snug, :where([data-timon-in-gpt-live]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-gpt-live]) .text-amber-600, :where([data-timon-in-gpt-live]).text-amber-600 {\n--tw-text-opacity: 1;\ncolor: rgb(217 119 6 / var(--tw-text-opacity, 1))\n}\n:where([data-timon-in-gpt-live]) .text-destructive, :where([data-timon-in-gpt-live]).text-destructive {\ncolor: hsl(var(--destructive))\n}\n:where([data-timon-in-gpt-live]) .text-emerald-600, :where([data-timon-in-gpt-live]).text-emerald-600 {\n--tw-text-opacity: 1;\ncolor: rgb(5 150 105 / var(--tw-text-opacity, 1))\n}\n:where([data-timon-in-gpt-live]) .text-muted-foreground, :where([data-timon-in-gpt-live]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-gpt-live]) .filter, :where([data-timon-in-gpt-live]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-gpt-live]) .paused, :where([data-timon-in-gpt-live]).paused {\nanimation-play-state: paused\n}";
+var styles_default = ":where([data-timon-in-gpt-live]) .mt-0\\.5, :where([data-timon-in-gpt-live]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-gpt-live]) .flex, :where([data-timon-in-gpt-live]).flex {\ndisplay: flex\n}\n:where([data-timon-in-gpt-live]) .hidden, :where([data-timon-in-gpt-live]).hidden {\ndisplay: none\n}\n:where([data-timon-in-gpt-live]) .h-7, :where([data-timon-in-gpt-live]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-gpt-live]) .w-40, :where([data-timon-in-gpt-live]).w-40 {\nwidth: 10rem\n}\n:where([data-timon-in-gpt-live]) .min-w-0, :where([data-timon-in-gpt-live]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-gpt-live]) .flex-wrap, :where([data-timon-in-gpt-live]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-gpt-live]) .items-center, :where([data-timon-in-gpt-live]).items-center {\nalign-items: center\n}\n:where([data-timon-in-gpt-live]) .justify-between, :where([data-timon-in-gpt-live]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-gpt-live]) .gap-3, :where([data-timon-in-gpt-live]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-gpt-live]) .gap-6, :where([data-timon-in-gpt-live]).gap-6 {\ngap: 1.5rem\n}\n:where([data-timon-in-gpt-live]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-gpt-live]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-gpt-live]) .text-\\[12px\\], :where([data-timon-in-gpt-live]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-gpt-live]) .text-\\[13px\\], :where([data-timon-in-gpt-live]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-gpt-live]) .font-medium, :where([data-timon-in-gpt-live]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-gpt-live]) .leading-snug, :where([data-timon-in-gpt-live]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-gpt-live]) .text-amber-600, :where([data-timon-in-gpt-live]).text-amber-600 {\n--tw-text-opacity: 1;\ncolor: rgb(217 119 6 / var(--tw-text-opacity, 1))\n}\n:where([data-timon-in-gpt-live]) .text-destructive, :where([data-timon-in-gpt-live]).text-destructive {\ncolor: hsl(var(--destructive))\n}\n:where([data-timon-in-gpt-live]) .text-emerald-600, :where([data-timon-in-gpt-live]).text-emerald-600 {\n--tw-text-opacity: 1;\ncolor: rgb(5 150 105 / var(--tw-text-opacity, 1))\n}\n:where([data-timon-in-gpt-live]) .text-muted-foreground, :where([data-timon-in-gpt-live]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-gpt-live]) .ring, :where([data-timon-in-gpt-live]).ring {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-gpt-live]) .filter, :where([data-timon-in-gpt-live]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-gpt-live]) .paused, :where([data-timon-in-gpt-live]).paused {\nanimation-play-state: paused\n}";
 
 // src/client/daemon.ts
+var BEAT_MS = 5e3;
 var RETRY_MS = 1e3;
 var MAX_FAILURES = 5;
 async function readStatus(api) {
@@ -31,42 +32,86 @@ async function openSession(api, callId, input, signal) {
   const body = await res.json().catch(() => null);
   return res.ok && typeof body?.sdp === "string" ? { ok: true, sdp: body.sdp } : { ok: false, code: codeOf(body) };
 }
-async function watchSession(api, callId, handlers, signal, retryMs = RETRY_MS) {
+function createBell(realtime, callId, signal) {
+  let rung = false;
+  let wake = () => {
+  };
+  const ring = () => {
+    rung = true;
+    wake();
+  };
+  const off = realtime.subscribe("changed", (payload) => {
+    if (payload?.callId === callId) ring();
+  });
+  const stop = () => {
+    off();
+    ring();
+  };
+  signal.addEventListener("abort", stop, { once: true });
+  return {
+    /** Before a read: what rings during it asks for another. */
+    reset() {
+      rung = false;
+    },
+    async wait(ms) {
+      if (rung) return;
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, ms);
+        wake = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+      });
+    },
+    off() {
+      off();
+      signal.removeEventListener("abort", stop);
+    }
+  };
+}
+async function watchSession(api, realtime, callId, handlers, signal, retryMs = RETRY_MS) {
   let after = 0;
   let failures = 0;
-  while (!signal.aborted) {
-    let body;
-    try {
-      const res = await api(`${call(callId)}/events?after=${after}`, { cache: "no-store", signal });
-      const answer = await res.json();
-      if (res.status === 404 || res.status === 401 || res.status === 403) {
-        if (!signal.aborted) handlers.ended(codeOf(answer) || "unreachable");
-        return;
+  const bell = createBell(realtime, callId, signal);
+  try {
+    while (!signal.aborted) {
+      let body;
+      bell.reset();
+      try {
+        const res = await api(`${call(callId)}/events?after=${after}`, { cache: "no-store", signal });
+        const answer = await res.json();
+        if (res.status === 404 || res.status === 401 || res.status === 403) {
+          if (!signal.aborted) handlers.ended(codeOf(answer) || "unreachable");
+          return;
+        }
+        if (!res.ok) throw new Error(String(res.status));
+        body = answer;
+      } catch {
+        if (signal.aborted) return;
+        failures += 1;
+        if (failures >= MAX_FAILURES) {
+          handlers.ended("unreachable");
+          return;
+        }
+        await bell.wait(retryMs);
+        continue;
       }
-      if (!res.ok) throw new Error(String(res.status));
-      body = answer;
-    } catch {
+      failures = 0;
       if (signal.aborted) return;
-      failures += 1;
-      if (failures >= MAX_FAILURES) {
-        handlers.ended("unreachable");
+      for (const event of body.events ?? []) {
+        if (typeof event.seq === "number") after = Math.max(after, event.seq);
+        if (event.type === "delegation" && typeof event.id === "string") {
+          handlers.delegation(event.id, typeof event.request === "string" ? event.request : "");
+        }
+      }
+      if (body.ended) {
+        handlers.ended(body.ended.error ? codeOf(body.ended.error) : null);
         return;
       }
-      await new Promise((resolve) => setTimeout(resolve, retryMs));
-      continue;
+      await bell.wait(BEAT_MS);
     }
-    failures = 0;
-    if (signal.aborted) return;
-    for (const event of body.events ?? []) {
-      if (typeof event.seq === "number") after = Math.max(after, event.seq);
-      if (event.type === "delegation" && typeof event.id === "string") {
-        handlers.delegation(event.id, typeof event.request === "string" ? event.request : "");
-      }
-    }
-    if (body.ended) {
-      handlers.ended(body.ended.error ? codeOf(body.ended.error) : null);
-      return;
-    }
+  } finally {
+    bell.off();
   }
 }
 async function sayInSession(api, callId, text2, kind) {
@@ -460,7 +505,7 @@ async function waitForIce(peer) {
   });
 }
 var letters = (text2) => text2.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-async function startSession(api, options) {
+async function startSession(api, realtime, options) {
   const { callId, account, microphone, output, signal, onEvent } = options;
   const peer = new RTCPeerConnection();
   const watching = new AbortController();
@@ -619,7 +664,7 @@ ${OPENING}`,
       emit({ type: "error", code, message: opened.code || "the session did not open", fatal: true });
       throw new Error(opened.code || "the session did not open");
     }
-    void watchSession(api, callId, {
+    void watchSession(api, realtime, callId, {
       delegation: (id, text2) => after(DAEMON_DELEGATION_GRACE_MS, () => {
         if (gate.fromDaemon(id, Date.now())) request(id, text2);
       }),
@@ -665,7 +710,7 @@ function told(speaker, { id, text: text2, startMs, endMs }, final) {
     ...endMs === null || startMs !== null && endMs < startMs ? {} : { endMs }
   };
 }
-function createEngine(api) {
+function createEngine(api, realtime) {
   return {
     id: "gpt-live",
     label: "GPT-Live",
@@ -686,7 +731,7 @@ function createEngine(api) {
         ...reopensAt === null ? {} : { reopensAt }
       }));
     },
-    start: (options) => startSession(api, options)
+    start: (options) => startSession(api, realtime, options)
   };
 }
 
@@ -748,7 +793,7 @@ function settingsOf(api) {
 var PLUGIN = "gpt-live";
 function apply(ctx) {
   ctx.effect(() => installPackageStyles(PLUGIN, styles_default));
-  const engine = createEngine(ctx.api);
+  const engine = createEngine(ctx.api, ctx.realtime);
   ctx.slots.register({ slot: "voice.engine", key: engine.id, voice: engine }, scopedToPackage(PLUGIN, settingsOf(ctx.api)));
 }
 export {

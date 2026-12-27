@@ -13,8 +13,6 @@ type Voice = Timon['voice'];
 type Utterance = Parameters<Voice['answer']>[1];
 
 export type CallLimits = {
-  /** How long a poll is held. Under the 8 s a relay to another machine allows. */
-  pollWaitMs: number;
   /** A call whose page stopped polling for this long is ended. */
   idleMs: number;
   /** The same for a page that said it went to the background: a phone slows or freezes it. */
@@ -25,7 +23,6 @@ export type CallLimits = {
 };
 
 const DEFAULT_LIMITS: CallLimits = {
-  pollWaitMs: 5_000,
   idleMs: 45_000,
   hiddenIdleMs: 10 * 60_000,
   sweepMs: 5_000,
@@ -77,13 +74,14 @@ type Call = {
   notes: number;
   hidden: boolean;
   lastSeen: number;
-  waiters: Set<() => void>;
 };
 
 export type Calls = ReturnType<typeof createCalls>;
 
 export type CallsDeps = {
   voice: Voice;
+  /** This call has something new for its page, which comes and reads it (`poll`). */
+  changed(userId: string, callId: string): void;
   limits?: Partial<CallLimits>;
 };
 
@@ -92,10 +90,6 @@ export function createCalls(deps: CallsDeps) {
   const calls = new Map<string, Call>();
   const byUser = new Map<string, Call>();
 
-  function wake(call: Call): void {
-    for (const resolve of [...call.waiters]) resolve();
-  }
-
   /** Ends a call once, whoever asks first. */
   function end(call: Call, reason: CallEndReason): void {
     if (call.ended) return;
@@ -103,7 +97,7 @@ export function createCalls(deps: CallsDeps) {
     if (byUser.get(call.userId) === call) byUser.delete(call.userId);
     call.pending.clear();
     deps.voice.end(call.id);
-    wake(call);
+    deps.changed(call.userId, call.id);
     setTimeout(() => calls.delete(call.id), limits.retainMs).unref();
   }
 
@@ -116,7 +110,7 @@ export function createCalls(deps: CallsDeps) {
     if (!deps.voice.begin(request, id, input.engine.pluginId, input.engine.engineId)) throw new Error('the call could not begin');
     const call: Call = {
       id, userId, ended: null, events: [], pending: new Map(), answered: new Map(), noted: new Set(), conversation: null, heard: 0,
-      notes: 0, hidden: false, lastSeen: Date.now(), waiters: new Set(),
+      notes: 0, hidden: false, lastSeen: Date.now(),
     };
     if (input.conversation) follow(call, input.conversation);
     calls.set(id, call);
@@ -159,7 +153,7 @@ export function createCalls(deps: CallsDeps) {
     const said = await deps.voice.answer(call.id, utterance);
     if (call.ended) return said;
     call.events.push({ seq: call.events.length + 1, type: 'utterance', utterance, said });
-    wake(call);
+    deps.changed(call.userId, call.id);
     return said;
   }
 
@@ -236,23 +230,15 @@ export function createCalls(deps: CallsDeps) {
     if (text) void tell(call, { id: `note-${call.notes += 1}`, kind: 'note', text });
   }
 
-  /** What happened since `after`, held a moment when nothing did. Also the heartbeat. */
-  async function poll(userId: string, callId: string, after: number): Promise<CallPoll> {
+  /**
+   * What happened since `after`, answered at once: a browser opens six
+   * connections to Timon for all its tabs, and one held here for the length of a
+   * call is one less for the pages. Also the heartbeat.
+   */
+  function poll(userId: string, callId: string, after: number): CallPoll {
     const call = owned(userId, callId);
     call.lastSeen = Date.now();
-    const fresh = (): CallEvent[] => call.events.filter((event) => event.seq > after);
-    if (!call.ended && fresh().length === 0) {
-      await new Promise<void>((resolve) => {
-        const done = (): void => {
-          clearTimeout(timer);
-          call.waiters.delete(done);
-          resolve();
-        };
-        const timer = setTimeout(done, limits.pollWaitMs);
-        call.waiters.add(done);
-      });
-    }
-    return { events: fresh(), ended: call.ended };
+    return { events: call.events.filter((event) => event.seq > after), ended: call.ended };
   }
 
   /** The page says it leaves the screen, or comes back. */

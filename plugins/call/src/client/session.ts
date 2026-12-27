@@ -14,7 +14,7 @@ import { firstReopening, planAccounts, whenText, type Attempt } from './accounts
 import {
   closeIdle, emptyTranscript, flushAll, journalAnchored, startRelay, takeDelegation, TURN_GAP_MS, type Step, type VoiceTurn,
 } from './bridge.js';
-import { closeCall, expectAnswer, openCall, readHistory, tellConversation, tellHidden, tellPlayback, watchCall, type CallEnd, type History } from './daemon.js';
+import { closeCall, expectAnswer, openCall, readHistory, tellConversation, tellHidden, tellPlayback, watchCall, type CallEnd, type History, type Realtime } from './daemon.js';
 import type { ChosenEngine } from './engine.js';
 import { createHearing } from './hearing.js';
 import { createRequests } from './requests.js';
@@ -65,7 +65,7 @@ export type Session = {
   learn(who: CallInterlocutor): void;
 };
 
-export function createSession(engine: ChosenEngine, start: CallInterlocutor, host: SessionHost): Session {
+export function createSession(engine: ChosenEngine, start: CallInterlocutor, host: SessionHost, realtime: Realtime): Session {
   const { pluginId, engineId, label } = engine;
   let state: 'connecting' | 'live' | 'reconnecting' | null = 'connecting';
   let transcript = emptyTranscript();
@@ -406,7 +406,7 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     if (over()) { if (opened) closeCall(opened); return; }
     if (!opened) { fail('unavailable', t('notOpened')); held.release(); return; }
     callId = opened;
-    void watchCall(opened, { event: ({ utterance, said }) => answered(utterance, said), ended: daemonEnded }, watching.signal);
+    void watchCall(realtime, opened, { event: ({ utterance, said }) => answered(utterance, said), ended: daemonEnded }, watching.signal);
     document.addEventListener('visibilitychange', onVisibility);
     // Locked while the call was opening.
     if (document.visibilityState === 'hidden') tellHidden(opened, true);

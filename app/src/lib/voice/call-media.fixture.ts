@@ -1,6 +1,21 @@
 /** A browser's audio, as far as a call uses it: what is captured, played and stopped can be read back. */
 import type { TestContext } from 'node:test';
 
+/** `ctx.realtime` of a package: `ring` is the word of the daemon that a call has something new. */
+export function fakeRealtime() {
+  const handlers = new Set<(payload: unknown) => void>();
+  return {
+    subscribe(topic: string, handler: (payload: unknown) => void) {
+      if (topic !== 'changed') throw new Error(`unknown topic ${topic}`);
+      handlers.add(handler);
+      return () => { handlers.delete(handler); };
+    },
+    ring: (callId: string) => { for (const handler of [...handlers]) handler({ callId }); },
+    heard: () => handlers.size,
+  };
+}
+export type FakeRealtime = ReturnType<typeof fakeRealtime>;
+
 export class FakeTrack extends EventTarget {
   readonly kind = 'audio';
   readonly label = 'Default';

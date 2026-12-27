@@ -8,6 +8,6 @@ const PLUGIN = 'gpt-live';
 
 export function apply(ctx: ClientContext): void {
   ctx.effect(() => installPackageStyles(PLUGIN, css));
-  const engine = createEngine(ctx.api);
+  const engine = createEngine(ctx.api, ctx.realtime);
   ctx.slots.register({ slot: 'voice.engine', key: engine.id, voice: engine }, scopedToPackage(PLUGIN, settingsOf(ctx.api)));
 }

@@ -57,7 +57,7 @@ const voice = createCodexVoice({
   },
   accounts: codexAccounts,
   homeRoot: join(dir, 'runs'),
-  limits: { pollWaitMs: 50 },
+  changed: () => {},
 });
 // As `apply` wires it.
 const host = voiceFor('gpt-live', [{ id: 'gpt-live' }], () => {});

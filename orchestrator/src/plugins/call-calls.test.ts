@@ -28,6 +28,7 @@ function rig(t: TestContext, say: (text: string) => boolean | Promise<boolean> =
   t.mock.method(console, 'info', () => {});
   const said: string[] = [];
   const over: string[] = [];
+  const changed: string[] = [];
   const unload: Array<() => void> = [];
   const engine = voiceFor('acme', [{ id: 'one' }], (dispose) => unload.push(dispose));
   engine.onAnswer('one', async (_, utterance) => {
@@ -35,9 +36,9 @@ function rig(t: TestContext, say: (text: string) => boolean | Promise<boolean> =
     return say(utterance.text);
   });
   engine.onCallEnded((callId) => { over.push(callId); });
-  const calls = createCalls({ voice: callControl(), limits: { pollWaitMs: 40, sweepMs: 10, ...limits } });
+  const calls = createCalls({ voice: callControl(), changed: (user, callId) => { changed.push(`${user} ${callId}`); }, limits: { sweepMs: 10, ...limits } });
   t.after(() => { calls.dispose(); for (const dispose of unload) dispose(); });
-  return { calls, said, over, start: (user: string, more = {}) => calls.start(as(user), user, { engine: ENGINE, ...more }) };
+  return { calls, said, over, changed, start: (user: string, more = {}) => calls.start(as(user), user, { engine: ENGINE, ...more }) };
 }
 
 let row = 0;
@@ -62,6 +63,11 @@ function mission(missionId = 'm1') {
 type Mission = ReturnType<typeof mission>;
 const request = (m: Mission, text: string) => ({ conversation: m.conversation, text, fallback: 'Nothing written.', askedAt: Date.now() });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 15));
+/** What the page of a call reads, once an answer on its way to the voice is through. */
+async function read(calls: ReturnType<typeof createCalls>, ...asked: Parameters<ReturnType<typeof createCalls>['poll']>) {
+  await settle();
+  return calls.poll(...asked);
+}
 const refused = (code: string) => (error: unknown) => error instanceof CallError && error.body.code === code;
 
 test('a thread that becomes a mission during the call has its first answer told, already over or not', (t) => {
@@ -96,11 +102,11 @@ test('the answer goes to the engine at the end of the turn, and the page is told
   calls.turnEnded('m1');
   calls.turnEnded('m1');
   calls.expect('ada', id, 'r1', request(m, 'run the tests'));
-  const { events, ended } = await calls.poll('ada', id, 0);
+  const { events, ended } = await read(calls, 'ada', id, 0);
   assert.deepEqual(events, [{ seq: 1, type: 'utterance', utterance: { id: 'r1', kind: 'answer', text: 'All green.' }, said: true }]);
   assert.equal(ended, null);
   assert.deepEqual(said, ['answer: All green.']);
-  assert.deepEqual((await calls.poll('ada', id, 1)).events, []);
+  assert.deepEqual((await read(calls, 'ada', id, 1)).events, []);
 
   // A turn already over when the page names it, and one where nothing was written.
   m.asked('and now?');
@@ -127,7 +133,7 @@ test('retrying a pending registration keeps the original request and the current
   calls.turnEnded('m2');
   await settle();
   assert.deepEqual(said, ['answer: One.', 'answer: Two.', 'note: Still here.']);
-  assert.deepEqual((await calls.poll('ada', id, 0)).events.map(({ utterance }) => utterance.id), ['r1', 'r2', 'note-1']);
+  assert.deepEqual((await read(calls, 'ada', id, 0)).events.map(({ utterance }) => utterance.id), ['r1', 'r2', 'note-1']);
 });
 
 test('the page is told of an answer once the engine is done with it, not before', async (t) => {
@@ -141,10 +147,10 @@ test('the page is told of an answer once the engine is done with it, not before'
   calls.turnEnded('m1');
   // Named again while the engine still speaks: not said twice.
   calls.expect('ada', id, 'r1', request(m, 'first'));
-  assert.deepEqual((await calls.poll('ada', id, 0)).events, []);
+  assert.deepEqual((await read(calls, 'ada', id, 0)).events, []);
   release(true);
   await settle();
-  assert.deepEqual((await calls.poll('ada', id, 0)).events.map((event) => event.said), [true]);
+  assert.deepEqual((await read(calls, 'ada', id, 0)).events.map((event) => event.said), [true]);
   assert.deepEqual(said, ['answer: One.']);
 });
 
@@ -155,12 +161,27 @@ test('an answer the engine did not say is left to the page, once', async (t) => 
   m.asked('first');
   m.turn('One.');
   calls.expect('ada', id, 'r1', request(m, 'first'));
-  const { events } = await calls.poll('ada', id, 0);
+  const { events } = await read(calls, 'ada', id, 0);
   assert.deepEqual(events.map((event) => [event.utterance.text, event.said]), [['One.', false]]);
   calls.expect('ada', id, 'r1', request(m, 'first'));
   calls.turnEnded('m1');
   assert.deepEqual(said, ['answer: One.']);
-  assert.deepEqual((await calls.poll('ada', id, 1)).events, []);
+  assert.deepEqual((await read(calls, 'ada', id, 1)).events, []);
+});
+
+test('the page is told to come and read, and no request of it ever waits', async (t) => {
+  const { calls, changed, start } = rig(t);
+  const m = mission();
+  const id = start('ada', { conversation: m.conversation });
+  start('bob');
+  assert.deepEqual(calls.poll('ada', id, 0), { events: [], ended: null }, 'nothing happened: answered at once');
+  assert.deepEqual(changed, []);
+  m.turn('Typed answer.');
+  calls.turnEnded('m1');
+  assert.equal((await read(calls, 'ada', id, 0)).events.length, 1);
+  assert.deepEqual(changed, [`ada ${id}`], 'the owner alone, once what is new can be read');
+  calls.stop('ada', id);
+  assert.deepEqual(changed, [`ada ${id}`, `ada ${id}`]);
 });
 
 test('a turn nobody asked for by voice is a note; what was there before the call is not', async (t) => {
@@ -185,7 +206,7 @@ test('a turn nobody asked for by voice is a note; what was there before the call
   calls.turnEnded('m1');
   await settle();
   assert.deepEqual(said.slice(1), ['answer: Spoken answer.', 'note: Woken up.']);
-  const { events } = await calls.poll('ada', id, 0);
+  const { events } = await read(calls, 'ada', id, 0);
   assert.equal(new Set(events.map((event) => event.utterance.id)).size, 3);
 });
 
@@ -210,23 +231,23 @@ test('one call per person: refused, or ended when the person agreed', async (t) 
   assert.deepEqual(over, []);
   const second = start('ada', { replace: true });
   assert.deepEqual(over, [first]);
-  assert.equal((await calls.poll('ada', first, 0)).ended, 'replaced');
-  assert.equal((await calls.poll('ada', second, 0)).ended, null);
-  assert.equal((await calls.poll('bob', bob, 0)).ended, null);
+  assert.equal((await read(calls, 'ada', first, 0)).ended, 'replaced');
+  assert.equal((await read(calls, 'ada', second, 0)).ended, null);
+  assert.equal((await read(calls, 'bob', bob, 0)).ended, null);
 });
 
 test('a call answers to its owner alone, and to nobody once over', async (t) => {
   const { calls, over, start } = rig(t);
   const id = start('ada');
   const m = mission();
-  await assert.rejects(calls.poll('bob', id, 0), refused('call_not_found'));
+  assert.throws(() => calls.poll('bob', id, 0), refused('call_not_found'));
   assert.throws(() => calls.expect('bob', id, 'r1', request(m, 'x')), refused('call_not_found'));
   assert.throws(() => calls.setHidden('bob', id, true), refused('call_not_found'));
   assert.throws(() => calls.stop('bob', id), refused('call_not_found'));
   assert.deepEqual(over, []);
   calls.stop('ada', id);
   assert.deepEqual(over, [id]);
-  assert.equal((await calls.poll('ada', id, 0)).ended, 'hung-up');
+  assert.equal((await read(calls, 'ada', id, 0)).ended, 'hung-up');
   assert.throws(() => calls.expect('ada', id, 'r1', request(m, 'x')), refused('call_not_found'));
   assert.ok(start('ada'));
 });
@@ -238,7 +259,7 @@ test('a page that stopped asking loses its call, later when it said it went to t
   calls.setHidden('bob', bob, true);
   await new Promise((resolve) => setTimeout(resolve, 200));
   assert.deepEqual(over, [ada]);
-  assert.equal((await calls.poll('ada', ada, 0)).ended, 'expired');
+  assert.equal((await read(calls, 'ada', ada, 0)).ended, 'expired');
   await new Promise((resolve) => setTimeout(resolve, 400));
   assert.deepEqual(over, [ada, bob]);
 });

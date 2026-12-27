@@ -27,7 +27,7 @@ const { systemApi } = await import('../../tests/helpers/system-api.js');
 useTimon(await systemApi('gpt-live'));
 
 const FAKE = fileURLToPath(new URL('../../tests/fixtures/fake-app-server.mjs', import.meta.url));
-const FAST = { pollWaitMs: 200, rpcMs: 3_000, answerMs: 400, reopeningMs: 200, sweepMs: 20, retainMs: 5_000 };
+const FAST = { rpcMs: 3_000, answerMs: 400, reopeningMs: 200, sweepMs: 20, retainMs: 5_000 };
 
 type Entry = {
   boot?: { pid: number; env: string[]; home: string; cwd: string; config: boolean; auth: boolean };
@@ -51,6 +51,7 @@ function rig(scenario = 'ok', limits: Record<string, number> = {}, over: { versi
   const authFile = signIn(join(dir, 'auth.json'), 'first');
   const homeRoot = join(dir, 'runs');
   const spawned: string[][] = [];
+  const changed: string[] = [];
   const voice = createCodexVoice({
     launcher: {
       version: async () => (over.version === undefined ? 'codex-cli 0.179.0' : over.version),
@@ -61,6 +62,7 @@ function rig(scenario = 'ok', limits: Record<string, number> = {}, over: { versi
     },
     accounts: over.accounts ?? (() => [account('codex', authFile)]),
     homeRoot,
+    changed: (user, callId) => { changed.push(`${user} ${callId}`); },
     limits: { ...FAST, ...limits },
   });
   /** Starts a session for a call of `userId`, one more unless named. */
@@ -74,6 +76,7 @@ function rig(scenario = 'ok', limits: Record<string, number> = {}, over: { versi
     start,
     authFile,
     spawned,
+    changed,
     entries,
     sent: (method: string) => entries().filter((e) => e.message?.method === method).map((e) => e.message!.params!),
     boots: () => entries().flatMap((e) => (e.boot ? [e.boot] : [])),
@@ -163,10 +166,11 @@ test('a turn is interrupted, a server request refused, a delegation told once', 
   assert.deepEqual(r.sent('turn/interrupt'), [{ threadId: 't1', turnId: 'turn-1' }]);
   assert.ok(r.entries().find((e) => e.message?.id === 900)!.message!.error);
 
-  const first = await r.voice.poll('ada', callId, 0);
+  assert.deepEqual(r.changed, [`ada ${callId}`, `ada ${callId}`], 'the page is told of each');
+  const first = r.voice.poll('ada', callId, 0);
   assert.deepEqual(first.events.map((e) => [e.id, e.request]), [['h1', 'run the tests'], ['h2', 'a <b>']]);
   assert.equal(first.ended, null);
-  assert.deepEqual((await r.voice.poll('ada', callId, 2)).events, []);
+  assert.deepEqual(r.voice.poll('ada', callId, 2).events, []);
   assert.deepEqual(logged, ['[gpt-live] unknown codex event type somethingNew']);
   await r.voice.dispose();
 });
@@ -183,7 +187,7 @@ test('a call answers to its owner alone', async () => {
   const r = rig();
   const { callId } = await r.start('ada');
   for (const attempt of [
-    () => r.voice.poll('bob', callId, 0),
+    async () => r.voice.poll('bob', callId, 0),
     () => r.voice.speak('bob', callId, 'x'),
     async () => r.voice.stop('bob', callId),
   ]) {
@@ -223,7 +227,7 @@ test('a session lives until the call package ends it, whoever polls', async () =
   assert.equal(alive(r.boots()[0]!.pid), false);
   // A call that starts again under the same id is not forgotten with the first.
   await r.start('ada', 'given');
-  assert.equal((await r.voice.poll('ada', 'given', 0)).ended, null);
+  assert.equal(r.voice.poll('ada', 'given', 0).ended, null);
   await r.voice.dispose();
 });
 
@@ -235,7 +239,7 @@ test('hanging up stops the session, ends the process and removes its folder', as
   assert.deepEqual(r.sent('thread/realtime/stop'), [{ threadId: 't1' }]);
   assert.equal(alive(r.boots()[0]!.pid), false);
   assert.deepEqual(r.homes(), []);
-  assert.deepEqual((await r.voice.poll('ada', callId, 0)).ended, { error: null });
+  assert.deepEqual(r.voice.poll('ada', callId, 0).ended, { error: null });
   assert.equal((await refusal(r.voice.speak('ada', callId, 'x'))).status, 404);
   await r.voice.dispose();
 });
@@ -272,7 +276,7 @@ for (const [name, scenario, limits, code] of [
     const r = rig(scenario, limits);
     const { callId } = await r.start('ada');
     await until(() => !alive(r.boots()[0]!.pid) && r.homes().length === 0, 'the end of the call');
-    assert.deepEqual((await r.voice.poll('ada', callId, 0)).ended?.error?.code, code);
+    assert.deepEqual(r.voice.poll('ada', callId, 0).ended?.error?.code, code);
     await r.voice.dispose();
   });
 }
@@ -314,6 +318,7 @@ test('a CLI that cannot start is refused, not a crash', async () => {
     },
     accounts: () => [account('codex', rig().authFile)],
     homeRoot: mkdtempSync(join(tmpdir(), 'voice-runs-')),
+    changed: () => {},
     limits: FAST,
   });
   assert.equal((await refusal(voice.start('ada', 'call', INPUT))).code, 'gpt_live_codex_failed');
@@ -343,7 +348,7 @@ test('refused for its usage, an account says when it reopens; the next one takes
   assert.deepEqual(listed()[0], ['codex', false, 4_000_000_000_000]);
   await r.start('ada', 'same', 'codex@b');
   await r.voice.settled();
-  assert.equal((await r.voice.poll('ada', 'same', 0)).ended, null, 'the end of the first attempt leaves the second alone');
+  assert.equal(r.voice.poll('ada', 'same', 0).ended, null, 'the end of the first attempt leaves the second alone');
   assert.equal(r.sent('account/rateLimits/read').length, 1, 'asked once, after the refusal');
   await r.voice.dispose();
   assert.deepEqual([tokenOf(spent), tokenOf(spare), tokenOf(other)], ['spent renewed', 'spare renewed', 'other']);
