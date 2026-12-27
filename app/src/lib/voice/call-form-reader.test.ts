@@ -131,11 +131,13 @@ test('before anything is sent: a yes alone sends, a change names its question', 
 });
 
 test('the other languages of the person, and labels in another one', () => {
-  reads(ask('Fusionner dans main (recommandé)', 'Attendre la relecture', 'Jeter la branche'), {
-    'la deuxième': '2', 'je prends la première, s\'il te plaît': '1', 'plutôt attendre la relecture': '2', 'celle que tu recommandes': '1',
-    'pas la première': 'unclear near', 'répète': 'repeat', 'annule': 'cancel', 'ma réponse est de tout refaire': 'text', 'numéro trois': '3', 'the second one': '2',
+  reads(ask('Fusionner dans main (recommandé)', 'Attendre la relecture', 'Jeter la branche'), { // french-ok: what a French speaker is asked
+    'la deuxième': '2', 'je prends la première, s\'il te plaît': '1', 'plutôt attendre la relecture': '2', // french-ok: spoken answers
+    'celle que tu recommandes': '1', 'pas la première': 'unclear near', 'répète': 'repeat', 'annule': 'cancel', // french-ok: spoken answers
+    'ma réponse est de tout refaire': 'text', 'numéro trois': '3', 'the second one': '2', // french-ok: spoken answers
   }, heardWords(['fr-FR', 'en']));
-  reads({ ...ask('Linux', 'macOS', 'Windows'), multiSelect: true }, { 'les deux premiers': '1,2', 'la première et la troisième': '1,3' }, heardWords(['fr']));
+  const several = { ...ask('Linux', 'macOS', 'Windows'), multiSelect: true };
+  reads(several, { 'les deux premiers': '1,2', 'la première et la troisième': '1,3' }, heardWords(['fr'])); // french-ok: spoken answers
   reads(ask('Ja', 'Nein'), { oui: '1', non: '2' }, heardWords(['fr', 'de']));
   reads(ask('左へ行く', '右へ行く'), { '二番目でお願いします': '2', '右へ行くにします': '2', もう一度: 'repeat', 'スキップして': 'skip' }, heardWords(['ja']));
   reads(ask('合并到主分支', '等待审查'), { 第二个: '2', '我选等待审查': '2', 取消: 'cancel' }, heardWords(['zh-CN']));
