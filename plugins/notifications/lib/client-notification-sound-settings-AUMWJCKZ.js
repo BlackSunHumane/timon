@@ -14,7 +14,7 @@ import {
   previewSound,
   setEventSound,
   useNotificationSoundPrefs
-} from "/api/ui/plugin-bundles/notifications/client-chunk-MT3XGT2U.js";
+} from "/api/ui/plugin-bundles/notifications/client-chunk-GQPSUXCP.js";
 import {
   FolderOpen,
   Play,
