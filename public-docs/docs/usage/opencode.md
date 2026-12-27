@@ -7,6 +7,8 @@ Timon can run agents on **opencode**, the open-source coding agent, including it
 
 ## Set it up
 
+On a new installation, **Start for free** on the **Choose your AI** screen does all of this for you: it installs opencode if it is missing and sets your main agent on the free model. To set it up yourself:
+
 1. Install the CLI:
 
    ```bash
@@ -47,6 +49,8 @@ It depends on the model.
 
 ### On a free model
 
+For `opencode/…-free` models and Big Pickle, open the agent editor and choose **Permissions** to change the mode. Check it when switching models. A previous **Bypass** selection still allows commands without approval. The editor cannot see the mission's Zen key, so for unmarked Zen models it shows the paid controls even when the mission applies the free rules.
+
 Timon sets the rules, because free models are often the first ones tried, on a machine nobody configured:
 
 - **Reads and writes in the agent's working folder** need no approval. In **Plan** and in the modes that ask before an edit, each write is submitted.
@@ -63,7 +67,7 @@ The first free mission can take up to a minute to start if you have an opencode 
 
 ### On any other model
 
-**opencode decides its own tool permissions.** Timon shows no Allow / Deny card for it and cannot restrict what it does inside your project. opencode refuses, for example, a write outside the project folder on its own, without asking. The agent editor flags this, whatever the model, with a "manages its own permissions" badge and greys out the permission mode, which opencode ignores; **Auto**, which hands each action to the CLI's own judge, is not offered, and an opencode agent set to Auto shows **Accept edits**. To change what opencode may do, edit the `permission` key of its `opencode.json` configuration file (see opencode's documentation on permissions). Choose opencode for an agent you are comfortable letting work with opencode's own rules.
+**opencode decides its own tool permissions.** Timon shows no Allow / Deny card for it and cannot restrict what it does inside your project. opencode refuses, for example, a write outside the project folder on its own, without asking. The agent editor flags this with a "manages its own permissions" badge and greys out the permission mode, which opencode ignores; **Auto**, which hands each action to the CLI's own judge, is not offered, and an opencode agent set to Auto shows **Accept edits**. To change what opencode may do, edit the `permission` key of its `opencode.json` configuration file (see opencode's documentation on permissions). Choose opencode for an agent you are comfortable letting work with opencode's own rules.
 
 Replies stream into the chat, tool calls appear with their results, and the model's reasoning shows as a collapsed **Reasoning** block. **Stop** in a chat ends the current turn and keeps the conversation; the next message continues in the same opencode session, including after Timon restarts. Timon's own tools (Kanban, questions, missions, memory) and the MCP servers configured for the agent, stdio or HTTP, reach opencode.
 

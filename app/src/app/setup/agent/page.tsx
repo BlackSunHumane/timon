@@ -39,7 +39,7 @@ import { ProviderCliCards } from '@/components/provider-cli/provider-cli-cards';
 import { readyForSetupChat } from '@/lib/provider-clis';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
 import { openedFromOnboarding } from '@/components/onboarding/onboarding-flow';
-import { useSetupChat, type SetupLeave } from '@/components/onboarding/setup-chat';
+import { chooseAnotherAi, repairedByCards, useSetupChat, type SetupLeave } from '@/components/onboarding/setup-chat';
 import { setupLanding } from './setup-landing';
 import { fetchCapabilities } from '@/lib/capabilities';
 import { SetupEscape } from './setup-escape';
@@ -144,6 +144,7 @@ export default function MainAgentSetupPage() {
       error={skipError}
       onSkip={skip}
       onRestart={() => { if (stage.kind === 'chat') void chat.start(stage.agent); }}
+      onChooseAi={() => chooseAnotherAi()}
     />
   );
   const skipLink = (
@@ -214,15 +215,26 @@ export default function MainAgentSetupPage() {
       ) : stage.kind === 'unavailable' ? (
         <div className="space-y-5">
           <h1 className="text-2xl font-semibold tracking-tight">{t('setupChat.unavailable.title')}</h1>
-          <p className="max-w-lg leading-relaxed text-muted-foreground">{t('setupChat.unavailable.body', { settingsPath: settingsPath('models') })}</p>
-          <div className="space-y-3">
-            <p className="text-sm font-medium">{t('setupChat.troubleshoot.title')}</p>
-            <ProviderCliCards mode="recovery" disabled={busy} />
-            <p className="text-sm text-muted-foreground">{t('setupChat.troubleshoot.other', { settingsPath: settingsPath('models') })}</p>
-          </div>
+          <p role="alert" className="max-w-lg leading-relaxed text-muted-foreground">
+            {stage.failure
+              ? t(`setupChat.failed.${stage.failure.reason}`, { name: stage.failure.ai })
+              : t('setupChat.unavailable.body', { settingsPath: settingsPath('models') })}
+          </p>
+          {repairedByCards(stage.failure) && (
+            <div className="space-y-3">
+              {!stage.failure && <p className="text-sm font-medium">{t('setupChat.troubleshoot.title')}</p>}
+              <ProviderCliCards mode="recovery" only={stage.failure?.cli} disabled={busy} />
+              {!stage.failure && <p className="text-sm text-muted-foreground">{t('setupChat.troubleshoot.other', { settingsPath: settingsPath('models') })}</p>}
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-4">
             <Button type="button" disabled={busy} onClick={() => void chat.start(stage.agent)}>{t('setupChat.unavailable.retry')}</Button>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => settings.open({ category: 'models', tab: null })}>{t('setupChat.troubleshoot.openSettings')}</Button>
+            {!stage.failure && (
+              <Button type="button" variant="outline" disabled={busy} onClick={() => settings.open({ category: 'models', tab: null })}>{t('setupChat.troubleshoot.openSettings')}</Button>
+            )}
+            <button type="button" className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground" disabled={busy} onClick={() => chooseAnotherAi()}>
+              {t('setupChat.chooseAnother')}
+            </button>
             {skipLink}
           </div>
         </div>

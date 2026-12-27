@@ -18,6 +18,7 @@ import { fetchCapabilities } from '@/lib/capabilities';
 import { armAutoTour } from '@/lib/guided-tour';
 import { getLocale } from '@/lib/i18n';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
+import { AI_STEP_FROM_WELCOME } from './onboarding-flow';
 import { markWelcomeSkipped, readResume, RESUME_KEY, setupEntry, type MainAgentStatus } from './setup-entry';
 import { requestSkip } from './setup-skip';
 import {
@@ -43,11 +44,49 @@ export function chatStepEntry(status: MainAgentStatus, resume: { agent: string; 
   return entry.kind === 'name' || entry.kind === 'providers' ? { kind: 'unnamed' } : entry;
 }
 
+const FAILURE_REASONS = ['signed_out', 'limit', 'model', 'unreachable', 'missing', 'unknown'] as const;
+
+/** Which AI did not answer the start, and why as far as the daemon can tell. */
+export type SetupChatFailure = {
+  ai: string;
+  reason: (typeof FAILURE_REASONS)[number];
+  /** Its card's name among the provider cards, when it has one. */
+  cli?: string;
+};
+
+/** The refused start's own words; `null` from a daemon that says nothing of the AI. */
+export function startFailure(body: unknown): SetupChatFailure | null {
+  const { ai, reason, cli } = (body as { failure?: { ai?: unknown; reason?: unknown; cli?: unknown } | null } | null)?.failure ?? {};
+  if (typeof ai !== 'string' || !ai) return null;
+  return { ai, reason: FAILURE_REASONS.find((known) => known === reason) ?? 'unknown', ...(typeof cli === 'string' ? { cli } : {}) };
+}
+
+/** An AI to install or sign in to is repaired on the spot; trying again is enough for the others. */
+export function repairedByCards(failure: SetupChatFailure | undefined): boolean {
+  return !failure || failure.reason === 'signed_out' || failure.reason === 'missing';
+}
+
+/**
+ * Back to the AI step, alone: the agent keeps its name, look and directives, and
+ * the step's "Continue" returns to the welcome, which starts on the AI picked there.
+ * The dead conversation is forgotten first, else the welcome would resume it.
+ */
+export function chooseAnotherAi(go: (href: string) => void = (href) => window.location.assign(href)): void {
+  try { machineScopedStorage(sessionStorage).removeItem(RESUME_KEY); } catch { /* private mode */ }
+  go(AI_STEP_FROM_WELCOME);
+}
+
+/**
+ * The browser's own `fetch` throws "Illegal invocation" when called as the method of a ref: a page
+ * painted before `AuthRedirect` wrapped it never reached the daemon, and showed the wrong screen.
+ */
+const browserFetch: Fetcher = (input, init) => fetch(input, init);
+
 export type ChatStepStage =
   | { kind: 'loading' }
   | { kind: 'starting' }
   | { kind: 'chat'; agent: string; missionId: string }
-  | { kind: 'unavailable'; agent: string }
+  | { kind: 'unavailable'; agent: string; failure?: SetupChatFailure }
   | { kind: 'unnamed' };
 
 /** The welcome is over: capabilities read afresh tell the gate and the tour offer, without leaving the page. */
@@ -93,7 +132,7 @@ export function useSetupChat(opts: {
    */
   shown?: boolean;
 } = {}): SetupChat {
-  const fetcher = opts.fetcher ?? fetch;
+  const fetcher = opts.fetcher ?? browserFetch;
   const leaveRef = useRef<(why: SetupLeave) => void>(opts.leave ?? releaseApp);
   const statusFailure = useRef(opts.statusFailure ?? 'unavailable');
   const shown = opts.shown ?? true;
@@ -138,7 +177,8 @@ export function useSetupChat(opts: {
       const body = await res.json().catch(() => ({})) as { mission_id?: unknown; agent?: unknown };
       if (leavingRef.current) return;
       if (!res.ok || typeof body.mission_id !== 'string' || typeof body.agent !== 'string') {
-        setStage({ kind: 'unavailable', agent: agentHint ?? '' });
+        const failure = startFailure(body);
+        setStage({ kind: 'unavailable', agent: agentHint ?? '', ...(failure ? { failure } : {}) });
         return;
       }
       try { machineScopedStorage(sessionStorage).setItem(RESUME_KEY, JSON.stringify({ agent: body.agent, missionId: body.mission_id })); } catch { /* private mode */ }

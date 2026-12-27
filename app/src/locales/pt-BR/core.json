@@ -2007,6 +2007,7 @@
     "permissionsSelfBadge": "Gerencia as próprias permissões",
     "permissionsSelfBadgeHint": "Este agente decide os usos de ferramentas por conta própria: vale o sandbox definido na configuração dele, e o TIMON não mostra cartão Permitir/Negar para ele.",
     "permissionModeLabel": "Modo de permissão",
+    "permissionHintFree": "Com um modelo gratuito do OpenCode, o Timon pede permissão antes de executar comandos. O modo sem restrições permite comandos sem confirmação.",
     "permissionModeIgnored": "Este modo é ignorado: o backend aplica a própria configuração de permissões. Para o opencode, edite a chave permission do arquivo opencode.json dele.",
     "identifier": "Identificador técnico",
     "identifierHint": "nome da pasta, usado por mensagens e tarefas",
@@ -3279,6 +3280,15 @@
       "title": "Seu assistente ainda não consegue iniciar",
       "body": "O Timon não conseguiu acessar um modelo de IA. Verifique se a conta do seu modelo está conectada em {settingsPath} e tente novamente — ou pule esta etapa e organize isso depois.",
       "retry": "Tentar novamente"
+    },
+    "chooseAnother": "Escolher outra IA",
+    "failed": {
+      "signed_out": "{name} não respondeu: nenhuma conta está conectada.",
+      "limit": "{name} não respondeu: o limite de uso foi atingido por enquanto.",
+      "model": "{name} não respondeu: não oferece o modelo usado pelo seu assistente.",
+      "unreachable": "{name} não respondeu: o serviço não está respondendo no momento.",
+      "missing": "{name} não respondeu: não foi encontrado neste computador.",
+      "unknown": "{name} não respondeu, e o Timon não conseguiu saber por quê."
     },
     "avatar": {
       "title": "Quer me dar uma imagem?",

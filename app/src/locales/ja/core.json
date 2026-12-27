@@ -2007,6 +2007,7 @@
     "permissionsSelfBadge": "独自に権限を管理",
     "permissionsSelfBadgeHint": "このエージェントはツール使用を自分で判断します: 自身の設定によるサンドボックスが適用され、TIMON は許可/拒否カードを表示しません。",
     "permissionModeLabel": "権限モード",
+    "permissionHintFree": "OpenCode の無料モデルでは、Timon はコマンドの実行前に確認します。バイパスモードでは確認なしで実行します。",
     "permissionModeIgnored": "このモードは無視されます: バックエンドは独自の権限設定を適用します。opencode の場合は、opencode.json ファイルの permission キーを編集してください。",
     "identifier": "技術的な識別子",
     "identifierHint": "フォルダー名。メッセージとタスクで使われます",
@@ -3279,6 +3280,15 @@
       "title": "アシスタントはまだ起動できません",
       "body": "Timon は AI モデルに接続できませんでした。{settingsPath} でモデルのアカウントが接続されているか確認してから、もう一度お試しください — またはこの手順をスキップして後で設定してください。",
       "retry": "もう一度試す"
+    },
+    "chooseAnother": "別の AI を選ぶ",
+    "failed": {
+      "signed_out": "{name} から応答がありませんでした。サインインしていません。",
+      "limit": "{name} から応答がありませんでした。現在、利用上限に達しています。",
+      "model": "{name} から応答がありませんでした。アシスタントのモデルは提供されていません。",
+      "unreachable": "{name} から応答がありませんでした。現在、サービスが応答していません。",
+      "missing": "{name} から応答がありませんでした。このコンピューターに見つかりません。",
+      "unknown": "{name} から応答がありませんでした。Timon は原因を特定できませんでした。"
     },
     "avatar": {
       "title": "写真を設定しますか？",

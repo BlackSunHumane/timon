@@ -108,7 +108,7 @@ async function renderShell(
       const report = (screen: string, action: string, detail?: object): void => {
         reports.push(detail ? `${screen} ${action} ${JSON.stringify(detail)}` : `${screen} ${action}`);
       };
-      await React.act(async () => { root.render(h(OnboardingShell, { steps, gate, companions: [], report, finish: () => { finished += 1; } })); });
+      await React.act(async () => { root.render(h(OnboardingShell, { steps, gate, companions: [() => h('aside', { 'data-companion': '' })], report, finish: () => { finished += 1; } })); });
       await run(host, click, dom);
     } finally {
       await React.act(async () => { root.unmount(); });
@@ -169,6 +169,21 @@ test('Back from a resumed agent goes to the AI and then the language choice', as
   });
 });
 
+test('the AI step reopened by the welcome is alone: both ways out return to the welcome, never to the agent step', async () => {
+  for (const way of ['next', 'back'] as const) {
+    finished = 0;
+    await renderShell('http://localhost/onboarding?step=llm&from=welcome', async (host, click, dom) => {
+      assert.equal(shown(host), 'llm');
+      assert.deepEqual(dots(host), [], 'no agent step to announce');
+      assert.equal(host.querySelector('[data-companion]'), null, 'nothing left to install');
+      await click(way === 'next' ? host.querySelector('[data-next]') : backButton(host));
+      assert.equal(finished, 1, way);
+      assert.equal(shown(host), 'llm', 'the agent card is not opened again');
+      assert.equal(dom.window.location.search, '?step=llm&from=welcome', 'a reload reopens the same');
+    });
+  }
+});
+
 test('Back closes a sub-view before leaving the account', async () => {
   await renderShell('http://localhost/onboarding?step=account', async (host, click) => {
     await click(host.querySelector('[data-open-sub]'));
@@ -184,6 +199,7 @@ test('Back closes a sub-view before leaving the account', async () => {
 test('the guard keeps the agent step closed while the service is not ready; the other steps pass', async () => {
   await renderShell('http://localhost/onboarding?step=llm', async (host, click) => {
     assert.equal(shown(host), 'llm', 'the AI step needs no service');
+    assert.ok(host.querySelector('[data-companion]'), 'the preparation goes on beside the first pass');
     await click(host.querySelector('[data-next]'));
     assert.equal(shown(host), null, 'the agent step is not mounted');
     assert.equal(host.querySelector('[data-gate]')?.getAttribute('data-gate'), 'agent');

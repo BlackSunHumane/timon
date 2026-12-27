@@ -2007,6 +2007,7 @@
     "permissionsSelfBadge": "Verwaltet seine Berechtigungen selbst",
     "permissionsSelfBadgeHint": "Dieser Agent entscheidet selbst über Tool-Nutzungen: Es gilt die Sandbox seiner eigenen Konfiguration, und TIMON zeigt für ihn keine Erlauben/Ablehnen-Karte.",
     "permissionModeLabel": "Berechtigungsmodus",
+    "permissionHintFree": "Bei einem kostenlosen OpenCode-Modell fragt Timon vor jedem Befehl nach. Im Bypass-Modus laufen Befehle ohne Zustimmung.",
     "permissionModeIgnored": "Dieser Modus wird ignoriert: Das Backend wendet seine eigene Berechtigungskonfiguration an. Für opencode bearbeite den Schlüssel permission seiner Datei opencode.json.",
     "identifier": "Technische Kennung",
     "identifierHint": "Ordnername, von Nachrichten und Aufgaben verwendet",
@@ -3279,6 +3280,15 @@
       "title": "Dein Assistent kann noch nicht starten",
       "body": "Timon konnte kein KI-Modell erreichen. Prüfe, ob dein Modellkonto unter {settingsPath} verbunden ist, und versuche es erneut — oder überspringe diesen Schritt und kläre es später.",
       "retry": "Wiederholen"
+    },
+    "chooseAnother": "Andere KI wählen",
+    "failed": {
+      "signed_out": "{name} hat nicht geantwortet: Es ist kein Konto angemeldet.",
+      "limit": "{name} hat nicht geantwortet: Das Nutzungslimit ist vorerst erreicht.",
+      "model": "{name} hat nicht geantwortet: Das Modell deines Assistenten wird dort nicht angeboten.",
+      "unreachable": "{name} hat nicht geantwortet: Der Dienst reagiert gerade nicht.",
+      "missing": "{name} hat nicht geantwortet: Das Programm wurde auf diesem Computer nicht gefunden.",
+      "unknown": "{name} hat nicht geantwortet, und Timon konnte den Grund nicht feststellen."
     },
     "avatar": {
       "title": "Möchtest du mir ein Bild geben?",

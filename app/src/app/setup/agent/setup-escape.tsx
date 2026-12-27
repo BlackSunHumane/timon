@@ -13,12 +13,13 @@ import { Button } from '@/components/ui/button';
 import { t } from '@/lib/i18n';
 import type { SetupTrouble } from '@/components/onboarding/setup-trouble';
 
-export function SetupEscape({ trouble, busy, error, onSkip, onRestart }: {
+export function SetupEscape({ trouble, busy, error, onSkip, onRestart, onChooseAi }: {
   trouble: SetupTrouble;
   busy: boolean;
   error: string | null;
   onSkip: () => void;
   onRestart: () => void;
+  onChooseAi: () => void;
 }): ReactNode {
   return (
     <div data-setup-escape={trouble.level} className="fixed right-[calc(1rem+var(--timon-window-controls-w,0px))] top-4 z-[60] flex max-w-sm flex-col items-end gap-2">
@@ -38,7 +39,12 @@ export function SetupEscape({ trouble, busy, error, onSkip, onRestart }: {
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" disabled={busy} onClick={onSkip}>{t('setupChat.escape.skip')}</Button>
             {trouble.canRestart && (
-              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={onRestart}>{t('setupChat.escape.restart')}</Button>
+              <>
+                <Button type="button" size="sm" variant="outline" disabled={busy} onClick={onRestart}>{t('setupChat.escape.restart')}</Button>
+                <button type="button" disabled={busy} onClick={onChooseAi} className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+                  {t('setupChat.chooseAnother')}
+                </button>
+              </>
             )}
           </div>
         </div>

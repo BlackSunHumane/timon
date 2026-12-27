@@ -54,6 +54,7 @@ import { MediaRequestSchema, addMissionMedia, mediaErrorResponse } from '../../c
 import { ChatPostRequestSchema, MAX_CHAT_POST_CHARS, postAgentMessage } from '../../chat-post.js';
 import { bus } from '../../bus.js';
 import { providerMediaRoots } from '../../backends/provider-media.js';
+import { keepsChosenAi } from '../../onboarding-ai-choice.js';
 import { viewerFromRequest, type DbViewer, type RequestAuth, isPersonAuth } from '../../users/identity.js';
 import { scopedDb } from '../../users/scoped-db.js';
 import { missionAccess, readMission } from '../../users/mission-shares.js';
@@ -690,7 +691,7 @@ async function deliverMissionTurn(
       // The row the caller already read through its own viewer.
       const fromModel = m.model_override
         ?? (() => { try { return loadConfig(m.agent_name).model ?? null; } catch { return null; } })();
-      const target = fallbackFor(err.backend, {
+      const target = keepsChosenAi(m) ? null : fallbackFor(err.backend, {
         seriesId: dbApi.seriesIdForMission(m.id) ?? m.id,
         scope: 'orchestrator',
         fromModel,

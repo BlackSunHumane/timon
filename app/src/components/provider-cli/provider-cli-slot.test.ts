@@ -277,7 +277,7 @@ test('onboarding: one click installs, then starts the sign-in by itself, without
 
     // Signed in: the row says so, and offers nothing more.
     server.list = [cli('claude', { label: 'Claude', path, signedIn: true })];
-    const retry = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Try again');
+    const retry = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Refresh');
     await m.click(retry);
     await m.until(() => row()?.querySelector('[data-provider-status]')?.getAttribute('data-provider-status') === 'connected', 'connected');
     assert.equal(buttons().length, 0);
@@ -335,7 +335,7 @@ test('onboarding: an install that succeeded but left no program to find gives th
 
     // The program shows up on a later read: the reason goes, the sign-in is the next gesture.
     server.list = [cli('claude', { label: 'Claude', path: 'C:\\Users\\ann\\.local\\bin\\claude.exe', signedIn: false })];
-    const retry = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Try again');
+    const retry = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Refresh');
     await m.click(retry);
     await m.until(() => row()?.querySelector('button')?.textContent === 'Sign in', 'sign in offered');
     assert.doesNotMatch(row()?.textContent ?? '', /cannot find the program/);
@@ -392,6 +392,36 @@ test('a plugin takes the slot on every host, reads the host, and its removal giv
     await m.React.act(async () => { m.loader.resetClientPluginsForTests(); });
     await m.until(() => m.cardCount() === 4, 'the product cards back on both hosts');
     await m.React.act(async () => { dispose(); });
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('how the AI step arranges the product rows stays out of what a plugin reads, and is not exported to it', async () => {
+  const server: Server = { list: [cli('claude'), cli('grok')], job: null, posts: [] };
+  const m = await mount(server, [ACME]);
+  const seen: unknown[] = [];
+  try {
+    const step = m.React.createElement(m.cards.ProviderCliCards, {
+      mode: 'onboarding',
+      renderRows: (row) => m.React.createElement('div', { 'data-arranged': '' }, server.list.slice(1).map((entry) => row(entry))),
+    });
+    await m.render(step);
+    await m.until(() => document.querySelector('[data-arranged] section[aria-label="grok"]') !== null, 'the product rows, arranged by the step');
+    assert.equal(m.cardCount(), 1);
+
+    m.loader.setLoadClientModuleForTests(async () => ({
+      apply(ctx) { ctx.slots.register({ slot: 'providers.cli' }, acmeCards(m, seen)); },
+    }));
+    await m.React.act(async () => { await m.loader.syncClientPlugins(); });
+    await m.until(() => document.querySelectorAll('[data-acme-install]').length === 2, 'the replacement, with the whole list');
+    assert.equal(document.querySelector('[data-arranged]'), null, 'the step arranges only the product rows');
+    assert.deepEqual(Object.keys(seen.at(-1) as object).sort(), [
+      'backends', 'busy', 'checkUpdates', 'disabled', 'install', 'jobs', 'mode', 'refresh', 'signIn', 'unavailable', 'updateCheck',
+    ]);
+    const { UI_KIT } = await import('@/lib/plugin-host/ui-kit');
+    assert.ok('useProviderCliCards' in UI_KIT);
+    assert.deepEqual(Object.keys(UI_KIT).filter((name) => /RowOrder/.test(name)), []);
   } finally {
     await m.unmount();
   }

@@ -5,6 +5,7 @@ import { assertAccountMayAct } from './users/account-access.js';
 import { assertMissionProjectOpen } from './users/project-work.js';
 import { noteProviderSignedIn, noteProviderSignedOut } from './backends/sign-in-state.js';
 import { assertLicensedExecution, licenseState } from './license/index.js';
+import { keepsChosenAi } from './onboarding-ai-choice.js';
 import { initializeTeamOnboarding } from './onboarding-team-state.js';
 import { missionTeamScope } from './team-scope.js';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
@@ -7966,6 +7967,7 @@ function fallbackRejectedChat(agent: RunningAgent): void {
   // Task and workflow runners own their retries and terminal transitions.
   if (!mission || mission.status !== 'running' || mission.task_id || mission.workflow_run_id
       || dbApi.getTaskByMission(agent.missionId)) return;
+  if (keepsChosenAi(mission)) return;
   const target = fallbackFor(agent.backend.name, {
     seriesId: dbApi.seriesIdForMission(agent.missionId) ?? agent.missionId,
     scope: 'orchestrator',

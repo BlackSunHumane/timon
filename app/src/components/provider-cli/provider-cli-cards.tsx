@@ -37,13 +37,18 @@ import { HostSignInDialog } from './host-sign-in-dialog';
 import {
   ProviderCliCardsProvider, useProviderCliCards, type ProviderCliCardsMode, type ProviderCliCardsValue, type ProviderCliSignInOutcome,
 } from './provider-cli-context';
+import { ProviderCliRowOrderProvider, type ProviderCliRowOrder } from './provider-cli-row-order';
 import { ProviderCliRows } from './provider-cli-rows';
 
 /** How often a running install is read: often enough for a console to feel live. */
 const POLL_MS = 1000;
 
 type HostProps = {
+  /** Arranges the product's rows; a plugin that takes the slot never sees it. */
+  renderRows?: ProviderCliRowOrder;
   mode: ProviderCliCardsMode;
+  /** The one card this screen repairs, by its CLI's name; every card when the list does not hold it. */
+  only?: string;
   disabled?: boolean;
   /** Every list the daemon answers, for the surface around (the onboarding's "Continue"); `null` when it refused or could not be reached. */
   onBackends?: (backends: ProviderCli[] | null) => void;
@@ -54,7 +59,7 @@ type HostProps = {
  * occupant — the product's cards while no plugin took the slot, or on a page
  * the bundled halves do not reach.
  */
-export function ProviderCliCards({ mode, disabled = false, onBackends }: HostProps): ReactElement {
+export function ProviderCliCards({ mode, only, disabled = false, onBackends, renderRows }: HostProps): ReactElement {
   const [list, setList] = useState<ProviderCliList | null>(null);
   const [jobs, setJobs] = useState<Record<string, InstallJob>>({});
   const [unavailable, setUnavailable] = useState(false);
@@ -129,9 +134,10 @@ export function ProviderCliCards({ mode, disabled = false, onBackends }: HostPro
     try { await load(read); } finally { setBusy(false); }
   }, [load]);
 
+  const wanted = only ? list?.backends.filter((cli) => cli.name === only) : undefined;
   const value: ProviderCliCardsValue = {
     mode,
-    backends: list?.backends ?? null,
+    backends: wanted?.length ? wanted : list?.backends ?? null,
     unavailable,
     jobs,
     updateCheck: list?.updateCheck ?? false,
@@ -145,7 +151,9 @@ export function ProviderCliCards({ mode, disabled = false, onBackends }: HostPro
   const claimed = useSlotEntries(PROVIDER_CLI_SLOT).length > 0;
   return (
     <ProviderCliCardsProvider value={value}>
-      {claimed ? <SlotSingle name={PROVIDER_CLI_SLOT} /> : <ProductProviderCliCards />}
+      <ProviderCliRowOrderProvider value={renderRows ?? null}>
+        {claimed ? <SlotSingle name={PROVIDER_CLI_SLOT} /> : <ProductProviderCliCards />}
+      </ProviderCliRowOrderProvider>
     </ProviderCliCardsProvider>
   );
 }
@@ -173,7 +181,8 @@ export function ProductProviderCliCards(): ReactElement | null {
       {host.mode === 'recovery' ? (
         <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={host.busy || host.disabled} onClick={() => void host.refresh()}>
           <RefreshCw className={cn('size-3.5', host.busy && 'animate-spin')} aria-hidden />
-          {t('providerClis.retry')}
+          {/* Not "Try again": the screen's own button starts the AI again, this one reads its state. */}
+          {t('chatPage.refresh')}
         </Button>
       ) : null}
       {host.mode === 'settings' && !host.updateCheck ? (

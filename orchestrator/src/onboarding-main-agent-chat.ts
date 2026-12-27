@@ -14,21 +14,27 @@
  * setup — and only while the step is pending. After `setup_finish` they refuse.
  */
 import { randomUUID } from 'node:crypto';
-import { availableSeededLlmDefaults, isRunning, killAgent, loadConfig, patchAgentConfig, spawnAgent, type KillOrigin } from './agent.js';
+import { availableSeededLlmDefaults, BackendExhaustedError, isRunning, killAgent, loadConfig, patchAgentConfig, spawnAgent, type KillOrigin } from './agent.js';
 import { isAuthFailureEvent } from './backend-breaker.js';
+import { interruptionForCooldown } from './backend-fallback.js';
+import { backendBinaryAvailable, checkBackendBinaries } from './backends/binary-check.js';
+import { catalogBackend } from './backends/catalog.js';
 import { defaultBackendName } from './backends/index.js';
+import { providerSignedOut } from './backends/sign-in-state.js';
 import { bus, type BusEvent } from './bus.js';
 import { dbApi, type MissionRow } from './db.js';
 import { composeChatTurn } from './chat-attachments.js';
 import { deliverLate } from './late-delivery.js';
 import { mainAgentName } from './main-agent.js';
+import { mainAgentAiChosen, SETUP_CHANNEL } from './onboarding-ai-choice.js';
 import { mainAgentOnboardingPending, MainAgentSetupError } from './onboarding-main-agent.js';
 import { firstResultTools, onboardingPreset } from './onboarding-preset.js';
+import { rateLimitFromEvent } from './rate-limit.js';
 import { expandSlashCommand } from './slash.js';
+import { classifyTurnFailure, isFailedResult, resultFailureText } from './turn-retry.js';
 
+export { SETUP_CHANNEL };
 export const SETUP_CHAT_SKILL = 'timon-main-agent-setup';
-/** `source.channel` of the setup conversation: the client hides its bootstrap turn by origin. */
-export const SETUP_CHANNEL = 'setup';
 const AVATAR_REQUEST_KEY = 'onboarding.avatarRequest.v1';
 /** Persisted event the chat draws as the upload card. */
 export const SETUP_AVATAR_REQUEST_EVENT = 'setup_avatar_request';
@@ -142,12 +148,12 @@ async function spawnSetupChat(
   input: { ownerUserId: string; locale: string },
   opts: { firstTurnMs?: number },
 ): Promise<{ missionId: string; agent: string; resumed: boolean }> {
-
   // The agent's own backend first, then every other CLI found on this machine:
   // a person who has Codex but whose Claude is not logged in still meets an agent.
+  // Not after a choice of theirs: that AI answers, or the screen says it did not.
   const current = loadConfig(agent).backend ?? defaultBackendName();
-  const others = availableSeededLlmDefaults().map((d) => d.backend).filter((b) => b !== current);
-  let lastError: unknown = null;
+  const others = mainAgentAiChosen() ? [] : availableSeededLlmDefaults().map((d) => d.backend).filter((b) => b !== current);
+  let failure: SetupChatFailed | null = null;
   for (const [index, backend] of [current, ...others].entries()) {
     // No model is written: the agent follows its backend's catalogue default at every spawn,
     // and a model of the backend it leaves would not run on the next one.
@@ -176,15 +182,42 @@ async function spawnSetupChat(
       });
     } catch (error) {
       first.cancel();
-      lastError = error;
+      const limited = error instanceof BackendExhaustedError && interruptionForCooldown(error.backend) !== 'backend_unavailable';
+      const { message } = error as Error;
+      failure = new SetupChatFailed(backend, limited ? 'limit' : MODEL_WITHDRAWN.test(message) ? 'model' : failureOf(backend, config.model), message);
       continue;
     }
     // Still thinking at the deadline is not a failure: the wizard keeps its loader up.
     if (await first.outcome !== 'failed') return { missionId, agent, resumed: false };
-    console.warn(`[setup-chat] ${backend} failed its first turn, trying the next backend`);
+    failure = new SetupChatFailed(backend, first.reason() ?? failureOf(backend, config.model), 'its first turn failed');
+    console.warn(`[setup-chat] ${failure.message}`);
     killAgent(missionId, { source: 'setup: first turn failed', detail: backend });
   }
-  throw lastError instanceof Error ? lastError : new Error('no backend answered the setup conversation');
+  throw failure ?? new Error('no backend answered the setup conversation');
+}
+
+/** Why the AI did not answer, as far as Timon can tell: the screen words it, the CLI's own message stays in the log. */
+export type SetupChatFailureReason = 'signed_out' | 'limit' | 'model' | 'unreachable' | 'missing' | 'unknown';
+
+/** No AI answered. Names the last one tried: the one the agent is set to, and that a retry starts on. */
+export class SetupChatFailed extends Error {
+  readonly ai: string;
+  /** The program it runs on, the name of its card (`/api/host/provider-clis`). Absent when no provider of this install claims it. */
+  readonly cli: string | undefined;
+  constructor(backend: string, readonly reason: SetupChatFailureReason, detail: string) {
+    super(`${backend} did not answer the setup conversation (${reason}): ${detail}`);
+    this.name = 'SetupChatFailed';
+    this.ai = catalogBackend(backend)?.label ?? backend;
+    this.cli = checkBackendBinaries().find((binary) => binary.backends.includes(backend))?.cmd;
+  }
+}
+
+/** What the state of the backend explains, when the turn itself said nothing readable. */
+function failureOf(backend: string, model: string | undefined): SetupChatFailureReason {
+  if (!backendBinaryAvailable(backend)) return 'missing';
+  if (providerSignedOut(backend)) return 'signed_out';
+  const offered = catalogBackend(backend)?.models ?? [];
+  return model && offered.length > 0 && !offered.some((m) => m.slug === model) ? 'model' : 'unknown';
 }
 
 /**
@@ -212,13 +245,18 @@ export type FirstTurnOutcome = 'ok' | 'failed' | 'pending';
  * Watches a mission until its first turn proves the backend works: a `result`
  * that is not an error. A login refused, an error result, a turn that failed
  * or a process that died first all say it does not. Subscribe BEFORE spawning.
+ * `reason` is what the stream said of a failure, `null` when it said nothing readable.
  */
-export function watchFirstTurn(missionId: string, timeoutMs: number): { outcome: Promise<FirstTurnOutcome>; cancel: () => void } {
+export function watchFirstTurn(missionId: string, timeoutMs: number): {
+  outcome: Promise<FirstTurnOutcome>; reason: () => SetupChatFailureReason | null; cancel: () => void;
+} {
   let settle: (o: FirstTurnOutcome) => void = () => {};
+  let reason: SetupChatFailureReason | null = null;
   const outcome = new Promise<FirstTurnOutcome>((resolve) => { settle = resolve; });
   const listener = (ev: BusEvent): void => {
     if (!('missionId' in ev) || ev.missionId !== missionId) return;
     if (ev.kind === 'event') {
+      reason = turnFailureReason(ev.type, ev.payload) ?? reason;
       if (isAuthFailureEvent(ev.type, ev.payload)) done('failed');
       // A form card (the skill opens on a `question`) proves the model answered; the turn waits on the user.
       else if (ev.type === 'permission_request') done('ok');
@@ -233,7 +271,30 @@ export function watchFirstTurn(missionId: string, timeoutMs: number): { outcome:
     settle(o);
   }
   bus.on('event', listener);
-  return { outcome, cancel: () => done('pending') };
+  return { outcome, reason: () => reason, cancel: () => done('pending') };
+}
+
+/**
+ * A provider that checks its model before the first prompt refuses the session
+ * with a sentence, the only thing a driver's failed start carries. A test holds
+ * this pattern to the sentence the free offer's provider writes.
+ */
+const MODEL_WITHDRAWN = /\bno longer offers the (?:free )?model\b/i;
+
+function turnFailureReason(type: string, payload: unknown): SetupChatFailureReason | null {
+  if (isAuthFailureEvent(type, payload)) return 'signed_out';
+  const limit = rateLimitFromEvent(type, payload);
+  if (limit && !limit.pending) return 'limit';
+  const { error, api_error_status: status } = (payload ?? {}) as { error?: unknown; api_error_status?: unknown };
+  if (error === 'model_not_found') return 'model';
+  if (type !== 'result' || !isFailedResult(payload)) return null;
+  const text = resultFailureText(payload);
+  if (MODEL_WITHDRAWN.test(text)) return 'model';
+  const transient = classifyTurnFailure({
+    error: text, apiErrorStatus: typeof status === 'number' ? status : null,
+    providerRetries: 0, rateLimited: false, authFailed: false, interrupted: false,
+  }) === 'transient';
+  return transient ? 'unreachable' : null;
 }
 
 // ── the picture ─────────────────────────────────────────────────────────────

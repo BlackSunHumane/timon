@@ -1,11 +1,3 @@
-/**
- * "Choose your LLM" (docs/ONBOARDING-LLM.md): the header stays, only the
- * block under it changes; the subscription block shows the providers list's
- * own rows and opens "Continue" on the same rule as `/setup/agent`;
- * the local block shows Ollama; "Back" first returns to the two choices.
- * And the pure parts: what "Back" does, what the status line says, how the
- * legal sentence is cut around its links.
- */
 import '@/lib/i18n-test-locales';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -13,7 +5,9 @@ import { getLocale, setLocale, t } from '@/lib/i18n';
 import type { InstallJob, ProviderCli } from '@/lib/provider-clis';
 import { waitUntil } from '@/lib/test-wait';
 import { formatList } from '@/lib/intl';
-import { LEGAL_LINKS, llmBack, llmOutcome, planStatus, readyNames, splitAtSlots, subscriptionProviders } from './llm-choice';
+import { FREE_MODEL } from '@/lib/backends';
+import { prepareFree, startingMode } from './ai-setup';
+import { aiChoices, EMPTY_INVENTORY, freeModelState, LEGAL_LINKS, llmOutcome, localChoice, skipOutcome, splitAtSlots } from './llm-choice';
 
 function cli(name: string, over: Partial<ProviderCli> = {}): ProviderCli {
   return {
@@ -23,64 +17,100 @@ function cli(name: string, over: Partial<ProviderCli> = {}): ProviderCli {
   };
 }
 
-test('"Back" leaves a block for the two choices, then the step', () => {
-  assert.equal(llmBack('plan'), 'choose');
-  assert.equal(llmBack('local'), 'choose');
-  assert.equal(llmBack('choose'), null);
+const offer = cli('opencode', { seedsMainAgent: false });
+const connected = cli('claude', { label: 'Claude Code', path: '/bin/claude', signedIn: true });
+const grok = cli('grok', { label: 'Grok', path: '/bin/grok' });
+const backend = (id: string, models: string[] = []) => ({
+  id, label: id, defaultModel: models[0] ?? null, models: models.map((slug) => ({ slug, label: slug })),
 });
 
-test('the status line and "Continue" follow the provider list', () => {
-  assert.deepEqual(planStatus(undefined), { canContinue: false, anyway: false, line: null }, 'still looking: nothing to say yet');
-  assert.deepEqual(planStatus(null), { canContinue: true, anyway: false, line: null }, 'a refused list does not hold the onboarding');
-  const none = planStatus([cli('claude'), cli('codex', { path: '/bin/codex', signedIn: false })]);
-  assert.deepEqual(none, { canContinue: false, anyway: true, line: { kind: 'none' } });
-  const ready = planStatus([
-    cli('claude', { label: 'Claude Code', path: '/bin/claude', signedIn: true }),
-    cli('codex', { label: 'Codex', path: '/bin/codex', signedIn: false }),
-  ]);
-  assert.deepEqual(ready, { canContinue: true, anyway: false, line: { kind: 'ready', names: ['Claude Code'] } }, '"Continue anyway" goes once an AI is there');
-});
-
-test('the funnel hears the choice, the CLI the chat would start on, or why there is none', () => {
-  assert.deepEqual(llmOutcome('local', undefined), { llmChoice: 'local', connection: 'unknown' });
-  assert.deepEqual(llmOutcome('plan', null), { llmChoice: 'plan', connection: 'failed', failureCode: 'unreachable' });
-  assert.deepEqual(llmOutcome('plan', [
-    cli('codex', { path: '/bin/codex', signedIn: null }),
-    cli('claude', { path: '/bin/claude', signedIn: true }),
-  ]), { llmChoice: 'plan', connection: 'ok', backend: 'claude' }, 'a signed-in CLI first');
-  assert.deepEqual(llmOutcome('plan', [cli('claude'), cli('codex', { path: '/bin/codex', signedIn: false })]),
-    { llmChoice: 'plan', connection: 'failed', failureCode: 'signed_out', backend: 'codex' });
-  assert.deepEqual(llmOutcome('plan', [cli('claude'), cli('codex')]),
-    { llmChoice: 'plan', connection: 'failed', failureCode: 'not_installed' });
-  // A name outside the shape the daemon accepts is left out, so the event is not refused whole.
-  assert.deepEqual(llmOutcome('plan', [cli('My CLI', { path: '/opt/x', signedIn: true })]), { llmChoice: 'plan', connection: 'ok' });
-  for (const detail of [llmOutcome('plan', [cli('claude', { path: '/home/someone/.local/bin/claude', signedIn: true })])]) {
-    assert.equal(JSON.stringify(detail).includes('/'), false, 'never a path');
+test('confirmed connections first, unknown and signed-out CLIs never qualify, offline can skip', () => {
+  const inventory = { ...EMPTY_INVENTORY, backends: [backend('claude'), backend('grok')] };
+  const signedOut = { ...grok, signedIn: false };
+  for (const list of [[offer], [offer, grok], [offer, signedOut]]) {
+    const choices = aiChoices(list, inventory, null, false);
+    assert.equal(choices.selected, undefined);
+    assert.equal(choices.installed, list.length > 1);
+    assert.equal(choices.free, true);
+    assert.equal(choices.skip, false);
+    assert.equal(aiChoices(list, inventory, null, true).skip, true);
+    // The browser may not know it is offline: an offer that failed lets the person go on too.
+    assert.equal(aiChoices(list, inventory, null, false, 'failed').skip, true);
+    assert.equal(aiChoices(list, inventory, null, false, 'withdrawn').skip, true);
+    assert.equal(aiChoices(list, inventory, null, false, 'saveFailed').skip, false);
   }
+  const state = aiChoices([cli('pi'), grok, connected, offer], inventory, 'pi', false);
+  assert.deepEqual(state.rows.map((c) => c.name), ['claude', 'grok', 'pi']);
+  assert.equal(state.selected, 'claude');
+  assert.equal(aiChoices([{ ...connected, unsupportedVersion: true }], inventory, null, false).selected, undefined);
+  assert.equal(aiChoices([{ ...offer, installable: false }], inventory, null, false).free, false);
+  assert.deepEqual(llmOutcome(state.picks.get('claude')!, 'connected'), { llmChoice: 'plan', backend: 'claude', connection: 'ok' });
+  assert.equal(llmOutcome({ backend: '/private/path', model: null }, 'connected').backend, undefined);
+  assert.equal(skipOutcome(null).failureCode, 'unreachable');
+  assert.equal(skipOutcome([offer, signedOut]).failureCode, 'signed_out');
+  assert.equal(skipOutcome([offer]).failureCode, 'not_installed');
 });
 
-test('"Ready with …" names only what "Continue" counts, signed-in ones first', () => {
-  assert.deepEqual(readyNames([
-    cli('grok', { label: 'Grok', path: '/bin/grok', signedIn: null }),
-    cli('claude', { label: 'Claude Code', path: '/bin/claude', signedIn: true }),
-    cli('helper', { label: 'Helper', path: '/bin/helper', signedIn: true, seedsMainAgent: false }),
-    cli('codex', { label: 'Codex', path: null }),
-  ]), ['Claude Code', 'Grok']);
+test('a CLI that cannot tell its sign-in is chosen by the person only, never counted as ready', () => {
+  const inventory = { ...EMPTY_INVENTORY, backends: [backend('claude'), backend('grok', ['grok-4'])] };
+  assert.equal(aiChoices([offer, grok], inventory, null, false).ready, undefined);
+  const chosen = aiChoices([offer, grok], inventory, 'grok', false);
+  assert.deepEqual(chosen.ready, { backend: 'grok', model: 'grok-4' });
+  assert.equal(chosen.picks.size, 0);
+  assert.equal(llmOutcome(chosen.ready!, 'unproven').connection, 'unknown');
+  // Known to be signed out: there is nothing the person could know better.
+  assert.equal(aiChoices([offer, { ...grok, signedIn: false }], inventory, 'grok', false).ready, undefined);
 });
 
-test('the subscription choice names the CLIs the daemon declares, never a provider Timon has no CLI for', () => {
-  const list = [
-    cli('claude', { label: 'Claude Code', brand: 'claude' }),
-    cli('codex', { label: 'Codex', brand: 'openai' }),
-    cli('opencode', { label: 'opencode', brand: 'opencode', seedsMainAgent: false }),
-    cli('grok', { label: 'Grok Build', brand: 'xai' }),
-    cli('codex-app', { label: 'Codex app', brand: 'openai' }),
-  ];
-  assert.deepEqual(subscriptionProviders(list), {
-    names: ['Claude Code', 'Codex', 'Grok Build', 'Codex app'],
-    brands: ['claude', 'openai', 'xai'],
-  }, 'what the chat can start on, in the daemon\'s order, each brand once');
-  assert.deepEqual(subscriptionProviders([]), { names: [], brands: [] });
+test('a CLI chooses the profile its own program runs, not one that shares its name', () => {
+  const inventory = { ...EMPTY_INVENTORY, backends: [backend('kimi', ['api']), backend('kimi-code', ['code'])], binaries: [
+    { cmd: 'claude', backends: ['claude', 'kimi'], path: '/bin/claude', pinned: false, pin: null },
+    { cmd: 'kimi', backends: ['kimi-code'], path: '/bin/kimi', pinned: false, pin: null },
+  ] };
+  const state = aiChoices([cli('kimi', { path: '/bin/kimi', signedIn: true })], inventory, null, false);
+  assert.deepEqual(state.ready, { backend: 'kimi-code', model: 'code' });
+});
+
+test('the starting mode is the backend’s default, and never bypass', () => {
+  const backends = [backend('claude'), { ...backend('antigravity'), supportedPermissionModes: ['plan', 'acceptEdits', 'bypassPermissions'] }];
+  assert.equal(startingMode({ backend: 'claude', model: null }, backends), 'auto');
+  assert.equal(startingMode({ backend: 'antigravity', model: null }, backends), 'acceptEdits');
+  assert.equal(startingMode({ backend: 'opencode', model: FREE_MODEL }, []), 'acceptEdits');
+});
+
+test('a live model list that never comes is unverified, a backend that never appears is a failure', async (t) => {
+  t.mock.method(globalThis, 'setTimeout', (done: () => void) => { queueMicrotask(done); return 0; });
+  let backends: unknown[] = [{ ...backend('opencode'), models: [{ slug: FREE_MODEL, label: 'Free', presetLabel: 'DeepSeek' }] }];
+  t.mock.method(globalThis, 'fetch', async (url: string) => Response.json(
+    url === '/api/ui/backends/catalog' ? { backends } : { backends: [{ ...offer, path: '/bin/opencode' }], jobs: {}, updateCheck: true },
+  ));
+  const steps: string[] = [];
+  const run = () => prepareFree((step) => steps.push(step), new AbortController().signal);
+  assert.equal(await run(), 'unverified');
+  backends = [];
+  assert.equal(await run(), 'failed');
+  assert.deepEqual(steps, ['checking', 'checking'], 'an installed copy is never installed again');
+});
+
+test('only the exact free model qualifies, and the static fallback is inconclusive', () => {
+  assert.equal(freeModelState(undefined), 'checking');
+  assert.equal(freeModelState(backend('opencode', ['opencode/other-free'])), 'withdrawn');
+  assert.equal(freeModelState(backend('opencode', [FREE_MODEL, 'opencode/other-free'])), 'offered');
+  assert.equal(freeModelState({ ...backend('opencode'), models: [{ slug: FREE_MODEL, label: 'Free', presetLabel: 'DeepSeek' }] }), 'checking');
+});
+
+test('Ollama requires a running server with a downloaded model and the CLI that runs the agent', () => {
+  const catalog = [{ ...backend('ollama-cloud', ['cloud']), brand: 'ollama' }];
+  const binary = { cmd: 'codex', backends: ['ollama-local'], path: '/bin/codex', pinned: false, pin: null };
+  assert.equal(localChoice(catalog, [binary], ['model']).installed, false);
+  catalog.push({ ...backend('ollama-local'), brand: 'ollama' });
+  for (const models of [[], ['gpt:cloud', 'gpt:20b-cloud'], ['nomic-embed-text:latest', 'embeddinggemma:latest', 'bge-m3:latest', 'all-minilm:22m']]) {
+    assert.deepEqual(localChoice(catalog, [binary], models), { installed: true });
+  }
+  assert.equal(localChoice(catalog, [{ ...binary, path: null }], ['qwen']).needsRunner, 'codex');
+  const local = localChoice(catalog, [binary], ['qwen']);
+  assert.deepEqual(local.pick, { backend: 'ollama-local', model: 'qwen' });
+  assert.equal(aiChoices([], { ...EMPTY_INVENTORY, local }, null, true).selected, 'Ollama');
 });
 
 test('lists are joined the way the language joins them', () => {
@@ -106,7 +136,9 @@ test('the legal sentence is cut around its two links, in every language', () => 
   assert.match(LEGAL_LINKS.privacy, /^https:\/\//);
 });
 
-type Server = { list: ProviderCli[]; requests: number; job: InstallJob | null };
+type Server = { list: ProviderCli[]; requests: number; job: InstallJob | null;
+  offline?: boolean; failure?: boolean; models?: string[]; patch?: unknown; installs?: number; refuseSave?: boolean;
+};
 
 async function mountStep(server: Server, run: (ui: {
   click: (el: Element | null | undefined) => Promise<void>;
@@ -125,24 +157,38 @@ async function mountStep(server: Server, run: (ui: {
   for (const key of ['window', 'self', 'document', 'navigator', 'HTMLElement', 'Element', 'Node', 'MutationObserver', 'Event', 'CustomEvent', 'DocumentFragment'] as const) {
     install(key, (dom.window as unknown as Record<string, unknown>)[key]);
   }
+  if (server.offline) Object.defineProperty(dom.window.navigator, 'onLine', { value: false });
   install('getComputedStyle', dom.window.getComputedStyle.bind(dom.window));
   // The header's mascots are live: their shared frame runs on the window's clock.
   install('requestAnimationFrame', dom.window.requestAnimationFrame.bind(dom.window));
   install('cancelAnimationFrame', dom.window.cancelAnimationFrame.bind(dom.window));
   install('IS_REACT_ACT_ENVIRONMENT', true);
-  install('fetch', async (input: string, init?: { method?: string }) => {
+  install('fetch', async (input: string, init?: RequestInit) => {
     const url = String(input);
     if (url === '/api/ui/plugins') return Response.json({ plugins: [] });
     if (url === '/api/ui/backends/provider-clis') {
       server.requests += 1;
       return Response.json({ backends: server.list, jobs: {}, updateCheck: true });
     }
+    if (url === '/api/ui/backends/catalog') return Response.json({ backends: [
+      backend('claude', ['sonnet']), backend('grok'), backend('codex', ['chat']),
+      backend('opencode', server.models ?? [FREE_MODEL, 'another']),
+      { ...backend('ollama-local'), brand: 'ollama' },
+    ] });
+    if (url === '/api/ui/backends/binaries') return Response.json({ binaries: [] });
+    if (url === '/api/ui/backends/custom/test') return Response.json({ outcome: 'ok', models: [] });
+    if (url === '/api/ui/setup/main-agent') return Response.json({ name: 'seed', status: 'pending' });
+    if (url === '/api/ui/agents/seed/config' && init?.method === 'PATCH') {
+      server.patch = JSON.parse(String(init.body));
+      return Response.json({}, { status: server.refuseSave ? 409 : 200 });
+    }
     const match = /^\/api\/ui\/backends\/provider-clis\/([^/]+)\/install$/.exec(url);
     if (match && init?.method === 'POST') {
+      server.installs = (server.installs ?? 0) + 1;
       server.job = { name: match[1]!, command: 'install', state: 'running', startedAt: 1, finishedAt: null, lines: ['downloading'], dropped: 0, result: null };
       return Response.json({ job: server.job }, { status: 202 });
     }
-    if (match) return Response.json({ job: server.job });
+    if (match) return Response.json({ job: { ...server.job, state: server.failure ? 'failed' : 'succeeded' } });
     return new Response(null, { status: 404 });
   });
   const React = await import('react');
@@ -199,91 +245,94 @@ async function mountStep(server: Server, run: (ui: {
 const backButton = (): Element | null =>
   Array.from(document.querySelectorAll('button')).find((b) => b.textContent === t('onboarding.back')) ?? null;
 
-test('the two choices and no statistics box under a fixed header', async () => {
-  const list = [cli('claude', { label: 'Claude Code', brand: 'claude' }), cli('codex', { label: 'Codex', brand: 'openai' })];
-  await mountStep({ list, requests: 0, job: null }, async (ui) => {
-    await ui.until(() => ui.$('[data-choice="plan"]')?.textContent?.includes('Claude Code or Codex') === true, 'the names read from the daemon');
-    assert.notEqual(ui.$('[data-choice="plan"]')?.querySelectorAll('svg, img').length ?? 0, 0, 'their marks');
-    assert.equal(ui.text().includes('Gemini'), false);
-    assert.ok(ui.$('[data-llm-step] h1')?.textContent?.includes('LLM'), 'the title');
-    assert.ok(ui.text().includes(t('onboarding.llm.subtitle')));
-    assert.equal(ui.$('[data-view]')?.getAttribute('data-view'), 'choose');
-    assert.ok(ui.$('[data-choice="plan"]') && ui.$('[data-choice="local"]'));
-    assert.equal(ui.$('[data-legal]'), null);
-    assert.equal(ui.$('input[type="checkbox"]'), null, 'no statistics box: sharing is turned off in the settings');
-    assert.equal(ui.$('[role="checkbox"]'), null);
-  });
-});
-
-test('the subscription: rows, "Continue anyway" until an AI is ready, then "Ready with …"', async () => {
-  const server: Server = {
-    list: [
-      cli('claude', { label: 'Claude Code', path: '/bin/claude', signedIn: false }),
-      cli('codex', { label: 'Codex' }),
-    ],
-    requests: 0,
-    job: null,
-  };
+test('one list selects the connected AI, folds missing tools and keeps Ollama without a model unselected', async () => {
+  const server: Server = { list: [grok, connected, cli('pi'), offer], requests: 0, job: null };
   await mountStep(server, async (ui) => {
-    await ui.click(ui.$('[data-choice="plan"]'));
-    await ui.until(() => ui.$('section[aria-label="Codex"]') !== null, 'the provider rows');
-    const header = ui.$('[data-llm-step] h1');
-    assert.ok(header, 'the header stays on screen');
-    assert.equal(ui.$('[data-view]')?.getAttribute('data-view'), 'plan');
-    assert.equal(ui.$('section[aria-label="Claude Code"]')?.getAttribute('data-state'), 'signIn');
-    assert.equal(ui.$('section[aria-label="Codex"]')?.getAttribute('data-state'), 'missing');
-    assert.ok(ui.$('section[aria-label="Claude Code"] button')?.textContent?.includes(t('providerClis.signIn')));
-    assert.equal(ui.$('section[aria-label="Codex"] button')?.textContent, t('providerClis.rows.installAndSignIn'));
-    // The providers list's own row: one status line, no path, no version.
-    assert.ok(ui.$('section[aria-label="Claude Code"] [data-provider-row]'), 'the shared provider row');
-    assert.equal(ui.$('section[aria-label="Claude Code"] [data-provider-status]')?.getAttribute('data-provider-status'), 'not-connected');
-    assert.equal(ui.$('section[aria-label="Codex"] [data-provider-status]')?.getAttribute('data-provider-status'), 'not-installed');
-    assert.equal(ui.text().includes('/bin/claude'), false, 'no path on the onboarding');
-    assert.equal((ui.$('[data-continue]') as HTMLButtonElement | null)?.disabled, true);
-    assert.ok(ui.$('[data-anyway]'), '"Continue anyway" while no AI is connected');
-    assert.ok(ui.text().includes(t('onboarding.llm.plan.none')));
-
-    // One click starts the vendor's installer from its row.
-    await ui.click(ui.$('section[aria-label="Codex"] button'));
-    await ui.until(() => ui.$('section[aria-label="Codex"]')?.getAttribute('data-state') === 'installing', 'the install running');
-
-    // Claude signed in elsewhere; "Try again" reads the list again.
-    server.list = [cli('claude', { label: 'Claude Code', path: '/bin/claude', signedIn: true }), cli('codex', { label: 'Codex' })];
-    const retry = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.includes(t('providerClis.retry')));
-    await ui.click(retry);
-    await ui.until(() => ui.$('section[aria-label="Claude Code"]')?.getAttribute('data-state') === 'ready', 'Claude connected');
-    assert.equal(ui.$('section[aria-label="Claude Code"] [data-provider-status]')?.getAttribute('data-provider-status'), 'connected');
-    assert.ok(!ui.$('section[aria-label="Claude Code"] button'), 'nothing left to do on a connected row');
-    assert.equal(ui.$('[data-plan-status]')?.getAttribute('data-plan-status'), 'ready');
-    assert.ok(ui.text().includes(t('onboarding.llm.plan.ready', { names: 'Claude Code' })));
-    assert.equal(ui.$('[data-anyway]'), null, '"Continue anyway" is gone once an AI is connected');
-    assert.equal((ui.$('[data-continue]') as HTMLButtonElement | null)?.disabled, false);
-
+    await ui.until(() => !!ui.$('[data-continue]'), 'ready');
+    assert.match(ui.$('h1')!.textContent!, /AI/);
+    assert.equal(ui.$('[data-provider-row]')?.getAttribute('data-provider-row'), 'claude');
+    assert.ok(ui.$('[data-provider-row="claude"] [aria-pressed=true]'));
+    assert.equal(ui.$('[data-ollama] a'), null);
+    assert.match(ui.$('[data-ollama]')!.textContent!, /Installed/);
+    assert.equal(ui.$('[data-provider-row="pi"]'), null);
+    await ui.click(ui.$('[data-more]'));
+    assert.ok(ui.$('[data-provider-row="pi"]'));
     await ui.click(ui.$('[data-continue]'));
-    await ui.until(() => ui.$('[data-step="agent"]') !== null, 'the next step');
+    await ui.until(() => !!ui.$('[data-step="agent"]'), 'agent');
+    assert.deepEqual(server.patch, { backend: 'claude', model: 'sonnet', permission_mode: 'auto' });
   });
 });
 
-test('"Back" returns to the two choices on the same screen before leaving the step', async () => {
-  await mountStep({ list: [], requests: 0, job: null }, async (ui) => {
-    await ui.click(ui.$('[data-choice="local"]'));
-    assert.equal(ui.$('[data-view]')?.getAttribute('data-view'), 'local');
-    assert.ok(ui.$('[data-ollama]'), 'the Ollama block');
-    assert.ok(ui.$('[data-ollama] a[href^="https://"]'), 'its install link');
+test('a sign-in with unknown status leaves the explicit free choice and no skip', async () => {
+  await mountStep({ list: [offer, grok], requests: 0, job: null }, async (ui) => {
+    await ui.until(() => !!ui.$('[data-free]'), 'free choice');
+    assert.match(ui.$('[data-provider-row="grok"]')!.textContent!, /Sign in/);
+    assert.equal(ui.$('[data-continue], [data-anyway]'), null);
     await ui.click(backButton());
-    assert.equal(ui.$('[data-view]')?.getAttribute('data-view'), 'choose', 'back to the two choices');
-    assert.ok(ui.$('[data-llm-step]'), 'still on this step');
-    await ui.click(backButton());
-    await ui.until(() => ui.$('[data-step="splash"]') !== null, 'the previous step');
+    await ui.until(() => !!ui.$('[data-step="splash"]'), 'welcome');
   });
 });
 
-test('the local block moves on without any subscription', async () => {
-  const server: Server = { list: [], requests: 0, job: null };
+test('the person can say an AI that cannot tell is signed in, and take it back', async () => {
+  const server: Server = { list: [offer, grok], requests: 0, job: null };
   await mountStep(server, async (ui) => {
-    await ui.click(ui.$('[data-choice="local"]'));
+    await ui.until(() => !!ui.$('[data-unproven="grok"]'), 'the row’s second way');
+    await ui.click(ui.$('[data-unproven="grok"]'));
+    assert.ok(ui.$('[data-continue]'));
+    await ui.click(ui.$('[data-provider-row="grok"] [aria-pressed=true]'));
+    assert.match(ui.$('[data-provider-row="grok"]')!.textContent!, /Sign in/);
+    assert.ok(ui.$('[data-free]'));
+    await ui.click(ui.$('[data-unproven="grok"]'));
     await ui.click(ui.$('[data-continue]'));
-    await ui.until(() => ui.$('[data-step="agent"]') !== null, 'the next step');
-    assert.ok(server.requests <= 1, 'read once at most, for the names on the choice: the local block does not wait for it');
+    await ui.until(() => !!ui.$('[data-step="agent"]'), 'agent');
+    assert.deepEqual(server.patch, { backend: 'grok', model: null, permission_mode: 'auto' });
+  });
+});
+
+test('explicit install, progress, failure and retry save the exact choice and remove bypass before advancing', async () => {
+  const server: Server = { list: [offer], requests: 0, job: null, failure: true };
+  await mountStep(server, async (ui) => {
+    await ui.until(() => !!ui.$('[data-free]'), 'free choice');
+    assert.equal(server.job, null);
+    assert.match(ui.text(), /third-party.*external provider/);
+    await ui.click(ui.$('[data-free]'));
+    assert.match(ui.text(), /Installing OpenCode/);
+    await ui.until(() => !!ui.$('[role=alert]'), 'install failure');
+    assert.equal(server.patch, undefined);
+    assert.ok(ui.$('[data-anyway]'), 'no network the browser knows of: the person is not held');
+    assert.match(ui.text(), /won’t answer/);
+    server.failure = false;
+    await ui.click(ui.$('[data-free]'));
+    await ui.until(() => !!ui.$('[data-step="agent"]'), 'agent after retry');
+    assert.equal(server.installs, 2);
+    assert.deepEqual(server.patch, { backend: 'opencode', model: FREE_MODEL, permission_mode: 'acceptEdits' });
+  });
+});
+
+test('an installed copy is reused and withdrawal or a refused write never silently advances', async () => {
+  const server: Server = { list: [{ ...offer, path: '/bin/opencode' }], models: ['opencode/other-free'], requests: 0, job: null };
+  await mountStep(server, async (ui) => {
+    await ui.until(() => !!ui.$('[data-free]'), 'free choice');
+    await ui.click(ui.$('[data-free]'));
+    assert.match(ui.text(), /DeepSeek is unavailable/);
+    assert.equal(server.patch, undefined);
+    server.models = [FREE_MODEL, 'another'];
+    server.refuseSave = true;
+    await ui.click(ui.$('[data-free]'));
+    assert.match(ui.text(), /save your choice/);
+    assert.equal(server.job, null);
+    assert.equal(ui.$('[data-step="agent"]'), null);
+  });
+});
+
+test('offline warns before going on without configuring an AI', async () => {
+  const server: Server = { list: [offer], requests: 0, job: null, offline: true };
+  await mountStep(server, async (ui) => {
+    await ui.until(() => !!ui.$('[data-anyway]'), 'offline fallback');
+    assert.match(ui.text(), /won’t answer/);
+    assert.equal(ui.$('[data-free]'), null);
+    await ui.click(ui.$('[data-anyway]'));
+    await ui.until(() => !!ui.$('[data-step="agent"]'), 'agent');
+    assert.equal(server.patch, undefined);
   });
 });

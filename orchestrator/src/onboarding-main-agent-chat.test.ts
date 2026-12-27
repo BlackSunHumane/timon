@@ -16,6 +16,8 @@ import express from 'express';
 
 await import('../tests/helpers/paid-license.js');
 const { registerSetupChatRoutes } = await import('./onboarding-main-agent-routes.js');
+const { registerRoutes: registerAgentRoutes } = await import('./plugins-bundled/agents/routes.js');
+const { forgetMainAgentAiChoice, mainAgentAiChosen, recordMainAgentAiChoice } = await import('./onboarding-ai-choice.js');
 const { openSetupMission, setupBrief, SETUP_CHANNEL, watchFirstTurn } = await import('./onboarding-main-agent-chat.js');
 const { SETUP_TEAM_KEY, setupTeam } = await import('./onboarding-setup-team.js');
 const { SETUP_TIM_LIMIT, setupTims } = await import('./onboarding-setup-tim.js');
@@ -56,6 +58,7 @@ app.use((req, _res, next) => {
   next();
 });
 registerSetupChatRoutes(app);
+registerAgentRoutes(app);
 const server = createServer(app);
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -91,6 +94,37 @@ test('a mission that is not the setup conversation is refused', async () => {
   // Same agent, not started by the setup channel.
   assert.equal((await call('POST', '/api/setup/agent/soul', agentOf('sc-plain'), { soul: 'Be kind.' })).status, 403);
   assert.equal((await call('POST', '/api/setup/agent/finish', agentOf('sc-plain'), {})).status, 403);
+});
+
+test('the AI a person sets on the main agent is recorded as their choice, a mission\'s or another field\'s is not', async () => {
+  const patch = (who: Fake | null, body: unknown, agent = '_main') => call('PATCH', `/api/agents/${agent}/config`, who, body);
+  // An agent with the right to edit agents is not the person.
+  assert.equal((await patch(agentOf('sc-chat'), { backend: 'claude' })).status, 200);
+  assert.equal((await patch(asAdmin, { directives: 'Be kind.' })).status, 200);
+  mkdirSync(agentDir('Bystander'), { recursive: true });
+  writeFileSync(join(agentDir('Bystander'), 'config.json'), '{}');
+  assert.equal((await patch(asAdmin, { backend: 'claude' }, 'Bystander')).status, 200);
+  assert.equal(mainAgentAiChosen(), false);
+  // What the "Choose your AI" step sends; its model may be null.
+  assert.equal((await patch(asAdmin, { backend: 'claude', model: null, permission_mode: 'auto' })).status, 200);
+  assert.equal(mainAgentAiChosen(), true);
+  forgetMainAgentAiChoice();
+});
+
+test('a start no AI answered names the AI and the reason, without the message of its CLI', async () => {
+  // A chosen AI no plugin provides: the launch is refused, and no real CLI can start instead.
+  const file = join(agentDir('_main'), 'config.json');
+  const before = readFileSync(file, 'utf8');
+  writeFileSync(file, JSON.stringify({ backend: 'absent-cli', cwd: '/tmp' }));
+  recordMainAgentAiChoice();
+  try {
+    const refused = await call('POST', '/api/setup/main-agent/chat', asAdmin, { locale: 'en' });
+    assert.equal(refused.status, 503);
+    assert.deepEqual(refused.json, { error: 'chat_unavailable', failure: { ai: 'absent-cli', reason: 'unknown' } });
+  } finally {
+    forgetMainAgentAiChoice();
+    writeFileSync(file, before);
+  }
 });
 
 test('the soul is written to SOUL.md only, bounded and validated', async () => {
@@ -258,6 +292,26 @@ test('the first turn proves the backend works, or says it does not', async () =>
 
   // Slow is not broken: the deadline answers `pending`, never `failed`.
   assert.equal(await watchFirstTurn('ft-slow', 10).outcome, 'pending');
+});
+
+test('a failed first turn says why when the stream does, and nothing when it does not', async () => {
+  const reasonOf = async (id: string, type: string, payload: unknown): Promise<string | null> => {
+    const watch = watchFirstTurn(id, 5_000);
+    bus.publish({ kind: 'event', missionId: id, type, timestamp: 0, payload });
+    bus.publish({ kind: 'mission_complete', missionId: id, status: 'failed', exitCode: 1 });
+    assert.equal(await watch.outcome, 'failed');
+    return watch.reason();
+  };
+  const failed = { is_error: true, subtype: 'success' };
+  assert.equal(await reasonOf('why-auth', 'assistant', { error: 'authentication_failed' }), 'signed_out');
+  assert.equal(await reasonOf('why-limit', 'result', { ...failed, api_error_status: 429, result: 'usage limit reached' }), 'limit');
+  assert.equal(await reasonOf('why-model', 'assistant', { error: 'model_not_found' }), 'model');
+  assert.equal(await reasonOf('why-down', 'result', { ...failed, api_error_status: 503, result: 'Service unavailable' }), 'unreachable');
+  assert.equal(await reasonOf('why-not', 'result', { ...failed, result: 'Something odd.' }), null);
+  // The free offer's model withdrawn since the choice: the provider's own sentence, as the runner reports a refused session.
+  const free = new URL('../official-providers/provider-acp/lib/opencode-free.js', import.meta.url).href;
+  const { MODEL_GONE } = await import(free) as { MODEL_GONE(model: string): string };
+  assert.equal(await reasonOf('why-gone', 'result', { is_error: true, subtype: 'error', error: MODEL_GONE('opencode/some-free') }), 'model');
 });
 
 test('the page finds the conversation already open with its account, never another account\'s nor a dead one', () => {
