@@ -8,10 +8,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { waitUntil } from '../test-wait';
+import type { VoiceAccount } from './contract';
 
 const engineRef = (engineId: string) => ({ pluginId: 'acme', engineId });
 
-async function pane(t: TestContext, engines: string[]) {
+async function pane(t: TestContext, engines: string[], accounts: Record<string, VoiceAccount[]> = {}) {
   const { JSDOM } = await import('jsdom');
   const { window } = new JSDOM('<div id="root"></div>', { url: 'http://localhost/', pretendToBeVisual: true });
   const browser = window as unknown as Record<string, unknown>;
@@ -49,6 +50,7 @@ async function pane(t: TestContext, engines: string[]) {
     leave.push(slots.register({ slot: 'voice.engine', pluginId: 'acme', key: id, voice: {
       id, label: `Acme ${id}`, languages: { codes: [], mode: 'auto' }, capabilities: { bargeIn: true, verbatim: true },
       availability: async () => ({ state: 'ready' }), start: async () => ({ say: async () => 'said', interrupt() {}, stop() {} }),
+      ...(accounts[id] ? { accounts: async () => accounts[id]! } : {}),
     } }, () => React.createElement('p', null, `Settings of ${id}`)));
   }
   announceAccount('rom');
@@ -113,6 +115,54 @@ test('with several engines the person chooses, and choosing is not allowing', as
     assert.equal(consentRequest('rom', 'voice', engineRef('two'))!.decision, 'ask');
   } finally { await screen.close(); }
 });
+
+const home = { id: 'home', label: 'Home', usable: true };
+const work = { id: 'work', label: 'Work', usable: true };
+
+test('the account row shows only with a choice to make, and the choice is this person’s for this engine', async (t) => {
+  const { chooseAccount, chosenAccount } = await import('./choice');
+  const screen = await pane(t, ['one', 'two', 'three'], { one: [home, work], two: [home] });
+  try {
+    const rows = () => Array.from(screen.document.querySelectorAll('[role="combobox"][aria-label="Account"]'));
+    await screen.until(() => rows().length > 0, 'the row');
+    assert.equal(rows().length, 1, 'one account, or an engine without accounts, is no choice');
+    assert.match(rows()[0]!.textContent ?? '', /Automatic/);
+    assert.match(screen.text(), /Your usual account\. If it has reached its limit, the next one takes over\./);
+
+    await screen.press(rows()[0]!, 'ArrowDown');
+    const options = () => Array.from(screen.document.querySelectorAll('[role="option"]'));
+    await screen.until(() => options().length === 3, 'the accounts');
+    assert.deepEqual(options().map((option) => option.textContent), ['Automatic', 'Home', 'Work']);
+    await screen.press(options()[2]!, 'Enter');
+    assert.deepEqual(chosenAccount('rom', engineRef('one')), { id: 'work', label: 'Work' });
+    assert.equal(chosenAccount('rom', engineRef('two')), null);
+    assert.equal(chosenAccount('ana', engineRef('one')), null);
+    assert.match(screen.text(), /If it has reached its limit, another of your accounts takes over\./);
+  } finally {
+    chooseAccount('rom', engineRef('one'), null);
+    await screen.close();
+  }
+});
+
+for (const [name, choice, listed, said] of [
+  ['reopens at a known time', work, [home, { ...work, usable: false, reopensAt: Date.now() + 3_600_000 }], /Limit reached until .+\. Another of your accounts takes over until then\./],
+  ['cannot answer now', work, [home, { ...work, usable: false }], /Not available right now\. Another of your accounts takes over\./],
+  ['is gone', { id: 'old', label: 'Old one' }, [home, work], /Old one can no longer be used for calls\. The account is now chosen automatically\./],
+] as const) {
+  test(`the account row says so when the chosen account ${name}`, async (t) => {
+    const { chooseAccount } = await import('./choice');
+    const screen = await pane(t, ['one'], { one: [...listed] });
+    try {
+      // `pane` brings the storage the choice is kept in: it is made once the pane is there.
+      await screen.React.act(async () => { chooseAccount('rom', engineRef('one'), { id: choice.id, label: choice.label }); });
+      await screen.React.act(async () => { window.dispatchEvent(new window.CustomEvent('timon:call-settings-changed')); });
+      await screen.until(() => said.test(screen.text()), String(said));
+    } finally {
+      chooseAccount('rom', engineRef('one'), null);
+      await screen.close();
+    }
+  });
+}
 
 test('without an engine the pane says so, and without the package it is empty', async (t) => {
   const screen = await pane(t, []);

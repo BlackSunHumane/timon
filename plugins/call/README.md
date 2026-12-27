@@ -12,6 +12,8 @@ Browser half, `src/client.tsx`:
 - `client/control.ts`: what the chat drives, the engine chosen and one session.
 - `client/session.ts`: a call from its opening to its end. It lives outside
   React, so a page that changes does not end it.
+- `client/accounts.ts`: on which of an engine's accounts a call opens, and which
+  one takes over if its limit is reached before the call is live.
 - `client/requests.ts`: what is spoken to the agent, one request at a time, and
   its answer said once, by the daemon or by the page.
 - `client/transcript.ts`, `client/journal.ts`: the spoken turns, on screen then

@@ -3,7 +3,7 @@ import { callEngines, chosenEngine, currentAccount, onAccountChange, subscribeCa
 import { readStatus } from './daemon.js';
 
 /** Sent by the settings of an engine: whether there is a button to show may have changed. */
-const CHANGED = 'timon:call-settings-changed';
+export const CHANGED = 'timon:call-settings-changed';
 
 export type ChosenEngine = EngineRef & { readonly label: string };
 

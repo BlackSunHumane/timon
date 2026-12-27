@@ -53,6 +53,7 @@ export function createCallControl(): { control: CallControl; choiceChanged(): vo
       turnsChanged: () => { if (current === mine) turnsChanged(); },
       event: (event) => { for (const listener of [...eventListeners]) listener(event); },
       failed: (message) => { toast.error(message); },
+      told: (message) => { toast.info(message); },
       restart: start,
       over() {
         if (current !== mine) return;

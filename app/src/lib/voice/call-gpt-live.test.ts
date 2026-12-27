@@ -17,7 +17,7 @@ const READY = { state: 'ready', version: '0.179.0', required: '0.179.0', enabled
 const ROUTES = '/api/ui/plugins/gpt-live/';
 const STARTED = { type: 'session.started' };
 
-async function mount(t: TestContext, opts: { status?: unknown; history?: unknown[] } = {}) {
+async function mount(t: TestContext, opts: { status?: unknown; history?: unknown[]; accounts?: unknown[]; open?: (body: Record<string, unknown>) => Response | undefined } = {}) {
   const polls: Array<(response: Response) => void> = [];
   const page = await callRig(t, async () => {
     Object.defineProperty(globalThis, 'RTCPeerConnection', { value: FakeLink, configurable: true, writable: true });
@@ -27,9 +27,12 @@ async function mount(t: TestContext, opts: { status?: unknown; history?: unknown
     return createEngine((path, init) => fetch(`${ROUTES}${path}`, init));
   }, {
     history: opts.history,
-    answer: ({ url, method }) => {
+    answer: ({ url, method, body }) => {
       if (!url.startsWith(ROUTES)) return undefined;
       const path = url.slice(ROUTES.length);
+      if (path === 'accounts') return Response.json({ accounts: opts.accounts ?? [] });
+      const refused = method === 'POST' && /^calls\/[^/]+$/.test(path) ? opts.open?.(body) : undefined;
+      if (refused) return refused;
       if (path === 'status') return Response.json(opts.status ?? READY);
       if (path.includes('/events?')) return new Promise((resolve) => { polls.push(resolve); });
       return method === 'POST' && /^calls\/[^/]+$/.test(path) ? Response.json({ sdp: 'answer' }, { status: 201 }) : new Response(null, { status: 204 });
@@ -133,6 +136,22 @@ test('without a Codex that can open it, a call says what is missing and opens no
   assert.match(voice.toasts[0]!, /Codex CLI is not installed/);
   assert.equal(voice.media.streams.length, 0);
   assert.deepEqual(voice.posted('/api/ui/call'), []);
+});
+
+test('the usual account at its limit: the same call goes on with the second one, and nothing closes it', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const voice = await mount(t, {
+    accounts: [{ id: 'codex', label: null, usable: true, reopensAt: null }, { id: 'codex@b', label: 'Second', usable: true, reopensAt: null }],
+    open: ({ account }) => (account === 'codex' ? Response.json({ error: 'x', code: 'gpt_live_codex_usage_limit' }, { status: 429 }) : undefined),
+  });
+  await voice.live();
+  assert.deepEqual(voice.posted('/calls/call-1').map((body) => body.account), ['codex', 'codex@b']);
+  assert.equal(voice.view()!.engine.account, 'Second');
+  assert.equal(voice.view()!.problem, null);
+  assert.match(voice.infos[0]!, /This call runs on Second\.$/);
+  await voice.wait(20);
+  assert.equal(voice.sent.filter((one) => one.method === 'DELETE').length, 0);
+  assert.equal(callIsLive(), true);
 });
 
 test('a session Codex ends says why, frees the microphone, and the next call starts at once', async (t) => {
