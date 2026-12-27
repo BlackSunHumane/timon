@@ -236,7 +236,7 @@ test('a session that ends by itself says why, once, and leaves nothing running',
   const session = await asleep.start();
   session.setHidden?.(true);
   asleep.link().connectionState = 'failed';
-  assert.deepEqual(asleep.events, []);
+  assert.equal(asleep.events.length, 0);
   session.setHidden?.(false);
   assert.deepEqual(asleep.events.map((event) => event.type), ['error', 'ended']);
 });
