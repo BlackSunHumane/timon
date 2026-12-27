@@ -14,6 +14,8 @@ test('a bubble crash restores the product for the rest of the call without hangi
   const grant = grantClientPermissions('other', ['call:bubble']);
   const product = grantClientPermissions('product', ['call:bubble']);
   assert.throws(() => register({ slot, pluginId: 'other', fallback: true }), /product/);
+  assert.throws(() => register({ slot, pluginId: 'other', bubble: { frame: 'round' as never } }), /Unknown call bubble frame/);
+  assert.throws(() => register({ slot: 'voice.engine', pluginId: 'other', bubble: { frame: 'none' } }), /Unexpected call bubble/);
   const dom = new JSDOM('<div id="root"></div>');
   const globals = { React, window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true };
   for (const [key, value] of Object.entries(globals)) {
@@ -32,10 +34,12 @@ test('a bubble crash restores the product for the rest of the call without hangi
       interlocutor: { agent: 'agent', label: 'Agent', missionId: null },
       engine: { id: 'my-engine', label: 'Test', account: null }, turns: [], pendingRequests: 0, problem: null,
     },
-    commands: { hangUp() { ended = true; }, interrupt() {}, restart() {}, setMuted() {}, requestSize() {}, openConversation() {} },
-    docked: false, size: 'mini', levels: () => ({ person: 0, voice: 0 }),
+    commands: { hangUp() { ended = true; }, interrupt() {}, restart() {}, setMuted() {}, openConversation() {} },
+    docked: false, levels: () => ({ person: 0, voice: 0 }),
   };
   let fail = true;
+  let fallen: string | null = null;
+  const onFall = (to: string) => { fallen = to; };
   register({ slot, pluginId: 'product', official: true, fallback: true }, () => 'Product ' + useCallBubble().call.phase);
   register({ slot, pluginId: 'other' }, () => {
     if (fail) throw new Error('render failed');
@@ -43,11 +47,12 @@ test('a bubble crash restores the product for the rest of the call without hangi
   });
   assert.throws(() => register({ slot, pluginId: 'other' }), /already taken/);
   const render = (callId: string) => React.act(async () => {
-    root.render(React.createElement(CallBubbleSlot, { callId, value: { ...value } }));
+    root.render(React.createElement(CallBubbleSlot, { callId, value: { ...value }, onFall }));
   });
   try {
     await render('first');
     assert.equal(node.textContent, 'Product live');
+    assert.equal(fallen, 'product', 'the frame is told: it was made for the other one');
     fail = false;
     await render('first');
     assert.equal(node.textContent, 'Product live');

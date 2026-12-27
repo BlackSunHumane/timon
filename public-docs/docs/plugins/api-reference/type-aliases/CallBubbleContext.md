@@ -25,12 +25,6 @@
 
 In the chat page of the call's own conversation.
 
-***
-
-### size
-
-> `readonly` **size**: [`BubbleSize`](BubbleSize.md)
-
 ## Methods
 
 ### levels()

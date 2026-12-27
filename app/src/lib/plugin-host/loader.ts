@@ -7,7 +7,7 @@ import { fetchCapabilities } from '@/lib/capabilities';
 import { sharedGet } from '@/lib/shared-read';
 import { sseOn } from '@/lib/sse-stream';
 import type { UsageEntry } from './usage-types';
-import type { VoiceEngine, SpeechEngine } from '../voice/contract';
+import type { CallBubbleOptions, VoiceEngine, SpeechEngine } from '../voice/contract';
 import { recordCallDeclarations } from '../voice/destination';
 import { callIsLive } from '../voice/lease';
 import { requestNavigation } from '@/lib/navigate-proposals';
@@ -246,6 +246,8 @@ export function clientContext(id: string, declaredSlots: readonly string[], subs
           dictation?: DictationEngine;
           voice?: VoiceEngine;
           speech?: SpeechEngine;
+          /** API 40: read for `call.bubble` only. */
+          bubble?: CallBubbleOptions;
           /** API 15: read for `mascot.parts` only, a part the manifest declares (`timon.mascot`). */
           mascotPart?: MascotPart;
           /** API 37: read for `project.settings` only, the panel section the row goes in. */
