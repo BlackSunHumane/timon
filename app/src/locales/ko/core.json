@@ -1471,6 +1471,8 @@
       "inProgress": "진행 중",
       "missionEnded": "미션 종료됨",
       "missionFailed": "미션 실패",
+      "needsDecision": "결정 필요",
+      "noConclusion": "결론 없이 중지됨",
       "verdictPass": "승인됨",
       "verdictChanges": "변경 요청됨",
       "verdictUnknown": "판정 없음",

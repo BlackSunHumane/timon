@@ -1500,6 +1500,8 @@
       "inProgress": "进行中",
       "missionEnded": "任务会话已结束",
       "missionFailed": "任务会话失败",
+      "needsDecision": "需要决定",
+      "noConclusion": "已停止，未得出结论",
       "verdictPass": "已批准",
       "verdictChanges": "需要修改",
       "verdictUnknown": "暂无结论",

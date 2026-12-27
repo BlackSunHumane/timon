@@ -87,7 +87,7 @@ const task = (creatorMissionId: string, agent: string): string => {
 const received = (id: string): string[] => db.prepare(
   "SELECT id FROM agent_messages WHERE to_mission = ? AND status = 'pending'").pluck().all(id) as string[];
 
-type Opener = 'pilot' | 'person' | 'person during the pilot turn';
+type Opener = 'pilot' | 'person' | 'person during the pilot turn' | 'pilot during a person turn';
 type Awaited = 'nothing' | 'task' | 'child' | 'request';
 type Settles = 'message' | 'silently' | 'read during a person turn' | 'silently during a person turn' | '-';
 type Meanwhile = 'nothing' | 'idle reap' | 'restart' | 'crash';
@@ -96,7 +96,7 @@ type Row = {
   id: string; before: number; work: string; early: number;
 };
 
-const OPENERS: Opener[] = ['pilot', 'person', 'person during the pilot turn'];
+const OPENERS: Opener[] = ['pilot', 'person', 'person during the pilot turn', 'pilot during a person turn'];
 const SETTLES: Settles[] = ['message', 'silently', 'read during a person turn', 'silently during a person turn'];
 
 function rowsOf(meanwhile: Meanwhile): Row[] {
@@ -106,11 +106,13 @@ function rowsOf(meanwhile: Meanwhile): Row[] {
     const crash = meanwhile === 'crash';
     const row = { opener, awaited, settles, id: '', before: 0, work: '', early: 0 };
     if (opener === 'person') return { ...row, expected: 0, why: 'the pilot is owed nothing', status: '', text: null };
+    // The turn that answered the person stays private, whatever the pilot added to it.
+    const first = opener === 'pilot during a person turn' ? null : 'Work started.';
     if (awaited === 'nothing') {
-      return { ...row, expected: 1, why: 'nothing is awaited when the turn ends', status: 'completed', text: 'Work started.' };
+      return { ...row, expected: 1, why: 'nothing is awaited when the turn ends', status: 'completed', text: first };
     }
-    if (crash) return { ...row, expected: 1, why: 'the crash is the report', status: 'failed', text: 'Work started.' };
-    const text = settles === 'message' ? 'Result handled.' : settles === 'silently' ? 'Work started.' : null;
+    if (crash) return { ...row, expected: 1, why: 'the crash is the report', status: 'failed', text: first };
+    const text = settles === 'message' ? 'Result handled.' : settles === 'silently' ? first : null;
     return { ...row, expected: 1, why: 'it leaves once, when the last result is in', status: 'completed', text };
   }));
 }
@@ -164,15 +166,19 @@ for (const meanwhile of ['nothing', 'idle reap', 'restart', 'crash'] as const) {
     // The turn opens, starts the work and ends.
     await Promise.all(rows.map(async (row) => {
       row.id = await project(backend);
-      if (row.opener === 'person') {
+      if (row.opener === 'person' || row.opener === 'pilot during a person turn') {
         await finishTurn(row.id, 'First job done.');
         row.before = reportsOf(row.id).length;
         await personWrites(row.id);
+        if (row.opener !== 'person') {
+          const steered = await steerMission(row.id, 'Change direction.', { kind: 'agent', from: PILOT, mission_id: pilot });
+          assert.equal(steered.outcome, 'steered');
+        }
       } else if (row.opener === 'person during the pilot turn') {
         assert.equal((await steerMission(row.id, 'Change direction.')).outcome, 'steered');
       }
       await start(row);
-      await finishTurn(row.id, row.opener === 'person' ? PRIVATE : 'Work started.');
+      await finishTurn(row.id, row.opener === 'pilot' || row.opener === 'person during the pilot turn' ? 'Work started.' : PRIVATE);
     }));
     await settled();
     for (const row of rows) row.early = reportsOf(row.id).length - row.before;

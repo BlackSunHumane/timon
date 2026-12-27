@@ -1471,6 +1471,8 @@
       "inProgress": "Bezig",
       "missionEnded": "Missie beëindigd",
       "missionFailed": "Missie mislukt",
+      "needsDecision": "Beslissing nodig",
+      "noConclusion": "Gestopt zonder conclusie",
       "verdictPass": "Goedgekeurd",
       "verdictChanges": "Wijzigingen gevraagd",
       "verdictUnknown": "Geen oordeel",

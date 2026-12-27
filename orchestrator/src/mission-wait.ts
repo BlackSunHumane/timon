@@ -6,31 +6,52 @@
  *   stop of the scope. A person's turn, an idle reap, a restart or reading the
  *   inbox never does. An input from the daemon or from another agent counts as
  *   the pilot's. The results of the mission's own work continue the conversation
- *   that asked for them (`turnOpensDebt`).
+ *   that asked for them (`turnOpensDebt`). An instruction of the pilot itself
+ *   opens the debt even in the middle of a person's turn (`instructedByPilot`), and
+ *   its reply to a return is one.
  * - SILENT. While it owes a return and awaits something (`missionWaitingFor`),
  *   nothing leaves, except on a crash, a kill or an exhausted quota.
  * - DUE. It owes a return, awaits nothing and has no open turn: one return
  *   leaves, whichever event made it due. After a person's turn, the return
  *   carries no text: that answer is private.
- * - NO DEBT. Nothing leaves.
+ * - NO DEBT. Nothing leaves, unless the agent declares an outcome.
+ * - DECLARED (`missions.outcome`). What the agent says of its job leaves at the
+ *   end of the turn, even one a person opened, in place of the text. `done` waits
+ *   for the work still awaited, `blocked` and `needs_decision` do not: the job is
+ *   then STUCK, and the results still to come open a new debt, unless a person
+ *   took the conversation over since. The last declaration wins, and a new
+ *   instruction of the pilot cancels it, even one read among other messages.
+ * - NO CONCLUSION. Two silences would last for ever, so `QUIET_MS` bounds them. A
+ *   request somebody took out of the inbox without a turn to answer it in is no
+ *   longer awaited. A stuck job that a person took further, and that went quiet
+ *   without a new outcome, is reported once.
  * - SETTLED CHILD. A child is no longer awaited once its return is queued, its
  *   turn is closed, and it has neither an open request nor an unread answer.
  *   A child that reported a crash is settled whatever it left behind.
  *
  * Everything is read from the database, so the rule survives a restart.
  */
-import { db, dbApi, type MissionRow, type TaskStatus } from './db.js';
-import { isHumanInput, isTurnInput, WAKE_SENDER } from './user-origin.js';
+import { db, dbApi, type MissionOutcome, type MissionRow, type TaskStatus } from './db.js';
+import { isHumanInput, isTurnInput, WAKE_SENDER, type UserEventOrigin } from './user-origin.js';
 import { isChromeOrigin } from './chrome-extension/origin.js';
 import { isPluginOwner } from './users/api-tokens.js';
 
 /** `missions.return_owed`. BROKEN: nothing is owed either, the pilot was told
- *  that the job broke down while some of its work may still be running. */
+ *  that the job broke down while some of its work may still be running. STUCK: the
+ *  agent told its pilot that the job is blocked or needs a decision, so it is not over. */
 export const RETURN_OWED = 1;
 export const RETURN_BROKEN = -1;
+export const RETURN_STUCK = 2;
+
+/** How long a job stays quiet before Timon speaks for it. Three idle reaps: a
+ *  person who reads and answers, or a slow correspondent, is not cut short. Counted
+ *  from dates in the database, so a restart does not start it over. */
+export const QUIET_MS = 30 * 60_000;
 
 type ReturnState = {
   owed: boolean;
+  /** What the agent declared about its job. */
+  outcome: MissionOutcome | null;
   /** The agent answered its pilot itself during this turn. */
   answered: boolean;
   inTurn: boolean;
@@ -41,10 +62,11 @@ type ReturnState = {
 
 /** `hold` keeps the debt for a later event, `none` has nothing to report. */
 export function returnVerdict(state: ReturnState): 'none' | 'hold' | 'send' {
-  if (!state.owed) return 'none';
+  if (!state.owed && !state.outcome) return 'none';
   if (state.inTurn) return 'hold';
+  if (state.outcome && state.outcome !== 'done') return 'send';
   if (state.waiting) return state.broken ? 'send' : 'hold';
-  return state.answered ? 'none' : 'send';
+  return state.answered && !state.outcome ? 'none' : 'send';
 }
 
 type WaitSnapshot = {
@@ -126,17 +148,30 @@ export function turnOpener(missionId: string, end?: number): TurnOpener {
   return lastOpener(missionId, end, () => true);
 }
 
-/** Whose work is the last turn? Results continue the conversation that asked for them. */
-function worksForPilot(missionId: string): boolean {
-  return lastOpener(missionId, undefined, (opener) => opener !== 'results') === 'job';
+/** Whose work is the last turn, or the one that ended at `end`? Results continue
+ *  the conversation that asked for them. */
+export function worksForPilot(missionId: string, end?: number): boolean {
+  return lastOpener(missionId, end, (opener) => opener !== 'results') === 'job';
 }
 
 /** Does the last turn open a debt? After a crash report the results of what the
  *  job left behind do not. After a normal return nothing was awaited: a result
- *  then comes from work somebody resumed, and the pilot has yet to hear of it. */
+ *  then comes from work somebody resumed, and the pilot has yet to hear of it.
+ *  The results of a stuck job are news to the pilot, but once a person has
+ *  written they may be that person's: `leftWithoutConclusion` then speaks. */
 export function turnOpensDebt(m: Pick<MissionRow, 'id' | 'return_owed'>): boolean {
   if (m.return_owed === RETURN_BROKEN && turnOpener(m.id) === 'results') return false;
   return worksForPilot(m.id);
+}
+
+/** Did the mission's pilot write this input? It is a new instruction whoever
+ *  opened the turn it lands in, even sent as a reply to the mission's return. Its
+ *  answer to a question the mission asked is not. A digest of several senders
+ *  carries the name of none, so its messages tell. */
+export function instructedByPilot(m: Pick<MissionRow, 'parent_agent'>, origin: UserEventOrigin | null | undefined): boolean {
+  if (!m.parent_agent || !origin || origin.turn_retry !== undefined) return false;
+  if (origin.message_ids?.length) return !!pilotInstructions.get(JSON.stringify(origin.message_ids), m.parent_agent, WAKE_SENDER);
+  return origin.from?.toLowerCase() === m.parent_agent.toLowerCase();
 }
 
 /** Does the mission owe its pilot a return? A row from before `return_owed`
@@ -160,32 +195,70 @@ const taskOwners = db.prepare(`
   SELECT l.id, l.status FROM lineage l JOIN tasks t ON t.id = l.ancestor WHERE t.creator_mission_id = ?
 `);
 
+// Marked read (`timon msg pick` outside a mission, a plugin's `messages.pick`), but
+// no turn ever received it: nobody is known to be working on an answer. One that
+// comes all the same opens a turn of its own.
+const ABANDONED = `(q.status = 'picked' AND q.picked_at < ?
+  AND NOT EXISTS (SELECT 1 FROM agent_request_deliveries d WHERE d.request_id = q.id))`;
+
 const requests = db.prepare(`
-  SELECT q.id, EXISTS (
+  SELECT q.id, ${ABANDONED} AS abandoned, EXISTS (
     SELECT 1 FROM agent_messages r WHERE r.in_reply_to = q.id AND r.kind = 'response'
       AND r.from_agent = q.to_agent AND r.to_agent = q.from_agent AND r.owner_user_id IS q.owner_user_id
   ) AS answered
   FROM agent_messages q WHERE q.from_mission = ? AND q.kind = 'request' AND q.status IN ('pending', 'picked')
     AND NOT EXISTS (SELECT 1 FROM agent_request_deliveries d WHERE d.request_id = q.id AND d.settled_at IS NOT NULL)
 `);
+const sentRequests = (missionId: string) =>
+  requests.all(Date.now() - QUIET_MS, missionId) as { id: string; abandoned: number; answered: number }[];
 const openRequests = (missionId: string): { id: string; answered: boolean }[] =>
-  (requests.all(missionId) as { id: string; answered: number }[]).map(({ id, answered }) => ({ id, answered: !!answered }));
+  sentRequests(missionId).filter(({ abandoned }) => !abandoned).map(({ id, answered }) => ({ id, answered: !!answered }));
 
-// What work a mission started sends back to it. `?` is WAKE_SENDER.
-const OWN_RESULT = `((kind = 'response' AND in_reply_to IS NOT NULL)
-  OR (kind = 'notification' AND CASE WHEN json_valid(payload) THEN
-    json_extract(payload, '$.kind') IN ('mission_complete', 'task_closed')
-    OR (from_agent = ? AND json_extract(payload, '$.kind') = 'wake_recap') END))`;
+/** Did the mission ask something that nobody will answer? */
+export function hasAbandonedRequest(missionId: string): boolean {
+  return sentRequests(missionId).some(({ abandoned, answered }) => !!abandoned && !answered);
+}
 
+const lastEvent = db.prepare('SELECT timestamp FROM events WHERE mission_id = ? ORDER BY id DESC LIMIT 1').pluck();
+
+/** A person continued a stuck job, and it has been quiet since. The pilot still
+ *  believes what it was told before that turn. */
+export function leftWithoutConclusion(m: Pick<MissionRow, 'id' | 'return_owed' | 'return_notified' | 'started_at'>): boolean {
+  return m.return_owed === RETURN_STUCK && !m.return_notified
+    && ((lastEvent.get(m.id) as number | undefined) ?? m.started_at) < Date.now() - QUIET_MS;
+}
+
+// `?` is WAKE_SENDER.
+const WORK_REPORT = `(kind = 'notification' AND CASE WHEN json_valid(payload) THEN
+  json_extract(payload, '$.kind') IN ('mission_complete', 'task_closed')
+  OR (from_agent = ? AND json_extract(payload, '$.kind') = 'wake_recap') END)`;
+
+// Any message can be replied to. The pilot that replies to a return, or to an answer
+// it was given, says what to do next: only its reply to a question of the mission is an answer.
+const PILOT_FOLLOW_UP = `(EXISTS (SELECT 1 FROM missions pilots WHERE pilots.id = agent_messages.to_mission
+    AND pilots.parent_agent = agent_messages.from_agent COLLATE NOCASE)
+  AND NOT EXISTS (SELECT 1 FROM agent_messages asked WHERE asked.id = agent_messages.in_reply_to AND asked.kind = 'request'))`;
+
+// What work a mission started sends back to it.
+const OWN_RESULT = `((kind = 'response' AND in_reply_to IS NOT NULL AND NOT ${PILOT_FOLLOW_UP}) OR ${WORK_REPORT})`;
+
+// Every correlated reply opens a turn, the pilot's instruction included: a return
+// that left just before that turn would be followed by a second one.
 const pendingReturns = db.prepare(`
   SELECT id, kind FROM agent_messages WHERE to_mission = ? AND status = 'pending'
-    AND id NOT LIKE 'workflow-report:%' AND ${OWN_RESULT}
+    AND id NOT LIKE 'workflow-report:%' AND ((kind = 'response' AND in_reply_to IS NOT NULL) OR ${WORK_REPORT})
 `);
 const unreadReturns = (missionId: string): { id: string; kind: string }[] =>
   pendingReturns.all(missionId, WAKE_SENDER) as { id: string; kind: string }[];
 
 const ownResults = db.prepare(`
   SELECT COUNT(*) FROM agent_messages WHERE id IN (SELECT value FROM json_each(?)) AND ${OWN_RESULT}
+`).pluck();
+
+// A notification in plain text makes OWN_RESULT null, hence `IS NOT TRUE`.
+const pilotInstructions = db.prepare(`
+  SELECT 1 FROM agent_messages WHERE id IN (SELECT value FROM json_each(?))
+    AND from_agent = ? COLLATE NOCASE AND ${OWN_RESULT} IS NOT TRUE LIMIT 1
 `).pluck();
 
 function bringsOwnResults(messageIds: readonly unknown[]): boolean {
@@ -214,7 +287,10 @@ function childState(child: Child, seen: Set<string>): WaitSnapshot['children'][n
   if (child.return_owed === RETURN_OWED) return { ...state, waiting: true };
   if (child.return_owed === RETURN_BROKEN) return { ...state, reported: true };
   const working = missionInTurn(child) && worksForPilot(child.id);
-  if (owesReturn(child)) return { ...state, working, waiting: !working && missionWaitingFor(child.id, seen).length > 0 };
+  // A stuck child reports again when the rest of its work comes in.
+  if (owesReturn(child) || child.return_owed === RETURN_STUCK) {
+    return { ...state, working, waiting: !working && missionWaitingFor(child.id, seen).length > 0 };
+  }
   // A person's turn cleared the flag: what the child does now is between them.
   const asking = !!child.return_notified && (openRequests(child.id).some((request) => !request.answered)
     || unreadReturns(child.id).some((message) => message.kind === 'response'));

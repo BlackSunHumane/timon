@@ -26,14 +26,18 @@
  * follow-up work. Only the trigger of the MESSAGE enqueue moves.
  */
 import { randomUUID } from 'node:crypto';
-import { db, dbApi, type MissionRow } from './db.js';
+import { z } from 'zod';
+import { db, dbApi, MISSION_OUTCOMES, type MissionRow } from './db.js';
 import { decodeDaemonMessage } from './daemon-message.js';
 import { toInterruptionReason, triggersBackendFallback } from './interruption.js';
 import { truncateFinalReport } from './wake-digest.js';
 import {
-  missionInTurn, missionWaitingFor, owesReturn, returnVerdict, RETURN_BROKEN, RETURN_OWED, turnOpener, turnOpensDebt,
+  hasAbandonedRequest, instructedByPilot, leftWithoutConclusion, missionInTurn, missionWaitingFor, owesReturn, returnVerdict,
+  RETURN_BROKEN, RETURN_OWED, RETURN_STUCK, turnOpener, turnOpensDebt, worksForPilot,
 } from './mission-wait.js';
+import type { ReportedOutcome } from './prompt-presentation.js';
 import { isPluginOwner } from './users/api-tokens.js';
+import type { UserEventOrigin } from './user-origin.js';
 
 export type MissionReturnStatus = 'completed' | 'failed' | 'terminated';
 
@@ -61,14 +65,64 @@ function owesByJob(m: MissionRow): boolean {
     && !m.task_id && !m.workflow_node_id && !isPluginOwner(m.owner_user_id);
 }
 
+/** Is the mission a job whose outcome its agent can report? Asked at launch, when the
+ *  lineage columns may still be empty: some launchers fill them once the mission runs. */
+export function isDelegatedJob(m: MissionRow): boolean {
+  if (m.source_channel !== 'agent') return false;
+  let meta: { parent_agent?: unknown; task_id?: unknown } = {};
+  try { meta = (JSON.parse(m.source_meta ?? '{}') as typeof meta | null) ?? {}; } catch { /* no lineage to read */ }
+  const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
+  return owesByJob({ ...m, parent_agent: m.parent_agent ?? text(meta.parent_agent), task_id: m.task_id ?? text(meta.task_id) });
+}
+
 /** An input nobody typed was stored: does it owe the pilot a return? The opener
- *  of the turn decides, not a message that redirects it. `resumed`: Timon moved
- *  the job to another provider after it broke down, so it goes on. */
-export function recordTurnInput(missionId: string, resumed = false): void {
+ *  of the turn decides, unless the pilot itself wrote the input. `resumed`: Timon
+ *  moved the job to another provider after it broke down, so it goes on. */
+export function recordTurnInput(missionId: string, origin?: UserEventOrigin | null, resumed = false): void {
   const m = dbApi.getMission(missionId);
-  if (!m || !owesByJob(m) || !turnOpensDebt(resumed ? { id: m.id, return_owed: 0 } : m)) return;
+  if (!m || !owesByJob(m)) return;
+  const instructed = instructedByPilot(m, origin);
+  // What the agent declared answered the previous instruction.
+  if (instructed && !resumed) dbApi.setMissionOutcome(missionId, null);
+  if (!instructed && !turnOpensDebt(resumed ? { id: m.id, return_owed: 0 } : m)) return;
   dbApi.setMissionReturnOwed(missionId, RETURN_OWED);
 }
+
+/** A few lines: the full report stays one command away. */
+export const OUTCOME_SUMMARY_MAX = 1_000;
+
+/** Body of `POST /api/missions/:id/report`. */
+export const MissionReportSchema = z.object({
+  outcome: z.enum(MISSION_OUTCOMES),
+  summary: z.string().trim().min(1).max(OUTCOME_SUMMARY_MAX),
+}).strict();
+
+export type DeclaredOutcome =
+  /** `waiting_for`: what still holds a `done`. */
+  | { ok: true; reported: 'now' | 'at_turn_end' | 'after_pending_work'; waiting_for: number }
+  | { ok: false; reason: 'task' | 'workflow_node' | 'not_delegated' | 'already_reported' };
+
+/** The agent of a delegated mission declares how its job stands. The end of the
+ *  turn reports it, or this call when no turn is open (a job left in the background). */
+export function declareOutcome(missionId: string, declared: z.infer<typeof MissionReportSchema>): DeclaredOutcome {
+  return declare.immediate(missionId, declared);
+}
+
+const declare = db.transaction((missionId: string, declared: z.infer<typeof MissionReportSchema>): DeclaredOutcome => {
+  const m = dbApi.getMission(missionId);
+  if (m?.task_id) return { ok: false, reason: 'task' };
+  if (m?.workflow_node_id) return { ok: false, reason: 'workflow_node' };
+  if (!m || !owesByJob(m)) return { ok: false, reason: 'not_delegated' };
+  const inTurn = missionInTurn(m);
+  // One return per turn: this one already gave its own.
+  if (!inTurn && m.return_notified) return { ok: false, reason: 'already_reported' };
+  dbApi.setMissionOutcome(missionId, declared);
+  const waiting = missionWaitingFor(missionId).length;
+  if (declared.outcome === 'done' && waiting > 0) return { ok: true, reported: 'after_pending_work', waiting_for: waiting };
+  if (inTurn) return { ok: true, reported: 'at_turn_end', waiting_for: waiting };
+  queueReturn(missionId, null, 'sweep');
+  return { ok: true, reported: 'now', waiting_for: waiting };
+});
 
 /**
  * The process of `missionId` ended: enqueue the return it still owes. `released`
@@ -113,13 +167,14 @@ function jobBroken(m: MissionRow, status: MissionReturnStatus, cause: ReturnCaus
   return cause === 'exit' && reason !== 'stopped' && status !== 'completed';
 }
 
-/** The last text of the job. It can predate the last turn, but never comes from a person's turn. */
+/** The last text of the job. It can predate the last turn, but never comes from
+ *  a person's turn, nor from the results that came in after it. */
 function reportText(missionId: string): string | null {
   let { after } = dbApi.turnInputBounds(missionId);
   for (;;) {
     const text = dbApi.getMissionFinalText(missionId, 40, after);
     if (text || after < 0) return text;
-    if (turnOpener(missionId, after) === 'person') return null;
+    if (!worksForPilot(missionId, after)) return null;
     ({ after } = dbApi.turnInputBounds(missionId, after));
   }
 }
@@ -137,12 +192,17 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
   const task = m.task_id ? dbApi.getTask(m.task_id) : null;
   const status = ended ?? lastTurnStatus(m);
   let personal = false;
-  let broken = false;
+  let settled: 0 | typeof RETURN_BROKEN | typeof RETURN_STUCK = 0;
+  let inconclusive = false;
   if (owesByJob(m)) {
-    personal = turnOpener(missionId) === 'person';
-    broken = jobBroken(m, status, cause);
+    const broken = jobBroken(m, status, cause);
+    const left = cause === 'sweep' && leftWithoutConclusion(m);
+    // The results a stuck job got after a person wrote opened no debt: they may be private.
+    personal = left ? !worksForPilot(missionId) : turnOpener(missionId) === 'person';
+    const owed = left || owesReturn(m);
     const verdict = returnVerdict({
-      owed: owesReturn(m),
+      owed,
+      outcome: m.outcome,
       answered: !!m.return_notified,
       inTurn: cause === 'sweep' && missionInTurn(m),
       waiting: missionWaitingFor(missionId).length > 0,
@@ -150,17 +210,25 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
     });
     if (verdict !== 'send') {
       // The answer its agent gave the pilot came before the end of the work: the return is still due.
-      if (verdict === 'hold' && cause !== 'sweep') dbApi.setMissionReturnOwed(missionId, RETURN_OWED);
+      if (verdict === 'hold' && owed && cause !== 'sweep') dbApi.setMissionReturnOwed(missionId, RETURN_OWED);
       if (verdict === 'none' && m.return_owed === RETURN_OWED) dbApi.setMissionReturnOwed(missionId, 0);
       return false;
     }
+    // A person's own work that got stuck stays theirs once the pilot was told.
+    const stuck = !!m.outcome && m.outcome !== 'done' && (owed || m.return_owed === RETURN_STUCK);
+    if (broken) settled = RETURN_BROKEN;
+    else if (stuck) settled = RETURN_STUCK;
+    inconclusive = left || (cause === 'sweep' && hasAbandonedRequest(missionId));
   } else if (cause === 'sweep' || task?.return_notified || m.return_notified) return false;
 
-  const finalText = task || personal ? null : reportText(missionId);
+  const finalText = task || personal || m.outcome ? null : reportText(missionId);
+  // Nothing to read and no failure to explain it: the pilot must not take it for a success.
+  if (owesByJob(m) && status === 'completed' && !finalText) inconclusive = true;
+  const outcome: ReportedOutcome | null = m.outcome ?? (inconclusive ? 'no_conclusion' : null);
   // enqueueMessage publishes synchronously. A listener can re-enter this
   // path before it returns, so both markers must already be visible.
   if (task) dbApi.markTaskReturnNotified(task.id);
-  dbApi.setMissionReturnOwed(missionId, broken ? RETURN_BROKEN : 0);
+  dbApi.setMissionReturnOwed(missionId, settled);
   dbApi.enqueueMessage({
     id: randomUUID(),
     fromMission: missionId,
@@ -183,7 +251,10 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
       pipeline: task?.pipeline ?? null,
       merged_commit_sha: task?.merged_commit_sha ?? null,
       done_comment: task?.done_comment ?? null,
-      summary: task?.done_summary ?? null,
+      // Declared by the agent of a delegated job: the pilot reads these lines in
+      // place of the final text. `no_conclusion` is Timon's own word.
+      outcome,
+      summary: task?.done_summary ?? m.outcome_summary,
       blocked_reason: task?.blocked_reason ?? null,
       blocked_reason_code: decodeDaemonMessage(task?.blocked_reason_code),
       // group_id: identifies the batch of tasks this one belongs to, so the
@@ -202,13 +273,17 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
   return true;
 }
 
-const owed = db.prepare(`SELECT id FROM missions WHERE return_owed = ${RETURN_OWED}`).pluck();
+// The first terms are those of `idx_missions_return_open`, word for word, or SQLite scans
+// every mission. A stuck job nobody took further since its return has nothing to add.
+const open = db.prepare(`SELECT id FROM missions WHERE (return_owed > 0 OR outcome IS NOT NULL)
+  AND (return_owed <> ${RETURN_STUCK} OR return_notified = 0 OR outcome IS NOT NULL)`).pluck();
 const publishReturn = db.transaction(queueReturn);
 
-/** Some settlements start no turn, and a restart ends one without a word.
- *  Look again at every return still owed, even if its process is gone. */
+/** Some settlements start no turn, a restart ends one without a word, and a job
+ *  can go quiet for good (`QUIET_MS`). Look again at every return still owed and
+ *  every stuck job, even if its process is gone. */
 export function reconcileMissionReturns(): void {
-  for (const id of owed.all() as string[]) {
+  for (const id of open.all() as string[]) {
     try {
       publishReturn.immediate(id, null, 'sweep');
     } catch (err) {

@@ -117,6 +117,7 @@
     "invalid_query": "La requête est invalide.",
     "mission_not_found": "Cette mission n'existe plus.",
     "mission_not_running": "Aucun agent ne tourne pour cette mission.",
+    "mission_report_refused": "Cette mission n'a pas de résultat à signaler.",
     "mission_share_person_only": "Une conversation se partage par son propriétaire, depuis l'application.",
     "mission_share_owner_only": "Seul le propriétaire de cette conversation peut le faire.",
     "mission_share_user_invalid": "Choisissez un compte avec qui partager cette conversation.",

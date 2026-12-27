@@ -217,8 +217,8 @@ export function stopScope(scope: StopScope, opts: { owner: string | undefined; b
     for (const m of missions) dbApi.setMissionReturnOwed(m.id, 0);
     // Reaped missions are absent from the kill list. Cancel the returns they
     // still owe too, including a return addressed to a stopped pilot.
-    db.prepare(`UPDATE missions SET return_owed = 0, return_notified = 1
-      WHERE return_owed = 1 AND ${own.sql} AND (${inAgents('agent_name')} OR ${inAgents('parent_agent')})`)
+    db.prepare(`UPDATE missions SET return_owed = 0, return_notified = 1, outcome = NULL, outcome_summary = NULL
+      WHERE (return_owed > 0 OR outcome IS NOT NULL) AND ${own.sql} AND (${inAgents('agent_name')} OR ${inAgents('parent_agent')})`)
       .run(...own.params, agentsJson, agentsJson);
 
     // Both directions: a request the scope is answering, and a request the

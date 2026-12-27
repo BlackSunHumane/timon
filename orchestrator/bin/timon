@@ -947,6 +947,9 @@ Agents & missions:
                                          forgets an installation; its agents stay unless
                                          --remove-agents moves them to the agent trash
 
+  timon mission report <done|blocked|needs_decision> --summary "..."
+                                         inside a delegated mission, once, at the end of its job: tell the
+                                         agent that delegated it how the job stands (1000 characters at most)
   timon mission summarize <id> [--force]  compress the mission transcript for cross-LLM continuation
   timon mission fork <id> --to <agent> [--message "..."]
                                          spawn a continuation on another agent, seeded with summary
@@ -2314,6 +2317,25 @@ async function cmdMissionSummarize(argv) {
   process.stdout.write(j.summary + '\n');
 }
 
+const MISSION_OUTCOMES = ['done', 'blocked', 'needs_decision'];
+
+/** The outcome of the job this mission was delegated: never another mission's. */
+async function cmdMissionReport(argv) {
+  const summary = takeFlag(argv, 'summary');
+  const [outcome, ...extra] = argv;
+  if (!MISSION_OUTCOMES.includes(outcome) || !summary?.trim() || extra.length > 0) {
+    process.stderr.write(`usage: timon mission report <${MISSION_OUTCOMES.join('|')}> --summary "…"\n`);
+    process.exit(64);
+  }
+  const id = process.env.TIMON_MISSION_ID;
+  if (!id) {
+    process.stderr.write('timon mission report: TIMON_MISSION_ID required (must run inside an agent)\n');
+    process.exit(64);
+  }
+  const j = await http('POST', `/api/missions/${encodeURIComponent(id)}/report`, { outcome, summary });
+  process.stdout.write(JSON.stringify(j, null, 2) + '\n');
+}
+
 async function cmdMissionFork(argv) {
   const id = argv.shift();
   if (!id) {
@@ -2457,8 +2479,10 @@ async function cmdMission(argv) {
       return cmdMissionPermissionMode(rest);
     case 'egress':
       return cmdMissionEgress(rest);
+    case 'report':
+      return cmdMissionReport(rest);
     default:
-      process.stderr.write('usage: timon mission <summarize|fork|search|reindex|permission-mode|egress> …\n');
+      process.stderr.write('usage: timon mission <report|summarize|fork|search|reindex|permission-mode|egress> …\n');
       process.exit(64);
   }
 }
