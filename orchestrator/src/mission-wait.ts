@@ -7,7 +7,8 @@
  *   inbox never does. An input from the daemon or from another agent counts as
  *   the pilot's. The results of the mission's own work continue the conversation
  *   that asked for them (`turnOpensDebt`). An instruction of the pilot itself
- *   opens the debt even in the middle of a person's turn (`instructedByPilot`).
+ *   opens the debt even in the middle of a person's turn (`instructedByPilot`), and
+ *   its reply to a return is one.
  * - SILENT. While it owes a return and awaits something (`missionWaitingFor`),
  *   nothing leaves, except on a crash, a kill or an exhausted quota.
  * - DUE. It owes a return, awaits nothing and has no open turn: one return
@@ -164,8 +165,9 @@ export function turnOpensDebt(m: Pick<MissionRow, 'id' | 'return_owed'>): boolea
 }
 
 /** Did the mission's pilot write this input? It is a new instruction whoever
- *  opened the turn it lands in. Its answer to a question of the mission is not.
- *  A digest of several senders carries the name of none, so its messages tell. */
+ *  opened the turn it lands in, even sent as a reply to the mission's return. Its
+ *  answer to a question the mission asked is not. A digest of several senders
+ *  carries the name of none, so its messages tell. */
 export function instructedByPilot(m: Pick<MissionRow, 'parent_agent'>, origin: UserEventOrigin | null | undefined): boolean {
   if (!m.parent_agent || !origin || origin.turn_retry !== undefined) return false;
   if (origin.message_ids?.length) return !!pilotInstructions.get(JSON.stringify(origin.message_ids), m.parent_agent, WAKE_SENDER);
@@ -226,15 +228,25 @@ export function leftWithoutConclusion(m: Pick<MissionRow, 'id' | 'return_owed' |
     && ((lastEvent.get(m.id) as number | undefined) ?? m.started_at) < Date.now() - QUIET_MS;
 }
 
-// What work a mission started sends back to it. `?` is WAKE_SENDER.
-const OWN_RESULT = `((kind = 'response' AND in_reply_to IS NOT NULL)
-  OR (kind = 'notification' AND CASE WHEN json_valid(payload) THEN
-    json_extract(payload, '$.kind') IN ('mission_complete', 'task_closed')
-    OR (from_agent = ? AND json_extract(payload, '$.kind') = 'wake_recap') END))`;
+// `?` is WAKE_SENDER.
+const WORK_REPORT = `(kind = 'notification' AND CASE WHEN json_valid(payload) THEN
+  json_extract(payload, '$.kind') IN ('mission_complete', 'task_closed')
+  OR (from_agent = ? AND json_extract(payload, '$.kind') = 'wake_recap') END)`;
 
+// Any message can be replied to. The pilot that replies to a return, or to an answer
+// it was given, says what to do next: only its reply to a question of the mission is an answer.
+const PILOT_FOLLOW_UP = `(EXISTS (SELECT 1 FROM missions pilots WHERE pilots.id = agent_messages.to_mission
+    AND pilots.parent_agent = agent_messages.from_agent COLLATE NOCASE)
+  AND NOT EXISTS (SELECT 1 FROM agent_messages asked WHERE asked.id = agent_messages.in_reply_to AND asked.kind = 'request'))`;
+
+// What work a mission started sends back to it.
+const OWN_RESULT = `((kind = 'response' AND in_reply_to IS NOT NULL AND NOT ${PILOT_FOLLOW_UP}) OR ${WORK_REPORT})`;
+
+// Every correlated reply opens a turn, the pilot's instruction included: a return
+// that left just before that turn would be followed by a second one.
 const pendingReturns = db.prepare(`
   SELECT id, kind FROM agent_messages WHERE to_mission = ? AND status = 'pending'
-    AND id NOT LIKE 'workflow-report:%' AND ${OWN_RESULT}
+    AND id NOT LIKE 'workflow-report:%' AND ((kind = 'response' AND in_reply_to IS NOT NULL) OR ${WORK_REPORT})
 `);
 const unreadReturns = (missionId: string): { id: string; kind: string }[] =>
   pendingReturns.all(missionId, WAKE_SENDER) as { id: string; kind: string }[];

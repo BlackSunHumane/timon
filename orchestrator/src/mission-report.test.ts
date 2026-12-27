@@ -27,6 +27,7 @@ const {
 } = await import('./mission-return.js');
 const { missionWaitingFor, QUIET_MS } = await import('./mission-wait.js');
 const { handleMissionTurnComplete } = await import('./wake.js');
+const { sendAgentMessage } = await import('./agent-messages.js');
 const { formatInboxDigest } = await import('./wake-digest.js');
 const { originOfDigest } = await import('./user-origin.js');
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
@@ -223,6 +224,116 @@ for (const [what, mail, cancels] of [
     nothingMore(id);
   });
 }
+
+/* ── The pilot replies to what it received ─────────────────────────────── */
+
+/** `from` replies to the message `to`, as `agent_reply` and `timon msg reply` do. */
+function replies(from: string, to: string, payload: string): string {
+  const sender = randomUUID();
+  dbApi.createMission(sender, from, 'Delegate.', { channel: 'chat' });
+  return sendAgentMessage({
+    id: randomUUID(), fromMission: sender, fromAgent: from, toAgent: WORKER, kind: 'response', inReplyTo: to, payload,
+  }).id;
+}
+
+/** The mission receives a message, in a turn of its own or in the one already open. */
+function receives(id: string, messageId: string, inOpenTurn = false): void {
+  dbApi.pickMessage(messageId);
+  const origin = originOfDigest([dbApi.getMessage(messageId)!]);
+  if (!inOpenTurn) dbApi.openMissionTurn(id);
+  dbApi.insertEvent(id, 'user', { type: 'user', message: { content: 'Reply' }, origin });
+  recordTurnInput(id, origin);
+}
+
+const says = (id: string, toAgent: string, kind: 'request' | 'msg') =>
+  sendAgentMessage({ id: randomUUID(), fromMission: id, fromAgent: WORKER, toAgent, kind, payload: 'Which one?' }).id;
+const lastReturn = (id: string) => (messagesOf(id).at(-1) as Message & { id: string }).id;
+
+for (const first of ['needs_decision', 'an ordinary return'] as const) {
+  /** The job reported, then a person wrote. */
+  const reported = (): string => {
+    const id = delegated();
+    if (first === 'needs_decision') declareOutcome(id, declared('needs_decision', 'Postgres or SQLite?'));
+    ends(id, 'First part done.');
+    assert.equal(returnsOf(id).length, 1);
+    opens(id, 'person');
+    return id;
+  };
+
+  test(`${first}, a person's turn, then the pilot replies to the return: one new return, with its text`, () => {
+    const id = reported();
+    ends(id, 'Private answer.');
+    receives(id, replies(PILOT, lastReturn(id), 'Take SQLite, go on.'));
+    ends(id, 'SQLite is in, job finished.');
+    assert.deepEqual(told(id).slice(1), [['completed', null, null, 'SQLite is in, job finished.']]);
+    nothingMore(id, 2);
+    quiet(id);
+    nothingMore(id, 2);
+  });
+
+  test(`${first}, then the pilot replies to it in the middle of a person's turn: a return without the text`, () => {
+    const id = reported();
+    receives(id, replies(PILOT, lastReturn(id), 'Take SQLite, go on.'), true);
+    ends(id, 'Private answer, and SQLite is in.');
+    assert.deepEqual(told(id).slice(1), [['completed', 'no_conclusion', null, null]]);
+    nothingMore(id, 2);
+  });
+
+  test(`${first}, then the pilot's reply starts work: its result belongs to the pilot`, () => {
+    const id = reported();
+    ends(id, 'Private answer.');
+    receives(id, replies(PILOT, lastReturn(id), 'Take SQLite, go on.'));
+    const work = task(id);
+    ends(id, 'Started.');
+    reconcileMissionReturns();
+    assert.equal(returnsOf(id).length, 1, 'the work runs');
+    dbApi.updateTaskStatus(work, 'DONE');
+    reads(id, [closed(work)]);
+    ends(id, 'SQLite is in.');
+    assert.deepEqual(told(id).slice(1), [['completed', null, null, 'SQLite is in.']]);
+    nothingMore(id, 2);
+  });
+}
+
+test('an unread reply of the pilot holds the return, and cancels what was declared before it', () => {
+  const id = delegated();
+  ends(id, 'First part done.');
+  opens(id, 'pilot');
+  declareOutcome(id, declared('done', 'OLD summary'));
+  const reply = replies(PILOT, lastReturn(id), 'Take SQLite, go on.');
+  ends(id, 'Second part done.');
+  reconcileMissionReturns();
+  assert.equal(returnsOf(id).length, 1, 'the reply opens a turn first');
+  receives(id, reply);
+  ends(id, 'SQLite is in.');
+  assert.deepEqual(told(id).slice(1), [['completed', null, null, 'SQLite is in.']]);
+  nothingMore(id, 2);
+});
+
+for (const [who, kind] of [[PILOT, 'request'], [PEER, 'request'], [PEER, 'msg']] as const) {
+  test(`the answer of ${who} to a ${kind} sent in a person's turn stays in that conversation`, () => {
+    const id = delegated();
+    ends(id, 'First part done.');
+    opens(id, 'person');
+    const question = says(id, who, kind);
+    ends(id, 'Private answer.');
+    receives(id, replies(who, question, 'Left.'));
+    ends(id, 'Private result.');
+    nothingMore(id);
+  });
+}
+
+test('a reply of the pilot to a message that asked nothing is an instruction', () => {
+  const id = delegated();
+  const note = says(id, PILOT, 'msg');
+  ends(id, 'First part done.');
+  opens(id, 'person');
+  ends(id, 'Private answer.');
+  receives(id, replies(PILOT, note, 'Go on with B.'));
+  ends(id, 'B is done.');
+  assert.deepEqual(told(id).slice(1), [['completed', null, null, 'B is done.']]);
+  nothingMore(id, 2);
+});
 
 /* ── Death and restart ─────────────────────────────────────────────────── */
 
