@@ -548,6 +548,10 @@
         "label": "Vault",
         "description": "Vault do Obsidian: o bloco de grafo no cockpit e o disco de /brain."
       },
+      "call": {
+        "label": "Chamadas de voz",
+        "description": "Mantém uma conversa falada com um agente, seja qual for o motor de voz. O GPT-Live precisa dele."
+      },
       "gpt-live": {
         "label": "Voz GPT-Live",
         "description": "Conversa por voz ao vivo com uma missão, com tecnologia OpenAI GPT-Live."

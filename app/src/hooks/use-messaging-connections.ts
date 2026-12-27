@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The messaging connections of the signed-in person (client API 40), for the
+ * The messaging connections of the signed-in person (client API 41), for the
  * settings of a plugin that owns a transport: is it listening, who may talk to
  * the agent, where the agent may write. The daemon checks every gesture; a
  * refusal comes back as an `Error` whose message is already worded.

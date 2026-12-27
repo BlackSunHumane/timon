@@ -16,6 +16,7 @@ packages; the installed app ships them with the code.
 | `extensions/chrome/src/agents/` (`lib.js`, `page-scripts.js`, parts of `sessions.js`, `tools.js`, `cdp.js`), `orchestrator/bin/chrome-mcp.mjs` | "Timon in Chrome" 0.5.0 by Florent BL (tool names, schemas, page scripts, key parsing, window and tab-group handling), adapted | MIT | Copyright (c) Florent BL; each file says so in its header |
 | `plugins/discord/lib/index.js` | Zod Mini | MIT | [NOTICE](plugins/discord/NOTICE) |
 | `plugins/hermes-gateway/` | run handling ported from Hermes Web UI (`api/gateway_chat.py`) | MIT | [NOTICE](plugins/hermes-gateway/NOTICE) |
+| `plugins/jobs/lib/` | Zod Mini | MIT | [NOTICE](plugins/jobs/NOTICE) |
 
 ## Dependencies that call for a notice
 

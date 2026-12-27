@@ -548,6 +548,10 @@
         "label": "ボールト",
         "description": "Obsidian のボールト: コックピットのグラフタイルと /brain のディスク。"
       },
+      "call": {
+        "label": "音声通話",
+        "description": "どの音声エンジンでも、エージェントとの音声会話を管理します。GPT-Live に必要です。"
+      },
       "gpt-live": {
         "label": "GPT-Live 音声",
         "description": "OpenAI GPT-Live による、ミッションとのライブ音声会話。"

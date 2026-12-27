@@ -1106,7 +1106,7 @@
         "appearance": "Weergave",
         "language": "Taal",
         "notifications": "Meldingen",
-        "voice": "Spraakdictee",
+        "voice": "Spraak",
         "terminal": "Terminal"
       },
       "models": {
@@ -1166,7 +1166,7 @@
         "appearance": "thema donker licht modus kleuren palet uiterlijk weergave theme dark light",
         "language": "taal landinstelling nederlands engels vertaling language locale",
         "notifications": "push waarschuwingen browser geluid badge meldingen",
-        "voice": "microfoon spraak dictee whisper gpt-live gesprek praten",
+        "voice": "microfoon spraak dictee whisper gpt-live gesprek praten oproep oproepen bellen",
         "terminal": "shell console pty lettertype"
       },
       "models": {
@@ -1476,6 +1476,8 @@
       "inProgress": "Bezig",
       "missionEnded": "Missie beëindigd",
       "missionFailed": "Missie mislukt",
+      "needsDecision": "Beslissing nodig",
+      "noConclusion": "Gestopt zonder conclusie",
       "verdictPass": "Goedgekeurd",
       "verdictChanges": "Wijzigingen gevraagd",
       "verdictUnknown": "Geen oordeel",
@@ -2750,10 +2752,8 @@
       "close": "Sluiten"
     },
     "choice": {
-      "title": "Dicteerengine",
-      "intro": "Welke engine dicteert in de chat en in de spraakmodus van de cockpit, op {machine}.",
+      "title": "Engine",
       "auto": "Automatisch",
-      "autoHint": "Eerst de eigen engine van Timon; in een browser de spraakherkenning van de browser vóór elke plug-in.",
       "webSpeech": "Browser (Web Speech)",
       "webSpeechHint": "De spraakherkenning van je browser. Chrome en Edge sturen de stem naar de dienst van hun leverancier.",
       "unavailableOption": "{engine} (niet beschikbaar)",
@@ -2810,15 +2810,15 @@
       }
     },
     "settings": {
-      "title": "Lokaal dicteren (desktopapp)",
+      "models": "Modellen",
+      "manage": "Beheren",
       "description": "In de desktopapp draait dicteren op deze computer: je stem verlaat hem nooit. Het gebruikt een spraakmodel van {size}, één keer gedownload.",
       "descriptionNoSize": "In de desktopapp draait dicteren op deze computer: je stem verlaat hem nooit. Het gebruikt een spraakmodel dat één keer wordt gedownload.",
       "notDownloaded": "Het spraakmodel is niet gedownload.",
       "delete": "Spraakmodel verwijderen"
     },
     "voice": {
-      "intro": "In de desktopapp draait dicteren op deze computer: je stem verlaat hem nooit. Spraakmodellen worden één keer gedownload en op deze computer bewaard.",
-      "language": "Dicteertaal",
+      "language": "Taal",
       "auto": "Auto",
       "languageHint": "Er wordt gedicteerd in het {language}. Het model dat die taal het best kent, wordt gebruikt als het is geïnstalleerd.",
       "languageAutoHint": "Auto laat het model de taal raden; bij een korte zin kan het naar Engels overschakelen.",
@@ -2909,11 +2909,9 @@
     "hint": "Systeemtaal volgt de taal van je browser of computer. Wijzigen herlaadt de pagina."
   },
   "voiceSettings": {
-    "title": "Spraakdictee",
-    "graceHint": "Het dictee blijft open bij een aarzeling: het eindigt vanzelf na {seconds} seconden stilte, of zodra je het stopt.",
+    "title": "Dictee",
     "pushToTalk": "Een toets ingedrukt houden om te praten",
     "pushToTalkDescription": "Het dictee opent zolang de toets is ingedrukt en sluit zodra je hem loslaat. Zonder deze optie schakelt de microfoonknop het aan en uit.",
-    "key": "Toets",
     "keyDescription": "Druk op de toets die je wilt vasthouden. Escape annuleert. Toetsen die tekst typen worden geweigerd — ze zouden het typen van een bericht verstoren.",
     "changeKey": "Toets wijzigen",
     "capturing": "Druk op een toets…",
@@ -3051,38 +3049,16 @@
       "tasks": "Wachtende taken"
     }
   },
-  "gptLiveSettings": {
-    "title": "GPT-Live-gesprek",
-    "description": "Praat hardop met een missie, met natuurlijke beurtwisselingen en onderbrekingen. OpenAI GPT-Live draagt de stem; de eigen agent van de missie doet nog steeds het werk en schrijft het antwoord in de chat.",
-    "enable": "Gespreksmodus inschakelen",
-    "enableDescription": "Voegt in de chat een gespreksknop naast de microfoon toe. Experimenteel: werkt met je ChatGPT-aanmelding in Codex, binnen de limieten van je abonnement.",
-    "toggleFailed": "De instelling kon niet worden gewijzigd.",
-    "pace": "Spreektempo",
-    "paceCalm": "Rustig",
-    "paceNormal": "Normaal",
-    "paceFast": "Snel",
-    "codexChecking": "Codex controleren…",
-    "codexUnavailable": "De status van Codex kon niet worden gelezen.",
-    "codexCliMissing": "De Codex CLI is niet geïnstalleerd op deze computer.",
-    "codexCliOutdated": "Codex {version} is te oud: werk bij naar {required} of nieuwer.",
-    "codexNoAccount": "Je hebt geen Codex-account om te gebruiken.",
-    "codexSignedOut": "Codex is niet aangemeld met ChatGPT.",
-    "codexReady": "Klaar: je ChatGPT-aanmelding wordt gebruikt (Codex {version})."
-  },
-  "gptLive": {
-    "start": "Een spraakgesprek starten (GPT-Live)",
+  "voiceCall": {
+    "start": "Een spraakgesprek starten",
     "stop": "Spraakgesprek beëindigen",
     "connecting": "Spraakgesprek verbinden…",
     "live": "Spraakgesprek bezig",
-    "errorMic": "Toegang tot de microfoon is geweigerd.",
-    "errorGeneric": "Het spraakgesprek kon niet starten: {detail}",
-    "errorDropped": "Het spraakgesprek is onderbroken.",
-    "mediaTitle": "Spraakgesprek met Timon",
-    "silent": "De stem wordt niet afgespeeld op dit apparaat.",
-    "hear": "Tik om de stem te horen",
-    "voiceTag": "stem",
-    "voiceUserHint": "Uitgesproken tijdens een GPT-Live-gesprek (transcriptie)",
-    "voiceAgentHint": "Hardop gezegd door GPT-Live"
+    "dictationStopped": "Dicteren gestopt: een spraakgesprek gebruikt de microfoon.",
+    "dictationBlocked": "Een spraakgesprek gebruikt de microfoon. Beëindig het om te dicteren.",
+    "tag": "stem",
+    "userHint": "Uitgesproken tijdens een spraakgesprek (transcriptie)",
+    "agentHint": "Hardop gezegd tijdens een spraakgesprek"
   },
   "triggersPage": {
     "actions": {

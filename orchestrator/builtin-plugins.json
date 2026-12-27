@@ -102,6 +102,11 @@
       "source": "../plugins/todo-outcomes"
     },
     {
+      "pkg": "@timon-ai/plugin-jobs",
+      "source": "../plugins/jobs",
+      "enabledByDefault": false
+    },
+    {
       "pkg": "@timon-ai/plugin-web-push",
       "source": "../plugins/web-push"
     },
@@ -164,6 +169,10 @@
     {
       "pkg": "@timon-ai/plugin-vault",
       "source": "../plugins/vault"
+    },
+    {
+      "pkg": "@timon-ai/plugin-call",
+      "source": "../plugins/call"
     },
     {
       "pkg": "@timon-ai/plugin-gpt-live",

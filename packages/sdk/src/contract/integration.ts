@@ -37,7 +37,7 @@ export type PluginConnectionInput = {
   agent: string;
   config?: PluginJsonObject;
   secretRefs?: Record<string, string>;
-  /** API 40: see `PluginMessagingConnection.idleMinutes`. */
+  /** API 41: see `PluginMessagingConnection.idleMinutes`. */
   idleMinutes?: number;
 };
 
@@ -46,7 +46,7 @@ export type PluginMessagingConnection = PluginConnection & {
   readonly enabled: boolean;
   readonly revision: number;
   /**
-   * API 40: minutes without a message after which the next one of a followed
+   * API 41: minutes without a message after which the next one of a followed
    * conversation opens a new mission. 0 = never. Absent: 30.
    */
   readonly idleMinutes?: number;
@@ -57,7 +57,7 @@ export type PluginConnectionPatch = {
   config?: PluginJsonObject;
   secretRefs?: Record<string, string>;
   enabled?: boolean;
-  /** API 40. 0 to 43200 (30 days). */
+  /** API 41. 0 to 43200 (30 days). */
   idleMinutes?: number;
 };
 
@@ -155,17 +155,17 @@ export type PluginInboundMessage = {
   /** JSON persisted for the response; must not contain credentials. */
   replyContext: PluginJsonValue;
   /**
-   * API 40. Same connection and same key: the message goes on in the same
+   * API 41. Same connection and same key: the message goes on in the same
    * mission, after the earlier ones. A thread, a topic, a direct chat; at most
    * 256 characters. Absent: one mission per message, as before.
    */
   conversationKey?: string;
-  /** API 40. Who wrote it, by an id the platform authenticated. */
+  /** API 41. Who wrote it, by an id the platform authenticated. */
   sender?: PluginMessageSender;
-  /** API 40. Where it was written. */
+  /** API 41. Where it was written. */
   place?: PluginMessagePlace;
   /**
-   * API 40. At most 10 files and 18 MB in all, already downloaded. The host
+   * API 41. At most 10 files and 18 MB in all, already downloaded. The host
    * writes them in the mission's folder under names of its own. With one, `text`
    * may be empty.
    */
@@ -184,13 +184,13 @@ export type PluginInboundAttachment = { name: string; mime?: string; data: Uint8
 export type PluginTransportReply = {
   text: string;
   /**
-   * API 40. After the text is complete, one separate send per file, with
+   * API 41. After the text is complete, one separate send per file, with
    * empty text, its own key and a null checkpoint. The host reads the copy
    * shown by the agent. No path or source URL is supplied.
    */
   attachments?: readonly { name: string; mime: string; size: number; data: Uint8Array }[];
   /**
-   * API 41, only for a transport that declares `cards`. After the text and the
+   * API 42, only for a transport that declares `cards`. After the text and the
    * files, one separate send per card, with empty text, its own key and a null
    * checkpoint. `done: false` or a throw: the card is not sent again, and the
    * person gets its title in a short note.
@@ -203,7 +203,7 @@ export type PluginTransportReply = {
 };
 
 /**
- * An HTML card the agent showed with `ui_render` in this turn (API 41). `html`
+ * An HTML card the agent showed with `ui_render` in this turn (API 42). `html`
  * is the page the agent wrote, with the vault's values masked and without the
  * `timon.*` bridge of the app: what the platform needs in its place is the
  * transport's to add. `title` is one line, to show beside the card.
@@ -220,7 +220,7 @@ export type PluginReplyCard = {
 };
 
 /**
- * The HTML cards a transport can send (API 41), with the limits of its platform.
+ * The HTML cards a transport can send (API 42), with the limits of its platform.
  * Timon keeps a card over one of them and tells the person its title instead.
  * What the transport adds to a page comes out of these numbers: declare less.
  */
@@ -238,7 +238,7 @@ export type PluginTransportCards = {
 };
 
 /**
- * A tap on a card Timon sent through this connection (API 41). `externalId` is
+ * A tap on a card Timon sent through this connection (API 42). `externalId` is
  * the platform's id of the tap, used to take it once. `data` is what the page
  * handed over, 1 to 4096 UTF-8 bytes: the agent reads it as data from an
  * untrusted third party. `sender` and `place` are those the platform
@@ -264,7 +264,7 @@ export type PluginCardResult =
 export type PluginTransportDelivery = { done: boolean; checkpoint: PluginJsonValue };
 
 /**
- * What became of a message handed to `sink.message` (API 40).
+ * What became of a message handed to `sink.message` (API 41).
  * - `accepted`: written on disk, the agent will get it. Acknowledge it to the platform.
  * - `duplicate`: this `externalId` was already accepted.
  * - `claimed`: it was the one-use code; its sender is now the connection's owner.
@@ -278,7 +278,7 @@ export type PluginInboundResult =
   | { readonly status: 'refused'; readonly notify: boolean };
 
 /**
- * `code` of an error thrown by a sink (API 40). `rate_limited`, `unavailable`:
+ * `code` of an error thrown by a sink (API 41). `rate_limited`, `unavailable`:
  * nothing was written, so do not acknowledge and offer the message again later.
  * `invalid`: it will never be accepted. `closed`: this listener was stopped.
  */
@@ -296,7 +296,7 @@ export type PluginPromptChoice = string | readonly string[] | { readonly text: s
  */
 export type PluginPromptOutcome = 'accepted' | 'forbidden' | 'gone' | 'invalid';
 
-/** What a listener reports to the host (API 40). Every method throws `closed` once the host stopped the listener. */
+/** What a listener reports to the host (API 41). Every method throws `closed` once the host stopped the listener. */
 export type PluginTransportSink = {
   /** Resolves once the message is durable: same deduplication, limits and checks as the HTTP route. */
   message(message: PluginInboundMessage): Promise<PluginInboundResult>;
@@ -314,7 +314,7 @@ export type PluginTransportSink = {
    */
   stop(conversationKey: string, senderId: string): Promise<boolean>;
   /**
-   * API 41. Hands over a tap on a card of this connection. Only the connection's
+   * API 42. Hands over a tap on a card of this connection. Only the connection's
    * owner, or the person whose message the card answered while they are still
    * allowed there, gets through; the tap then goes on in the mission that showed
    * the card. It is never an answer to a question or a permission, and allows
@@ -329,7 +329,7 @@ export type PluginTransportSink = {
   claimOwner(sender: PluginMessageSender): Promise<boolean>;
 };
 
-/** Where a hook of a reply's life applies (API 40). */
+/** Where a hook of a reply's life applies (API 41). */
 export type PluginReplyTarget = {
   readonly replyContext: PluginJsonValue;
   readonly conversationKey: string | null;
@@ -345,7 +345,7 @@ export type PluginReplyProgress = PluginReplyTarget & {
 export type PluginReplyStatus = 'done' | 'failed' | 'stopped';
 
 /**
- * Something the agent asks (API 40). A `permission` reaches the transport only
+ * Something the agent asks (API 41). A `permission` reaches the transport only
  * when the connection's owner wrote the message being answered, and only the
  * owner may answer it. A `question` takes the answer of the person who wrote
  * the message, or of the owner. Anything else stays in Timon.
@@ -369,14 +369,14 @@ export type PluginTransportPlaces = {
   readonly cursor?: string;
 };
 
-/** A message an agent sends on its own (API 40). `text` is Markdown, already masked. */
+/** A message an agent sends on its own (API 41). `text` is Markdown, already masked. */
 export type PluginTransportPost = { placeId: string; text: string; idempotencyKey: string };
 
 export type PluginTransportDefinition = PluginIntegrationDefinition & {
   configSchema: PluginIntegrationSchema;
   timeoutMs?: number;
   /**
-   * API 40. Accept file steps in send. Return done only after delivery.
+   * API 41. Accept file steps in send. Return done only after delivery.
    * A refusal, interrupted attempt or incomplete step gets a text notice
    * instead of a retry. With `listen`, a file waits until the listener is
    * online. A file step has two minutes, or `timeoutMs` when it is longer.
@@ -384,21 +384,21 @@ export type PluginTransportDefinition = PluginIntegrationDefinition & {
    */
   sendsAttachments?: boolean;
   /**
-   * API 41. Accept card steps in `send`: the HTML cards an agent shows while it
+   * API 42. Accept card steps in `send`: the HTML cards an agent shows while it
    * answers a message of this transport. Absent: cards stay in Timon, as
    * before. Taps come back through `sink.cardAction`, so they need `listen`.
    */
   cards?: PluginTransportCards;
   /**
    * Throw on failed authentication; null acknowledges an authenticated ignored
-   * event. Optional from API 40 when `listen` exists: the connection then has no
+   * event. Optional from API 41 when `listen` exists: the connection then has no
    * inbound HTTP route.
    */
   receive?(context: PluginTransportContext, request: PluginTransportRequest): PluginInboundMessage | null | Promise<PluginInboundMessage | null>;
   /** One bounded send step. The host persists its checkpoint before continuing. */
   send(context: PluginTransportContext, reply: PluginTransportReply): PluginTransportDelivery | Promise<PluginTransportDelivery>;
   /**
-   * API 40. Opens the outgoing connection that receives this connection's
+   * API 41. Opens the outgoing connection that receives this connection's
    * messages, and returns what closes it. `timeoutMs` bounds the opening only;
    * `context.signal` aborts when the host stops the listener. The host never
    * runs two of them for one connection, provided the disposer waits for the
@@ -406,27 +406,27 @@ export type PluginTransportDefinition = PluginIntegrationDefinition & {
    */
   listen?(context: PluginTransportContext, sink: PluginTransportSink): PluginIntegrationDisposer | Promise<PluginIntegrationDisposer>;
   /**
-   * API 40. Who decides which people reach the agent. `host`: Timon, with the
+   * API 41. Who decides which people reach the agent. `host`: Timon, with the
    * connection's owner, its places and its requests; everyone else is refused.
    * `transport`: this code already did. Default: `host` with `listen`,
    * `transport` without.
    */
   access?: 'host' | 'transport';
-  /** API 40. The message is durable and waits for the agent. The four hooks are best effort: a failure is logged, never retried. */
+  /** API 41. The message is durable and waits for the agent. The four hooks are best effort: a failure is logged, never retried. */
   onAccepted?(context: PluginTransportContext, target: PluginReplyTarget): void | Promise<void>;
-  /** API 40. Every few seconds while the agent works. */
+  /** API 41. Every few seconds while the agent works. */
   onProgress?(context: PluginTransportContext, progress: PluginReplyProgress): void | Promise<void>;
-  /** API 40. The reply was sent, or given up (`failed`). */
+  /** API 41. The reply was sent, or given up (`failed`). */
   onFinished?(context: PluginTransportContext, result: PluginReplyTarget & { readonly status: PluginReplyStatus }): void | Promise<void>;
-  /** API 40. Needs `questions:answer`. */
+  /** API 41. Needs `questions:answer`. */
   onQuestion?(context: PluginTransportContext, prompt: PluginTransportPrompt): void | Promise<void>;
-  /** API 40. The places the bot can write to, for the owner to choose from in Timon. */
+  /** API 41. The places the bot can write to, for the owner to choose from in Timon. */
   places?(context: PluginTransportContext, options: { cursor?: string }): PluginTransportPlaces | Promise<PluginTransportPlaces>;
-  /** API 40. Writes in a place the owner opened to agents. */
+  /** API 41. Writes in a place the owner opened to agents. */
   post?(context: PluginTransportContext, post: PluginTransportPost): { messageId?: string } | Promise<{ messageId?: string }>;
 };
 
-/** Whether a connection receives (API 40). `off`: disabled, or its transport is not loaded or does not listen. */
+/** Whether a connection receives (API 41). `off`: disabled, or its transport is not loaded or does not listen. */
 export type PluginConnectionStatus = {
   readonly state: 'off' | PluginListenerState;
   /** Masked. */
@@ -436,7 +436,7 @@ export type PluginConnectionStatus = {
   readonly retryAt: number | null;
 };
 
-/** A place the owner opened in Timon (API 40). */
+/** A place the owner opened in Timon (API 41). */
 export type PluginConnectionPlace = PluginMessagePlace & {
   /** `listed`: only the people allowed there. `everyone`: anyone who can write there. */
   readonly members: 'listed' | 'everyone';
@@ -616,15 +616,15 @@ export type PluginConnections = {
    * reads as "not found". Replaying stays in Timon's settings.
    */
   receipts(connectionId: string, options?: PluginConnectionReceiptsOptions): Promise<PluginConnectionReceipts>;
-  /** API 40, `connections:read`. Whether the connection receives. */
+  /** API 41, `connections:read`. Whether the connection receives. */
   status(connectionId: string): Promise<PluginConnectionStatus>;
   /**
-   * API 40, `connections:read`. Who may talk to the agent through it. Read
+   * API 41, `connections:read`. Who may talk to the agent through it. Read
    * only: the owner is claimed, and people and places are allowed, by a person
    * in Timon (`useMessagingConnections` in the browser).
    */
   access(connectionId: string): Promise<PluginConnectionAccess>;
-  /** API 40, `connections:write`. Stops the connection and forgets its people, places, conversations and receipts. */
+  /** API 41, `connections:write`. Stops the connection and forgets its people, places, conversations and receipts. */
   remove(connectionId: string): Promise<void>;
 };
 

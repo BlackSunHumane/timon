@@ -49,11 +49,13 @@ export const CORE_TASK = Object.freeze([
   'docs_search', 'docs_read', 'skill_get', 'secret_request',
 ]);
 
-/** A conversation's: the task core, plus what an orchestrator plans and delegates with. */
+/** A conversation's: the task core, plus what an orchestrator plans and delegates with. A delegated mission has
+ *  this profile too, hence `mission_report`. */
 export const CORE_CHAT = Object.freeze([
   ...CORE_TASK,
   'kanban_add', 'kanban_update', 'kanban_list', 'kanban_delete', 'kanban_retry',
   'mission_spawn', 'mission_status', 'mission_send', 'mission_wait', 'mission_steer', 'mission_kill', 'mission_search',
+  'mission_report',
   'backends_list', 'series_fallback_set', 'series_fallback_list', 'series_role_set',
   'timon_http_call', 'ui_render', 'memory_rule_rm',
 ]);

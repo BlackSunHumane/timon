@@ -947,6 +947,9 @@ Agents & missions:
                                          forgets an installation; its agents stay unless
                                          --remove-agents moves them to the agent trash
 
+  timon mission report <done|blocked|needs_decision> --summary "..."
+                                         inside a delegated mission, once, at the end of its job: tell the
+                                         agent that delegated it how the job stands (1000 characters at most)
   timon mission summarize <id> [--force]  compress the mission transcript for cross-LLM continuation
   timon mission fork <id> --to <agent> [--message "..."]
                                          spawn a continuation on another agent, seeded with summary
@@ -1339,7 +1342,7 @@ Island workspace of the user's screen (an agent's mission owner):
                                              a card recalling a named arrangement on the view
   timon setup avatar|soul|team|tim|finish    the main agent's own setup conversation (refused elsewhere)
   timon navigate routes                      pages of the app an agent can send the user to
-  timon navigate go <path> [--param k=v]... [--note TEXT]
+  timon navigate go <path> [--param k=v]... [--note TEXT] [--suggest]
                                              ask the user to go there (a card they follow)
   timon ui-doc render <file.html> [--title TEXT] [--reply]
   timon ui-doc get <id>
@@ -2319,6 +2322,25 @@ async function cmdMissionSummarize(argv) {
   process.stdout.write(j.summary + '\n');
 }
 
+const MISSION_OUTCOMES = ['done', 'blocked', 'needs_decision'];
+
+/** The outcome of the job this mission was delegated: never another mission's. */
+async function cmdMissionReport(argv) {
+  const summary = takeFlag(argv, 'summary');
+  const [outcome, ...extra] = argv;
+  if (!MISSION_OUTCOMES.includes(outcome) || !summary?.trim() || extra.length > 0) {
+    process.stderr.write(`usage: timon mission report <${MISSION_OUTCOMES.join('|')}> --summary "…"\n`);
+    process.exit(64);
+  }
+  const id = process.env.TIMON_MISSION_ID;
+  if (!id) {
+    process.stderr.write('timon mission report: TIMON_MISSION_ID required (must run inside an agent)\n');
+    process.exit(64);
+  }
+  const j = await http('POST', `/api/missions/${encodeURIComponent(id)}/report`, { outcome, summary });
+  process.stdout.write(JSON.stringify(j, null, 2) + '\n');
+}
+
 async function cmdMissionFork(argv) {
   const id = argv.shift();
   if (!id) {
@@ -2462,8 +2484,10 @@ async function cmdMission(argv) {
       return cmdMissionPermissionMode(rest);
     case 'egress':
       return cmdMissionEgress(rest);
+    case 'report':
+      return cmdMissionReport(rest);
     default:
-      process.stderr.write('usage: timon mission <summarize|fork|search|reindex|permission-mode|egress> …\n');
+      process.stderr.write('usage: timon mission <report|summarize|fork|search|reindex|permission-mode|egress> …\n');
       process.exit(64);
   }
 }
@@ -5354,7 +5378,8 @@ async function cmdIslands(argv) {
 
 /**
  * `timon navigate routes|go` — the MCP tools `ui_routes` / `ui_navigate`.
- * `go` raises a card the user follows; nothing changes on screen by itself.
+ * `go` raises a card the user follows; nothing changes on screen by itself, but
+ * during a guided tour or a voice call of the user. `--suggest`: they did not ask.
  */
 async function cmdNavigate(argv) {
   const [sub, ...rest] = argv;
@@ -5364,6 +5389,7 @@ async function cmdNavigate(argv) {
   }
   if (sub === 'go') {
     const note = takeFlag(rest, 'note');
+    const suggest = takeSwitch(rest, 'suggest');
     const params = {};
     for (let v = takeFlag(rest, 'param'); v !== undefined; v = takeFlag(rest, 'param')) {
       const eq = v.indexOf('=');
@@ -5375,10 +5401,10 @@ async function cmdNavigate(argv) {
     }
     const path = rest[0];
     if (!path) {
-      process.stderr.write('usage: timon navigate go <path> [--param k=v]... [--note TEXT]\n');
+      process.stderr.write('usage: timon navigate go <path> [--param k=v]... [--note TEXT] [--suggest]\n');
       process.exit(64);
     }
-    const body = { path, ...(Object.keys(params).length ? { params } : {}), ...(note !== undefined ? { note } : {}) };
+    const body = { path, ...(Object.keys(params).length ? { params } : {}), ...(note !== undefined ? { note } : {}), ...(suggest ? { suggest } : {}) };
     const j = await http('POST', '/api/navigate/proposals', body);
     process.stdout.write(JSON.stringify({ id: j.id, status: j.status, message: j.message, ...(j.warnings ? { warnings: j.warnings } : {}) }, null, 2) + '\n');
     return;

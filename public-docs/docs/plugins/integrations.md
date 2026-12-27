@@ -107,7 +107,7 @@ Callbacks run as the workflow's owner, who must be an active account allowed to 
 
 ## Messaging transports
 
-A transport connects a messaging service: an incoming message starts a mission of the connection's agent, and the agent's first answer is sent back. The service either calls Timon at a public address (`receive`, below), or Timon opens the connection itself and needs no address: see [Listening to a messaging service](#listening-to-a-messaging-service-api-40).
+A transport connects a messaging service: an incoming message starts a mission of the connection's agent, and the agent's first answer is sent back. The service either calls Timon at a public address (`receive`, below), or Timon opens the connection itself and needs no address: see [Listening to a messaging service](#listening-to-a-messaging-service-api-41).
 
 ```js
 ctx.transports.register({
@@ -138,7 +138,7 @@ const connection = await ctx.connections.create({
 const path = await ctx.connections.inboundPath(connection.id)   // give the service this address
 ```
 
-- **The account** is the one making the request (or your plugin, in a job); it cannot be chosen in the input. Id, plugin, account and transport never change afterwards; `update` takes `agent`, `config`, `secretRefs`, `enabled` and `idleMinutes` (`apiVersion: 40`).
+- **The account** is the one making the request (or your plugin, in a job); it cannot be chosen in the input. Id, plugin, account and transport never change afterwards; `update` takes `agent`, `config`, `secretRefs`, `enabled` and `idleMinutes` (`apiVersion: 41`).
 - **Secrets** are vault names in `secretRefs`, never values in `config`. `context.secret(name)` resolves only a name the connection declares, granted to your plugin, with `secrets:read`.
 - **The incoming address** is public: knowing it is not authentication. `receive` must check the signature, its freshness and the allowed senders. Throwing answers `401` without your error's text; `null` acknowledges an event you ignore. `inboundPath` is a path of the daemon: resolve it against the address your service can reach, not against your plugin's routes.
 - **Reception is durable**: a valid message is stored before the service gets its `202`, and the same `externalId` never starts two missions, even after a restart. Bodies are limited to 256 KiB and texts to 64 000 characters; a connection accepts 30 new messages a minute.
@@ -146,9 +146,9 @@ const path = await ctx.connections.inboundPath(connection.id)   // give the serv
 - **What it needs**: starting the mission needs `missions:spawn` and the operator's approval in `pluginPolicy.spawn`; reading the answer needs `missions:read` ([Permissions](permissions.md)).
 - Without a `conversationKey`, each message starts a mission of its own, and only its first answer is sent.
 
-### Listening to a messaging service (API 40)
+### Listening to a messaging service (API 41)
 
-With `apiVersion: 40`, a transport can open the connection itself, over a WebSocket or by long polling. The computer needs no public address. `receive` becomes optional: a transport with `listen` and no `receive` has no incoming address.
+With `apiVersion: 41`, a transport can open the connection itself, over a WebSocket or by long polling. The computer needs no public address. `receive` becomes optional: a transport with `listen` and no `receive` has no incoming address.
 
 ```js
 ctx.transports.register({
@@ -235,7 +235,7 @@ A transport with `listen` sends a file only while its connection is `online`:
 call `sink.status('online')` once the service is reached. A listener that never
 says so keeps the files waiting for about a day, then gives them up.
 
-#### Sending HTML cards (API 41)
+#### Sending HTML cards (API 42)
 
 An agent can show an interface of its own in a mission with `ui_render`: a
 table, a chart, a few buttons. A transport that can draw a web page inside its

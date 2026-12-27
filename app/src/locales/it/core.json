@@ -1106,7 +1106,7 @@
         "appearance": "Aspetto",
         "language": "Lingua",
         "notifications": "Notifiche",
-        "voice": "Dettatura vocale",
+        "voice": "Voce",
         "terminal": "Terminale"
       },
       "models": {
@@ -1166,7 +1166,7 @@
         "appearance": "tema scuro chiaro modalità colori palette aspetto skin dark light theme",
         "language": "lingua locale francese inglese italiano traduzione language french english français translation",
         "notifications": "push avvisi browser suono badge notifiche alerts sound",
-        "voice": "microfono mic voce dettatura whisper gpt-live conversazione parlare speech dictation conversation talk",
+        "voice": "microfono mic voce dettatura whisper gpt-live conversazione parlare speech dictation conversation talk chiamata chiamate",
         "terminal": "shell console pty font terminale"
       },
       "models": {
@@ -1476,6 +1476,8 @@
       "inProgress": "In corso",
       "missionEnded": "Missione terminata",
       "missionFailed": "Missione fallita",
+      "needsDecision": "Serve una decisione",
+      "noConclusion": "Interrotta senza conclusione",
       "verdictPass": "Approvata",
       "verdictChanges": "Modifiche richieste",
       "verdictUnknown": "Nessun verdetto",
@@ -2750,10 +2752,8 @@
       "close": "Chiudi"
     },
     "choice": {
-      "title": "Motore di dettatura",
-      "intro": "Quale motore detta nella chat e nella modalità vocale del cockpit, su {machine}.",
+      "title": "Motore",
       "auto": "Automatico",
-      "autoHint": "Prima il motore di Timon; in un browser, il riconoscitore del browser prima di qualsiasi plugin.",
       "webSpeech": "Browser (Web Speech)",
       "webSpeechHint": "Il riconoscitore del tuo browser. Chrome ed Edge inviano la voce al servizio del loro produttore.",
       "unavailableOption": "{engine} (non disponibile)",
@@ -2810,15 +2810,15 @@
       }
     },
     "settings": {
-      "title": "Dettatura locale (app desktop)",
+      "models": "Modelli",
+      "manage": "Gestisci",
       "description": "Nell’app desktop la dettatura funziona su questo computer: la tua voce non ne esce mai. Usa un modello vocale di {size}, scaricato una sola volta.",
       "descriptionNoSize": "Nell’app desktop la dettatura funziona su questo computer: la tua voce non ne esce mai. Usa un modello vocale, scaricato una sola volta.",
       "notDownloaded": "Il modello vocale non è stato scaricato.",
       "delete": "Elimina il modello vocale"
     },
     "voice": {
-      "intro": "Nell’app desktop la dettatura funziona su questo computer: la tua voce non ne esce mai. I modelli vocali vengono scaricati una sola volta e conservati su questo computer.",
-      "language": "Lingua di dettatura",
+      "language": "Lingua",
       "auto": "Auto",
       "languageHint": "La dettatura è in {language}. Viene usato il modello che la conosce meglio, quando è installato.",
       "languageAutoHint": "Auto lascia al modello indovinare la lingua; può passare all’inglese su una frase breve.",
@@ -2909,11 +2909,9 @@
     "hint": "Lingua del sistema segue la lingua del tuo browser o del tuo computer. Cambiarla ricarica la pagina."
   },
   "voiceSettings": {
-    "title": "Dettatura vocale",
-    "graceHint": "La dettatura resta aperta durante un’esitazione: termina da sola dopo {seconds} secondi di silenzio, o appena la fermi.",
+    "title": "Dettatura",
     "pushToTalk": "Tieni premuto un tasto per parlare",
     "pushToTalkDescription": "La dettatura si apre finché il tasto è premuto e si chiude appena lo rilasci. Senza, il pulsante del microfono la attiva e la disattiva.",
-    "key": "Tasto",
     "keyDescription": "Premi il tasto da tenere premuto. Escape annulla. I tasti che scrivono testo sono rifiutati: renderebbero impossibile scrivere un messaggio.",
     "changeKey": "Cambia tasto",
     "capturing": "Premi un tasto…",
@@ -3051,38 +3049,16 @@
       "tasks": "Attività in sospeso"
     }
   },
-  "gptLiveSettings": {
-    "title": "Conversazione GPT-Live",
-    "description": "Parla a voce con una missione, con alternanza naturale dei turni e interruzioni. OpenAI GPT-Live porta la voce; l’agente della missione fa comunque il lavoro e scrive la risposta nella chat.",
-    "enable": "Attiva la modalità conversazione",
-    "enableDescription": "Aggiunge un pulsante di conversazione accanto al microfono nella chat. Sperimentale: usa il tuo accesso ChatGPT in Codex, entro i limiti del tuo piano.",
-    "toggleFailed": "Impossibile modificare l’impostazione.",
-    "pace": "Ritmo della voce",
-    "paceCalm": "Calmo",
-    "paceNormal": "Normale",
-    "paceFast": "Veloce",
-    "codexChecking": "Verifica di Codex…",
-    "codexUnavailable": "Impossibile leggere lo stato di Codex.",
-    "codexCliMissing": "La CLI di Codex non è installata su questo computer.",
-    "codexCliOutdated": "Codex {version} è troppo vecchio: aggiornalo alla versione {required} o successiva.",
-    "codexNoAccount": "Non hai alcun account Codex utilizzabile.",
-    "codexSignedOut": "Codex non ha effettuato l’accesso con ChatGPT.",
-    "codexReady": "Pronto: viene usato il tuo accesso ChatGPT (Codex {version})."
-  },
-  "gptLive": {
-    "start": "Avvia una conversazione vocale (GPT-Live)",
+  "voiceCall": {
+    "start": "Avvia una conversazione vocale",
     "stop": "Termina la conversazione vocale",
     "connecting": "Connessione della conversazione vocale…",
     "live": "Conversazione vocale in corso",
-    "errorMic": "L’accesso al microfono è stato negato.",
-    "errorGeneric": "Impossibile avviare la conversazione vocale: {detail}",
-    "errorDropped": "La conversazione vocale è stata interrotta.",
-    "mediaTitle": "Conversazione vocale di Timon",
-    "silent": "La voce non viene riprodotta su questo dispositivo.",
-    "hear": "Tocca per sentire la voce",
-    "voiceTag": "voce",
-    "voiceUserHint": "Detto durante una conversazione GPT-Live (trascrizione)",
-    "voiceAgentHint": "Detto a voce da GPT-Live"
+    "dictationStopped": "Dettatura interrotta: una chiamata vocale usa il microfono.",
+    "dictationBlocked": "Una chiamata vocale usa il microfono. Terminala per dettare.",
+    "tag": "voce",
+    "userHint": "Detto durante una conversazione vocale (trascrizione)",
+    "agentHint": "Detto a voce durante una conversazione vocale"
   },
   "triggersPage": {
     "actions": {

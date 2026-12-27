@@ -1,5 +1,5 @@
 {
-  "apiVersion": 41,
+  "apiVersion": 42,
   "clientContext": {
     "api": {
       "type": "function",
@@ -893,9 +893,29 @@
         "type": "export",
         "since": 38
       },
-      "useMessagingConnections": {
+      "useCallBubble": {
         "type": "export",
         "since": 40
+      },
+      "callInProgress": {
+        "type": "export",
+        "since": 40
+      },
+      "useDictationSettingsPage": {
+        "type": "export",
+        "since": 40
+      },
+      "useSettingsOpen": {
+        "type": "export",
+        "since": 40
+      },
+      "onCallStart": {
+        "type": "export",
+        "since": 40
+      },
+      "useMessagingConnections": {
+        "type": "export",
+        "since": 41
       }
     },
     "api.js": {
