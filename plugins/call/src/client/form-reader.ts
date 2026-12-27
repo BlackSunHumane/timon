@@ -168,7 +168,11 @@ function readEvery(text: string, said: string, question: Question, lexicon: Lexi
     return from >= 0 && after.slice(from + one.length).trim() !== '';
   });
   if (but || strip(rest, words.partly).found) return { kind: 'unclear', most: true };
-  if (strip(rest, words.not).found || strip(rest, words.recommended).found) return null;
+  // "I have not tried all three": a short denial of them is a failed answer, not a message. Nothing is ticked.
+  if (strip(rest, words.not).found) {
+    return number && residue(rest, words) <= ROOM_AROUND_ALL && !asksAfterFiller(text, said, words) ? unclear : null;
+  }
+  if (strip(rest, words.recommended).found) return null;
   // "All of them, the last too", "one of the three", "all three, twice": the number is not alone.
   if (positions(rest, options.length, words) || words.cardinals.slice(1).some((variants) => strip(rest, variants).found)
     || strip(before, words.cardinals[0] ?? []).found) return null;

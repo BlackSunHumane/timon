@@ -121,7 +121,9 @@ test('the accounts are named as in Timon, the computer\'s own in the person\'s l
     { id: 'codex', label: null, usable: false, reopensAt: 1_900_000_000_000 }, { id: 'codex@b', label: 'Spare', usable: true, reopensAt: null },
   ] }) });
   assert.deepEqual(await page.engine.accounts!(), [
-    { id: 'codex', label: 'This computer\'s sign-in', usable: false, reopensAt: 1_900_000_000_000 }, { id: 'codex@b', label: 'Spare', usable: true },
+    // No address outside the settings: `detail` stays empty here.
+    { id: 'codex', label: 'Codex on this computer', detail: undefined, usable: false, reopensAt: 1_900_000_000_000 },
+    { id: 'codex@b', label: 'Spare', detail: undefined, usable: true },
   ]);
   await page.start(null, 'codex@b');
   const { account } = page.sent.find((call) => call.method === 'POST')!.body as { account?: string };
