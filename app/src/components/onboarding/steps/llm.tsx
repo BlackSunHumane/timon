@@ -8,13 +8,14 @@ import { AgentMascotHost } from '@/components/mascot/agent-mascot';
 import type { AgentLook } from '@/components/mascot/agent-look';
 import { ProviderCliCards } from '@/components/provider-cli/provider-cli-cards';
 import { FREE_BACKEND, FREE_MODEL } from '@/lib/backends';
+import { BRAND } from '@/lib/brand';
 import type { ProviderCli } from '@/lib/provider-clis';
 import { t } from '@/lib/i18n';
 import {
   aiChoices, EMPTY_INVENTORY, llmOutcome, OLLAMA_DOWNLOAD_URL, OLLAMA_NAME, skipOutcome,
   type AiError, type AiPick, type FreeStep, type Inventory, type PreviousAi,
 } from '../llm-choice';
-import { prepareFree, readInventory, readPreviousAi, rememberAi, saveChoice, startingMode } from '../ai-setup';
+import { freeCli, prepareFree, readInventory, readPreviousAi, rememberAi, saveChoice, startingMode } from '../ai-setup';
 import { useOnboarding, useOnboardingBack } from '../onboarding-context';
 import { reopenedFromWelcome } from '../onboarding-flow';
 import { TelemetryNotice } from '../telemetry-notice';
@@ -45,6 +46,17 @@ export function LlmStep(): ReactElement {
   const onBackends = useCallback((answer: ProviderCli[] | null) => setList(answer), []);
 
   useEffect(() => {
+    if (!list) return;
+    const offer = list.find((cli) => cli.name === FREE_BACKEND);
+    if (!offer?.path || offer.version || offer.unsupportedVersion) return;
+    void freeCli(list).then((checked) => {
+      if (checked?.unsupportedVersion) {
+        setList((current) => current === list ? list.map((cli) => cli === offer ? checked : cli) : current);
+      }
+    });
+  }, [list]);
+
+  useEffect(() => {
     let live = true;
     void readPreviousAi(reopenedFromWelcome(window.location.search)).then((value) => { if (live) setPrevious(value); });
     return () => { live = false; };
@@ -73,7 +85,7 @@ export function LlmStep(): ReactElement {
   // Nothing is selected before the earlier choice is known: the selection would jump.
   const known = previous && inventory ? inventory : EMPTY_INVENTORY;
   const { local } = known;
-  const { rows, picks, unproven, selected, ready, free, freeRow, freeBeside, failed, installed, skip } = aiChoices(
+  const { rows, picks, unproven, selected, ready, free, unsupported, freeRow, freeBeside, failed, installed, skip } = aiChoices(
     list ?? [], known, preferred, offline, error, previous,
   );
   const loaded = !!previous && (list === null || (!!list && !!inventory));
@@ -87,9 +99,9 @@ export function LlmStep(): ReactElement {
     setError(undefined);
     let saving = false;
     try {
-      if (pick.backend === FREE_BACKEND && error !== 'unverified') {
+      if (pick.backend === FREE_BACKEND) {
         setBusy('checking');
-        const result = await prepareFree(setBusy, controller.signal);
+        const result = await prepareFree(setBusy, controller.signal, error === 'unverified');
         if (controller.signal.aborted) return;
         if (result !== 'offered') { setError(result); return; }
       }
@@ -224,7 +236,15 @@ export function LlmStep(): ReactElement {
       )} />
       {loaded && (
         <div className="flex shrink-0 flex-col items-center gap-2" aria-live="polite">
-          {shownError && <p role="alert" className="text-sm text-destructive">{t(`onboarding.llm.${shownError}`)}</p>}
+          {unsupported && (
+            <p data-free-unsupported className="max-w-[420px] text-xs leading-relaxed text-muted-foreground">
+              {t('onboarding.llm.unsupported')}{' '}
+              <a className="underline underline-offset-2" href={`https://docs.${BRAND.domain}/usage/opencode#set-it-up`} target="_blank" rel="noopener noreferrer">
+                {t('onboarding.llm.keepBoth')}
+              </a>
+            </p>
+          )}
+          {shownError && shownError !== 'unsupported' && <p role="alert" className="text-sm text-destructive">{t(`onboarding.llm.${shownError}`)}</p>}
           {busy ? (
             <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" aria-hidden />{t(`onboarding.llm.${busy}`)}</p>
           ) : ready ? (

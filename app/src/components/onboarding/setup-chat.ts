@@ -15,6 +15,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchCapabilities } from '@/lib/capabilities';
+import { FREE_BACKEND } from '@/lib/backends';
 import { armAutoTour } from '@/lib/guided-tour';
 import { getLocale } from '@/lib/i18n';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
@@ -25,6 +26,7 @@ import {
   readLimit, SILENT_AFTER_MS, setupTrouble, type SetupChatSignal, type SetupMissionState, type SetupTrouble,
 } from './setup-trouble';
 import { MAIN_AGENT_STATUS_PATH, type Fetcher } from './agent-create';
+import { freeCli } from './ai-setup';
 
 export const SETUP_CHAT_PATH = '/api/ui/setup/main-agent/chat';
 /** How often the step reads the daemon while the conversation runs. */
@@ -44,7 +46,7 @@ export function chatStepEntry(status: MainAgentStatus, resume: { agent: string; 
   return entry.kind === 'name' || entry.kind === 'providers' ? { kind: 'unnamed' } : entry;
 }
 
-const FAILURE_REASONS = ['signed_out', 'limit', 'model', 'unreachable', 'missing', 'unknown'] as const;
+const FAILURE_REASONS = ['signed_out', 'limit', 'model', 'unreachable', 'missing', 'unknown', 'freeRules'] as const;
 
 /** Which AI did not answer the start, and why as far as the daemon can tell. */
 export type SetupChatFailure = {
@@ -197,6 +199,13 @@ export function useSetupChat(opts: {
       if (leavingRef.current) return;
       if (!res.ok || typeof body.mission_id !== 'string' || typeof body.agent !== 'string') {
         const failure = startFailure(body);
+        // The endpoint withholds driver errors. A confirmed incompatible CLI
+        // explains why a free session cannot start. Keep more specific errors.
+        if (failure?.reason === 'unknown' && failure.cli === FREE_BACKEND) {
+          const cli = await freeCli().catch(() => undefined);
+          if (leavingRef.current) return;
+          if (cli?.unsupportedVersion) failure.reason = 'freeRules';
+        }
         setStage({ kind: 'unavailable', agent: agentHint ?? '', ...(failure ? { failure } : {}) });
         return;
       }

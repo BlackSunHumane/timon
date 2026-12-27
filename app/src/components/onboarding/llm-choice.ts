@@ -78,17 +78,18 @@ export function aiChoices(
   }
   if (inventory.local.pick) picks.set(OLLAMA_NAME, inventory.local.pick);
   const offer = clis.find((cli) => cli.name === FREE_BACKEND);
-  const free = !offline && !!offer && !offer.unsupportedVersion && !!(offer.path || offer.installable);
+  const unsupported = offer?.unsupportedVersion || error === 'unsupported';
+  const free = !offline && !!offer && !unsupported && !!(offer.path || offer.installable);
   const failed = failedRow(previous.failed, clis, inventory);
   const wanted = preferred === undefined ? previous.chosen : preferred;
   const pickOf = (row: string): AiPick | undefined => (row === FREE_BACKEND && free ? FREE_PICK : picks.get(row) ?? unproven.get(row));
   // The AI that just failed is never the one offered first; a click still chooses it.
   const selected = wanted && pickOf(wanted) ? wanted : [...picks.keys()].find((row) => row !== failed);
   const ready = selected ? pickOf(selected) : undefined;
-  const rows = clis.filter((cli) => cli !== offer || !free)
+  const rows = clis.filter((cli) => cli !== offer || (!free && !unsupported))
     .sort((a, b) => Number(picks.has(b.name)) - Number(picks.has(a.name)) || Number(!!b.path) - Number(!!a.path));
   return {
-    picks, unproven, selected, ready, rows, free, failed, installed: rows.some((cli) => !!cli.path),
+    picks, unproven, selected, ready, rows, free, unsupported, failed, installed: rows.some((cli) => !!cli.path),
     /** The free offer was picked earlier: a row of its own, so it reads as the other choices do. */
     freeRow: free && previous.chosen === FREE_BACKEND ? offer : undefined,
     /** After a failure the free offer stays on screen, whatever else is connected. */
@@ -101,7 +102,7 @@ export function aiChoices(
 export type FreeStep = 'installing' | 'checking' | 'saving';
 /** `unverified`: the live list never came. The daemon asks for it again only half an hour later, so
  * a second click goes on: the mission itself stops before sending anything if the model is gone. */
-export type AiError = 'failed' | 'withdrawn' | 'unverified' | 'saveFailed';
+export type AiError = 'failed' | 'withdrawn' | 'unverified' | 'saveFailed' | 'unsupported';
 
 export function freeModelState(entry: CatalogBackend | undefined): 'checking' | 'withdrawn' | 'offered' {
   if (!entry?.models.length) return 'checking';
