@@ -35,13 +35,14 @@ Addresses from earlier versions still work: `/capabilities` (with `?tab=skills` 
 The side column, the same everywhere, leads to:
 
 - **Discover**, Timon's online catalog, see [Find and install plugins](find-and-install-plugins.md);
-- **Installed**, what you added to this computer, grouped into what needs a look, what has an update, what is on and what is off, then your connected MCP connectors and your skills;
+- **Installed**, what you added to this computer, grouped into what needs a look, what has an update, what is on and what is off, then your connected MCP connectors and your skills, with a link to the [Timon modules](#timon-modules) at the bottom;
 - **Timon Pro**, the plugins that need a paid licence, see [Timon Pro](find-and-install-plugins.md#timon-pro);
 - **What for**: the subjects that hold something, such as **Communication** or **Development**, plugins and MCP connectors together. A skill says no subject, so it is in none; with the **Skills** type on, **Origin** takes this place: **Timon**, **Global**, **Project** and **Plugins**;
-- **Timon modules**, the foundation of Timon, updated with it, which cannot be uninstalled;
-- **Install a file**, to [install a plugin from your computer](#install-a-plugin-from-your-computer), **Add an MCP server**, **Create a skill** and **Import** (the skills of your other tools).
+- **Install a file**, to [install a plugin from your computer](#install-a-plugin-from-your-computer).
 
-With the **Plugin catalog** plugin off, there is no **Discover**, the subjects list your installed plugins and the MCP connectors only, and nothing contacts the catalog. On a phone or a narrow window there is no column: the head of the page holds on two lines, the search with **+** (add an MCP server, create or import a skill, install a plugin file, open the Timon modules), then the views and **Filters**, which opens the types, then the subjects (the origins for skills) from the bottom. The filters in use show under it: tap one to remove it. The first line slides away while you scroll down, unless your system asks for reduced motion. Press `/` to start a search; each view has its own address, which **Back** returns to where you left it.
+The rest is added from its own page: **Add an MCP server** at the top of **MCP connectors**, and a skill at the top of **Skills**, where you create one or **Import** those of your other tools.
+
+With the **Plugin catalog** plugin off, there is no **Discover**, the subjects list your installed plugins and the MCP connectors only, and nothing contacts the catalog. On a phone or a narrow window there is no column: the head of the page holds on two lines, the search with **+** (install a plugin file), then the views and **Filters**, which opens the types, then the subjects (the origins for skills) from the bottom. The filters in use show under it: tap one to remove it. The first line slides away while you scroll down, unless your system asks for reduced motion. Press `/` to start a search; each view has its own address, which **Back** returns to where you left it.
 
 A row shows the plugin's name, description and version, with one action. A disabled plugin stays listed so it can be enabled again. A plugin from the catalog carries its trust level (**Official**, **Verified** or **Community**, see [Find and install plugins](find-and-install-plugins.md)); a package without a signature says **Unsigned**. Click a row for [the plugin's page](find-and-install-plugins.md#a-plugins-page): its **Settings**, **Permissions** and **Versions** tabs, and [**Uninstall**](find-and-install-plugins.md#uninstall-a-plugin).
 
@@ -54,13 +55,13 @@ A row shows the plugin's name, description and version, with one action. A disab
 - **On** and **Off**, each with its switch. An unsigned plugin that runs in developer mode is listed here like any other, marked **Unsigned**. A built-in plugin this machine cannot run (Docker without a container engine, for example) is **Off**, and its row says what is missing.
 - **Removed**: the plugins shipped with Timon that you uninstalled, each with **Reinstall**. Only a superadmin sees this group.
 
-Under the plugins come your connected MCP connectors, then the skills: **Timon skills**, all of them, and **Other skills** (global, project and plugin ones), six at most with **See the N skills** for the rest.
+Under the plugins come your connected MCP connectors, then the skills: **Timon skills**, all of them, and **Other skills** (global, project and plugin ones), six at most with **See the N skills** for the rest. The last line, **Timon modules**, leads to the modules, with their number.
 
 The area's search narrows the list by name. When nothing matches, **Search the whole marketplace** looks everywhere for the same words.
 
 ### Timon modules
 
-These are the parts the rest stands on: accounts, agents, missions, settings, secrets, the marketplace, updates and the interface itself. Everything else that ships with Timon, the Kanban included, is a [built-in plugin](#built-in-plugins) you can uninstall.
+These are the parts the rest stands on: accounts, agents, missions, settings, secrets, the marketplace, updates and the interface itself. Open them from the bottom of **Installed**. Everything else that ships with Timon, the Kanban included, is a [built-in plugin](#built-in-plugins) you can uninstall.
 
 **Timon modules** groups the parts of Timon by use: **Work**, **Connections** and **Foundation**. A module Timon needs says **Always on**. A module that does not run says why: your licence does not include it, this machine lacks something it needs, or another module must be turned on first.
 

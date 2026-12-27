@@ -653,7 +653,8 @@ folder path comes first alphabetically is used and the other is shown as
 shadowed. In a message, `/review` can stand for `code-review:review` when no
 other plugin has a skill called `review`; when several do, type the full name.
 
-To use one of them in missions, choose **Import into Timon** on its card, its page or under **Import** in the side column. Pick
+To use one of them in missions, choose **Import into Timon** on its card, its page or under **Import** at the top of
+**Marketplace → Skills**. Pick
 the ID of the copy (the original ID by default, with a plugin's prefix joined
 by a hyphen, as in `code-review-review`), then **Import**. Timon copies the
 skill's folder into its own skills, where you can edit it and attach it to an

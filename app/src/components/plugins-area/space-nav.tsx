@@ -24,13 +24,9 @@ export type SpaceGesture = {
   id: string;
   icon: LucideIcon;
   label: string;
-  current: boolean;
-  count?: number | null;
-  /** A link, or else `run`. */
-  href?: string;
-  run?: () => void;
+  run: () => void;
   /** Its line in the narrow screen's "+" sheet. */
-  sheet: { icon: LucideIcon; title: string; text: string; rank: number };
+  sheet: { title: string; text: string };
 };
 
 export type SpaceModel = {
@@ -58,18 +54,6 @@ function Entry({ entry }: { entry: SpaceEntry }): ReactElement {
 
 function Gesture({ gesture }: { gesture: SpaceGesture }): ReactElement {
   const Icon = gesture.icon;
-  if (gesture.href !== undefined) {
-    return (
-      <SidebarLink
-        href={gesture.href}
-        current={gesture.current}
-        icon={<Icon className="h-4 w-4" aria-hidden />}
-        count={gesture.count}
-      >
-        {gesture.label}
-      </SidebarLink>
-    );
-  }
   return (
     <button type="button" onClick={gesture.run} className={SIDEBAR_ENTRY}>
       <Icon className="h-4 w-4" aria-hidden />
