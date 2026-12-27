@@ -17,21 +17,6 @@
   "consentRefused": "{engine} no está permitido en tus llamadas",
   "consentGranted": "{engine} está permitido en tus llamadas",
   "consentAgain": "Volver a preguntar",
-  "mute": "Silenciar el micrófono",
-  "unmute": "Volver a activar el micrófono",
-  "openConversation": "Abrir la conversación",
-  "restart": "Llamar de nuevo",
-  "phase": {
-    "connecting": "Conectando…",
-    "reconnecting": "Reconectando…",
-    "ended": "Llamada finalizada"
-  },
-  "activity": {
-    "listening": "Escuchando",
-    "hearing": "Te oye",
-    "working": "Trabajando en ello",
-    "speaking": "Hablando"
-  },
   "news": {
     "sentence": "{news}.",
     "done": "{jobs} {count, plural, one {ha terminado} other {han terminado}}",

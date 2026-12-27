@@ -17,21 +17,6 @@
   "consentRefused": "{engine}이(가) 통화에서 허용되지 않음",
   "consentGranted": "{engine}이(가) 통화에서 허용됨",
   "consentAgain": "다시 묻기",
-  "mute": "마이크 음소거",
-  "unmute": "마이크 다시 켜기",
-  "openConversation": "대화 열기",
-  "restart": "다시 통화하기",
-  "phase": {
-    "connecting": "연결 중…",
-    "reconnecting": "다시 연결 중…",
-    "ended": "통화 종료"
-  },
-  "activity": {
-    "listening": "듣는 중",
-    "hearing": "말씀을 듣는 중",
-    "working": "작업 중",
-    "speaking": "말하는 중"
-  },
   "news": {
     "sentence": "{news}.",
     "done": "{jobs} 작업이 끝났습니다",

@@ -113,7 +113,8 @@ export type SpeechEngine = {
 
 export type CallPhase = 'connecting' | 'live' | 'reconnecting' | 'ended';
 export type CallActivity = 'listening' | 'hearing' | 'working' | 'speaking';
-export type BubbleSize = 'mini' | 'normal' | 'large';
+
+export type CallBubbleOptions = { readonly frame?: 'window' | 'none' };
 
 export type CallView = {
   readonly phase: CallPhase;
@@ -133,13 +134,11 @@ export type CallCommands = {
   interrupt(): void;
   restart(): void;
   openConversation(): void;
-  requestSize(size: BubbleSize): void;
 };
 
 export type CallBubbleContext = {
   readonly call: CallView;
   readonly commands: CallCommands;
-  readonly size: BubbleSize;
   readonly docked: boolean;
   levels(): { readonly person: number; readonly voice: number };
 };

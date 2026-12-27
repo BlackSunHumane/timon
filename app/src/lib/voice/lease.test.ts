@@ -19,7 +19,7 @@ import { callConsentAsk, callEars, callFrame, callHost, callIsLive, hangUpCall, 
 import { callInProgress, CALL_QUIET_LOCK } from './quiet';
 
 const ref = { pluginId: 'acme', engineId: 'acme-voice' };
-const commands: CallCommands = { hangUp() {}, setMuted() {}, interrupt() {}, restart() {}, openConversation() {}, requestSize() {} };
+const commands: CallCommands = { hangUp() {}, setMuted() {}, interrupt() {}, restart() {}, openConversation() {} };
 const view: CallView = {
   phase: 'live', activity: 'listening', muted: false, startedAt: 0, interlocutor: { agent: 'a', label: 'A', missionId: null },
   engine: { id: 'acme-voice', label: 'Acme', account: null }, turns: [], pendingRequests: 0, problem: null,

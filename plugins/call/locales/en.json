@@ -17,21 +17,6 @@
   "consentRefused": "{engine} is not allowed in your calls",
   "consentGranted": "{engine} is allowed in your calls",
   "consentAgain": "Ask again",
-  "mute": "Mute the microphone",
-  "unmute": "Turn the microphone back on",
-  "openConversation": "Open the conversation",
-  "restart": "Call again",
-  "phase": {
-    "connecting": "Connecting…",
-    "reconnecting": "Reconnecting…",
-    "ended": "Call ended"
-  },
-  "activity": {
-    "listening": "Listening",
-    "hearing": "Hearing you",
-    "working": "Working on it",
-    "speaking": "Speaking"
-  },
   "news": {
     "sentence": "{news}.",
     "done": "{jobs} {count, plural, one {is} other {are}} finished",

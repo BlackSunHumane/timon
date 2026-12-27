@@ -17,21 +17,6 @@
   "consentRefused": "通话中不允许使用 {engine}",
   "consentGranted": "通话中允许使用 {engine}",
   "consentAgain": "重新询问",
-  "mute": "将麦克风静音",
-  "unmute": "重新打开麦克风",
-  "openConversation": "打开对话",
-  "restart": "重新通话",
-  "phase": {
-    "connecting": "正在连接…",
-    "reconnecting": "正在重新连接…",
-    "ended": "通话已结束"
-  },
-  "activity": {
-    "listening": "正在聆听",
-    "hearing": "正在听你说",
-    "working": "正在处理",
-    "speaking": "正在说话"
-  },
   "news": {
     "sentence": "{news}。",
     "done": "{jobs}已完成",

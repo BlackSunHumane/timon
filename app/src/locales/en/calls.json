@@ -12,7 +12,14 @@
       "hangUp": "Hang up",
       "close": "Close",
       "hear": "Turn on sound",
-      "move": "Move the call window with the arrow keys"
+      "move": "Move the call window with the arrow keys",
+      "mute": "Mute the microphone",
+      "unmute": "Turn the microphone back on",
+      "openConversation": "Open the conversation",
+      "restart": "Call again",
+      "connecting": "Connecting…",
+      "reconnecting": "Reconnecting…",
+      "sphere": "Voice call with {name}. Arrow keys move the sphere, plus and minus resize it."
     },
     "consent": {
       "title": "Allow {engine} in your calls?",

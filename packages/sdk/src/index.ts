@@ -761,7 +761,7 @@ export type ProjectSettingsSectionOptions = {
 };
 
 import type { DictationEngine } from './dictation.js';
-import type { VoiceEngine, SpeechEngine } from './voice.js';
+import type { CallBubbleOptions, VoiceEngine, SpeechEngine } from './voice.js';
 export type * from './voice.js';
 import type { MascotPart } from './contract/mascot.js';
 
@@ -859,11 +859,14 @@ export type ClientContext = {
      * its own in the project's panel, placed after the product section it
      * names; it throws on any other slot. An older host ignores it and paints
      * the row under "Integrations".
+     *
+     * In `call.bubble`, `bubble` (API 40) says whether the component wants a
+     * window outside the call's conversation; it throws on any other slot.
      */
     register(
       options: {
         slot: string; key?: string; widget?: WidgetOptions; island?: IslandContentOptions; view?: AgentsViewOptions;
-        voice?: VoiceEngine; speech?: SpeechEngine;
+        voice?: VoiceEngine; speech?: SpeechEngine; bubble?: CallBubbleOptions;
         dictation?: DictationEngine; mascotPart?: MascotPart; section?: ProjectSettingsSectionOptions; children?: SlotChildren;
       },
       Component?: ClientComponent,

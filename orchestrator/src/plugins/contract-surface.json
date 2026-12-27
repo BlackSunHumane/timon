@@ -4933,13 +4933,11 @@
         "|3": "\"working\""
       }
     },
-    "BubbleSize": {
+    "CallBubbleOptions": {
       "since": 40,
-      "signature": "BubbleSize",
+      "signature": "CallBubbleOptions",
       "members": {
-        "|0": "\"large\"",
-        "|1": "\"mini\"",
-        "|2": "\"normal\""
+        "frame?": "\"none\" | \"window\" | undefined"
       }
     },
     "CallView": {
@@ -4965,8 +4963,7 @@
         "setMuted": "(muted: boolean) => void",
         "interrupt": "() => void",
         "restart": "() => void",
-        "openConversation": "() => void",
-        "requestSize": "(size: BubbleSize) => void"
+        "openConversation": "() => void"
       }
     },
     "CallBubbleContext": {
@@ -4975,7 +4972,6 @@
       "members": {
         "call": "CallView",
         "commands": "CallCommands",
-        "size": "BubbleSize",
         "docked": "boolean",
         "levels": "() => { readonly person: number; readonly voice: number; }"
       }

@@ -17,21 +17,6 @@
   "consentRefused": "{engine} ist in deinen Anrufen nicht erlaubt",
   "consentGranted": "{engine} ist in deinen Anrufen erlaubt",
   "consentAgain": "Erneut fragen",
-  "mute": "Mikrofon stummschalten",
-  "unmute": "Mikrofon wieder einschalten",
-  "openConversation": "Unterhaltung öffnen",
-  "restart": "Erneut anrufen",
-  "phase": {
-    "connecting": "Verbindung wird aufgebaut…",
-    "reconnecting": "Verbindung wird wiederhergestellt…",
-    "ended": "Anruf beendet"
-  },
-  "activity": {
-    "listening": "Hört zu",
-    "hearing": "Hört dich",
-    "working": "Arbeitet daran",
-    "speaking": "Spricht"
-  },
   "news": {
     "sentence": "{news}.",
     "done": "{jobs} {count, plural, one {ist} other {sind}} fertig",

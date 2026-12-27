@@ -17,21 +17,6 @@
   "consentRefused": "{engine} is niet toegestaan in je oproepen",
   "consentGranted": "{engine} is toegestaan in je oproepen",
   "consentAgain": "Opnieuw vragen",
-  "mute": "Microfoon dempen",
-  "unmute": "Microfoon weer aanzetten",
-  "openConversation": "Gesprek openen",
-  "restart": "Opnieuw bellen",
-  "phase": {
-    "connecting": "Verbinden…",
-    "reconnecting": "Opnieuw verbinden…",
-    "ended": "Oproep beëindigd"
-  },
-  "activity": {
-    "listening": "Luistert",
-    "hearing": "Hoort je",
-    "working": "Is ermee bezig",
-    "speaking": "Spreekt"
-  },
   "news": {
     "sentence": "{news}.",
     "done": "{jobs} {count, plural, one {is} other {zijn}} klaar",

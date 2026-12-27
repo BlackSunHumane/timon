@@ -17,21 +17,6 @@
   "consentRefused": "{engine} n’est pas autorisé dans vos appels",
   "consentGranted": "{engine} est autorisé dans vos appels",
   "consentAgain": "Redemander",
-  "mute": "Couper le micro",
-  "unmute": "Rouvrir le micro",
-  "openConversation": "Ouvrir la conversation",
-  "restart": "Rappeler",
-  "phase": {
-    "connecting": "Connexion…",
-    "reconnecting": "Reconnexion…",
-    "ended": "Appel terminé"
-  },
-  "activity": {
-    "listening": "À l’écoute",
-    "hearing": "Vous entend",
-    "working": "Au travail",
-    "speaking": "Parle"
-  },
   "news": {
     "sentence": "{news}.",
     "done": "c’est terminé pour {jobs}",
