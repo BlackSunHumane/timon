@@ -28,11 +28,13 @@ if (scenario === 'stubborn') {
   setInterval(() => {}, 1_000);
 }
 
+const token = () => JSON.parse(readFileSync(join(home, 'auth.json'), 'utf8')).tokens.access_token;
+
 /** What the CLI does when it refreshes the sign-in: a new file renamed over it. */
-function refreshAuth() {
+function refreshAuth(renewed = 'refreshed') {
   const file = join(home, 'auth.json');
   const auth = JSON.parse(readFileSync(file, 'utf8'));
-  auth.tokens.access_token = 'refreshed';
+  auth.tokens.access_token = renewed;
   auth.last_refresh = '2030-01-01T00:00:00Z';
   writeFileSync(`${file}.tmp`, JSON.stringify(auth));
   renameSync(`${file}.tmp`, file);
@@ -74,8 +76,17 @@ function handle(message) {
     case 'thread/start':
       ok({ thread: { id: 't1' } });
       return;
+    case 'account/rateLimits/read':
+      if (scenario === 'usage') return;
+      ok({ rateLimits: {
+        primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: 4_000_000_000 },
+        secondary: { usedPercent: 40, windowDurationMins: 10_080, resetsAt: 4_100_000_000 },
+      } });
+      return;
     case 'thread/realtime/start':
-      if (scenario === 'usage') { send({ id, error: { code: -32603, message: 'You have hit your usage limit' } }); return; }
+      // Each account renews its sign-in, then one whose token says so has no usage left.
+      if (scenario === 'accounts') refreshAuth(`${token()} renewed`);
+      if (scenario === 'usage' || (scenario === 'accounts' && token().startsWith('spent'))) { send({ id, error: { code: -32603, message: 'You have hit your usage limit' } }); return; }
       if (scenario === 'incompatible') { send({ id, error: { code: -32600, message: 'Invalid request: unknown variant `v3`' } }); return; }
       ok({});
       if (scenario === 'refused') { notify('thread/realtime/error', { threadId: 't1', message: 'HTTP 403 Forbidden' }); return; }

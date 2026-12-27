@@ -33,6 +33,8 @@ const SessionBody = schema((z) => z.object({
   /** Latest text messages of the chat, oldest first, so the voice picks up
    *  the thread instead of starting blank. */
   history: z.array(HistoryMessage()).max(MAX_HISTORY_MESSAGES).optional(),
+  /** One of `GET /accounts`. Without it, the person's usual one. */
+  account: z.string().max(100).regex(/^[A-Za-z0-9._-]+(@[A-Za-z0-9_-]+)?$/).optional(),
 }));
 const SayBody = schema((z) => z.object({
   text: z.string().trim().min(1).max(4_000),
@@ -86,15 +88,26 @@ export function registerRoutes(router: Router, voice: CodexVoice, ownsCall: Owns
     }
   });
 
+  // The caller's own, by the names they have in Timon: no address, no path.
+  router.get('/accounts', (req: Request, res: Response) => {
+    const userId = caller(req, res);
+    if (!userId) return;
+    try {
+      res.json({ accounts: voice.accounts(userId) });
+    } catch (error) {
+      refuse(res, error);
+    }
+  });
+
   router.post('/calls/:id', async (req: Request, res: Response) => {
     const call = owner(req, res);
     if (!call) return;
     const parsed = SessionBody().safeParse(req.body ?? {});
-    if (!parsed.success) { res.status(400).json(apiError('gpt_live_session_invalid', 'an SDP offer is required, with at most 40 history messages')); return; }
+    if (!parsed.success) { res.status(400).json(apiError('gpt_live_session_invalid', 'an SDP offer is required, with at most 40 history messages and a well-formed account')); return; }
     if (!timon.settings.settingBool(GPT_LIVE_SETTING)) { res.status(409).json(apiError('gpt_live_disabled', 'GPT-Live is disabled')); return; }
-    const { sdp, instructions, history = [] } = parsed.data;
+    const { sdp, instructions, history = [], account = null } = parsed.data;
     try {
-      res.status(201).json({ sdp: await voice.start(call.userId, call.id, { sdp, prompt: voicePrompt(instructions), history }) });
+      res.status(201).json({ sdp: await voice.start(call.userId, call.id, { sdp, prompt: voicePrompt(instructions), history, account }) });
     } catch (error) {
       refuse(res, error);
     }

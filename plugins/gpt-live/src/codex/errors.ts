@@ -33,6 +33,10 @@ export const signedOut = (): VoiceError => new VoiceError(409,
 export const noAccount = (): VoiceError => new VoiceError(409,
   apiError('gpt_live_codex_no_account', 'no Codex account is usable by this user'));
 
+/** The same whether it never existed, belongs to someone else, or is no longer granted. */
+export const accountUnavailable = (): VoiceError => new VoiceError(409,
+  apiError('gpt_live_codex_account_unavailable', 'this ChatGPT account cannot be used for this call'));
+
 export const usageLimit = (): VoiceError => new VoiceError(429,
   apiError('gpt_live_codex_usage_limit', 'the ChatGPT usage limit is reached'));
 

@@ -1,3 +1,7 @@
+// src/codex/accounts.ts
+import { homedir } from "node:os";
+import { join as join2, resolve } from "node:path";
+
 // src/timon.ts
 var timon;
 function schema(build) {
@@ -6,6 +10,163 @@ function schema(build) {
 }
 function useTimon(api) {
   timon = api;
+}
+
+// src/codex/home.ts
+import {
+  chmodSync,
+  copyFileSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync
+} from "node:fs";
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+var AUTH_FILE = "auth.json";
+var SOURCE_MARKER = ".timon-auth-source";
+var MAX_AUTH_BYTES = 1024 * 1024;
+var AuthJson = schema((z) => z.object({
+  auth_mode: z.string().nullable().optional(),
+  tokens: z.object({ access_token: z.string().min(1) }).passthrough().nullable().optional(),
+  last_refresh: z.string().nullable().optional()
+}).passthrough());
+function readAuth(path) {
+  try {
+    const bytes = readFileSync(path);
+    if (bytes.length === 0 || bytes.length > MAX_AUTH_BYTES) return null;
+    const parsed = AuthJson().safeParse(JSON.parse(bytes.toString("utf8")));
+    return parsed.success ? { bytes, json: parsed.data } : null;
+  } catch {
+    return null;
+  }
+}
+function isChatGptSignIn(authFile) {
+  const auth = readAuth(authFile);
+  return !!auth && auth.json.auth_mode !== "apikey" && !!auth.json.tokens;
+}
+var CONFIG_TOML = [
+  'cli_auth_credentials_store = "file"',
+  'forced_login_method = "chatgpt"',
+  "project_doc_max_bytes = 0",
+  'web_search = "disabled"',
+  'approval_policy = "never"',
+  'sandbox_mode = "read-only"',
+  "[agents]",
+  "enabled = false",
+  "[features]",
+  "goals = false",
+  "hooks = false",
+  "computer_use = false",
+  "browser_use = false",
+  "browser_use_external = false",
+  "browser_use_full_cdp_access = false",
+  "in_app_browser = false",
+  "remote_plugin = false",
+  "skill_mcp_dependency_install = false",
+  "tool_suggest = false",
+  "daemon_auto_start = false",
+  "[memories]",
+  "use_memories = false",
+  "generate_memories = false",
+  "[history]",
+  'persistence = "none"',
+  ""
+].join("\n");
+function createVoiceHome(root, authFile) {
+  const { ensurePrivateDir } = timon.host;
+  ensurePrivateDir(root);
+  const dir = ensurePrivateDir(join(root, randomUUID()));
+  const work = join(dir, "work");
+  mkdirSync(work, { mode: 448 });
+  writeFileSync(join(dir, "config.toml"), CONFIG_TOML, { mode: 384 });
+  const source = realpathSync(authFile);
+  writeFileSync(join(dir, SOURCE_MARKER), source, { mode: 384 });
+  const dest = join(dir, AUTH_FILE);
+  try {
+    symlinkSync(source, dest, "file");
+  } catch {
+    copyFileSync(source, dest);
+    chmodSync(dest, 384);
+  }
+  return { dir, work };
+}
+function returnRefreshedAuth(dir) {
+  let source;
+  try {
+    source = readFileSync(join(dir, SOURCE_MARKER), "utf8");
+    const mine2 = lstatSync(join(dir, AUTH_FILE));
+    if (mine2.isSymbolicLink() || !mine2.isFile()) return true;
+  } catch {
+    return true;
+  }
+  const dest = join(dir, AUTH_FILE);
+  const mine = readAuth(dest);
+  const theirs = readAuth(source);
+  if (!mine || !theirs || mine.bytes.equals(theirs.bytes)) return true;
+  const mineAt = Date.parse(mine.json.last_refresh ?? "");
+  const theirsAt = Date.parse(theirs.json.last_refresh ?? "");
+  const newer = Number.isFinite(mineAt) && Number.isFinite(theirsAt) ? mineAt > theirsAt : statSync(dest).mtimeMs > statSync(source).mtimeMs;
+  if (!newer) return true;
+  const temporary = `${source}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(temporary, mine.bytes, { mode: 384 });
+    renameSync(temporary, source);
+    return true;
+  } catch {
+    rmSync(temporary, { force: true });
+    return false;
+  }
+}
+function removeVoiceHome(dir) {
+  if (!returnRefreshedAuth(dir)) {
+    console.warn("[gpt-live] a refreshed Codex sign-in could not be written back, its folder is kept");
+    return;
+  }
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  } catch (err) {
+    console.warn(`[gpt-live] could not remove a voice folder: ${err.code ?? "error"}`);
+  }
+}
+function sweepVoiceHomes(root) {
+  let names;
+  try {
+    names = readdirSync(root);
+  } catch {
+    return;
+  }
+  for (const name of names) removeVoiceHome(join(root, name));
+}
+
+// src/codex/accounts.ts
+function codexAccounts(userId) {
+  const { BackendAccountError, ownSignIns, signInFolder } = timon.backends;
+  return ownSignIns("codex", userId).flatMap(({ id, name, coolingDown, reopensAt }) => {
+    try {
+      const dir = signInFolder(id, userId) ?? resolve(process.env.CODEX_AUTH_DIR || join2(homedir(), ".codex"));
+      return [{ id, label: name, authFile: join2(dir, AUTH_FILE), exhausted: coolingDown, reopensAt }];
+    } catch (error) {
+      if (error instanceof BackendAccountError) return [];
+      throw error;
+    }
+  });
+}
+var Window = schema((z) => z.object({ usedPercent: z.number(), resetsAt: z.number().positive().nullable().optional() }).nullable().optional());
+var RateLimits = schema((z) => z.object({ rateLimits: z.object({ primary: Window(), secondary: Window() }) }));
+function readReopening(answer) {
+  const parsed = RateLimits().safeParse(answer);
+  if (!parsed.success) return null;
+  const { primary, secondary } = parsed.data.rateLimits;
+  const full = [primary, secondary].filter((window) => window && window.usedPercent >= 100);
+  if (!full.length || full.some((window) => !window?.resetsAt)) return null;
+  return Math.max(...full.map((window) => window.resetsAt * 1e3));
 }
 
 // src/codex/app-server.ts
@@ -171,6 +332,10 @@ var noAccount = () => new VoiceError(
   409,
   apiError("gpt_live_codex_no_account", "no Codex account is usable by this user")
 );
+var accountUnavailable = () => new VoiceError(
+  409,
+  apiError("gpt_live_codex_account_unavailable", "this ChatGPT account cannot be used for this call")
+);
 var usageLimit = () => new VoiceError(
   429,
   apiError("gpt_live_codex_usage_limit", "the ChatGPT usage limit is reached")
@@ -199,144 +364,6 @@ var stopped = () => new VoiceError(
   410,
   apiError("gpt_live_codex_stopped", "the Codex voice session stopped")
 );
-
-// src/codex/home.ts
-import {
-  chmodSync,
-  copyFileSync,
-  lstatSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  statSync,
-  symlinkSync,
-  writeFileSync
-} from "node:fs";
-import { randomUUID } from "node:crypto";
-import { homedir } from "node:os";
-import { join, resolve } from "node:path";
-var AUTH_FILE = "auth.json";
-var SOURCE_MARKER = ".timon-auth-source";
-var MAX_AUTH_BYTES = 1024 * 1024;
-var AuthJson = schema((z) => z.object({
-  auth_mode: z.string().nullable().optional(),
-  tokens: z.object({ access_token: z.string().min(1) }).passthrough().nullable().optional(),
-  last_refresh: z.string().nullable().optional()
-}).passthrough());
-function codexAuthFile(userId) {
-  const dir = timon.backends.signInFolder("codex", userId) ?? resolve(process.env.CODEX_AUTH_DIR || join(homedir(), ".codex"));
-  return join(dir, AUTH_FILE);
-}
-function readAuth(path) {
-  try {
-    const bytes = readFileSync(path);
-    if (bytes.length === 0 || bytes.length > MAX_AUTH_BYTES) return null;
-    const parsed = AuthJson().safeParse(JSON.parse(bytes.toString("utf8")));
-    return parsed.success ? { bytes, json: parsed.data } : null;
-  } catch {
-    return null;
-  }
-}
-function isChatGptSignIn(authFile) {
-  const auth = readAuth(authFile);
-  return !!auth && auth.json.auth_mode !== "apikey" && !!auth.json.tokens;
-}
-var CONFIG_TOML = [
-  'cli_auth_credentials_store = "file"',
-  'forced_login_method = "chatgpt"',
-  "project_doc_max_bytes = 0",
-  'web_search = "disabled"',
-  'approval_policy = "never"',
-  'sandbox_mode = "read-only"',
-  "[agents]",
-  "enabled = false",
-  "[features]",
-  "goals = false",
-  "hooks = false",
-  "computer_use = false",
-  "browser_use = false",
-  "browser_use_external = false",
-  "browser_use_full_cdp_access = false",
-  "in_app_browser = false",
-  "remote_plugin = false",
-  "skill_mcp_dependency_install = false",
-  "tool_suggest = false",
-  "daemon_auto_start = false",
-  "[memories]",
-  "use_memories = false",
-  "generate_memories = false",
-  "[history]",
-  'persistence = "none"',
-  ""
-].join("\n");
-function createVoiceHome(root, authFile) {
-  const { ensurePrivateDir } = timon.host;
-  ensurePrivateDir(root);
-  const dir = ensurePrivateDir(join(root, randomUUID()));
-  const work = join(dir, "work");
-  mkdirSync(work, { mode: 448 });
-  writeFileSync(join(dir, "config.toml"), CONFIG_TOML, { mode: 384 });
-  const source = realpathSync(authFile);
-  writeFileSync(join(dir, SOURCE_MARKER), source, { mode: 384 });
-  const dest = join(dir, AUTH_FILE);
-  try {
-    symlinkSync(source, dest, "file");
-  } catch {
-    copyFileSync(source, dest);
-    chmodSync(dest, 384);
-  }
-  return { dir, work };
-}
-function returnRefreshedAuth(dir) {
-  let source;
-  try {
-    source = readFileSync(join(dir, SOURCE_MARKER), "utf8");
-    const mine2 = lstatSync(join(dir, AUTH_FILE));
-    if (mine2.isSymbolicLink() || !mine2.isFile()) return true;
-  } catch {
-    return true;
-  }
-  const dest = join(dir, AUTH_FILE);
-  const mine = readAuth(dest);
-  const theirs = readAuth(source);
-  if (!mine || !theirs || mine.bytes.equals(theirs.bytes)) return true;
-  const mineAt = Date.parse(mine.json.last_refresh ?? "");
-  const theirsAt = Date.parse(theirs.json.last_refresh ?? "");
-  const newer = Number.isFinite(mineAt) && Number.isFinite(theirsAt) ? mineAt > theirsAt : statSync(dest).mtimeMs > statSync(source).mtimeMs;
-  if (!newer) return true;
-  const temporary = `${source}.${randomUUID()}.tmp`;
-  try {
-    writeFileSync(temporary, mine.bytes, { mode: 384 });
-    renameSync(temporary, source);
-    return true;
-  } catch {
-    rmSync(temporary, { force: true });
-    return false;
-  }
-}
-function removeVoiceHome(dir) {
-  if (!returnRefreshedAuth(dir)) {
-    console.warn("[gpt-live] a refreshed Codex sign-in could not be written back, its folder is kept");
-    return;
-  }
-  try {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
-  } catch (err) {
-    console.warn(`[gpt-live] could not remove a voice folder: ${err.code ?? "error"}`);
-  }
-}
-function sweepVoiceHomes(root) {
-  let names;
-  try {
-    names = readdirSync(root);
-  } catch {
-    return;
-  }
-  for (const name of names) removeVoiceHome(join(root, name));
-}
 
 // src/codex/notices.ts
 var MAX_SDP_CHARS = 64e3;
@@ -427,6 +454,7 @@ var DEFAULT_LIMITS = {
   sweepMs: 5e3,
   rpcMs: 2e4,
   answerMs: 3e4,
+  reopeningMs: 3e3,
   retainMs: 6e4
 };
 function voiceEnv(source = process.env) {
@@ -496,14 +524,29 @@ function createCodexVoice(deps) {
     const version = printed === null ? null : parseCodexVersion(printed);
     if (version === null) return { state: "cli_missing" };
     if (olderThan(version, MIN_CODEX_VERSION)) return { state: "cli_outdated", version };
-    let authFile;
-    try {
-      authFile = deps.authFile(userId);
-    } catch (error) {
-      if (error instanceof timon.backends.BackendAccountError) return { state: "no_account" };
-      throw error;
-    }
-    return isChatGptSignIn(authFile) ? { state: "ready", version } : { state: "signed_out" };
+    const all = deps.accounts(userId);
+    if (all.length === 0) return { state: "no_account" };
+    return all.some((account) => isChatGptSignIn(account.authFile)) ? { state: "ready", version } : { state: "signed_out" };
+  }
+  const reopenings = /* @__PURE__ */ new Map();
+  function signedIn(userId) {
+    return deps.accounts(userId).filter((account) => isChatGptSignIn(account.authFile)).map((account) => {
+      const told = reopenings.get(account.id) ?? 0;
+      if (told <= Date.now()) {
+        reopenings.delete(account.id);
+        return account;
+      }
+      return { ...account, exhausted: true, reopensAt: told };
+    });
+  }
+  function accounts(userId) {
+    return signedIn(userId).map(({ id, label, exhausted, reopensAt }) => ({ id, label, usable: !exhausted, reopensAt }));
+  }
+  async function noteReopening(call) {
+    if (!call.account || !call.server || call.ended) return;
+    const answer = await call.server.request("account/rateLimits/read", {}, limits.reopeningMs).catch(() => null);
+    const reopensAt = readReopening(answer);
+    if (reopensAt !== null) reopenings.set(call.account, reopensAt);
   }
   function wake(call) {
     for (const resolve2 of [...call.waiters]) resolve2();
@@ -588,7 +631,11 @@ function createCodexVoice(deps) {
       if (call.ended) throw failed();
     };
     abortIfEnded();
-    call.home = createVoiceHome(deps.homeRoot, deps.authFile(call.userId));
+    const own = signedIn(call.userId);
+    const account = input.account === null ? own[0] : own.find((one) => one.id === input.account);
+    if (!account) throw accountUnavailable();
+    call.account = account.id;
+    call.home = createVoiceHome(deps.homeRoot, account.authFile);
     const server = new AppServer(
       deps.launcher.spawn(APP_SERVER_ARGS, { cwd: call.home.work, env: { ...voiceEnv(), CODEX_HOME: call.home.dir } }),
       {
@@ -607,9 +654,9 @@ function createCodexVoice(deps) {
       capabilities: { experimentalApi: true }
     });
     server.notify("initialized");
-    const account = AccountAnswer().safeParse(await rpc("account/read", {}));
-    if (!account.success) throw new RpcError(-32602, "account/read answered an unknown shape");
-    if (account.data.account?.type !== "chatgpt") throw signedOut();
+    const signIn = AccountAnswer().safeParse(await rpc("account/read", {}));
+    if (!signIn.success) throw new RpcError(-32602, "account/read answered an unknown shape");
+    if (signIn.data.account?.type !== "chatgpt") throw signedOut();
     const thread = ThreadAnswer().safeParse(await rpc("thread/start", {
       cwd: call.home.work,
       ephemeral: true,
@@ -654,6 +701,7 @@ function createCodexVoice(deps) {
     const call = {
       id: callId,
       userId,
+      account: null,
       server: null,
       home: null,
       threadId: null,
@@ -674,11 +722,14 @@ function createCodexVoice(deps) {
       if (call.ended) throw new Error("the call ended while it was starting");
       call.live = true;
       call.startedAt = Date.now();
+      if (call.account) reopenings.delete(call.account);
       return sdp;
     } catch (error) {
+      const refusal = toVoiceError(error);
+      if (refusal.code === usageLimit().code) await noteReopening(call);
       end(call, failed());
       forget(call);
-      throw toVoiceError(error);
+      throw refusal;
     }
   }
   function owned(userId, callId) {
@@ -753,7 +804,7 @@ function createCodexVoice(deps) {
   async function settled() {
     await Promise.all([...ending]);
   }
-  return { status, start, poll, speak, say, stop, release, dispose, settled };
+  return { status, accounts, start, poll, speak, say, stop, release, dispose, settled };
 }
 
 // src/prompt.ts
@@ -835,7 +886,9 @@ var SessionBody = schema((z) => z.object({
   instructions: z.string().max(4e3).optional(),
   /** Latest text messages of the chat, oldest first, so the voice picks up
    *  the thread instead of starting blank. */
-  history: z.array(HistoryMessage()).max(MAX_HISTORY_MESSAGES).optional()
+  history: z.array(HistoryMessage()).max(MAX_HISTORY_MESSAGES).optional(),
+  /** One of `GET /accounts`. Without it, the person's usual one. */
+  account: z.string().max(100).regex(/^[A-Za-z0-9._-]+(@[A-Za-z0-9_-]+)?$/).optional()
 }));
 var SayBody = schema((z) => z.object({
   text: z.string().trim().min(1).max(4e3),
@@ -883,21 +936,30 @@ function registerRoutes(router, voice, ownsCall) {
       refuse(res, error);
     }
   });
+  router.get("/accounts", (req, res) => {
+    const userId = caller(req, res);
+    if (!userId) return;
+    try {
+      res.json({ accounts: voice.accounts(userId) });
+    } catch (error) {
+      refuse(res, error);
+    }
+  });
   router.post("/calls/:id", async (req, res) => {
     const call = owner(req, res);
     if (!call) return;
     const parsed = SessionBody().safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json(apiError2("gpt_live_session_invalid", "an SDP offer is required, with at most 40 history messages"));
+      res.status(400).json(apiError2("gpt_live_session_invalid", "an SDP offer is required, with at most 40 history messages and a well-formed account"));
       return;
     }
     if (!timon.settings.settingBool(GPT_LIVE_SETTING)) {
       res.status(409).json(apiError2("gpt_live_disabled", "GPT-Live is disabled"));
       return;
     }
-    const { sdp, instructions, history = [] } = parsed.data;
+    const { sdp, instructions, history = [], account = null } = parsed.data;
     try {
-      res.status(201).json({ sdp: await voice.start(call.userId, call.id, { sdp, prompt: voicePrompt(instructions), history }) });
+      res.status(201).json({ sdp: await voice.start(call.userId, call.id, { sdp, prompt: voicePrompt(instructions), history, account }) });
     } catch (error) {
       refuse(res, error);
     }
@@ -949,7 +1011,7 @@ function apply(ctx) {
   useTimon(ctx.timon);
   const voice = createCodexVoice({
     launcher: hostCodexLauncher(),
-    authFile: codexAuthFile,
+    accounts: codexAccounts,
     homeRoot: ctx.timon.host.homeFolder("voice-runs")
   });
   registerRoutes(ctx.router(), voice, ctx.voice.ownsCall);

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { CodexAccount } from '../../../plugins/gpt-live/src/codex/accounts.js';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-voice-calls-'));
 process.env.TIMON_API_TOKEN = 'mission-token';
@@ -19,28 +20,35 @@ process.env.CODEX_HOME = '/nowhere';
 const {
   APP_SERVER_ARGS, createCodexVoice, olderThan, parseCodexVersion, toInitialItems,
 } = await import('../../../plugins/gpt-live/src/codex/calls.js');
+const { readReopening } = await import('../../../plugins/gpt-live/src/codex/accounts.js');
 const { VoiceError } = await import('../../../plugins/gpt-live/src/codex/errors.js');
-const { BackendAccountError } = await import('../backends/account-launch.js');
 const { useTimon } = await import('../../../plugins/gpt-live/src/timon.js');
 const { systemApi } = await import('../../tests/helpers/system-api.js');
 useTimon(await systemApi('gpt-live'));
 
 const FAKE = fileURLToPath(new URL('../../tests/fixtures/fake-app-server.mjs', import.meta.url));
-const FAST = { pollWaitMs: 200, rpcMs: 3_000, answerMs: 400, sweepMs: 20, retainMs: 5_000 };
+const FAST = { pollWaitMs: 200, rpcMs: 3_000, answerMs: 400, reopeningMs: 200, sweepMs: 20, retainMs: 5_000 };
 
 type Entry = {
   boot?: { pid: number; env: string[]; home: string; cwd: string; config: boolean; auth: boolean };
   message?: { id?: number; method?: string; params?: Record<string, unknown>; error?: unknown };
 };
 
-const INPUT = { sdp: 'v=0 offer', prompt: 'Be the voice.', history: [{ role: 'user' as const, text: 'Code name ORION.' }] };
+const INPUT = { sdp: 'v=0 offer', prompt: 'Be the voice.', history: [{ role: 'user' as const, text: 'Code name ORION.' }], account: null };
 let started = 0;
 
-function rig(scenario = 'ok', limits: Record<string, number> = {}, over: { version?: string | null; authFile?: (user: string) => string } = {}) {
+function signIn(authFile: string, token: string): string {
+  writeFileSync(authFile, JSON.stringify({ auth_mode: 'chatgpt', tokens: { access_token: token }, last_refresh: '2026-01-01T00:00:00Z' }));
+  return authFile;
+}
+const tokenOf = (authFile: string): string => (JSON.parse(readFileSync(authFile, 'utf8')) as { tokens: { access_token: string } }).tokens.access_token;
+const account = (id: string, authFile: string, over: Partial<CodexAccount> = {}): CodexAccount =>
+  ({ id, label: id, authFile, exhausted: false, reopensAt: null, ...over });
+
+function rig(scenario = 'ok', limits: Record<string, number> = {}, over: { version?: string | null; accounts?: (user: string) => CodexAccount[] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'voice-rig-'));
   const log = join(dir, 'log.jsonl');
-  const authFile = join(dir, 'auth.json');
-  writeFileSync(authFile, JSON.stringify({ auth_mode: 'chatgpt', tokens: { access_token: 'first' }, last_refresh: '2026-01-01T00:00:00Z' }));
+  const authFile = signIn(join(dir, 'auth.json'), 'first');
   const homeRoot = join(dir, 'runs');
   const spawned: string[][] = [];
   const voice = createCodexVoice({
@@ -51,13 +59,13 @@ function rig(scenario = 'ok', limits: Record<string, number> = {}, over: { versi
         return spawn(process.execPath, [FAKE, scenario, log], { ...options, stdio: ['pipe', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
       },
     },
-    authFile: over.authFile ?? (() => authFile),
+    accounts: over.accounts ?? (() => [account('codex', authFile)]),
     homeRoot,
     limits: { ...FAST, ...limits },
   });
   /** Starts a session for a call of `userId`, one more unless named. */
-  const start = async (userId: string, callId = `call-${started += 1}`): Promise<{ callId: string; sdp: string }> =>
-    ({ callId, sdp: await voice.start(userId, callId, INPUT) });
+  const start = async (userId: string, callId = `call-${started += 1}`, on: string | null = null): Promise<{ callId: string; sdp: string }> =>
+    ({ callId, sdp: await voice.start(userId, callId, { ...INPUT, account: on }) });
   const entries = (): Entry[] => existsSync(log)
     ? readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Entry)
     : [];
@@ -104,8 +112,10 @@ test('the status names what is missing', async () => {
   };
   assert.equal(await state({ version: null }), 'cli_missing');
   assert.equal(await state({ version: 'codex-cli 0.178.9' }), 'cli_outdated');
-  assert.equal(await state({ authFile: () => join(tmpdir(), 'no-such-auth.json') }), 'signed_out');
-  assert.equal(await state({ authFile: () => { throw new BackendAccountError('unassigned', 'none'); } }), 'no_account');
+  const signedOut = account('codex', join(tmpdir(), 'no-such-auth.json'));
+  assert.equal(await state({ accounts: () => [signedOut] }), 'signed_out');
+  assert.equal(await state({ accounts: () => [] }), 'no_account');
+  assert.equal(await state({ accounts: () => [signedOut, account('codex@b', rig().authFile)] }), 'ready', 'one signed in is enough');
   assert.equal(await state({}), 'ready');
 });
 
@@ -302,7 +312,7 @@ test('a CLI that cannot start is refused, not a crash', async () => {
       version: async () => 'codex-cli 0.179.0',
       spawn: (_args, options) => spawn(join(tmpdir(), 'no-such-codex'), [], { ...options, stdio: ['pipe', 'pipe', 'pipe'] }),
     },
-    authFile: () => rig().authFile,
+    accounts: () => [account('codex', rig().authFile)],
     homeRoot: mkdtempSync(join(tmpdir(), 'voice-runs-')),
     limits: FAST,
   });
@@ -316,6 +326,76 @@ test('a sign-in refreshed during a call goes back to its account', async () => {
   await until(() => readFileSync(r.authFile, 'utf8').includes('refreshed'), 'the write-back');
   await r.voice.dispose();
   assert.deepEqual(r.homes(), []);
+});
+
+test('refused for its usage, an account says when it reopens; the next one takes the same call, and each gets its own sign-in back', async (t) => {
+  const warned: string[] = [];
+  t.mock.method(console, 'warn', (line: string) => { warned.push(line); });
+  const dir = mkdtempSync(join(tmpdir(), 'voice-accounts-'));
+  const spent = signIn(join(dir, 'spent.json'), 'spent');
+  const spare = signIn(join(dir, 'spare.json'), 'spare');
+  const other = signIn(join(dir, 'other.json'), 'other');
+  const r = rig('accounts', {}, { accounts: () => [account('codex', spent, { label: null }), account('codex@b', spare), account('codex@c', other)] });
+  const listed = () => r.voice.accounts('ada').map(({ id, usable, reopensAt }) => [id, usable, reopensAt]);
+  assert.deepEqual(listed(), [['codex', true, null], ['codex@b', true, null], ['codex@c', true, null]]);
+
+  assert.equal((await refusal(r.start('ada', 'same'))).code, 'gpt_live_codex_usage_limit');
+  assert.deepEqual(listed()[0], ['codex', false, 4_000_000_000_000]);
+  await r.start('ada', 'same', 'codex@b');
+  await r.voice.settled();
+  assert.equal((await r.voice.poll('ada', 'same', 0)).ended, null, 'the end of the first attempt leaves the second alone');
+  assert.equal(r.sent('account/rateLimits/read').length, 1, 'asked once, after the refusal');
+  await r.voice.dispose();
+  assert.deepEqual([tokenOf(spent), tokenOf(spare), tokenOf(other)], ['spent renewed', 'spare renewed', 'other']);
+  assert.deepEqual(r.homes(), []);
+  assert.ok(!warned.join('\n').includes(dir) && !warned.join('\n').includes('codex@'));
+});
+
+test('an account that answers again is no longer said to be exhausted', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const dir = mkdtempSync(join(tmpdir(), 'voice-accounts-'));
+  const file = signIn(join(dir, 'auth.json'), 'spent');
+  const r = rig('accounts', {}, { accounts: () => [account('codex', file)] });
+  await refusal(r.start('ada'));
+  assert.equal(r.voice.accounts('ada')[0]!.usable, false);
+  await r.voice.settled();
+  signIn(file, 'topped up');
+  await r.start('ada');
+  assert.equal(r.voice.accounts('ada')[0]!.usable, true);
+  await r.voice.dispose();
+});
+
+test('only an account of the caller\'s own list opens a call, read again at each start', async () => {
+  const first = rig().authFile;
+  let granted = true;
+  const own: Record<string, () => CodexAccount[]> = {
+    ada: () => [account('codex@a', first), ...(granted ? [account('codex@b', first)] : [])],
+    bob: () => [account('codex@z', first)],
+  };
+  const r = rig('ok', {}, { accounts: (user) => own[user]!() });
+  const refusals = async (...ids: string[]) => {
+    for (const id of ids) {
+      const { status, body } = await refusal(r.start('ada', undefined, id));
+      assert.deepEqual([status, body], [409, { error: 'this ChatGPT account cannot be used for this call', code: 'gpt_live_codex_account_unavailable' }], id);
+    }
+  };
+  await refusals('codex@z', 'codex@never', 'codex');
+  await r.start('ada', undefined, 'codex@b');
+  granted = false;
+  await refusals('codex@b');
+  assert.equal(r.boots().length, 1, 'no process for a refused account');
+  await r.voice.dispose();
+});
+
+test('the reopening is the last of the full windows, and unknown unless each one says it', () => {
+  const read = (primary: unknown, secondary?: unknown) => readReopening({ rateLimits: { primary, secondary } });
+  const full = (resetsAt?: number | null) => ({ usedPercent: 100, resetsAt });
+  assert.equal(read(full(10), { usedPercent: 99, resetsAt: 20 }), 10_000);
+  assert.equal(read(full(10), full(20)), 20_000);
+  for (const [primary, secondary] of [[full(10), full(null)], [full(), null], [{ usedPercent: 5, resetsAt: 10 }, null], [null, null]]) {
+    assert.equal(read(primary, secondary), null);
+  }
+  for (const answer of [null, {}, { rateLimits: null }, { rateLimits: { primary: { usedPercent: 'full' } } }]) assert.equal(readReopening(answer), null);
 });
 
 test('the history fits the session: newest whole messages, oldest first, 128 at most', () => {
