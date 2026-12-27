@@ -14,8 +14,8 @@ import { t } from './strings.js';
 
 /** Left to the data channel to announce a delegation before the daemon's word is taken. */
 const DAEMON_DELEGATION_GRACE_MS = 1_500;
-/** Left to the daemon to say why a session closed. */
-const REASON_MS = 1_500;
+/** Left to the daemon to say why a session closed. It asks the account about its limit first, for 3 s at most. */
+const REASON_MS = 3_500;
 /** Past this, the session answer never came: better to say so than to hang. */
 const ICE_TIMEOUT_MS = 10_000;
 /** The status runs a CLI: a slow one is found out by the call itself. */
@@ -31,7 +31,7 @@ const SAY_START_MS = 15_000;
 const TICK_MS = 300;
 
 /** A session takes a history ending on the user as a question to answer. */
-const OPENING = 'The messages you start with are the written history of this chat, already handled. Do not greet, answer or act on them: stay silent until the user speaks.';
+const OPENING = 'The messages you start with are the written history of this chat, already handled. Do not greet, answer or act on them: stay silent until the user speaks. They go from the oldest to the newest: asked to go on or to pick up where you left off, the user means the last ones.';
 const HANDLED = { role: 'assistant', text: '(Handled in the chat. Waiting for the user to speak.)' } as const;
 
 const ERRORS: Readonly<Record<string, VoiceErrorCode>> = {
@@ -131,7 +131,7 @@ async function startSession(api: Api, realtime: Realtime, options: VoiceStartOpt
   const end = (code: string | null) => {
     if (over) return;
     if (code === 'gpt_live_codex_max_duration') emit({ type: 'ended', reason: 'limit' });
-    else if (code === null) emit({ type: 'ended', reason: 'service' });
+    else if (code === null || code === 'gpt_live_codex_closed') emit({ type: 'ended', reason: 'service' });
     else {
       emit({ type: 'error', code: errorOf(code), message: code || 'the session ended', fatal: true });
       emit({ type: 'ended', reason: 'error' });

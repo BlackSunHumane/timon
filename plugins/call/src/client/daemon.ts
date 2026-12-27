@@ -149,6 +149,9 @@ function wordsOf(payload: Payload): string {
     .map((block) => block.text as string).join('\n');
 }
 
+/** What the person asked, without the spoken context added to it for the agent. */
+const askedIn = (payload: Payload): string => wordsOf(payload).split('\n\n<voice_conversation>', 1)[0]!;
+
 export type History = readonly { role: 'user' | 'assistant'; text: string }[];
 
 /** The last messages of the conversation: the person's, the agent's, and what was already said aloud. */
@@ -160,7 +163,7 @@ export async function readHistory(missionId: string): Promise<History> {
     if (payload.parent_tool_use_id || (row.type === 'user' && payload.origin)) continue;
     const spoken = row.type === 'voice_transcript' && payload.relay !== true && typeof payload.text === 'string' ? payload.text : null;
     if (spoken === null && row.type !== 'user' && row.type !== 'assistant') continue;
-    const text = (spoken ?? wordsOf(payload)).replace(/\s+/g, ' ').trim().slice(0, HISTORY_CHARS);
+    const text = (spoken ?? (row.type === 'user' ? askedIn(payload) : wordsOf(payload))).replace(/\s+/g, ' ').trim().slice(0, HISTORY_CHARS);
     if (text) history.push({ role: row.type === 'user' || payload.role === 'user' ? 'user' : 'assistant', text });
   }
   return history.slice(-HISTORY_MESSAGES);
@@ -183,8 +186,8 @@ export async function holdsMessage(missionId: string, input: string, after: numb
     if (row.type !== 'user' || typeof row.id !== 'number' || row.id <= after) return false;
     const payload = payloadOf(row);
     if (payload.origin || payload.parent_tool_use_id) return false;
-    // The spoken context appended to a message can itself quote the request.
-    return wordsOf(payload).split('\n\n<voice_conversation>', 1)[0]!.trim() === input.trim();
+    // The spoken context can itself quote the request.
+    return askedIn(payload).trim() === input.trim();
   });
 }
 

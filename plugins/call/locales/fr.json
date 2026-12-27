@@ -41,6 +41,7 @@
   "notOpened": "L’appel n’a pas pu démarrer.",
   "microphoneLost": "Le micro a été débranché.",
   "endedLimit": "L’appel a atteint sa durée maximale.",
+  "endedService": "Le service vocal a interrompu l’appel.",
   "dropped": "L’appel a été interrompu.",
   "replaced": "L’appel a été repris par une autre fenêtre ou un autre appareil.",
   "problem": {

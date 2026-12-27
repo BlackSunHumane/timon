@@ -41,6 +41,7 @@
   "notOpened": "De oproep kon niet starten.",
   "microphoneLost": "De microfoon is losgekoppeld.",
   "endedLimit": "De oproep heeft de maximale duur bereikt.",
+  "endedService": "De spraakdienst heeft de oproep onderbroken.",
   "dropped": "De oproep is onderbroken.",
   "replaced": "De oproep is overgenomen door een ander venster of apparaat.",
   "problem": {

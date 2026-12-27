@@ -7,8 +7,8 @@ export type VoiceAvailability = { state: 'ready' | 'needs-setup' | 'unavailable'
 
 /**
  * `quota`: the limit of the account is reached. `account`: the account asked
- * for can no longer be used. Sent as a fatal `error` by a `start()` that then
- * rejects, both let the call try another account.
+ * for can no longer be used. Sent as a fatal `error`, by a `start()` that then
+ * rejects or during the call, both let the call go on with another account.
  */
 export type VoiceErrorCode =
   | 'unavailable' | 'needs-setup' | 'busy' | 'denied' | 'quota' | 'account' | 'network' | 'crashed' | 'unsupported';
@@ -124,7 +124,7 @@ export type VoiceEngine = {
    * Only for an engine that runs on accounts: those the signed-in person may
    * use, their usual one first, 50 at most. With two or more, the person picks
    * one or leaves it to Timon, which starts the engine again on the next one when
-   * a start is refused. Never during a live call.
+   * an account is refused, at the start or during the call. Each is tried once a call.
    */
   accounts?(): Promise<readonly VoiceAccount[]>;
   start(options: VoiceStartOptions): Promise<VoiceEngineSession>;

@@ -241,7 +241,7 @@ test('hanging up closes everything at once, sends no event and tells the daemon 
   assert.equal(page.detached(), 1);
   page.link().receive(spoke(0, 100, 'late'));
   page.link().channel.dispatchEvent(new Event('close'));
-  await new Promise((resolve) => setTimeout(resolve, 1_600));
+  await new Promise((resolve) => setTimeout(resolve, 3_600));
   assert.equal(page.events.length, before);
   const last = page.sent.at(-1)!;
   assert.deepEqual([last.method, last.url, last.keepalive], ['DELETE', 'calls/call%2F1', true]);
@@ -253,6 +253,8 @@ test('a session that ends by itself says why, once, and leaves nothing running',
   const cases: Array<[unknown, VoiceEngineEvent[]]> = [
     [{ error: limit }, [{ type: 'ended', reason: 'limit' }]],
     [{ error: null }, [{ type: 'ended', reason: 'service' }]],
+    // The engine is fine: no error, or the person would read that it is broken.
+    [{ error: { error: 'x', code: 'gpt_live_codex_closed' } }, [{ type: 'ended', reason: 'service' }]],
     [{ error: { error: 'x', code: 'gpt_live_codex_usage_limit' } }, [
       { type: 'error', code: 'quota', message: 'gpt_live_codex_usage_limit', fatal: true }, { type: 'ended', reason: 'error' }]],
     [{ error: { error: 'x', code: 'gpt_live_codex_stopped' } }, [

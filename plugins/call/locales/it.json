@@ -41,6 +41,7 @@
   "notOpened": "Non è stato possibile avviare la chiamata.",
   "microphoneLost": "Il microfono è stato scollegato.",
   "endedLimit": "La chiamata ha raggiunto la durata massima.",
+  "endedService": "Il servizio vocale ha interrotto la chiamata.",
   "dropped": "La chiamata è stata interrotta.",
   "replaced": "La chiamata è stata presa da un’altra finestra o da un altro dispositivo.",
   "problem": {

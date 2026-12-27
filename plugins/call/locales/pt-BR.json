@@ -41,6 +41,7 @@
   "notOpened": "Não foi possível iniciar a chamada.",
   "microphoneLost": "O microfone foi desconectado.",
   "endedLimit": "A chamada atingiu a duração máxima.",
+  "endedService": "O serviço de voz interrompeu a chamada.",
   "dropped": "A chamada foi interrompida.",
   "replaced": "A chamada foi assumida por outra janela ou dispositivo.",
   "problem": {

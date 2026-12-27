@@ -184,7 +184,7 @@ test('the usual account at its limit: the same call goes on with the second one,
 test('a session Codex ends says why, frees the microphone, and the next call starts at once', async (t) => {
   t.mock.method(console, 'warn', () => {});
   const voice = await mount(t);
-  for (const [code, reason] of [['gpt_live_codex_usage_limit', /limit/i], ['gpt_live_codex_max_duration', /maximum length/], [null, /interrupted/]] as const) {
+  for (const [code, reason] of [['gpt_live_codex_usage_limit', /limit/i], ['gpt_live_codex_max_duration', /maximum length/], ['gpt_live_codex_closed', /interrupted by the voice service/], [null, /interrupted/]] as const) {
     await voice.live();
     const track = voice.track();
     await voice.codex({ events: [], ended: { error: code && { error: 'x', code } } });

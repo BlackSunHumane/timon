@@ -449,7 +449,7 @@ var t = createTranslator({ de: de_default, en: en_default, es: es_default, fr: f
 
 // src/client/engine.ts
 var DAEMON_DELEGATION_GRACE_MS = 1500;
-var REASON_MS = 1500;
+var REASON_MS = 3500;
 var ICE_TIMEOUT_MS = 1e4;
 var STATUS_MS = 2500;
 var TURN_GAP_MS = 400;
@@ -457,7 +457,7 @@ var TURN_MAX_CHARS = 8e3;
 var QUIET_MS = 1200;
 var SAY_START_MS = 15e3;
 var TICK_MS = 300;
-var OPENING = "The messages you start with are the written history of this chat, already handled. Do not greet, answer or act on them: stay silent until the user speaks.";
+var OPENING = "The messages you start with are the written history of this chat, already handled. Do not greet, answer or act on them: stay silent until the user speaks. They go from the oldest to the newest: asked to go on or to pick up where you left off, the user means the last ones.";
 var HANDLED = { role: "assistant", text: "(Handled in the chat. Waiting for the user to speak.)" };
 var ERRORS = {
   gpt_live_disabled: "needs-setup",
@@ -555,7 +555,7 @@ async function startSession(api, realtime, options) {
   const end = (code) => {
     if (over) return;
     if (code === "gpt_live_codex_max_duration") emit({ type: "ended", reason: "limit" });
-    else if (code === null) emit({ type: "ended", reason: "service" });
+    else if (code === null || code === "gpt_live_codex_closed") emit({ type: "ended", reason: "service" });
     else {
       emit({ type: "error", code: errorOf(code), message: code || "the session ended", fatal: true });
       emit({ type: "ended", reason: "error" });

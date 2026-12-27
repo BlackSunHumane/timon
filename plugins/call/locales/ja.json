@@ -41,6 +41,7 @@
   "notOpened": "通話を開始できませんでした。",
   "microphoneLost": "マイクが切断されました。",
   "endedLimit": "通話が最大時間に達しました。",
+  "endedService": "音声サービスによって通話が中断されました。",
   "dropped": "通話が中断されました。",
   "replaced": "別のウィンドウまたはデバイスが通話を引き継ぎました。",
   "problem": {

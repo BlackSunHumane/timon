@@ -514,6 +514,7 @@ function wordsOf(payload) {
   if (!Array.isArray(content)) return "";
   return content.filter((block) => block?.type === "text" && typeof block.text === "string").map((block) => block.text).join("\n");
 }
+var askedIn = (payload) => wordsOf(payload).split("\n\n<voice_conversation>", 1)[0];
 async function readHistory(missionId) {
   const history = [];
   for (const row of await readEvents(missionId, HISTORY_EVENTS) ?? []) {
@@ -521,7 +522,7 @@ async function readHistory(missionId) {
     if (payload.parent_tool_use_id || row.type === "user" && payload.origin) continue;
     const spoken = row.type === "voice_transcript" && payload.relay !== true && typeof payload.text === "string" ? payload.text : null;
     if (spoken === null && row.type !== "user" && row.type !== "assistant") continue;
-    const text = (spoken ?? wordsOf(payload)).replace(/\s+/g, " ").trim().slice(0, HISTORY_CHARS);
+    const text = (spoken ?? (row.type === "user" ? askedIn(payload) : wordsOf(payload))).replace(/\s+/g, " ").trim().slice(0, HISTORY_CHARS);
     if (text) history.push({ role: row.type === "user" || payload.role === "user" ? "user" : "assistant", text });
   }
   return history.slice(-HISTORY_MESSAGES);
@@ -540,7 +541,7 @@ async function holdsMessage(missionId, input, after) {
     if (row.type !== "user" || typeof row.id !== "number" || row.id <= after) return false;
     const payload = payloadOf(row);
     if (payload.origin || payload.parent_tool_use_id) return false;
-    return wordsOf(payload).split("\n\n<voice_conversation>", 1)[0].trim() === input.trim();
+    return askedIn(payload).trim() === input.trim();
   });
 }
 async function readCards(missionId) {
@@ -1616,6 +1617,7 @@ var de_default = {
   notOpened: "Der Anruf konnte nicht gestartet werden.",
   microphoneLost: "Das Mikrofon wurde getrennt.",
   endedLimit: "Der Anruf hat seine maximale Dauer erreicht.",
+  endedService: "Der Anruf wurde vom Sprachdienst unterbrochen.",
   dropped: "Der Anruf wurde unterbrochen.",
   replaced: "Der Anruf wurde von einem anderen Fenster oder Gerät übernommen.",
   problem: {
@@ -1733,6 +1735,7 @@ var en_default = {
   notOpened: "The call could not start.",
   microphoneLost: "The microphone was disconnected.",
   endedLimit: "The call reached its maximum length.",
+  endedService: "The call was interrupted by the voice service.",
   dropped: "The call was interrupted.",
   replaced: "The call was taken over by another window or device.",
   problem: {
@@ -1850,6 +1853,7 @@ var es_default = {
   notOpened: "No se pudo iniciar la llamada.",
   microphoneLost: "El micrófono se desconectó.",
   endedLimit: "La llamada alcanzó su duración máxima.",
+  endedService: "El servicio de voz interrumpió la llamada.",
   dropped: "La llamada se interrumpió.",
   replaced: "Otra ventana u otro dispositivo se quedó con la llamada.",
   problem: {
@@ -1967,6 +1971,7 @@ var fr_default = {
   notOpened: "L’appel n’a pas pu démarrer.",
   microphoneLost: "Le micro a été débranché.",
   endedLimit: "L’appel a atteint sa durée maximale.",
+  endedService: "Le service vocal a interrompu l’appel.",
   dropped: "L’appel a été interrompu.",
   replaced: "L’appel a été repris par une autre fenêtre ou un autre appareil.",
   problem: {
@@ -2084,6 +2089,7 @@ var it_default = {
   notOpened: "Non è stato possibile avviare la chiamata.",
   microphoneLost: "Il microfono è stato scollegato.",
   endedLimit: "La chiamata ha raggiunto la durata massima.",
+  endedService: "Il servizio vocale ha interrotto la chiamata.",
   dropped: "La chiamata è stata interrotta.",
   replaced: "La chiamata è stata presa da un’altra finestra o da un altro dispositivo.",
   problem: {
@@ -2201,6 +2207,7 @@ var ja_default = {
   notOpened: "通話を開始できませんでした。",
   microphoneLost: "マイクが切断されました。",
   endedLimit: "通話が最大時間に達しました。",
+  endedService: "音声サービスによって通話が中断されました。",
   dropped: "通話が中断されました。",
   replaced: "別のウィンドウまたはデバイスが通話を引き継ぎました。",
   problem: {
@@ -2318,6 +2325,7 @@ var ko_default = {
   notOpened: "통화를 시작하지 못했습니다.",
   microphoneLost: "마이크 연결이 끊어졌습니다.",
   endedLimit: "통화가 최대 시간에 도달했습니다.",
+  endedService: "음성 서비스가 통화를 중단했습니다.",
   dropped: "통화가 중단되었습니다.",
   replaced: "다른 창이나 기기가 통화를 이어받았습니다.",
   problem: {
@@ -2435,6 +2443,7 @@ var nl_default = {
   notOpened: "De oproep kon niet starten.",
   microphoneLost: "De microfoon is losgekoppeld.",
   endedLimit: "De oproep heeft de maximale duur bereikt.",
+  endedService: "De spraakdienst heeft de oproep onderbroken.",
   dropped: "De oproep is onderbroken.",
   replaced: "De oproep is overgenomen door een ander venster of apparaat.",
   problem: {
@@ -2552,6 +2561,7 @@ var pl_default = {
   notOpened: "Nie udało się rozpocząć rozmowy.",
   microphoneLost: "Mikrofon został odłączony.",
   endedLimit: "Rozmowa osiągnęła maksymalną długość.",
+  endedService: "Usługa głosowa przerwała rozmowę.",
   dropped: "Rozmowa została przerwana.",
   replaced: "Rozmowę przejęło inne okno lub urządzenie.",
   problem: {
@@ -2669,6 +2679,7 @@ var pt_BR_default = {
   notOpened: "Não foi possível iniciar a chamada.",
   microphoneLost: "O microfone foi desconectado.",
   endedLimit: "A chamada atingiu a duração máxima.",
+  endedService: "O serviço de voz interrompeu a chamada.",
   dropped: "A chamada foi interrompida.",
   replaced: "A chamada foi assumida por outra janela ou dispositivo.",
   problem: {
@@ -2786,6 +2797,7 @@ var zh_CN_default = {
   notOpened: "无法开始通话。",
   microphoneLost: "麦克风已断开。",
   endedLimit: "通话已达到最长时长。",
+  endedService: "语音服务中断了通话。",
   dropped: "通话已中断。",
   replaced: "通话已被另一个窗口或设备接管。",
   problem: {
@@ -3594,8 +3606,9 @@ function createSession(engine, start, host, realtime) {
         if (event.fatal) after(REASON_MS, () => lease?.release());
         return;
       case "ended":
+        console.warn(`[call] ${engineId}: ended (${event.reason})`);
         if (event.reason === "limit") fail("unavailable", t("endedLimit"));
-        else if (!problem) fail("network", t("dropped"));
+        else if (!problem) fail("network", t(event.reason === "service" ? "endedService" : "dropped"));
         lease?.release();
     }
   };
@@ -3696,34 +3709,103 @@ function createSession(engine, start, host, realtime) {
       requestNavigation(chatHref(agent, missionId));
     }
   };
+  let listened = 0;
+  let limited = false;
   async function connect(attempts, open) {
-    const connecting = () => state === "connecting";
-    let limited = false;
     for (const [index, attempt] of attempts.entries()) {
-      const left = index < attempts.length - 1;
-      const kept = [];
+      const rest = attempts.slice(index + 1);
+      const mine = listened += 1;
       let starting = true;
+      let refused = false;
       account = attempt.label;
       paint();
       try {
         const ready = await open(attempt.id, (event) => {
+          if (mine !== listened || refused) return;
           const refusal = event.type === "error" && event.fatal && (event.code === "quota" || event.code === "account");
           if (refusal && event.code === "quota") limited = true;
-          if (starting && left && connecting() && (refusal || kept.length > 0)) kept.push(event);
-          else onEvent(event);
+          if (!refusal || rest.length === 0) {
+            onEvent(event);
+            return;
+          }
+          refused = true;
+          console.warn(`[call] ${engineId}: ${event.message}, another account is tried`);
+          if (!starting) void moveOn(event.code, rest);
         });
         starting = false;
-        for (const event of kept) onEvent(event);
-        return ready;
+        if (!refused) return ready;
+        ready.stop();
+        if (over()) return null;
       } catch {
         if (over()) return null;
-        if (kept.length > 0) continue;
+        if (refused) continue;
         if (limited && problem?.code === "account") fail("quota");
         else if (!problem) fail("crashed");
         return null;
       }
     }
     return null;
+  }
+  const within = (read, fallback) => Promise.race([read, new Promise((resolve) => {
+    after(HISTORY_MS, () => resolve(fallback));
+  })]);
+  const saidBefore = (missionId) => missionId ? within(readHistory(missionId), []) : Promise.resolve([]);
+  const accountsOf = (held) => Promise.resolve(held.engine.accounts?.() ?? null).catch(() => null);
+  function opener(held, onCall, history) {
+    const { label: label2, backend, model } = thread.who();
+    const agent = label2.replace(/\s+/g, " ").trim().slice(0, MAX_NAME);
+    return (id, listener) => held.engine.start({
+      callId: onCall,
+      account: id,
+      language: getLocale(),
+      microphone: held.microphone,
+      output: held.output,
+      brief: briefFor(agent),
+      context: { history, facts: { agent, ...backend ? { backend } : {}, ...model ? { model } : {} } },
+      signal: held.signal,
+      onEvent: listener
+    });
+  }
+  function goLive(ready, from) {
+    session = ready;
+    if (account && from && account !== from) host.told(t("accountSwitched", { from, to: account }));
+    setState("live");
+    for (const utterance of early.splice(0)) say(utterance);
+    void readForms();
+  }
+  async function moveOn(code, rest) {
+    const held = lease;
+    const onCall = callId;
+    if (over() || !held || !onCall) return;
+    const from = account;
+    listened += 1;
+    try {
+      session?.stop();
+    } catch {
+      console.warn("[call] the engine did not stop cleanly");
+    }
+    session = null;
+    problem = null;
+    person = null;
+    voice = null;
+    setState("reconnecting");
+    const said = flushAll(transcript);
+    apply2({ state: awaitAnswer(said.state, pending.size > 0), journal: said.journal });
+    const [listed, history] = await Promise.all([within(accountsOf(held), null), saidBefore(thread.who().missionId)]);
+    if (over()) return;
+    const able = listed ? rest.filter(({ id }) => listed.some((one) => one.id === id && one.usable)) : rest;
+    hear = createHearing(newTurnId);
+    const ready = await connect(able, opener(held, onCall, history));
+    if (over()) {
+      ready?.stop();
+      return;
+    }
+    if (!ready) {
+      if (!problem) fail(limited ? "quota" : code);
+      held.release();
+      return;
+    }
+    goLive(ready, from);
   }
   async function run(held) {
     lease = held;
@@ -3734,11 +3816,9 @@ function createSession(engine, start, host, realtime) {
     held.onPlayback(tellPlayback);
     paint();
     const { missionId } = thread.who();
-    const history = missionId ? Promise.race([readHistory(missionId), new Promise((resolve) => {
-      after(HISTORY_MS, () => resolve([]));
-    })]) : Promise.resolve([]);
+    const history = saidBefore(missionId);
     const user = currentAccount2();
-    const planned = Promise.resolve(held.engine.accounts?.() ?? null).catch(() => null).then((listed) => planAccounts(listed, user ? chosenAccount(user, engine) : null));
+    const planned = accountsOf(held).then((listed) => planAccounts(listed, user ? chosenAccount(user, engine) : null));
     const opened = await openCall(engine, missionId);
     if (over()) {
       if (opened) closeCall(opened);
@@ -3757,8 +3837,6 @@ function createSession(engine, start, host, realtime) {
     if (now && now !== missionId) tellConversation(opened, now);
     const said = await history;
     if (over()) return;
-    const { label: label2, backend, model } = thread.who();
-    const agent = label2.replace(/\s+/g, " ").trim().slice(0, MAX_NAME);
     hear = createHearing(newTurnId);
     const plan = await planned;
     if (over()) return;
@@ -3766,17 +3844,7 @@ function createSession(engine, start, host, realtime) {
       chooseAccount(user, engine, null);
       host.told(t("accountGone", { account: plan.gone.label }));
     }
-    const ready = await connect(plan.attempts, (id, listener) => held.engine.start({
-      callId: opened,
-      account: id,
-      language: getLocale(),
-      microphone: held.microphone,
-      output: held.output,
-      brief: briefFor(agent),
-      context: { history: said, facts: { agent, ...backend ? { backend } : {}, ...model ? { model } : {} } },
-      signal: held.signal,
-      onEvent: listener
-    }));
+    const ready = await connect(plan.attempts, opener(held, opened, said));
     if (over()) {
       ready?.stop();
       return;
@@ -3785,14 +3853,9 @@ function createSession(engine, start, host, realtime) {
       held.release();
       return;
     }
-    session = ready;
-    const { expected } = plan;
-    if (account && expected.label && account !== expected.label) host.told(t("accountSwitched", { from: expected.label, to: account }));
     const idle = setInterval(tick, IDLE_TICK_MS);
     held.signal.addEventListener("abort", () => clearInterval(idle), { once: true });
-    setState("live");
-    for (const utterance of early.splice(0)) say(utterance);
-    void readForms();
+    goLive(ready, plan.expected.label);
   }
   return {
     thread,
