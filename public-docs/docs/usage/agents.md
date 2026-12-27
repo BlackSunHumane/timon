@@ -403,7 +403,7 @@ Until you change it, the list is inherited — the agents that report to it, or 
 
 Skills are `SKILL.md` instruction packages attached to an agent; [Skills](#skills) below explains how they reach it. MCP servers expose tools. Attach the ones the agent actually needs; a backend's hosted account connectors and Timon's configured MCP servers are different sources of tools.
 
-Under **Marketplace → MCP connectors → Connected**, a server Claude Code loads from its own configuration on the machine (`~/.claude.json`, a project's `.mcp.json`, a plugin) is read-only and marked **From your local Claude setup**. Turn it off per agent from the chat sidebar.
+Under **Marketplace → MCP connectors → My connectors**, in the **From Claude** block, a server Claude Code loads from its own configuration on the machine (`~/.claude.json`, a project's `.mcp.json`, a plugin) is read-only and marked **From your local Claude setup**. Turn it off per agent from the chat sidebar.
 
 The connectors of your claude.ai account are [blocked for every agent by default](connectors.md#connectors-of-your-claudeai-account). While they are blocked, their switches in the chat sidebar and the agent's settings stay off; once they are removed from Timon, they are not shown at all. The rest of this section applies when you allow them.
 
@@ -653,7 +653,8 @@ folder path comes first alphabetically is used and the other is shown as
 shadowed. In a message, `/review` can stand for `code-review:review` when no
 other plugin has a skill called `review`; when several do, type the full name.
 
-To use one of them in missions, choose **Import into Timon** on its card, its page or under **Import** in the side column. Pick
+To use one of them in missions, choose **Import into Timon** on its card, its page or under **Import** at the top of
+**Marketplace → Skills**. Pick
 the ID of the copy (the original ID by default, with a plugin's prefix joined
 by a hyphen, as in `code-review-review`), then **Import**. Timon copies the
 skill's folder into its own skills, where you can edit it and attach it to an

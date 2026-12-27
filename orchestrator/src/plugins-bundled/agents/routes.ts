@@ -45,6 +45,7 @@ import { normalizeAgentName } from '../../agent-name.js';
 import { agentDisplayNameRefusal, checkAgentDisplayName, type AgentDisplayNameRefusal } from '../../agent-display-name.js';
 import { normalizeAgentNameParam } from '../../agent-name-param.js';
 import { buildInjections } from '../../prompt-injections.js';
+import { isDelegatedJob } from '../../mission-return.js';
 import { chooseMainAgent, mainAgentName, mainSeatRemovalRefusal, mainSeatState, renameAgentKeepingSeat } from '../../main-agent.js';
 import { noteMainAgentAiChoice } from '../../onboarding-main-agent.js';
 import { missionLiveness, type MissionLiveness } from '../../mission-liveness.js';
@@ -1104,7 +1105,8 @@ export function registerRoutes(app: express.IRouter): void {
       const mission = query.data.mission_id
         ? scopedDb(viewerFromRequest(req)).getMission(query.data.mission_id)
         : undefined;
-      const overrides = mission && mission.agent_name.toLowerCase() === req.params.name.toLowerCase() ? mission : null;
+      const overrides = mission && mission.agent_name.toLowerCase() === req.params.name.toLowerCase()
+        ? { ...mission, delegated: isDelegatedJob(mission) } : null;
       res.json(buildInjections(req.params.name, query.data.mission_text ?? '', overrides));
     } catch (err) {
       res.status(500).json(apiError('injections_failed', (err as Error).message, { detail: (err as Error).message }));

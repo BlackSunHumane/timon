@@ -12,6 +12,9 @@
  * (`navigate-routes.ts`, a grant only their browser can create), that mission's
  * navigation opens at once, without a card. Layout changes always need the card.
  *
+ * Amendment (27/12/2026): during a voice call, a page the owner asked for aloud
+ * opens at once too, in the tab that holds the call. Its card stays as a trace.
+ *
  * One mechanism for every kind of arrangement: `widgets` (cards and chat
  * columns, `widget-routes.ts`) today, island layouts next. A kind brings its
  * own schema and its own revalidation; the card, the events, the notification
@@ -204,6 +207,22 @@ export function createLayoutProposal(input: {
     ownerUserId: owner.id,
   });
   return row;
+}
+
+/**
+ * A proposal that was followed as it was made: its card stays in the thread as a
+ * trace. Nobody is asked anything, and the agent already has its answer.
+ */
+export function recordAppliedProposal(input: { id: string; kind: string; mission: MissionRow; owner: UserRow; payload: unknown; note?: string | null }): void {
+  const { mission } = input;
+  const origin = proposalOrigin(mission);
+  dbApi.insertLayoutProposal({
+    id: input.id, kind: input.kind, mission_id: mission.id, owner_user_id: input.owner.id, agent: mission.agent_name,
+    payload: JSON.stringify(input.payload), origin_kind: 'agent', origin_id: null, note: input.note ?? null,
+    project: origin.project, mission_title: origin.missionTitle, task_id: origin.taskId,
+  });
+  dbApi.settleLayoutProposal(input.id, 'applied');
+  publish(mission.id, LAYOUT_PROPOSAL_EVENT, layoutProposalView(dbApi.getLayoutProposal(input.id)!));
 }
 
 export type ProposalResolveOutcome =

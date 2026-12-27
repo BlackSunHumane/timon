@@ -367,34 +367,74 @@ The vault disc and its calendar, mission history and statistics, chat empty stat
 
 For dictation in the chat and the cockpit's voice mode, see [Voice dictation](voice-dictation.md).
 
-**Settings → Interface → Voice dictation** can turn on a live voice conversation with your missions, powered by OpenAI GPT-Live. It is off by default. It runs on your ChatGPT subscription, through the voice session of the Codex CLI. This is experimental and may stop working when Codex changes. Voice calls are a plugin of Timon: remove it in **Plugins** and the button and its settings go away; install it again from there.
+**Settings → Interface → Voice** can turn on a live voice conversation with your missions, powered by OpenAI GPT-Live. It is off by default. It runs on your ChatGPT subscription, through the voice session of the Codex CLI. This is experimental and may stop working when Codex changes. It comes from two plugins of Timon, both installed: **GPT-Live voice**, the voice itself, and **Voice calls**, which keeps the conversation and follows the agent's answers. Remove or turn off either one in **Plugins** and voice conversations stop; bring it back from there.
 
 1. Install the [Codex CLI](https://developers.openai.com/codex/cli) (0.179.0 or later) on the computer that runs Timon, and sign in to it with ChatGPT.
-2. Turn on **Enable conversation mode**. The line below says whether Codex is ready, or what it lacks.
+2. Under **Voice calls**, turn on **Enable conversation mode**. The line below says whether Codex is ready, or what it lacks.
 
-Timon uses the Codex account your Codex missions would use. The voice session cannot read your project files and does no work of its own: your requests go to the mission, whatever its backend. It counts within the limits of your ChatGPT plan. One conversation runs per person, for 30 minutes at most, and it ends when you close the page. You need to be signed in with an account allowed to start missions.
+The first time you start a conversation, Timon asks whether GPT-Live may be used in your calls and says what leaves this computer: your voice, the replies and the last messages of the conversation. Your answer is kept for your account on that machine. To be asked again, after a refusal for instance, use **Ask again** under **Voice calls**. Another plugin can bring another voice: **Voice engine** then appears there to choose which one carries your calls.
 
-A conversation button then appears next to the mic in the chat composer. Click it and speak: GPT-Live handles the voice, with natural turn-taking and interruptions. It answers small talk and general questions itself, and hands everything that touches your projects, files, code, notes or memory, every action, and every fact worth checking to the mission. The mission's own agent does that work with its usual model, tools and project, writes its answer in the chat, and GPT-Live says it aloud. Long answers and code are cut short in speech, but they stay complete in the chat.
+With several ChatGPT accounts signed in to Codex, open **ChatGPT account for calls** under **Voice calls**. **Codex on this computer** is the computer’s own sign-in. Other accounts use the names you see in **Providers**. The menu also shows the email address when you can see it there.
+
+**Automatic** shows which account Timon would try first. It prefers your usual Codex account and switches to the next available one if the limit is reached. You can also pick an account to try first. If it reaches its limit during a call, the voice pauses for a few seconds, then the same call goes on with the next account that can answer, and Timon tells you which one. To see the account in use, point at the microphone on the edge of the sun. If no account can answer, Timon says when you can call again, if Codex says so. If an account you picked is no longer available, Timon tells you and goes back to **Automatic**.
+
+The voice session cannot read your project files and does no work of its own: your requests go to the mission, whatever its backend. It counts within the limits of your ChatGPT plan. One conversation runs per person, for 30 minutes at most, and it ends when you close or reload Timon. You need to be signed in with an account allowed to start missions.
+
+A conversation button then appears next to the mic in the chat composer. Click it and speak to your agent, with natural turn-taking and interruptions. The voice answers small talk and general questions itself, and hands everything that touches your projects, files, code, notes or memory, every action, and every fact worth checking to the mission. The agent does that work with its usual model, tools and project, writes its answer in the chat, and the voice says it aloud. Long answers and code are cut short in speech, but they stay complete in the chat.
 
 While the conversation runs:
 
-- A small sun in the background, in the colours of your theme, shows whether GPT-Live is listening, speaking or waiting for the agent. It moves with the sound of whoever is talking, you or GPT-Live, and looks the same on a phone as on a computer; if your system asks for reduced motion, only its light answers. While you talk, the message box fades back behind it and the conversation stays fully readable. The box returns in full when you point at it, type in it or reach it with the keyboard; the button that ends the conversation never fades.
-- The whole spoken exchange is written into the conversation as it happens, in bubbles tagged **voice**: your words as transcribed, and what GPT-Live said. They stay in the mission's history and come back when you reopen it.
-- When GPT-Live hands a request over, the agent also receives the recent spoken exchanges, so it knows what "that" refers to. GPT-Live in turn starts each conversation with the latest messages of the chat.
+- A small sun floats over Timon, in the colours of your theme, and shows whether your agent is listening, speaking or working. It moves with the sound of whoever is talking, you or your agent, and looks the same on a phone as on a computer; if your system asks for reduced motion, only its light answers. The first time, it opens clear of the message box, an open question and the buttons of the last message, where the screen has room for that.
+- Your words, as transcribed, and what the voice says appear in the conversation as it happens, with a small **voice** mark. The voice's lines carry the agent's name and picture. They stay in the mission's history and come back when you reopen it.
+- Nothing shows twice. A request you speak becomes an ordinary message, and its answer is the one the agent writes: what the voice says about it, from "I'll look into it" to the answer read aloud, gets no bubble. What is written nowhere else, such as small talk, a question read aloud or the news of a job, still does.
+- When the voice hands a request over, the agent also receives the recent spoken exchanges, so it knows what "that" refers to. The voice in turn starts each conversation with the latest messages of the chat.
 
-Click the button again, or the cross next to the status, to end the conversation. The microphone is released as soon as it ends.
+Ask for a page of Timon ("go to the Kanban", "open the settings") and it opens at once in the tab that holds the conversation, without a click; when the idea is the agent's, the voice asks first and opens it if you say yes.
 
-The voice speaks for the agent of the mission: it does not do the work itself. Ask it who is working and it names the agent, its backend and its model as they were when the conversation opened.
+### Answering the agent's questions by voice
+
+When the agent asks you something during a conversation, or was already waiting when you called, the voice reads its questions one at a time, with their choices. Answer with the name of a choice, its position ("the second one"; "the first and the third" or "I tried all three" when several are allowed), or your own words after "my answer is". The form on screen is ticked as you go, and you can mix voice and mouse.
+
+- Say "repeat", "skip", "go back", "change the second one" or "cancel" at any time.
+- Once every question has an answer, the voice reads your answers back. The form is not sent before you say yes.
+- An answer that is not clear, such as "the first or the second", "both" when there are three choices, or "all three but the last", is never guessed. It goes to the agent as a message, like anything else you say: the form is [set aside](./missions.md#when-the-agent-waits-for-your-answer). The answers you had already given to its other questions are written under your message, marked as not confirmed.
+
+A permission, a terminal command, a secret or a job plan is never answered by voice. A question you can only answer with a yes or a no (or go and cancel, confirm and refuse) is answered on the screen too, whatever it asks. So is a question that mentions something you cannot take back, such as pushing, merging, publishing, sending, sharing, paying or deleting, whether in the question itself, in one of its choices or in the message above it. The voice says that it waits on the screen, and you decide there. A "yes", a "no", an "OK" or a short order such as "push it" is not passed on to the agent; anything else you say still is.
+
+If the agent cannot take your message yet, the voice says so, and the message goes through as soon as it can.
+
+### Lost connection, other pages and hanging up
+
+If the connection drops while you send a request, Timon checks the conversation without sending the request again. If you see **Delivery not confirmed**, check for a message to the agent or a reply before repeating yourself. A **voice** bubble alone only shows what Timon heard.
+
+If Timon confirms delivery but warns that the reply may not be read aloud, look for the written answer in the conversation. You do not need to ask again.
+
+The conversation goes on when you open another page of Timon or another mission. It stays with the agent you called, and the sun stays where it is. It works the same in the conversation and everywhere else:
+
+- **Move it**: grab it anywhere and drag it. It stays where you let go, and starts there next time.
+- **Resize it**: turn the wheel or pinch on a trackpad while pointing at it, or use two fingers on a touch screen. Its size is kept too.
+- **See the controls**: point at it, or tap it. The name of the agent appears next to it, with buttons to mute the microphone, go back to the conversation when it is not on screen, and hang up. They come by themselves when something needs you, and while a dialog covers the sun.
+- **With the keyboard**: when it has the focus, the arrow keys move it, and **+** and **−** resize it.
+
+A small microphone on the edge of the sun shows whether yours is on or muted.
+
+Click the conversation button again, or hang up from the sun's controls, to end the conversation. The microphone is released as soon as it ends. Dictation and a voice conversation never share the microphone: starting a conversation stops a dictation, which keeps what it wrote, and dictation waits for the end of the conversation.
+
+[Notification sounds](notifications.md#sounds) stay off from the moment the conversation connects until it ends, in every tab and window of the same browser, even while your microphone is muted. The notifications themselves still arrive, and the sounds you missed are not played afterwards.
+
+The voice tells you instead when a job started from this conversation is finished, blocked, or waiting for you: "The floating sphere is finished and merged." It waits until nobody is speaking, groups the jobs that end close together into one sentence, and does not repeat what the agent has already told you. If the agent comes back later to a job you have heard about, the voice only says what is new. You hear about a job as a whole, not about its review or its merge. Jobs from your other conversations, and those that ended before the call, are not mentioned. Say "stop telling me" to hear no more of them until the end of the call. To know where the work stands, ask "what is finished?": the agent answers.
+
+The voice is your agent's: ask who it is, and it gives the agent's name. The work itself is done in writing, and the voice does not claim any it was not told about. Ask what the agent runs on and it names the backend and the model as they were when the conversation opened. The service that hears your microphone is named in the settings, when Timon asks for your agreement, and next to the microphone mark of the sun.
 
 On a phone, the screen stays on during a conversation where the browser allows it. Do not lock it: with the screen locked, the voice may stop reaching the phone, which is what happened when we tried on Android. It can be heard again once the phone is unlocked, and the agent's written answers are in the chat. A call left in the background without a sign ends after 10 minutes, and Timon says so when you come back to a call that ended. Timon also announces the call to the system, with a hang-up button where the phone shows one.
 
-If the voice arrives but the device does not play it, **Tap to hear the voice** appears above the composer.
+If the voice arrives but the device does not play it, **Turn on sound** appears next to the sun.
 
 :::tip No sound on Android: check the call volume
 While the microphone is open, a phone can treat the conversation as a phone call. On Android, **call volume** is often a separate setting from **media volume**: turn it up in the phone's sound settings, or with the volume buttons during the conversation. The sound may also go to a connected Bluetooth or wired headset.
 :::
 
-Timon writes in its log (`[gpt-live] playback:`) what the player did, how smoothly the sun was drawn, and what kept arriving while the page was off screen, with no word of the conversation.
+Timon writes in its log (`[call] playback:`) what the player did, how smoothly the sun was drawn, and what kept arriving while the page was off screen, with no word of the conversation.
 
 **Speaking pace** sets how quickly the voice talks: **Calm**, **Normal** (natural and lively, the default) or **Fast**, for its own remarks as well as when it reads the agent's answers. The voice model is asked for that pace when a call opens, so a change applies from the next call, and it follows it more or less closely.
 

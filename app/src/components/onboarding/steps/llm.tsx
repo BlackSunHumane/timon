@@ -137,13 +137,13 @@ export function LlmStep(): ReactElement {
 
   /** Said under the row of the AI the welcome came back from. */
   const justFailed = (row: string, label: string) => failed === row && (
-    <p data-just-failed={row} className="pb-2 pl-[52px] pr-2 text-xs text-amber-700 dark:text-amber-300">{t('onboarding.llm.justFailed', { name: label })}</p>
+    <p data-just-failed={row} className="pb-2 pl-[52px] pr-2 text-xs text-warning">{t('onboarding.llm.justFailed', { name: label })}</p>
   );
 
   const freeOffer = (
     <>
       {failed === FREE_BACKEND && (
-        <p data-just-failed={FREE_BACKEND} className="text-xs text-amber-700 dark:text-amber-300">{t('onboarding.llm.justFailed', { name: 'OpenCode' })}</p>
+        <p data-just-failed={FREE_BACKEND} className="text-xs text-warning">{t('onboarding.llm.justFailed', { name: 'OpenCode' })}</p>
       )}
       <Button type="button" variant={installed || freeBeside ? 'secondary' : 'default'} data-free
         onClick={() => void choose({ backend: FREE_BACKEND, model: FREE_MODEL }, 'connected')}>

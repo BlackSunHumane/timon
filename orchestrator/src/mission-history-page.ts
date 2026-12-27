@@ -480,7 +480,11 @@ export function clearPreludeFolds(): void {
   earlierFolds.clear();
 }
 
-/** Cards requested before `cut` and settled nowhere in the journal, with their updates. */
+/**
+ * Cards requested before `cut` that still wait for the person, with their
+ * updates: settled nowhere in the journal, or expired while nobody was there
+ * and still answerable, as long as the person has not written since.
+ */
 function pendingCards(missionId: string, cut: number): EventRow[] {
   type Req = { id: number; type: string; card: string | null; status: string | null; offer: string | null; deadline: number | null };
   const requests = scan<Req>(missionId, `id < ? AND type IN (${sqlList(CARD_REQUESTS)})`, [cut], 'ASC', {
@@ -494,13 +498,25 @@ function pendingCards(missionId: string, cut: number): EventRow[] {
     && (r.type !== 'fence_refused' || typeof r.offer === 'string')
     && (r.type !== SUBAGENT_STARTED || (typeof r.deadline === 'number' && r.deadline > now)));
   if (!open.length) return [];
-  const settled = new Set(scan<{ card: unknown }>(missionId, `type IN (${sqlList(CARD_RESOLUTIONS)})`, [], 'ASC', {
-    columns: `id, ${CARD_ID_SQL} AS card`,
-  }).map((r) => r.card));
-  const waiting = open.filter((r) => !settled.has(r.card));
+  const settled = new Set<unknown>();
+  // An expiry that still takes an answer settles nothing: its row says the card is late.
+  const late = new Map<unknown, number>();
+  for (const r of scan<{ id: number; card: unknown; late: number | null }>(missionId, `type IN (${sqlList(CARD_RESOLUTIONS)})`, [], 'ASC', {
+    columns: `id, ${CARD_ID_SQL} AS card, json_extract(payload, '$.late_answerable') AS late`,
+  })) {
+    if (r.late === 1) late.set(r.card, r.id);
+    else settled.add(r.card);
+  }
+  const unsettled = open.filter((r) => !settled.has(r.card));
+  // The person wrote since a late card was raised: they moved on, it stays in its place in the journal.
+  const firstLate = unsettled.find((r) => late.has(r.card));
+  const lastTyped = firstLate ? lastHumanRow(missionId, firstLate.id, Number.MAX_SAFE_INTEGER) ?? 0 : 0;
+  const waiting = unsettled.filter((r) => !late.has(r.card) || r.id > lastTyped);
   if (!waiting.length) return [];
   const ids = new Set<unknown>(waiting.map((r) => r.card));
-  const rows = waiting.flatMap((r) => scan<EventRow>(missionId, 'id = ?', [r.id], 'ASC'));
+  // An expiry past the cut comes with its own page.
+  const expiries = waiting.map((r) => late.get(r.card)).filter((id): id is number => id !== undefined && id < cut);
+  const rows = [...waiting.map((r) => r.id), ...expiries].flatMap((id) => scan<EventRow>(missionId, 'id = ?', [id], 'ASC'));
   const updates = scan<EventRow>(missionId, `id < ? AND type IN (${sqlList(CARD_UPDATES)})`, [cut], 'ASC')
     .filter((row) => ids.has(parse(row.payload)?.id));
   return [...rows, ...updates];

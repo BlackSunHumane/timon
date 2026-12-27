@@ -523,6 +523,8 @@ export function sseHandler(req: Request, res: Response): void {
       writeEvent('task_started', { kind: 'task_started', taskId: ev.taskId, title: task.title });
       return;
     }
+    // Made for the plugins, and it carries a task's words: no screen reads it.
+    if (ev.kind === 'job_settled') return;
     // task_unblocked has no missionId.
     if (!('missionId' in ev)) return;
     // Partial text: reserved for the stream of ONE mission, that of the open chat. The
