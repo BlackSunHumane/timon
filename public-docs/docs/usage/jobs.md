@@ -20,10 +20,13 @@ agents.
   the tool accepts `{"id":"task:abc123"}`. Any visible part of the request
   can lead back to the job.
 
-The overview shows up to 20 jobs. It looks first at open questions and
-approvals, then queued and active tasks, recent missions, blocked tasks and
-finished tasks. It samples 50 recent missions and up to 25 tasks per group.
-Use an ID for work outside that selection.
+The overview shows up to 20 jobs. It checks open questions and approvals
+first, then tasks in progress, queued tasks, the 50 most recent missions,
+blocked tasks and completed tasks. It considers up to 25 tasks per status.
+For blocked and completed tasks, the most recent status changes come first.
+On large boards, Jobs can only sort the first 1,000 tasks per status in
+priority order, oldest first within each priority. Use an ID if a job is
+missing from the overview.
 
 ## Read the result
 
@@ -37,11 +40,16 @@ counts. Use its state to see how it ended.
 | `waiting` | Someone needs to answer a question, choose a plan, make a decision, complete a step or approve work. |
 | `blocked` | An agent or task reported a blocker. |
 | `working` | Work is queued, active or waiting for another result. |
-| `no_conclusion` | Work stopped without a conclusion, or no result is available and nothing appears active. |
-| `done` | Work finished with no visible action or blocker left. |
+| `no_conclusion` | Timon recorded a stop without a conclusion, a delegated mission failed without a result, or nothing is active and no result is available. |
+| `done` | The work finished. A plain report from a delegated mission counts, even when there are no tasks. |
 
 The first matching state wins. Check `actions` and `blockers` for the items
-involved. The tool leaves out conversation text and private mission reports.
+involved. Completed work stays complete when the orchestrator stops or
+Timon restarts. Jobs treats an idle delegation with no pending work, failure
+or explicit outcome as a plain report. It cannot distinguish a manual stop
+from automatic cleanup in that case.
+
+The tool leaves out conversation text and private mission reports.
 For an open mission, the start time is the only timestamp available to order
 its outcome, so the latest outcome can be approximate.
 

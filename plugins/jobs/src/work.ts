@@ -18,6 +18,7 @@ export async function collect(ctx: PluginContext, seed: Ref) {
   if (seed.kind === 'task' && (await ctx.kanban.get(seed.id))?.mirror) return;
   const missions = new Map<string, Mission>();
   const tasks = new Map<string, Task>();
+  const runners = new Set<string>();
   const series = new Set<string>();
   const children = new Set<string>();
   const handovers = new Map<string, string>();
@@ -28,6 +29,7 @@ export async function collect(ctx: PluginContext, seed: Ref) {
   const addTasks = (rows: readonly Task[]) => {
     for (const task of rows) {
       tasks.set(task.id, task);
+      if (task.missionId) runners.add(task.missionId);
       enqueue('mission', task.missionId);
     }
   };
@@ -51,7 +53,10 @@ export async function collect(ctx: PluginContext, seed: Ref) {
     if (kind === 'mission') {
       let after: PluginMissionLineageOptions['after'];
       do {
-        const page = await ctx.missions.lineage(id, { limit: 100, after });
+        // A runner usually has no children, but its first page repeats the
+        // pilot's series. Probe with one row and follow any remaining pages.
+        const limit = !after && runners.has(id) ? 1 : 100;
+        const page = await ctx.missions.lineage(id, { limit, after });
         if (!page) break;
         if (!after) {
           missions.set(id, page.mission);
@@ -102,7 +107,7 @@ export async function collect(ctx: PluginContext, seed: Ref) {
   const replacements = new Set(handovers.values());
   const root = roots.find(p => !replacements.has(p.id)) ?? roots[0]
     ?? parts.find(p => p.kind === 'task' && !p.followsTaskId) ?? parts[0];
-  return root && { root, parts, series: [...series].sort(), handovers };
+  return root && { root, parts, series: [...series].sort(), handovers, children };
 }
 
 export type Work = NonNullable<Awaited<ReturnType<typeof collect>>>;

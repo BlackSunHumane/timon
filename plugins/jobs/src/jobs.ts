@@ -1,4 +1,4 @@
-import type { PluginApproval, PluginContext, PluginQuestion } from '@timon-ai/sdk';
+import type { PluginApproval, PluginContext, PluginQuestion, PluginTask } from '@timon-ai/sdk';
 import { collect, key, type Ref, type Work } from './work.js';
 
 type Action = {
@@ -9,7 +9,7 @@ type Action = {
 };
 type Outcome = { source: string; title: string; outcome: string; reason: string | null; at: number };
 
-function summarize({ root, parts, series, handovers }: Work, questions: PluginQuestion[], approvals: PluginApproval[]) {
+function summarize({ root, parts, series, handovers, children }: Work, questions: PluginQuestion[], approvals: PluginApproval[]) {
   const actions: Action[] = [];
   const blockers: Outcome[] = [];
   const projects = new Set<string>();
@@ -39,10 +39,19 @@ function summarize({ root, parts, series, handovers }: Work, questions: PluginQu
       // The end of an old pilot or task runner says nothing about the work
       // its replacement took over. The task itself carries the runner's state.
       if (part.taskId || handovers.has(part.id)) continue;
-      if (part.working || part.waitsFor.length) working = true;
+      const active = part.working || part.waitsFor.length > 0;
+      if (active) working = true;
       if (outcome === 'needs_decision' && !cards.length) actions.push({ source, title, kind: 'decision' });
-      if (!outcome && part.status === 'completed') outcome = 'done';
-      if (!outcome && part.status !== 'running' && part.status !== 'queued') outcome = 'no_conclusion';
+      // Idle cleanup terminates even successful delegations. A restart can
+      // also mark the pilot failed after all its work has already finished.
+      if (!outcome && !active && !cards.length) {
+        const delegated = children.has(part.id);
+        if (part.status === 'failed') {
+          if (delegated || parts.length === 1) outcome = 'no_conclusion';
+        } else if (delegated || part.status === 'completed') {
+          outcome = 'done';
+        }
+      }
     }
     if (outcome) {
       // The SDK exposes no declaration time for a mission still open.
@@ -61,6 +70,12 @@ function summarize({ root, parts, series, handovers }: Work, questions: PluginQu
   };
 }
 
+function changedAt(task: PluginTask) {
+  // API 40 returns this field on board rows but only types it on lineage.
+  return 'status_changed_at' in task && typeof task.status_changed_at === 'number'
+    ? task.status_changed_at : task.created_at;
+}
+
 export async function readJobs(ctx: PluginContext, ref?: Ref, includeParts = false) {
   const questions = await ctx.questions.list({ limit: 500 });
   const approvals = await ctx.approvals.list();
@@ -74,19 +89,23 @@ export async function readJobs(ctx: PluginContext, ref?: Ref, includeParts = fal
   const seeds: Ref[] = [];
   for (const card of questions) seeds.push({ kind: 'mission', id: card.missionId });
   for (const approval of approvals) seeds.push({ kind: 'task', id: approval.taskId });
-  const tasks = async (status: string[]) => {
-    for (const task of await ctx.kanban.list({ status, mirror: false, limit: 25 })) {
+  const tasks = async (status: PluginTask['status']) => {
+    const recent = status === 'BLOCKED' || status === 'DONE';
+    const rows = await ctx.kanban.list({ status, mirror: false, limit: recent ? undefined : 25 });
+    if (recent) rows.sort((a, b) => changedAt(b) - changedAt(a));
+    for (const task of rows.slice(0, 25)) {
       seeds.push({ kind: 'task', id: task.id });
     }
   };
-  await tasks(['IN_PROGRESS', 'PENDING']);
+  await tasks('IN_PROGRESS');
+  await tasks('PENDING');
   for (const row of await ctx.missions.list({ limit: 50 })) {
     if (row && typeof row === 'object' && 'id' in row && typeof row.id === 'string') {
       seeds.push({ kind: 'mission', id: row.id });
     }
   }
-  await tasks(['BLOCKED']);
-  await tasks(['DONE']);
+  await tasks('BLOCKED');
+  await tasks('DONE');
 
   const jobs = [];
   const seen = new Set<string>();

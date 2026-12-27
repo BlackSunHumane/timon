@@ -1273,6 +1273,7 @@ async function collect(ctx, seed) {
   if (seed.kind === "task" && (await ctx.kanban.get(seed.id))?.mirror) return;
   const missions = /* @__PURE__ */ new Map();
   const tasks = /* @__PURE__ */ new Map();
+  const runners = /* @__PURE__ */ new Set();
   const series = /* @__PURE__ */ new Set();
   const children = /* @__PURE__ */ new Set();
   const handovers = /* @__PURE__ */ new Map();
@@ -1283,6 +1284,7 @@ async function collect(ctx, seed) {
   const addTasks = (rows) => {
     for (const task of rows) {
       tasks.set(task.id, task);
+      if (task.missionId) runners.add(task.missionId);
       enqueue("mission", task.missionId);
     }
   };
@@ -1302,7 +1304,8 @@ async function collect(ctx, seed) {
     if (kind === "mission") {
       let after;
       do {
-        const page = await ctx.missions.lineage(id, { limit: 100, after });
+        const limit = !after && runners.has(id) ? 1 : 100;
+        const page = await ctx.missions.lineage(id, { limit, after });
         if (!page) break;
         if (!after) {
           missions.set(id, page.mission);
@@ -1349,11 +1352,11 @@ async function collect(ctx, seed) {
   const roots = parts.filter((p) => p.kind === "mission" && !p.taskId && !children.has(p.id));
   const replacements = new Set(handovers.values());
   const root = roots.find((p) => !replacements.has(p.id)) ?? roots[0] ?? parts.find((p) => p.kind === "task" && !p.followsTaskId) ?? parts[0];
-  return root && { root, parts, series: [...series].sort(), handovers };
+  return root && { root, parts, series: [...series].sort(), handovers, children };
 }
 
 // src/jobs.ts
-function summarize({ root, parts, series, handovers }, questions, approvals) {
+function summarize({ root, parts, series, handovers, children }, questions, approvals) {
   const actions = [];
   const blockers = [];
   const projects = /* @__PURE__ */ new Set();
@@ -1381,10 +1384,17 @@ function summarize({ root, parts, series, handovers }, questions, approvals) {
         actions.push({ source, kind: q.kind, id: q.id, title: q.plan?.title || q.questions.map((i) => i.question).join(" ") || title });
       }
       if (part.taskId || handovers.has(part.id)) continue;
-      if (part.working || part.waitsFor.length) working = true;
+      const active = part.working || part.waitsFor.length > 0;
+      if (active) working = true;
       if (outcome === "needs_decision" && !cards.length) actions.push({ source, title, kind: "decision" });
-      if (!outcome && part.status === "completed") outcome = "done";
-      if (!outcome && part.status !== "running" && part.status !== "queued") outcome = "no_conclusion";
+      if (!outcome && !active && !cards.length) {
+        const delegated = children.has(part.id);
+        if (part.status === "failed") {
+          if (delegated || parts.length === 1) outcome = "no_conclusion";
+        } else if (delegated || part.status === "completed") {
+          outcome = "done";
+        }
+      }
     }
     if (outcome) {
       const at = part.kind === "task" ? part.statusChangedAt ?? part.createdAt : part.endedAt ?? part.startedAt;
@@ -1407,6 +1417,9 @@ function summarize({ root, parts, series, handovers }, questions, approvals) {
     blockers
   };
 }
+function changedAt(task) {
+  return "status_changed_at" in task && typeof task.status_changed_at === "number" ? task.status_changed_at : task.created_at;
+}
 async function readJobs(ctx, ref, includeParts = false) {
   const questions = await ctx.questions.list({ limit: 500 });
   const approvals = await ctx.approvals.list();
@@ -1418,18 +1431,22 @@ async function readJobs(ctx, ref, includeParts = false) {
   for (const card of questions) seeds.push({ kind: "mission", id: card.missionId });
   for (const approval of approvals) seeds.push({ kind: "task", id: approval.taskId });
   const tasks = async (status) => {
-    for (const task of await ctx.kanban.list({ status, mirror: false, limit: 25 })) {
+    const recent = status === "BLOCKED" || status === "DONE";
+    const rows = await ctx.kanban.list({ status, mirror: false, limit: recent ? void 0 : 25 });
+    if (recent) rows.sort((a, b) => changedAt(b) - changedAt(a));
+    for (const task of rows.slice(0, 25)) {
       seeds.push({ kind: "task", id: task.id });
     }
   };
-  await tasks(["IN_PROGRESS", "PENDING"]);
+  await tasks("IN_PROGRESS");
+  await tasks("PENDING");
   for (const row of await ctx.missions.list({ limit: 50 })) {
     if (row && typeof row === "object" && "id" in row && typeof row.id === "string") {
       seeds.push({ kind: "mission", id: row.id });
     }
   }
-  await tasks(["BLOCKED"]);
-  await tasks(["DONE"]);
+  await tasks("BLOCKED");
+  await tasks("DONE");
   const jobs = [];
   const seen = /* @__PURE__ */ new Set();
   for (const seed of seeds) {

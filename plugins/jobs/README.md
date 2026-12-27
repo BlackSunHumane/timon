@@ -14,12 +14,24 @@ Removing the package unloads its router and withdraws its MCP server.
 - `src/jobs.ts` combines this work with pending questions and approvals.
   A decision takes precedence over a blocker, then active work, a stop
   without a conclusion and completion. Only tasks count toward progress.
+  An explicit outcome takes precedence over process status. An idle
+  delegation with no outstanding work or explicit outcome counts as a
+  plain report unless it failed. A pilot exiting after its work finished
+  leaves the result intact, even across a daemon restart.
 - `src/index.ts` serves authenticated `GET /jobs`, `GET /jobs/:id` and
   `POST /mcp` under `/api/plugins/jobs`. The plugin declares its own
   server through `mcp-servers:write`. It never attaches it to an agent.
   Neither route nor tool accepts an account id.
 
-See [Following jobs](../../public-docs/docs/usage/jobs.md) for limits and examples.
+The overview takes up to 20 distinct jobs from open questions and approvals,
+in-progress tasks, pending tasks, 50 recent missions, blocked tasks and
+completed tasks, in that order. Each task status contributes up to 25
+candidates. For blocked and completed tasks, Jobs sorts each SDK list by
+last status change (creation time if unavailable) before taking 25. The SDK
+caps each list at 1,000 in priority order, oldest first within a priority.
+Looking up an ID follows every visible lineage page.
+
+See [Following jobs](../../public-docs/docs/usage/jobs.md) for examples.
 The package generator bundles Zod Mini from the daemon's installed dependencies.
 
 From the repository root, regenerate or check the committed host file with

@@ -141,6 +141,7 @@ test('one request spans projects, task runs, grandchildren and follow-ups, count
   const code = task('Code', lead);
   const run = mission('Run', lead, code);
   const child = mission('Check', run);
+  const sibling = mission('Check again', run);
   const next = task('Review', undefined, 'docs', code);
   dbApi.updateTaskStatus(code, 'DONE', { doneComment: 'Private notes' });
   for (let i = 0; i < 100; i++) task('Part ' + i, lead);
@@ -151,7 +152,8 @@ test('one request spans projects, task runs, grandchildren and follow-ups, count
   assert.deepEqual(job.projects, ['docs', 'web']);
   assert.deepEqual(job.progress, { done: 1, total: 102 });
   assert.equal(job.state, 'working');
-  assert.equal(job.parts.length, 105);
+  assert.equal(job.parts.length, 106);
+  assert.ok(job.parts.some(p => p.id === sibling));
   assert.deepEqual(await detail(child), job);
   assert.doesNotMatch(JSON.stringify(job), /Private/);
   const { jobs } = await (await host.request('/jobs')).json() as { jobs: Job[] };
@@ -207,6 +209,77 @@ test('small delegations without cards, decisions, open questions and a quiet sto
   dbApi.setMissionLastOutcome(second, 'no_conclusion', null);
   assert.equal((await detail(lead)).state, 'no_conclusion');
 });
+
+test('a plain report concludes a delegation before and after idle cleanup', async () => {
+  const lead = mission('Investigate');
+  const child = mission('Check', lead);
+  dbApi.insertEvent(lead, 'result', { type: 'result', subtype: 'success' });
+  dbApi.openMissionTurn(child);
+  assert.equal((await detail(lead)).state, 'working');
+  dbApi.insertEvent(child, 'result', { type: 'result', subtype: 'success' });
+  const job = await detail(lead);
+  assert.equal(job.state, 'done');
+  assert.equal(job.lastOutcome.outcome, 'done');
+  assert.deepEqual(job.progress, { done: 0, total: 0 });
+  dbApi.finishMission(child, 'terminated', 0, 'killed');
+  assert.equal((await detail(child)).state, 'done');
+  dbApi.setMissionLastOutcome(child, 'no_conclusion', null);
+  assert.equal((await detail(child)).state, 'no_conclusion');
+});
+
+test('a failed delegation or a failed pilot alone has no conclusion', async () => {
+  const lead = mission('Investigate failure');
+  const child = mission('Check', lead);
+  dbApi.finishMission(lead, 'completed', 0);
+  dbApi.finishMission(child, 'failed', 1);
+  assert.equal((await detail(lead)).state, 'no_conclusion');
+  const alone = mission('Interrupted');
+  dbApi.finishMission(alone, 'failed', 1);
+  assert.equal((await detail(alone)).state, 'no_conclusion');
+});
+
+test('a restart preserves completed work when the pilot is terminated or marked failed', async () => {
+  const terminated = mission('Orphan');
+  const failed = mission('Zombie');
+  for (const id of [terminated, failed]) {
+    dbApi.insertEvent(id, 'result', { type: 'result', subtype: 'success' });
+    dbApi.updateTaskStatus(task('Ship', id), 'DONE', { doneComment: 'Shipped' });
+    assert.equal((await detail(id)).state, 'done');
+  }
+  await host.stop();
+  dbApi.finishMission(terminated, 'terminated', 0, 'crash');
+  const keep = new Set(dbApi.listRunningMissions().map(m => m.id).filter(id => id !== failed));
+  const zombies = dbApi.markZombiesAsFailed(keep);
+  host = await start();
+  assert.deepEqual(zombies.map(m => m.id), [failed]);
+  for (const id of [terminated, failed]) {
+    const job = await detail(id);
+    assert.equal(job.state, 'done');
+    assert.equal(job.lastOutcome.outcome, 'done');
+    assert.deepEqual(job.progress, { done: 1, total: 1 });
+  }
+});
+
+for (const status of ['DONE', 'BLOCKED', 'IN_PROGRESS'] as const) {
+  test('the overview includes recent ' + status + ' work behind a long queue', async () => {
+    const owner = account('overview-' + status.toLowerCase());
+    const add = (title: string, created: number, changed: number, state: 'DONE' | 'BLOCKED' | 'IN_PROGRESS' | 'PENDING') => {
+      const id = randomUUID();
+      dbApi.createTask(id, title, 'coder', { ownerUserId: owner });
+      if (state !== 'PENDING') dbApi.updateTaskStatus(id, state, { doneComment: 'Report' });
+      db.prepare('UPDATE tasks SET created_at = ?, status_changed_at = ? WHERE id = ?').run(created, changed, id);
+      return 'task:' + id;
+    };
+    for (let i = 1; i <= 40; i++) add('Old ' + i, i, 100 + i, status === 'IN_PROGRESS' ? 'PENDING' : status);
+    const recent = add('Recent', 41, 200, status);
+    // The last status change can belong to a task created long ago.
+    const latest = status === 'IN_PROGRESS' ? recent : add('Just changed', 0, 201, status);
+    const { jobs } = await (await host.request('/jobs', owner)).json() as { jobs: Job[] };
+    assert.equal(jobs.length, 20);
+    assert.equal(jobs[0]?.id, latest);
+    assert.ok(jobs.some(j => j.id === recent));
+  });
+}
 
 test('a blocked task, a fresh plugin instance, a completion and a pending approval', async () => {
   const id = task('Deploy');
