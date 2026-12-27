@@ -543,7 +543,7 @@ const PROSE = { maxWidth: '65ch' }
 function riskColor(value, warning, critical) {
   if (value === null || value === undefined) return 'hsl(var(--muted-foreground))'
   if (value >= critical) return 'hsl(var(--destructive))'
-  if (value >= warning) return 'hsl(var(--warning, 38 92% 50%))'
+  if (value >= warning) return 'hsl(var(--warning))'
   return 'hsl(var(--success, 142 71% 45%))'
 }
 
@@ -796,7 +796,7 @@ function QuotaRing({ value, outerValue = null, size = 34, brand, backend, label,
     h(BrandMark, { brand: logoBrand, className: 'size-full' })),
   stale ? h('span', {
     className: 'absolute -bottom-0.5 -right-0.5 grid size-3 place-items-center rounded-full bg-background',
-    style: { color: 'hsl(var(--warning, 38 92% 50%))' },
+    style: { color: 'hsl(var(--warning))' },
     title: t('stale'),
     'aria-label': t('stale'),
   }, h(RefreshIcon)) : null)
