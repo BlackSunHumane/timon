@@ -95,5 +95,5 @@ test('under a modal dialog the strip stays exposed, clickable, and does not clos
   await page.show(false);
   assert.equal(host.hasAttribute('aria-hidden'), false);
   await page.unmount();
-  assert.equal(document.querySelector('[data-timon-call-guard]'), null);
+  assert.ok(!document.querySelector('[data-timon-call-guard]'));
 });

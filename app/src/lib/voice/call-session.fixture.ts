@@ -93,13 +93,15 @@ export async function callRig(t: TestContext, make: VoiceEngine | (() => Promise
   const { media, navigatorOf } = fakeMedia(t);
   let visibility = 'visible';
   Object.defineProperty(dom.window.document, 'visibilityState', { configurable: true, get: () => visibility });
-  // `Event` stays Node's: the fake tracks and links are Node event targets.
-  const win = Object.assign(new EventTarget(), {
-    document: dom.window.document, localStorage: dom.window.localStorage, sessionStorage: dom.window.sessionStorage,
-    location: dom.window.location, history: dom.window.history,
-  });
+  // `Event` stays Node's: the fake tracks and links are Node event targets. The page's window refuses
+  // such an event, so it hears and sends through a Node target too.
+  const win = dom.window;
+  const bus = new EventTarget();
+  for (const key of ['addEventListener', 'removeEventListener', 'dispatchEvent'] as const) {
+    Object.defineProperty(win, key, { configurable: true, writable: true, value: bus[key].bind(bus) });
+  }
   media.install('window', win);
-  for (const key of ['document', 'HTMLElement', 'Element', 'Node', 'DOMParser', 'localStorage', 'sessionStorage']) {
+  for (const key of ['document', 'HTMLElement', 'Element', 'Node', 'DOMParser']) {
     media.install(key, (dom.window as unknown as Record<string, unknown>)[key]);
   }
   media.install('navigator', navigatorOf(dom.window.navigator));
