@@ -32,6 +32,8 @@ Daemon half, `src/index.ts`:
 - `src/answer.ts`: the written answer of a turn, as a voice is to say it.
 - `src/news.ts`: the jobs of the conversation that settled during the call, and
   which of them the voice or the agent has told already.
+- `src/report.ts`: which job a sentence of the agent names, and with which
+  outcome, in every language of the app.
 - `src/routes.ts`: `/api/call/*`, and the spoken turns written into a mission.
 
 A request spoken during a call is posted to the mission by the page, as any
@@ -47,9 +49,11 @@ acknowledges it and the page stops waiting.
 
 News of a job comes from `job_settled`, an event of the public API, and wakes no
 agent. The daemon only says that there is some: the page takes it when nobody
-speaks, and gives it to the engine as a `note`. What it took counts as told, so a
-later return of the agent that adds nothing is not said. A page that is frozen
-tells the news when it is back.
+speaks, and gives it to the engine as a `note`. What it took counts as told: a
+later return of the agent loses the sentences that only repeat it, and is not
+said when nothing is left. The other way round, an answer covers the jobs it
+names with their outcome, and only those. In doubt a job is told twice rather
+than not at all. A page that is frozen tells the news when it is back.
 
 It is built on the system API (`ctx.timon`), which only packages signed by
 Timon receive: do not start a plugin of yours from it, see `examples/`.

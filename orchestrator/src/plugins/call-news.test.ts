@@ -1,3 +1,4 @@
+// french-ok-file: sentences an agent may say, in every language of the app
 /**
  * The jobs that settle during a call: told once, never twice between the voice
  * and the agent, to the person they belong to, and at no cost for the agent.
@@ -19,7 +20,8 @@ const { getHost } = await import('../host/index.js');
 await import('../../tests/helpers/claude-provider.js');
 const { createCalls } = await import('../../../plugins/call/src/calls.js');
 const { CallError } = await import('../../../plugins/call/src/errors.js');
-const { names, spokenSummary, spokenTitle } = await import('../../../plugins/call/src/news.js');
+const { spokenSummary, spokenTitle } = await import('../../../plugins/call/src/news.js');
+const { names, readReport } = await import('../../../plugins/call/src/report.js');
 const { useTimon } = await import('../../../plugins/call/src/timon.js');
 const { callControl, voiceFor } = await import('./voice-facade.js');
 const { systemApi } = await import('../../tests/helpers/system-api.js');
@@ -48,9 +50,10 @@ function rig(t: TestContext) {
   engine.onAnswer('one', async (_, utterance) => { said.push(`${utterance.kind}: ${utterance.text}`); return true; });
   const changed: string[] = [];
   const calls = createCalls({ voice: callControl(), changed: (user, callId) => { changed.push(`${user} ${callId}`); } });
-  t.after(() => { calls.dispose(); for (const dispose of unload) dispose(); });
+  const close = () => { calls.dispose(); for (const dispose of unload.splice(0)) dispose(); };
+  t.after(close);
   return {
-    calls, said, changed,
+    calls, said, changed, close,
     start: (user: string, conversation?: Mission['conversation']) =>
       calls.start(as(user), user, { engine: { pluginId: 'acme', engineId: 'one' }, ...(conversation ? { conversation } : {}) }),
     titles: (user: string, id: string) => calls.takeNews(user, id, AGAIN).map(({ title }) => title),
@@ -203,13 +206,121 @@ test('the voice told it first: the return of the agent adds what is new, or noth
   m.asked(returnOf(sphere));
   m.turn('The floating sphere is finished. Two settings are left for you to choose: its size and its colour.');
   calls.turnEnded('m1');
-  assert.deepEqual(said, [`note: ${AGAIN} The floating sphere is finished. Two settings are left for you to choose: its size and its colour.`]);
+  assert.deepEqual(said, [`note: ${AGAIN} Two settings are left for you to choose: its size and its colour.`], 'only the new sentence');
 
   // A turn that no return opened is said as before.
   m.asked('typed in the chat');
   m.turn('The floating sphere is blue.');
   calls.turnEnded('m1');
   assert.equal(said.at(-1), 'note: The floating sphere is blue.');
+});
+
+/** A return of `jobs` opens a turn where the agent writes `text`: what the voice was given, then what it still tells itself. */
+function afterReturn(t: TestContext, jobs: JobSettled[], text: string, told: 'before' | 'after') {
+  const { calls, said, start, titles, close } = rig(t);
+  const m = mission();
+  const id = start('ada', m.conversation);
+  for (const one of jobs) calls.jobSettled(one);
+  if (told === 'before') calls.takeNews('ada', id, AGAIN);
+  m.asked(jobs.map(returnOf).join('\n'));
+  m.turn(text);
+  calls.turnEnded('m1');
+  const left = titles('ada', id);
+  close();
+  return { said, left };
+}
+
+test('a return of two jobs that confirms only one leaves the other to the voice', (t) => {
+  const pair = () => [job('Floating sphere'), job('New price list')];
+  for (const text of [
+    'The floating sphere is finished, and you can drag it over every page of the app without losing the call.',
+    'The floating sphere is finished. I am still reading what came back for the new price list, more in a moment.',
+    'The floating sphere is finished, but the new price list is not finished yet.',
+    'The floating sphere is finished. Is the new price list finished?',
+    '- Floating sphere: finished\n- New price list: still being checked',
+  ]) assert.deepEqual(afterReturn(t, pair(), text, 'after').left, ['New price list'], text);
+  for (const text of [
+    'The floating sphere and the new price list are finished.',
+    'The floating sphere is finished and the new price list is ready.',
+    '- **Floating sphere**: finished\n- **New price list**: finished',
+  ]) assert.deepEqual(afterReturn(t, pair(), text, 'after').left, [], text);
+
+  const long = 'I have read everything that came back and I will look at the details with you later.';
+  assert.deepEqual(afterReturn(t, pair(), long, 'after').left, ['Floating sphere', 'New price list'], 'a long answer proves nothing');
+  assert.deepEqual(afterReturn(t, [job('Floating sphere')], 'It is finished.', 'after').left, [], 'one return, no doubt');
+  assert.deepEqual(afterReturn(t, pair(), 'It is finished.', 'after').left.length, 2, 'which one?');
+  assert.deepEqual(afterReturn(t, [job('Phase 1'), job('Phase 2')], 'Phase 1 is finished.', 'after').left, ['Phase 2']);
+  assert.deepEqual(afterReturn(t, [job('Export invoices to mobile'), job('Export invoices to desktop')],
+    'The export of invoices to mobile is finished.', 'after').left, ['Export invoices to desktop']);
+});
+
+test('a job is only covered by its own outcome', (t) => {
+  const blocked = () => [job('New price list', { outcome: 'blocked' })];
+  assert.deepEqual(afterReturn(t, blocked(), 'The new price list is ready.', 'after').left, ['New price list']);
+  assert.deepEqual(afterReturn(t, blocked(), 'The new price list is blocked: the supplier does not answer.', 'after').left, []);
+  assert.deepEqual(afterReturn(t, [job('New price list', { outcome: 'needs_decision' })], 'The new price list needs your decision.', 'after').left, []);
+});
+
+test('a return that repeats an announced result says only what is new', (t) => {
+  const sphere = () => [job('Floating sphere', { merged: true, summary: 'It follows you from page to page.' })];
+  const heard = (text: string, jobs = sphere()) => afterReturn(t, jobs, text, 'before').said;
+  assert.deepEqual(heard('The floating sphere is finished. It opens twice as fast.'), [`note: ${AGAIN} It opens twice as fast.`]);
+  assert.deepEqual(heard('Good news: the floating sphere is now finished and merged. It follows you from page to page.'), []);
+  assert.deepEqual(heard('Noted.\n\n- Floating sphere: finished\n- It opens twice as fast'), [`note: ${AGAIN} It opens twice as fast`]);
+  assert.deepEqual(heard('It is finished.'), []);
+  // What it adds in the same breath, or another outcome, is kept whole.
+  for (const text of ['The floating sphere is finished with three known errors.', 'The floating sphere is blocked.']) {
+    assert.deepEqual(heard(text), [`note: ${AGAIN} ${text}`]);
+  }
+  assert.deepEqual(heard('The floating sphere is finished and merged.', [job('Floating sphere')]),
+    [`note: ${AGAIN} The floating sphere is finished and merged.`], 'that it is merged is new');
+});
+
+test('one sentence on a job announced and on another loses the first only', (t) => {
+  const { calls, said, start, titles } = rig(t);
+  const m = mission();
+  const id = start('ada', m.conversation);
+  const sphere = job('Floating sphere');
+  const prices = job('New price list', { outcome: 'blocked' });
+  calls.jobSettled(sphere);
+  assert.deepEqual(titles('ada', id), ['Floating sphere']);
+  calls.jobSettled(prices);
+  m.asked(`${returnOf(sphere)}\n${returnOf(prices)}`);
+  m.turn('The floating sphere is finished, but the new price list is blocked.');
+  calls.turnEnded('m1');
+  assert.deepEqual(said, ['note: The new price list is blocked.']);
+  assert.deepEqual(titles('ada', id), []);
+});
+
+test('a job the voice only counted is still news when the agent names it', (t) => {
+  const jobs = ['Search', 'Export', 'Themes', 'Backups'].map((title) => job(title));
+  assert.deepEqual(afterReturn(t, jobs, 'Search is finished. Backups is finished.', 'before').said, ['note: Backups is finished.']);
+});
+
+test('an outcome is read in every language of the app, and not when it is denied', (t) => {
+  const samples: ReadonlyArray<readonly [title: string, done: string, not: string]> = [
+    ['Floating sphere', 'The floating sphere is finished.', 'The floating sphere will be finished tomorrow.'],
+    ['Sphère flottante', 'La sphère flottante est terminée.', 'La sphère flottante n’est pas terminée.'],
+    ['Schwebende Kugel', 'Die schwebende Kugel ist fertig.', 'Die schwebende Kugel ist noch nicht fertig.'],
+    ['Esfera flotante', 'La esfera flotante está terminada.', 'La esfera flotante todavía no está terminada.'],
+    ['Sfera fluttuante', 'La sfera fluttuante è pronta.', 'La sfera fluttuante non è pronta.'],
+    ['Esfera flutuante', 'A esfera flutuante está concluída.', 'A esfera flutuante ainda não está concluída.'],
+    ['Zwevende bol', 'De zwevende bol is klaar.', 'De zwevende bol is nog niet klaar.'],
+    ['Pływająca kula', 'Pływająca kula jest gotowa.', 'Pływająca kula nie jest gotowa.'],
+    ['価格表の更新', '価格表の更新が完了しました。', '価格表の更新はまだ完了していません。'],
+    ['가격표 만들기', '가격표 만들기가 완료되었습니다.', '가격표 만들기가 아직 완료되지 않았습니다.'],
+    ['更新价格表', '更新价格表已经完成了。', '更新价格表还没有完成。'],
+  ];
+  for (const [title, done, not] of samples) {
+    const told = (text: string) => readReport(text, new Map([['a', title]])).flatMap(({ statements }) => statements)
+      .filter((one) => one.jobs.includes('a')).map((one) => one.told);
+    assert.deepEqual(told(done), ['done'], done);
+    assert.deepEqual(told(not), [null], not);
+    assert.deepEqual(afterReturn(t, [job(title)], done, 'after').left, [], done);
+    assert.deepEqual(afterReturn(t, [job(title)], not, 'after').left, [title], not);
+    assert.deepEqual(afterReturn(t, [job(title)], done, 'before').said, [], `already announced: ${done}`);
+    assert.deepEqual(afterReturn(t, [job(title)], not, 'before').said, [`note: ${AGAIN} ${not}`], not);
+  }
 });
 
 test('asked to stop, neither the voice nor a return tells a job until the call ends', async (t) => {

@@ -5,7 +5,7 @@
  * the page frozen, and to the page when that half did not say it.
  */
 import { randomUUID } from 'node:crypto';
-import { lastEvent, turnAnswer, writtenSince, type EventRow } from './answer.js';
+import { cutLines, lastEvent, turnAnswer, writtenSince, type EventRow } from './answer.js';
 import { callInProgress, callNotFound } from './errors.js';
 import { createNews, type CallNews, type JobSettled, type News } from './news.js';
 import type { Timon } from './timon.js';
@@ -172,11 +172,11 @@ export function createCalls(deps: CallsDeps) {
     return said;
   }
 
-  function deliver(call: Call, requestId: string, asked: Asked, text: string): void {
+  function deliver(call: Call, requestId: string, asked: Asked, lines: readonly string[]): void {
     call.pending.delete(requestId);
     call.answered.set(requestId, 'answer');
-    call.news.answered(text, asked.conversation.events() ?? []);
-    void tell(call, { id: requestId, kind: 'answer', text: text || asked.fallback }).then((said) => {
+    call.news.answered(lines, asked.conversation.events() ?? []);
+    void tell(call, { id: requestId, kind: 'answer', text: lines.join(' ') || asked.fallback }).then((said) => {
       if (said) console.info(`[call] answer sent to the voice by the daemon (page ${call.hidden ? 'hidden' : 'visible'})`);
     });
   }
@@ -207,7 +207,7 @@ export function createCalls(deps: CallsDeps) {
     // A turn already over when the page names it: no end of turn is coming.
     if (answer?.over) {
       heard(call, asked, answer.last);
-      deliver(call, requestId, asked, answer.text);
+      deliver(call, requestId, asked, answer.lines);
     }
     return 'answer';
   }
@@ -224,7 +224,7 @@ export function createCalls(deps: CallsDeps) {
         const answer = read(asked);
         if (!answer) continue;
         heard(call, asked, answer.last);
-        deliver(call, requestId, asked, answer.text);
+        deliver(call, requestId, asked, answer.lines);
         break;
       }
       // While a request waits, a turn that ends may be the start of its answer.
@@ -236,14 +236,14 @@ export function createCalls(deps: CallsDeps) {
   function note(call: Call, conversation: Conversation): void {
     const events = conversation.events();
     if (!events) return;
-    const text = writtenSince(events, call.heard);
+    const written = writtenSince(events, call.heard);
     const rows = events.filter((row) => row.id > call.heard);
     call.heard = lastEvent(events);
-    const left = text && call.news.remainder(text, rows);
-    if (!left) return;
+    const lines = cutLines(call.news.remainder(written, rows));
+    if (lines.length === 0) return;
     for (const row of rows) if (row.type === 'result') call.noted.add(row.id);
-    call.news.answered(text, rows);
-    void tell(call, { id: `note-${call.notes += 1}`, kind: 'note', text: left });
+    call.news.answered(lines, rows);
+    void tell(call, { id: `note-${call.notes += 1}`, kind: 'note', text: lines.join(' ') });
   }
 
   /** A job a conversation started settled. Only a call in progress about it, by the person it belongs to, has news. */

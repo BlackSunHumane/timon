@@ -5,6 +5,9 @@
  * as announced.
  */
 import { spokenMarkdown, type EventRow } from './answer.js';
+import {
+  addsNothing, asSentence, isBare, isEmpty, readReport, repeatsSummary, sentencesOf, type Heard, type Sentence, type Statement, type Told,
+} from './report.js';
 
 /** `job_settled` as the public API gives it (`PluginJobSettledEvent`), what a call reads of it. */
 export type JobSettled = Readonly<{
@@ -26,10 +29,12 @@ const MAX_SUMMARY_CHARS = 240;
 const MAX_WAITING = 50;
 /** The return an agent reads can be written just before the job is announced. */
 const SEEN_SLACK_MS = 5_000;
-/** Shorter, an agent's text is an acknowledgement ("Noted."), not the news. */
-const MIN_TOLD_LETTERS = 20;
-/** Words a sentence may add to a title it repeats and still say nothing new. */
-const REPEAT_WORDS = 6;
+/** Titles the page says for each outcome (`client/news.ts`); it only counts the others. */
+const MAX_TITLES = 3;
+
+const TOLD: Readonly<Record<JobSettled['outcome'], Told>> = {
+  done: 'done', blocked: 'stopped', failed: 'stopped', needs_decision: 'waiting', needs_person: 'waiting',
+};
 
 /** What nobody wants read aloud. Titles and summaries are an agent's: they name its branches, files and commits. */
 const TECHNICAL = [
@@ -66,10 +71,6 @@ export function spokenTitle(title: string | null): string | null {
   return /[\p{L}\p{N}]{2}/u.test(text) ? cut(text, MAX_TITLE_CHARS) : null;
 }
 
-function sentencesOf(text: string): string[] {
-  return text.split(/(?<=[.!?…])\s+|(?<=[。！？])/u).map((one) => one.trim()).filter(Boolean);
-}
-
 /** The first sentence a person can hear; the rest is in the chat. */
 export function spokenSummary(summary: string | null): string | null {
   if (!summary) return null;
@@ -77,45 +78,14 @@ export function spokenSummary(summary: string | null): string | null {
   return text ? cut(text, MAX_SUMMARY_CHARS) : null;
 }
 
-/** Only the Latin accents come off: a Korean syllable is no accented letter. */
-function wordsOf(text: string): string[] {
-  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-}
-
-/** What a word keeps whatever its ending in the sentence; `null` for one that names nothing ("the", "for"). */
-function stem(word: string): string | null {
-  if (/\p{Script=Hangul}/u.test(word)) return word.length > 1 ? word.slice(0, 2) : null;
-  return word.length > 3 ? word.slice(0, 5) : null;
-}
-
-/** A language that puts no space between words is compared as it is written. */
-const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
-
-/** Does `text` speak of the job called `title`? An agent rarely quotes a title word for word. */
-export function names(text: string, title: string): boolean {
-  if (UNSPACED.test(title)) return text.replace(/\s/g, '').includes(title.replace(/\s/g, ''));
-  const words = wordsOf(text);
-  const said = new Set(words.map(stem));
-  const wanted = [...new Set(wordsOf(title).flatMap((word) => stem(word) ?? []))];
-  if (wanted.length === 0) return ` ${words.join(' ')} `.includes(` ${wordsOf(title).join(' ')} `);
-  const found = wanted.filter((one) => said.has(one)).length;
-  return found >= Math.min(2, wanted.length) && found / wanted.length >= 0.4;
-}
-
-/** Whether every sentence of `text` only says again that one of `titles` is over. */
-function onlyRepeats(text: string, titles: readonly string[]): boolean {
-  return sentencesOf(text).every((sentence) => titles.some((title) =>
-    names(sentence, title) && wordsOf(sentence).length <= wordsOf(title).length + REPEAT_WORDS));
-}
-
 /** The rows where the agent had `job` before its eyes, once it had settled. */
 function about(rows: readonly EventRow[], job: JobSettled): EventRow[] {
   return rows.filter((row) => row.timestamp >= job.at - SEEN_SLACK_MS && row.payload.includes(job.job.id));
 }
 
-/** Was the turn opened by the return of `job`? A tool result is a `user` row too. */
-function opened(rows: readonly EventRow[], job: JobSettled): boolean {
-  return about(rows, job).some((row) => row.type === 'user' && !row.payload.includes('"tool_result"'));
+/** Does `row` open a turn? A tool result is a `user` row too. */
+function opens(row: EventRow): boolean {
+  return row.type === 'user' && !row.payload.includes('"tool_result"');
 }
 
 export type CallNews = ReturnType<typeof createNews>;
@@ -124,15 +94,51 @@ export function createNews() {
   let waiting: JobSettled[] = [];
   /** Every job that settled during the call, said or not. */
   const settled = new Map<string, JobSettled>();
-  const announced = new Map<string, JobSettled>();
+  /** What the person heard of the last outcome of a job, from the voice or from the agent. */
+  const announced = new Map<string, Heard & { told: Told }>();
   let muted = false;
   /** Said before what the agent adds on a job already announced, in the page's language. */
   let leadIn = '';
+
+  const announce = (job: JobSettled, summary: string | null): void => {
+    announced.set(job.job.id, { told: TOLD[job.outcome], title: spokenTitle(job.title), summary, merged: job.merged });
+  };
+  const titles = (): Map<string, string> => new Map([...settled.values()].flatMap((job): Array<[string, string]> => {
+    const title = spokenTitle(job.title);
+    return title ? [[job.job.id, title]] : [];
+  }));
+  /** The jobs whose return opened a turn of `rows`. */
+  const returned = (rows: readonly EventRow[]): JobSettled[] => [...settled.values()].filter((job) => about(rows, job).some(opens));
+
+  /** Whether the person has heard all that `statement` says. `returns`: what "it is finished" is about. */
+  const repeats = (statement: Statement, returns: readonly JobSettled[]): boolean => {
+    if (isEmpty(statement)) return true;
+    if ([...announced.values()].some((one) => repeatsSummary(statement.text, one))) return true;
+    const { told } = statement;
+    if (!told) return false;
+    const ids = isBare(statement) ? returns.map(({ job }) => job.id) : statement.jobs;
+    const heard = ids.flatMap((id) => announced.get(id) ?? []);
+    return ids.length > 0 && heard.length === ids.length && heard.every((one) => one.told === told)
+      && addsNothing(statement.text, told, heard);
+  };
+
+  /**
+   * What is new in a sentence. It is only cut between statements that stand on
+   * their own, a job and its outcome: any other would lose its subject.
+   */
+  const newIn = ({ text, statements }: Sentence, returns: readonly JobSettled[]): string => {
+    const left = statements.filter((statement) => !repeats(statement, returns));
+    if (left.length === 0) return '';
+    if (left.length === statements.length || !statements.every((one) => one.told && one.jobs.length > 0)) return text;
+    return left.map(asSentence).join(' ');
+  };
 
   return {
     /** Whether there is something new to say. */
     hear(job: JobSettled): boolean {
       settled.set(job.job.id, job);
+      // Whatever was said of it is out of date.
+      announced.delete(job.job.id);
       if (muted) return false;
       // Its last word is the only one worth saying.
       waiting = [...waiting.filter((one) => one.job.id !== job.job.id), job].slice(-MAX_WAITING);
@@ -143,9 +149,17 @@ export function createNews() {
       leadIn = again;
       const taken = waiting;
       waiting = [];
-      for (const job of taken) announced.set(job.job.id, job);
-      return taken.map(({ title, outcome, merged, summary }) =>
-        ({ title: spokenTitle(title), outcome, merged, summary: spokenSummary(summary) }));
+      const said = new Map<string, number>();
+      return taken.map((job) => {
+        const { outcome, merged } = job;
+        const news = { title: spokenTitle(job.title), outcome, merged, summary: spokenSummary(job.summary) };
+        const kind = `${outcome} ${merged}`;
+        const before = said.get(kind) ?? 0;
+        if (news.title) said.set(kind, before + 1);
+        // One the page only counts is not known yet: a return that names it is news.
+        if (before < MAX_TITLES) announce(job, taken.length === 1 ? news.summary : null);
+        return news;
+      });
     },
     mute(): void {
       muted = true;
@@ -158,30 +172,40 @@ export function createNews() {
       announced.clear();
     },
     /**
-     * The agent is about to say `text`, written over `rows`: the news it tells
-     * are not said a second time.
+     * The agent is about to say `lines`, written over `rows`: a job they name
+     * with its outcome is not told a second time. The others still are, however
+     * long the answer.
      */
-    answered(text: string, rows: readonly EventRow[]): void {
-      const substantial = wordsOf(text).join('').length >= MIN_TOLD_LETTERS;
+    answered(lines: readonly string[], rows: readonly EventRow[]): void {
+      const known = titles();
+      const statements = lines.flatMap((line) => readReport(line, known)).flatMap((sentence) => sentence.statements);
+      // "It is finished" speaks of the return just read, when there is only one.
+      const returns = returned(rows);
+      const opener = rows.filter(opens).at(-1);
+      const only = returns.length === 1 && opener && about([opener], returns[0]!).length > 0 ? returns[0]!.job.id : null;
       waiting = waiting.filter((job) => {
-        const told = (job.title !== null && names(text, job.title) && about(rows, job).length > 0) || (substantial && opened(rows, job));
-        if (told) announced.set(job.job.id, job);
+        const { id } = job.job;
+        const told = about(rows, job).length > 0 && statements.some((one) =>
+          one.told === TOLD[job.outcome] && (one.jobs.includes(id) || (only === id && isBare(one))));
+        if (told) announce(job, null);
         return !told;
       });
     },
     /**
      * What is left to say of a text nobody asked for, when returns opened its
-     * turn: nothing once the person wants no news, or when it only repeats what
-     * the voice announced; otherwise the text, presented as more on it.
+     * turn: nothing once the person wants no news, otherwise what they have not
+     * heard, presented as more on these jobs when all were announced.
      */
-    remainder(text: string, rows: readonly EventRow[]): string {
-      const returns = [...settled.values()].filter((job) => opened(rows, job));
-      if (returns.length === 0) return text;
-      if (muted) return '';
-      const known = returns.filter((job) => announced.has(job.job.id));
-      if (known.length < returns.length || known.length === 0) return text;
-      if (onlyRepeats(text, known.flatMap((job) => job.title ?? []))) return '';
-      return leadIn ? `${leadIn} ${text}` : text;
+    remainder(lines: readonly string[], rows: readonly EventRow[]): string[] {
+      const returns = returned(rows);
+      if (returns.length === 0) return [...lines];
+      if (muted) return [];
+      const known = titles();
+      const left = lines
+        .map((line) => readReport(line, known).map((sentence) => newIn(sentence, returns)).filter(Boolean).join(' '))
+        .filter(Boolean);
+      const more = left.length > 0 && leadIn !== '' && returns.every(({ job }) => announced.has(job.id));
+      return more ? [leadIn, ...left] : left;
     },
   };
 }

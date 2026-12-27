@@ -58,12 +58,28 @@ function plain(markdown: string): string {
   return text.replace(/\u0000(\d+)\u0000/g, (_, index: string) => spans[Number(index)] ?? '');
 }
 
+/** Line by line, for whoever reads it before it is said: an item of a list ends without a full stop. */
+function spokenLines(markdown: string): string[] {
+  return plain(markdown).split('\n').map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
+}
+
+/** As much of `lines` as is said, in one utterance once joined. */
+export function cutLines(lines: readonly string[]): string[] {
+  const text = lines.join(' ');
+  if (text.length <= MAX_SPOKEN_CHARS) return [...lines];
+  const sentence = text.slice(0, MAX_SPOKEN_CHARS).lastIndexOf('. ');
+  let left = sentence > MAX_SPOKEN_CHARS / 2 ? sentence + 1 : MAX_SPOKEN_CHARS;
+  const kept: string[] = [];
+  for (const line of lines) {
+    if (left <= 0) break;
+    kept.push(line.slice(0, left));
+    left -= line.length + 1;
+  }
+  return [...kept.slice(0, -1), `${kept.at(-1)}… (the rest is in the chat)`];
+}
+
 export function spokenMarkdown(markdown: string): string {
-  const text = plain(markdown).replace(/\s+/g, ' ').trim();
-  if (text.length <= MAX_SPOKEN_CHARS) return text;
-  const cut = text.slice(0, MAX_SPOKEN_CHARS);
-  const sentence = cut.lastIndexOf('. ');
-  return `${sentence > MAX_SPOKEN_CHARS / 2 ? cut.slice(0, sentence + 1) : cut}… (the rest is in the chat)`;
+  return cutLines(spokenLines(markdown)).join(' ');
 }
 
 function object(value: unknown): Record<string, unknown> {
@@ -82,8 +98,8 @@ function textBlocks(content: unknown): string[] {
 }
 
 export type TurnAnswer = {
-  /** Spoken-ready; empty when the agent wrote nothing. */
-  text: string;
+  /** Spoken-ready, one utterance once joined; empty when the agent wrote nothing. */
+  lines: string[];
   /** The turn that answers has its result. */
   over: boolean;
   /** The last event read for it. */
@@ -116,11 +132,11 @@ export function turnAnswer(events: readonly EventRow[], request: string, since: 
     if (row.type === 'result') {
       // A turn Timon replays or a steer cut goes on.
       if ((p.timon_retry !== undefined && p.timon_retry !== null) || p.timon_steered === true) continue;
-      return { text: spokenMarkdown(written.join('\n')), over: true, last: row.id };
+      return { lines: cutLines(spokenLines(written.join('\n'))), over: true, last: row.id };
     }
     written.push(...agentTexts(p));
   }
-  return { text: spokenMarkdown(written.join('\n')), over: false, last: lastEvent(events) };
+  return { lines: cutLines(spokenLines(written.join('\n'))), over: false, last: lastEvent(events) };
 }
 
 function agentTexts(p: Record<string, unknown>): string[] {
@@ -131,9 +147,9 @@ export function lastEvent(events: readonly EventRow[] | null): number {
   return events?.at(-1)?.id ?? 0;
 }
 
-/** What the agent wrote after event `after`, spoken-ready, whoever it answered. */
-export function writtenSince(events: readonly EventRow[], after: number): string {
-  return spokenMarkdown(events
+/** What the agent wrote after event `after`, whoever it answered, all of it: `cutLines` keeps what is said. */
+export function writtenSince(events: readonly EventRow[], after: number): string[] {
+  return spokenLines(events
     .filter((row) => row.id > after && row.type === 'assistant')
     .map(payload)
     .filter((p) => !p.parent_tool_use_id)
