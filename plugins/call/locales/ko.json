@@ -69,6 +69,7 @@
     "skippedAnswer": "(건너뜀, 답변 없음)",
     "recapOne": "답변은 {answer}입니다. 보낼까요?",
     "recapMany": "답변은 다음과 같습니다. {answers}. 보낼까요?",
+    "given": "이미 말했지만 확인하지 않은 답변: {answers}",
     "whichChange": "어느 질문을 바꿀까요?",
     "sent": "{agent} 에이전트에게 보냈습니다.",
     "sendFailed": "답변을 보내지 못했습니다. 다시 시도하려면 “네”라고 말씀해 주세요.",

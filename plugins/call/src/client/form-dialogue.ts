@@ -117,6 +117,11 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
     return [...labels, ...(typed ? [short(typed, 200)] : [])].join(', ');
   }
 
+  const namedAnswer = (form: QuestionForm, index: number): string => {
+    const { header, question } = form.questions[index]!;
+    return `${short(header ?? question, 80).replace(/[?:？：]\s*$/, '').trim()}: ${answerOf(form, index)}`;
+  };
+
   const answers = (form: QuestionForm): string => JSON.stringify([form.picks, form.custom]);
 
   function ask(index: number, before = ''): void {
@@ -132,7 +137,7 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
     if (!active || !form) return;
     active = { ...active, mode: 'recap', recapped: answers(form) };
     const one = form.questions.length === 1;
-    const each = form.questions.map((question, i) => `${one ? '' : `${short(question.header ?? question.question, 80).replace(/[?:？：]\s*$/, '')}: `}${answerOf(form, i)}`);
+    const each = form.questions.map((_, i) => (one ? answerOf(form, i) : namedAnswer(form, i)));
     say([before, t(one ? 'form.recapOne' : 'form.recapMany', one ? { answer: each[0]! } : { answers: each.join('; ') })].filter(Boolean).join(' '), true);
   }
 
@@ -350,10 +355,19 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
       // "OK…" may be the start of an answer in their own words.
       return reading.kind === 'text' || reading.kind === 'screen' ? 'later' : 'yes';
     },
-    /** The person said something else: it goes to the agent, and the form with it. */
-    leave(): void {
+    /**
+     * The person said something else: it goes to the agent, and the form with it.
+     * Returns the answers the form already held, for the agent to read them there:
+     * a form set aside tells it none. `''` without any.
+     */
+    leave(): string {
+      const form = formOf();
+      // What was just said is about the question being asked: an answer it had is no longer sure.
+      const asked = active?.mode === 'asking' || active?.mode === 'dictating' ? active.index : -1;
+      const given = form?.status === 'open' ? form.questions.flatMap((_, i) => (i !== asked && answerOf(form, i) ? [namedAnswer(form, i)] : [])) : [];
       active = null;
       queue = [];
+      return given.length > 0 ? t('form.given', { answers: given.join('; ') }) : '';
     },
     /** The agent waits for a go-ahead only the screen can give: it reads nothing until then. */
     held: (): boolean => waiting.some((card) => !card.form),

@@ -122,6 +122,35 @@ for (const doubt of ['the first or the second', 'not the first', 'the third one'
   });
 }
 
+test('two questions, then "I tick all three": both answers are in the form', async (t) => {
+  const { live, answers, messages, resolved, page } = await call(t, [form('f1', [ROAD, SYSTEMS])]);
+  // The one of this test's page: it goes with it.
+  Object.defineProperty(navigator, 'languages', { configurable: true, value: ['fr-FR'] });
+  await live();
+  await page.wait(20);
+  await answers('la deuxième'); // french-ok: a spoken answer
+  assert.equal(await answers('Moi, je coche les trois'), 'Linux, macOS, Windows. Your answers: Road: Right; Systems: Linux, macOS, Windows. Shall I send them?'); // french-ok: a spoken answer
+  await answers('oui');
+  assert.deepEqual(resolved().map((body) => body.updatedInput), [{ answers: { 'Which road?': 'Right', 'Which systems?': ['Linux', 'macOS', 'Windows'] } }]);
+  assert.deepEqual(messages(), []);
+});
+
+test('a form left halfway: the message carries the answers already given, by question', async (t) => {
+  const { live, answers, messages, resolved, page } = await call(t, [form('f1', [ROAD, SYSTEMS, NAME, DAY])]);
+  await live();
+  await page.wait(20);
+  await answers('the second one');
+  await answers('the first two');
+  await answers('Indigo');
+  await answers('go back');
+  await answers('What would you call it in my place?');
+  assert.deepEqual(messages(), ['What would you call it in my place?\n\nAnswers I had already given, not confirmed: Road: Right; Systems: Linux, macOS\n'],
+    'without the one being changed, nor the one never answered');
+  await answers('and look at the failing tests after that');
+  assert.equal(messages()[1], 'and look at the failing tests after that\n', 'said once');
+  assert.deepEqual(resolved(), []);
+});
+
 test('answers read back: only a clean yes sends them, a doubtful one is a message', async (t) => {
   const { live, answers, messages, resolved, page } = await call(t, [form('f1', [ROAD])]);
   await live();
@@ -129,9 +158,10 @@ test('answers read back: only a clean yes sends them, a doubtful one is a messag
   await answers('left');
   assert.match(await answers('next'), /^Your answer: Left\. Shall I send it\?$/, 'nothing comes next: read back again');
   await answers('yes but later');
-  assert.deepEqual(messages(), ['yes but later\n']);
+  const doubtful = 'yes but later\n\nAnswers I had already given, not confirmed: Road: Left\n';
+  assert.deepEqual(messages(), [doubtful]);
   await answers('yes');
-  assert.deepEqual(messages(), ['yes but later\n', 'yes\n']);
+  assert.deepEqual(messages(), [doubtful, 'yes\n']);
   assert.deepEqual(resolved(), []);
 });
 

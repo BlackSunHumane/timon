@@ -1173,6 +1173,10 @@ function createDialogue({ forms, words: words2, t: t2, agent, say, after }) {
     const typed = (form.custom[question.question] ?? "").trim();
     return [...labels, ...typed ? [short(typed, 200)] : []].join(", ");
   }
+  const namedAnswer = (form, index) => {
+    const { header, question } = form.questions[index];
+    return `${short(header ?? question, 80).replace(/[?:？：]\s*$/, "").trim()}: ${answerOf(form, index)}`;
+  };
   const answers = (form) => JSON.stringify([form.picks, form.custom]);
   function ask(index, before = "") {
     const form = formOf();
@@ -1186,7 +1190,7 @@ function createDialogue({ forms, words: words2, t: t2, agent, say, after }) {
     if (!active || !form) return;
     active = { ...active, mode: "recap", recapped: answers(form) };
     const one = form.questions.length === 1;
-    const each = form.questions.map((question, i) => `${one ? "" : `${short(question.header ?? question.question, 80).replace(/[?:？：]\s*$/, "")}: `}${answerOf(form, i)}`);
+    const each = form.questions.map((_, i) => one ? answerOf(form, i) : namedAnswer(form, i));
     say([before, t2(one ? "form.recapOne" : "form.recapMany", one ? { answer: each[0] } : { answers: each.join("; ") })].filter(Boolean).join(" "), true);
   }
   function goOn(from, before = "") {
@@ -1406,10 +1410,18 @@ ${index}`, text);
       if (!reading || reading.kind === "unclear" || reading.kind === "other") return "no";
       return reading.kind === "text" || reading.kind === "screen" ? "later" : "yes";
     },
-    /** The person said something else: it goes to the agent, and the form with it. */
+    /**
+     * The person said something else: it goes to the agent, and the form with it.
+     * Returns the answers the form already held, for the agent to read them there:
+     * a form set aside tells it none. `''` without any.
+     */
     leave() {
+      const form = formOf();
+      const asked = active?.mode === "asking" || active?.mode === "dictating" ? active.index : -1;
+      const given = form?.status === "open" ? form.questions.flatMap((_, i) => i !== asked && answerOf(form, i) ? [namedAnswer(form, i)] : []) : [];
       active = null;
       queue = [];
+      return given.length > 0 ? t2("form.given", { answers: given.join("; ") }) : "";
     },
     /** The agent waits for a go-ahead only the screen can give: it reads nothing until then. */
     held: () => waiting.some((card) => !card.form),
@@ -1576,6 +1588,7 @@ var de_default = {
     skippedAnswer: "(Übersprungen, keine Antwort)",
     recapOne: "Deine Antwort: {answer}. Soll ich sie senden?",
     recapMany: "Deine Antworten: {answers}. Soll ich sie senden?",
+    given: "Antworten, die ich schon gegeben, aber nicht bestätigt hatte: {answers}",
     whichChange: "Welche Frage möchtest du ändern?",
     sent: "An {agent} gesendet.",
     sendFailed: "Deine Antworten sind nicht angekommen. Sag ja, um es noch einmal zu versuchen.",
@@ -1684,6 +1697,7 @@ var en_default = {
     skippedAnswer: "(Skipped, no answer)",
     recapOne: "Your answer: {answer}. Shall I send it?",
     recapMany: "Your answers: {answers}. Shall I send them?",
+    given: "Answers I had already given, not confirmed: {answers}",
     whichChange: "Which question do you want to change?",
     sent: "Sent to {agent}.",
     sendFailed: "Your answers did not go through. Say yes to try again.",
@@ -1792,6 +1806,7 @@ var es_default = {
     skippedAnswer: "(Pregunta omitida, sin respuesta)",
     recapOne: "Tu respuesta: {answer}. ¿La envío?",
     recapMany: "Tus respuestas: {answers}. ¿Las envío?",
+    given: "Respuestas que ya había dado, sin confirmar: {answers}",
     whichChange: "¿Qué pregunta quieres cambiar?",
     sent: "Enviado a {agent}.",
     sendFailed: "Tus respuestas no se han enviado. Di sí para volver a intentarlo.",
@@ -1900,6 +1915,7 @@ var fr_default = {
     skippedAnswer: "(Question passée, sans réponse)",
     recapOne: "Votre réponse : {answer}. Je l’envoie ?",
     recapMany: "Vos réponses : {answers}. Je les envoie ?",
+    given: "Réponses que j’avais déjà données, sans les confirmer : {answers}",
     whichChange: "Quelle question voulez-vous changer ?",
     sent: "Envoyé à {agent}.",
     sendFailed: "Vos réponses ne sont pas parties. Dites oui pour réessayer.",
@@ -2008,6 +2024,7 @@ var it_default = {
     skippedAnswer: "(Domanda saltata, nessuna risposta)",
     recapOne: "La tua risposta: {answer}. La invio?",
     recapMany: "Le tue risposte: {answers}. Le invio?",
+    given: "Risposte che avevo già dato, non confermate: {answers}",
     whichChange: "Quale domanda vuoi cambiare?",
     sent: "Inviato a {agent}.",
     sendFailed: "Le tue risposte non sono partite. Di’ sì per riprovare.",
@@ -2116,6 +2133,7 @@ var ja_default = {
     skippedAnswer: "（スキップ、回答なし）",
     recapOne: "回答は「{answer}」です。送信しますか？",
     recapMany: "回答は次のとおりです。{answers}。送信しますか？",
+    given: "すでに答えていた内容（未確認）：{answers}",
     whichChange: "どの質問を変更しますか？",
     sent: "{agent}に送信しました。",
     sendFailed: "回答を送信できませんでした。もう一度試すなら「はい」と言ってください。",
@@ -2224,6 +2242,7 @@ var ko_default = {
     skippedAnswer: "(건너뜀, 답변 없음)",
     recapOne: "답변은 {answer}입니다. 보낼까요?",
     recapMany: "답변은 다음과 같습니다. {answers}. 보낼까요?",
+    given: "이미 말했지만 확인하지 않은 답변: {answers}",
     whichChange: "어느 질문을 바꿀까요?",
     sent: "{agent} 에이전트에게 보냈습니다.",
     sendFailed: "답변을 보내지 못했습니다. 다시 시도하려면 “네”라고 말씀해 주세요.",
@@ -2332,6 +2351,7 @@ var nl_default = {
     skippedAnswer: "(Overgeslagen, geen antwoord)",
     recapOne: "Je antwoord: {answer}. Zal ik het versturen?",
     recapMany: "Je antwoorden: {answers}. Zal ik ze versturen?",
+    given: "Antwoorden die ik al had gegeven, niet bevestigd: {answers}",
     whichChange: "Welke vraag wil je wijzigen?",
     sent: "Verstuurd naar {agent}.",
     sendFailed: "Je antwoorden zijn niet verstuurd. Zeg ja om het opnieuw te proberen.",
@@ -2440,6 +2460,7 @@ var pl_default = {
     skippedAnswer: "(Pominięto, brak odpowiedzi)",
     recapOne: "Twoja odpowiedź: {answer}. Wysłać?",
     recapMany: "Twoje odpowiedzi: {answers}. Wysłać?",
+    given: "Odpowiedzi, których już udzielono, bez potwierdzenia: {answers}",
     whichChange: "Które pytanie chcesz zmienić?",
     sent: "Wysłano do: {agent}.",
     sendFailed: "Odpowiedzi nie zostały wysłane. Powiedz tak, aby spróbować ponownie.",
@@ -2548,6 +2569,7 @@ var pt_BR_default = {
     skippedAnswer: "(Pergunta pulada, sem resposta)",
     recapOne: "Sua resposta: {answer}. Posso enviar?",
     recapMany: "Suas respostas: {answers}. Posso enviar?",
+    given: "Respostas que eu já tinha dado, sem confirmar: {answers}",
     whichChange: "Qual pergunta você quer mudar?",
     sent: "Enviado para {agent}.",
     sendFailed: "Suas respostas não foram enviadas. Diga sim para tentar de novo.",
@@ -2656,6 +2678,7 @@ var zh_CN_default = {
     skippedAnswer: "（已跳过，未回答）",
     recapOne: "你的回答是：{answer}。要发送吗？",
     recapMany: "你的回答是：{answers}。要发送吗？",
+    given: "我之前已给出、尚未确认的回答：{answers}",
     whichChange: "你想改哪个问题？",
     sent: "已发送给 {agent}。",
     sendFailed: "回答没有发出去。说“是”再试一次。",
@@ -3192,8 +3215,9 @@ function createSession(engine, start, host, realtime) {
     if (alreadyTaken(announced) || answerForm(announced)) return;
     const { state: next, request: request2, context, consumed, over: said } = takeDelegation(transcript, announced ?? "");
     const settled = !!request2 && news.settles(request2);
+    let given = "";
     if (request2 && !settled) {
-      dialogue.leave();
+      given = dialogue.leave();
       requestProblem = null;
       pending.set(id, t("noWrittenAnswer"));
     }
@@ -3203,7 +3227,7 @@ function createSession(engine, start, host, realtime) {
       notice(t("didNotCatch"));
       return;
     }
-    if (!settled && requests.add({ id, text: request2, context, consumed, over: said })) return;
+    if (!settled && requests.add({ id, text: [request2, given].filter(Boolean).join("\n\n"), context, consumed, over: said })) return;
     pending.delete(id);
     thread.write(consumed);
     apply2(journalAnchored(transcript));

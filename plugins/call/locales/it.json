@@ -69,6 +69,7 @@
     "skippedAnswer": "(Domanda saltata, nessuna risposta)",
     "recapOne": "La tua risposta: {answer}. La invio?",
     "recapMany": "Le tue risposte: {answers}. Le invio?",
+    "given": "Risposte che avevo già dato, non confermate: {answers}",
     "whichChange": "Quale domanda vuoi cambiare?",
     "sent": "Inviato a {agent}.",
     "sendFailed": "Le tue risposte non sono partite. Di’ sì per riprovare.",

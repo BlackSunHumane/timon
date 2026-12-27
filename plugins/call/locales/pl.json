@@ -69,6 +69,7 @@
     "skippedAnswer": "(Pominięto, brak odpowiedzi)",
     "recapOne": "Twoja odpowiedź: {answer}. Wysłać?",
     "recapMany": "Twoje odpowiedzi: {answers}. Wysłać?",
+    "given": "Odpowiedzi, których już udzielono, bez potwierdzenia: {answers}",
     "whichChange": "Które pytanie chcesz zmienić?",
     "sent": "Wysłano do: {agent}.",
     "sendFailed": "Odpowiedzi nie zostały wysłane. Powiedz tak, aby spróbować ponownie.",

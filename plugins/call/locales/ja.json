@@ -69,6 +69,7 @@
     "skippedAnswer": "（スキップ、回答なし）",
     "recapOne": "回答は「{answer}」です。送信しますか？",
     "recapMany": "回答は次のとおりです。{answers}。送信しますか？",
+    "given": "すでに答えていた内容（未確認）：{answers}",
     "whichChange": "どの質問を変更しますか？",
     "sent": "{agent}に送信しました。",
     "sendFailed": "回答を送信できませんでした。もう一度試すなら「はい」と言ってください。",

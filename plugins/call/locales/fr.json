@@ -69,6 +69,7 @@
     "skippedAnswer": "(Question passée, sans réponse)",
     "recapOne": "Votre réponse : {answer}. Je l’envoie ?",
     "recapMany": "Vos réponses : {answers}. Je les envoie ?",
+    "given": "Réponses que j’avais déjà données, sans les confirmer : {answers}",
     "whichChange": "Quelle question voulez-vous changer ?",
     "sent": "Envoyé à {agent}.",
     "sendFailed": "Vos réponses ne sont pas parties. Dites oui pour réessayer.",

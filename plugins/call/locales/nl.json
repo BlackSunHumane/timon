@@ -69,6 +69,7 @@
     "skippedAnswer": "(Overgeslagen, geen antwoord)",
     "recapOne": "Je antwoord: {answer}. Zal ik het versturen?",
     "recapMany": "Je antwoorden: {answers}. Zal ik ze versturen?",
+    "given": "Antwoorden die ik al had gegeven, niet bevestigd: {answers}",
     "whichChange": "Welke vraag wil je wijzigen?",
     "sent": "Verstuurd naar {agent}.",
     "sendFailed": "Je antwoorden zijn niet verstuurd. Zeg ja om het opnieuw te proberen.",

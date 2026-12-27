@@ -69,6 +69,7 @@
     "skippedAnswer": "（已跳过，未回答）",
     "recapOne": "你的回答是：{answer}。要发送吗？",
     "recapMany": "你的回答是：{answers}。要发送吗？",
+    "given": "我之前已给出、尚未确认的回答：{answers}",
     "whichChange": "你想改哪个问题？",
     "sent": "已发送给 {agent}。",
     "sendFailed": "回答没有发出去。说“是”再试一次。",
