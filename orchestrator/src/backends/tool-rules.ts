@@ -15,6 +15,7 @@ export type ParsedRule = { raw: string; tool: string; spec: string | null };
 const KIND_RULES = new Map([
   ['Edit', ['edit', 'delete', 'move']], ['Write', ['edit', 'delete', 'move']], ['MultiEdit', ['edit', 'delete', 'move']],
   ['NotebookEdit', ['edit', 'delete', 'move']], ['Read', ['read']], ['WebFetch', ['fetch']],
+  ['WebSearch', ['search']],
 ]);
 
 function parseToolRule(raw: string): { tool: string; spec: string | null } | null {
