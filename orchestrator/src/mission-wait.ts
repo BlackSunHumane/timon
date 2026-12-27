@@ -1,0 +1,237 @@
+/**
+ * When a delegated mission reports to its pilot.
+ *
+ * - DEBT. The mission owes one return from the moment its pilot's input opens a
+ *   turn (`missions.return_owed`). Queuing the return settles it, and so does a
+ *   stop of the scope. A person's turn, an idle reap, a restart or reading the
+ *   inbox never does. An input from the daemon or from another agent counts as
+ *   the pilot's. The results of the mission's own work continue the conversation
+ *   that asked for them (`turnOpensDebt`).
+ * - SILENT. While it owes a return and awaits something (`missionWaitingFor`),
+ *   nothing leaves, except on a crash, a kill or an exhausted quota.
+ * - DUE. It owes a return, awaits nothing and has no open turn: one return
+ *   leaves, whichever event made it due. After a person's turn, the return
+ *   carries no text: that answer is private.
+ * - NO DEBT. Nothing leaves.
+ * - SETTLED CHILD. A child is no longer awaited once its return is queued, its
+ *   turn is closed, and it has neither an open request nor an unread answer.
+ *   A child that reported a crash is settled whatever it left behind.
+ *
+ * Everything is read from the database, so the rule survives a restart.
+ */
+import { db, dbApi, type MissionRow, type TaskStatus } from './db.js';
+import { isHumanInput, isTurnInput, WAKE_SENDER } from './user-origin.js';
+import { isChromeOrigin } from './chrome-extension/origin.js';
+import { isPluginOwner } from './users/api-tokens.js';
+
+/** `missions.return_owed`. BROKEN: nothing is owed either, the pilot was told
+ *  that the job broke down while some of its work may still be running. */
+export const RETURN_OWED = 1;
+export const RETURN_BROKEN = -1;
+
+type ReturnState = {
+  owed: boolean;
+  /** The agent answered its pilot itself during this turn. */
+  answered: boolean;
+  inTurn: boolean;
+  waiting: boolean;
+  /** A crash, a kill or an exhausted quota. */
+  broken: boolean;
+};
+
+/** `hold` keeps the debt for a later event, `none` has nothing to report. */
+export function returnVerdict(state: ReturnState): 'none' | 'hold' | 'send' {
+  if (!state.owed) return 'none';
+  if (state.inTurn) return 'hold';
+  if (state.waiting) return state.broken ? 'send' : 'hold';
+  return state.answered ? 'none' : 'send';
+}
+
+type WaitSnapshot = {
+  tasks: readonly { id: string; status: TaskStatus }[];
+  children: readonly {
+    id: string;
+    reported: boolean;
+    /** Its turn is open. */
+    working: boolean;
+    /** It has an open request or an unread answer: another turn will follow. */
+    asking: boolean;
+    waiting: boolean;
+  }[];
+  requests: readonly { id: string; answered: boolean }[];
+  pendingReturns: readonly string[];
+};
+
+export type MissionWaitReason = { kind: 'task' | 'mission' | 'request' | 'return'; id: string };
+
+/** A return queued while the pilot was busy still needs a turn. Otherwise
+ *  the pilot can report twice, just before and just after reading it. */
+export function missionWaitReasons(snapshot: WaitSnapshot): MissionWaitReason[] {
+  const reasons: MissionWaitReason[] = [];
+  for (const task of snapshot.tasks) {
+    if (task.status === 'PENDING' || task.status === 'IN_PROGRESS') reasons.push({ kind: 'task', id: task.id });
+  }
+  for (const child of snapshot.children) {
+    if (child.working || child.asking || (!child.reported && child.waiting)) reasons.push({ kind: 'mission', id: child.id });
+  }
+  for (const request of snapshot.requests) {
+    if (!request.answered) reasons.push({ kind: 'request', id: request.id });
+  }
+  for (const id of snapshot.pendingReturns) reasons.push({ kind: 'return', id });
+  return reasons;
+}
+
+const inputs = db.prepare(`SELECT type, payload FROM events
+  WHERE mission_id = ? AND id > ? AND id < ? AND type IN ('user', 'turn_interrupted') ORDER BY id`);
+
+/** `person` typed or said it, `results` bring back work the mission started,
+ *  `job` is everything else: its pilot, another agent, the daemon. */
+export type TurnOpener = 'person' | 'results' | 'job';
+
+/** A retry continues the original input. Tool results and nested prompts
+ *  can also appear as user events, even hundreds of times in a long turn. */
+function windowOpener(missionId: string, after: number, before: number): TurnOpener | null {
+  let messageIds: unknown;
+  let found = false;
+  for (const row of inputs.iterate(missionId, after, before) as Iterable<{ type: string; payload: string }>) {
+    let payload: unknown;
+    try { payload = JSON.parse(row.payload); } catch { continue; }
+    // Older delegated launches passed the brief on the command line.
+    // Their first persisted input may be the instruction after a steer.
+    if (row.type === 'turn_interrupted') return null;
+    if (!isTurnInput(payload) || payload.origin?.turn_retry !== undefined) continue;
+    if (isHumanInput(payload) || isChromeOrigin(payload.origin)) return 'person';
+    messageIds = payload.origin?.message_ids;
+    found = true;
+    break;
+  }
+  if (!found) return null;
+  return Array.isArray(messageIds) && bringsOwnResults(messageIds) ? 'results' : 'job';
+}
+
+function lastOpener(missionId: string, end: number | undefined, counts: (opener: TurnOpener) => boolean): TurnOpener {
+  let window = dbApi.turnInputBounds(missionId, end);
+  for (;;) {
+    const opener = windowOpener(missionId, window.after, window.before);
+    if (opener && counts(opener)) return opener;
+    if (window.after < 0) return 'job';
+    window = dbApi.turnInputBounds(missionId, window.after);
+  }
+}
+
+/** Who opened the mission's last turn, or the one that ended at `end`? A turn
+ *  with no input of its own (a background job that ended, a change of provider)
+ *  continues the conversation of the turn before it. */
+export function turnOpener(missionId: string, end?: number): TurnOpener {
+  return lastOpener(missionId, end, () => true);
+}
+
+/** Whose work is the last turn? Results continue the conversation that asked for them. */
+function worksForPilot(missionId: string): boolean {
+  return lastOpener(missionId, undefined, (opener) => opener !== 'results') === 'job';
+}
+
+/** Does the last turn open a debt? After a crash report the results of what the
+ *  job left behind do not. After a normal return nothing was awaited: a result
+ *  then comes from work somebody resumed, and the pilot has yet to hear of it. */
+export function turnOpensDebt(m: Pick<MissionRow, 'id' | 'return_owed'>): boolean {
+  if (m.return_owed === RETURN_BROKEN && turnOpener(m.id) === 'results') return false;
+  return worksForPilot(m.id);
+}
+
+/** Does the mission owe its pilot a return? A row from before `return_owed`
+ *  has no debt on record, so the opener of its last turn tells. */
+export function owesReturn(m: Pick<MissionRow, 'id' | 'return_owed' | 'return_notified'>): boolean {
+  return m.return_owed === RETURN_OWED || (m.return_owed === 0 && !m.return_notified && worksForPilot(m.id));
+}
+
+// Walk upwards from live tasks using the status and primary key indexes.
+// Current pipelines copy the creator. Older follow-ups may only name their
+// parent, verification root or dependency. UNION bounds malformed cycles.
+const taskOwners = db.prepare(`
+  WITH RECURSIVE lineage(id, status, ancestor) AS (
+    SELECT id, status, id FROM tasks WHERE status IN ('PENDING', 'IN_PROGRESS')
+    UNION
+    SELECT l.id, l.status, COALESCE(t.parent_task_id, t.verification_root_id,
+      CASE WHEN t.type IN ('review', 'merge', 'doc') AND json_valid(t.deps) THEN json_extract(t.deps, '$[0]') END)
+    FROM lineage l JOIN tasks t ON t.id = l.ancestor
+    WHERE t.creator_mission_id IS NULL
+  )
+  SELECT l.id, l.status FROM lineage l JOIN tasks t ON t.id = l.ancestor WHERE t.creator_mission_id = ?
+`);
+
+const requests = db.prepare(`
+  SELECT q.id, EXISTS (
+    SELECT 1 FROM agent_messages r WHERE r.in_reply_to = q.id AND r.kind = 'response'
+      AND r.from_agent = q.to_agent AND r.to_agent = q.from_agent AND r.owner_user_id IS q.owner_user_id
+  ) AS answered
+  FROM agent_messages q WHERE q.from_mission = ? AND q.kind = 'request' AND q.status IN ('pending', 'picked')
+    AND NOT EXISTS (SELECT 1 FROM agent_request_deliveries d WHERE d.request_id = q.id AND d.settled_at IS NOT NULL)
+`);
+const openRequests = (missionId: string): { id: string; answered: boolean }[] =>
+  (requests.all(missionId) as { id: string; answered: number }[]).map(({ id, answered }) => ({ id, answered: !!answered }));
+
+// What work a mission started sends back to it. `?` is WAKE_SENDER.
+const OWN_RESULT = `((kind = 'response' AND in_reply_to IS NOT NULL)
+  OR (kind = 'notification' AND CASE WHEN json_valid(payload) THEN
+    json_extract(payload, '$.kind') IN ('mission_complete', 'task_closed')
+    OR (from_agent = ? AND json_extract(payload, '$.kind') = 'wake_recap') END))`;
+
+const pendingReturns = db.prepare(`
+  SELECT id, kind FROM agent_messages WHERE to_mission = ? AND status = 'pending'
+    AND id NOT LIKE 'workflow-report:%' AND ${OWN_RESULT}
+`);
+const unreadReturns = (missionId: string): { id: string; kind: string }[] =>
+  pendingReturns.all(missionId, WAKE_SENDER) as { id: string; kind: string }[];
+
+const ownResults = db.prepare(`
+  SELECT COUNT(*) FROM agent_messages WHERE id IN (SELECT value FROM json_each(?)) AND ${OWN_RESULT}
+`).pluck();
+
+function bringsOwnResults(messageIds: readonly unknown[]): boolean {
+  return messageIds.length > 0 && ownResults.get(JSON.stringify(messageIds), WAKE_SENDER) === messageIds.length;
+}
+
+/** A process stays `running` between turns. Between the stop of a steered turn
+ *  and its instruction, the turn is closed on paper only. */
+export function missionInTurn(m: Pick<MissionRow, 'id' | 'status'>): boolean {
+  return m.status === 'queued' || (m.status === 'running'
+    && (dbApi.missionTurnOpen(m.id) || dbApi.lastTurnAwaitsReplay(m.id) || dbApi.missionAwaitsSteer(m.id)));
+}
+
+// A busy pilot can have hundreds of task missions with long briefs.
+// Task status already accounts for them. Placement alone promises no return.
+type Child = Pick<MissionRow, 'id' | 'status' | 'return_notified' | 'return_owed' | 'owner_user_id'>;
+const delegations = db.prepare(`
+  SELECT id, status, return_notified, return_owed, owner_user_id FROM missions
+  WHERE parent_mission_id = ? AND parent_agent IS NOT NULL AND parent_agent <> agent_name
+    AND task_id IS NULL AND workflow_node_id IS NULL
+`);
+
+function childState(child: Child, seen: Set<string>): WaitSnapshot['children'][number] {
+  const state = { id: child.id, reported: false, working: false, asking: false, waiting: false };
+  // Its return must reach this inbox first, whichever row a sweep visits first.
+  if (child.return_owed === RETURN_OWED) return { ...state, waiting: true };
+  if (child.return_owed === RETURN_BROKEN) return { ...state, reported: true };
+  const working = missionInTurn(child) && worksForPilot(child.id);
+  if (owesReturn(child)) return { ...state, working, waiting: !working && missionWaitingFor(child.id, seen).length > 0 };
+  // A person's turn cleared the flag: what the child does now is between them.
+  const asking = !!child.return_notified && (openRequests(child.id).some((request) => !request.answered)
+    || unreadReturns(child.id).some((message) => message.kind === 'response'));
+  return { ...state, reported: true, working, asking };
+}
+
+/** Derive every wait from durable rows. A child may itself be waiting
+ *  between turns, even after its idle process has been reaped. */
+export function missionWaitingFor(missionId: string, seen = new Set<string>()): MissionWaitReason[] {
+  if (seen.has(missionId)) return [];
+  seen.add(missionId);
+  return missionWaitReasons({
+    tasks: taskOwners.all(missionId) as WaitSnapshot['tasks'],
+    children: (delegations.all(missionId) as Child[])
+      .filter((child) => !isPluginOwner(child.owner_user_id))
+      .map((child) => childState(child, seen)),
+    requests: openRequests(missionId),
+    pendingReturns: unreadReturns(missionId).map((message) => message.id),
+  });
+}

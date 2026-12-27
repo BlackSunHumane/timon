@@ -45,7 +45,8 @@ import { markGoogleToolResults, noteGoogleToolUses } from './google-content.js';
 import { dropAgentMemory, holdAgentMemory, restoreAgentMemory } from './agent-memory-trash.js';
 import { listProjects, readRoles, writeRoles, readProjectMemory } from './projects.js';
 import { buildGlobalDigest } from './global-digest.js';
-import { enqueueMissionReturn } from './mission-return.js';
+import { enqueueMissionReturn, recordTurnInput } from './mission-return.js';
+import { isChromeOrigin } from './chrome-extension/origin.js';
 import { nameDelegatedMission } from './mission-title-delegated.js';
 import { builtInBrowserOn } from './browser-mcp.js';
 import { moduleActive } from './kernel/module-state.js';
@@ -3227,6 +3228,8 @@ async function spawnTurn(args: {
   if (!reattach) bus.publish({ kind: 'turn_started', missionId, at: agent.turnSince });
   const logInput = (): void => {
     if (logUser) logUserInput(agent, args.logMessage ?? message, images, origin, args.presentation);
+    // Without an input of its own, a launch replays the turn or moves it to another provider.
+    if (!reattach && !(logUser && typedByPerson(origin))) noteReturnOwed(missionId, !logUser && !!args.onStarted);
   };
   let resolveStart!: () => void;
   let rejectStart!: (err: Error) => void;
@@ -3259,12 +3262,11 @@ async function spawnTurn(args: {
       return true;
     },
   } : undefined;
-  // New turn → new return owed. The flag is per TURN, not per mission: a mission
-  // relaunched in place (`timon send`) must be able to report again. A
-  // reattached session starts no turn: the return it owes, if any, is the
-  // interrupted turn's, already armed before the restart.
+  // The flag is per TURN, not per mission: a mission relaunched in place
+  // (`timon send`) must be able to report again. A reattached session starts no
+  // turn: the return it owes, if any, is the interrupted turn's.
   if (!reattach) {
-    try { dbApi.markMissionReturnNotified(missionId, false); } catch {}
+    openTurn(missionId, origin, dbApi.missionAwaitsSteer(missionId));
     // A new session saves its own state; the previous one's would reattach a
     // session this launch replaced.
     if (remote) dbApi.setMissionRemoteResume(missionId, null);
@@ -3563,7 +3565,7 @@ async function spawnTurn(args: {
         kind: 'mission_complete', missionId, status,
         exitCode: exitCode ?? 1, ts: Date.now(),
       });
-      notifyParentOnComplete(missionId, status);
+      notifyParentOnComplete(missionId, status, intent === 'idle');
       // The mission is over for good: what its CLI started and left running goes with it. A one-shot
       // turn that only ended (the `else` below) keeps it, the next turn resumes the same mission.
       endMissionLeftovers(missionId, agent);
@@ -3798,7 +3800,8 @@ export async function sendToAgent(
       logUserInput(live, logMessage ?? cleaned, images, origin, presentation);
       live.session?.send(cleaned, images);
       // New turn starts now — claude will work until it emits `result`.
-      beginTurn(live);
+      beginTurn(live, origin);
+      if (!typedByPerson(origin)) noteReturnOwed(missionId);
       live.budgetSince = live.turnSince;
       return 'delivered';
     }
@@ -4989,7 +4992,8 @@ export async function switchMissionBackend(
     if (live && before.status === 'running') {
       const stopped = dbApi.finishMission(missionId, 'terminated', 0, 'killed');
       bus.publish({ kind: 'mission_complete', missionId, status: 'terminated', exitCode: 0, reason: stopped });
-      notifyParentOnComplete(missionId, 'terminated');
+      // Nobody stopped the job: what it awaits still resumes the conversation.
+      notifyParentOnComplete(missionId, 'terminated', true);
     }
     throw err;
   }
@@ -5621,12 +5625,8 @@ export function missionPermissionModel(missionId: string): PermissionModel | nul
  * DIED. Posted to its inbox via `agent_messages` → the pilot sees it on its next
  * wake-up and can react (check the result, chain the follow-up).
  *
- * This is the FALLBACK path, no longer the nominal one: a mission that finished
- * its turn has already reported (`wake.ts handleMissionTurnComplete`, or
- * `handleTaskDone` when it ran a task), and `enqueueMissionReturn` stays silent
- * on the strength of `missions.return_notified`. What is left here is exactly
- * the death that follows NO complete turn — crash, SIGTERM mid-turn, `killAgent`
- * — which is the only case where the pilot still has everything to learn.
+ * The fallback must distinguish a stop from releasing an idle process.
+ * Both end as terminated, but only a stop interrupts delegated work.
  *
  * All errors are caught locally: a failing notification must NEVER block a
  * mission's cleanup.
@@ -5634,9 +5634,10 @@ export function missionPermissionModel(missionId: string): PermissionModel | nul
 function notifyParentOnComplete(
   missionId: string,
   status: 'completed' | 'failed' | 'terminated',
+  idle = false,
 ): void {
   try {
-    enqueueMissionReturn(missionId, status);
+    enqueueMissionReturn(missionId, status, idle);
   } catch (err) {
     process.stderr.write(
       `[notify] failed for ${missionId.slice(0, 8)}: ${(err as Error).message}\n`,
@@ -5669,7 +5670,7 @@ export function runningCountForAgent(agentName: string): number {
 export async function restartMissionProcess(missionId: string, waitMs = 10_000): Promise<boolean> {
   const ra = running.get(missionId);
   if (!ra) return false;
-  ra.terminationIntent = 'stopped'; // a relaunch, not an error
+  ra.terminationIntent = 'idle'; // a relaunch: only the process goes, not the job
   ra.handle.kill('SIGTERM');
   const deadline = Date.now() + waitMs;
   while (running.get(missionId) === ra && Date.now() < deadline) {
@@ -5683,7 +5684,7 @@ export function killRunningForAgent(agentName: string, opts: { except?: string }
   for (const [missionId, ra] of running) {
     // `except`: the mission whose own tool call made the change, still waiting for its answer.
     if (ra.agentName === agentName && missionId !== opts.except) {
-      ra.terminationIntent = 'stopped'; // config reload, not an error
+      ra.terminationIntent = 'idle'; // config reload: only the process goes, not the job
       ra.handle.kill('SIGTERM');
       n++;
       // We don't delete from `running` here — the exit handler will fire
@@ -5822,9 +5823,8 @@ const AUTONOMOUS_CHANNELS = new Set([
   // behind it either: without this a sub-mission stayed alive
   // indefinitely after its turn ended (incident 2026-07-27: a
   // coder held a process for 12h after delivering). The idle
-  // reap only frees the SLOT: the return went out at the end of the turn
-  // (`wake.ts handleMissionTurnComplete`), so the `terminated` it produces
-  // notifies nothing — `missions.return_notified` has already been posted.
+  // reap only frees the slot. A mission still waiting for delegated work
+  // can resume in place when its next return arrives.
   'agent',
 ]);
 
@@ -6089,7 +6089,7 @@ export function reapStaleMissions(processTable?: readonly ProcessEntry[], now = 
         dbApi.confirmClosureIgnoredReap(m.id);
         const reason = dbApi.finishMission(m.id, 'terminated', 0, 'killed');
         bus.publish({ kind: 'mission_complete', missionId: m.id, status: 'terminated', exitCode: 0, reason });
-        notifyParentOnComplete(m.id, 'terminated');
+        notifyParentOnComplete(m.id, 'terminated', true);
         console.log(
           `[reaper] autonomous one-shot mission ${m.id.slice(0, 8)} (${m.agent_name}, ${backendName}) ` +
             `has no process, idle for ${Math.round((now - lastActivity) / 60000)} min → terminated`,
@@ -7936,7 +7936,12 @@ function openMissionSession(
     emit,
     requestPermission: host.requestPermission,
     onTurnStart: () => {
-      if (!agent.turnActive) bus.publish({ kind: 'turn_started', missionId, at: Date.now() });
+      if (!agent.turnActive) {
+        // The agent can open this turn itself. That asks for no new return, but
+        // one still owed must not leave in the middle of it.
+        try { dbApi.openMissionTurn(missionId, false); } catch {}
+        bus.publish({ kind: 'turn_started', missionId, at: Date.now() });
+      }
       agent.quotaTurnEnded = false;
       agent.turnActive = true;
       agent.turnSince = Date.now();
@@ -7985,11 +7990,33 @@ function fallbackRejectedChat(agent: RunningAgent): void {
   });
 }
 
+/** `origin` names the sender of every input but a person's. */
+function typedByPerson(origin: UserEventOrigin | null | undefined): boolean {
+  return !origin?.from || isChromeOrigin(origin);
+}
+
+/** Record that a turn opens. `redirects`: the input joins the turn in progress. A
+ *  person who redirects the agent does not ask it to answer its pilot twice. */
+function openTurn(missionId: string, origin: UserEventOrigin | null | undefined, redirects: boolean): void {
+  try { dbApi.openMissionTurn(missionId, !(redirects && typedByPerson(origin))); } catch {}
+}
+
+/** The input is stored: the mission may owe its pilot a return (`mission-wait.ts`). */
+function noteReturnOwed(missionId: string, resumed = false): void {
+  try {
+    // A chat reports to nobody at the end of its turns.
+    const m = dbApi.getMission(missionId);
+    if (m && isAutonomousMission(m)) recordTurnInput(missionId, resumed);
+  } catch (err) {
+    console.warn(`[return] ${missionId.slice(0, 8)}: ${(err as Error).message}`);
+  }
+}
+
 /** A turn begins on a live persistent process, whoever opened it. */
-function beginTurn(live: RunningAgent): void {
-  // Same rearming as at spawn: this turn owes its own return.
-  try { dbApi.markMissionReturnNotified(live.missionId, false); } catch {}
+function beginTurn(live: RunningAgent, origin?: UserEventOrigin | null): void {
   const wasActive = live.turnActive;
+  // Same rearming as at spawn.
+  openTurn(live.missionId, origin, wasActive);
   live.turnActive = true;
   live.turnSince = Date.now();
   if (!wasActive) bus.publish({ kind: 'turn_started', missionId: live.missionId, at: live.turnSince });

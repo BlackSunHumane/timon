@@ -79,7 +79,7 @@ import type { PipelineDefinition } from './pipeline-definition.js';
 import { planTodoClosure } from './todo-closure.js';
 import { originOfDigest, type UserEventOrigin } from './user-origin.js';
 import { askedBy, completeRequestReplies, latestRequestMission, reconcileRequestReplies, requestDeliveryBatch } from './agent-request-replies.js';
-import { awaitChainBarriers } from './chain-barrier.js';
+import { awaitChainBarriers, hasOpenChainBarrier } from './chain-barrier.js';
 import {
   canResumeForeignSession,
   canSpawnMission,
@@ -97,7 +97,7 @@ import {
   loadConfig,
 } from './agent.js';
 import { CwdUnusableError } from './cwd-check.js';
-import { discardLegacyWorkflowReturns, enqueueMissionReturn } from './mission-return.js';
+import { discardLegacyWorkflowReturns, reconcileMissionReturns, reportTurnEnd } from './mission-return.js';
 import { cooldownReason, redirectIfStillDry } from './backend-fallback.js';
 import { agentDir } from './paths.js';
 import { canonicalAgentName } from './agent-config.js';
@@ -1688,7 +1688,7 @@ function queueTaskReturn(taskId: string): void {
  *
  * Exported so that a test can call it without starting the wake loop.
  */
-export function handleMissionTurnComplete(missionId: string): void {
+export function handleMissionTurnComplete(missionId: string, failed = false): void {
   const m = dbApi.getMission(missionId);
   if (!m) return;
   // Chat mission: a human reads the screen, nobody waits for a return in
@@ -1699,7 +1699,10 @@ export function handleMissionTurnComplete(missionId: string): void {
   // (`handleTaskDone` / `handleTaskBlocked`). Doubling it here would produce the
   // second message this work removes.
   if (m.task_id) return;
-  enqueueMissionReturn(missionId, dbApi.lastTurnFailed(missionId) ? 'failed' : 'completed');
+  // A quota exit can leave the session open with no process to finalise it.
+  // Plugin jobs keep their own failure handling.
+  if (failed && isPluginOwner(m.owner_user_id)) return;
+  reportTurnEnd(missionId, failed);
   // `enqueueMessage` already publishes `agent_message` → the wake is scheduled by
   // the bus handler, as for a task return.
 }
@@ -2120,17 +2123,38 @@ export function sweepBlockedTasksAtBoot(): void {
 }
 
 export function startWake(): () => void {
+  // Let all listeners post recaps and finish exit handling first. A silent
+  // DONE can start a review asynchronously, just like a queued task return.
+  const closedTasks = new Set<string>();
+  let scheduled = false;
+  const scheduleReturns = () => {
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(async () => {
+      while (scheduled && closedTasks.size) {
+        const pending = [...closedTasks].filter(hasOpenChainBarrier);
+        closedTasks.clear();
+        if (pending.length) await awaitChainBarriers(pending, CHAIN_WAIT_MAX_MS);
+      }
+      if (!scheduled) return;
+      scheduled = false;
+      try { reconcileMissionReturns(); }
+      catch (err) { console.error(`[wake] return reconciliation failed: ${(err as Error).message}`); }
+    });
+  };
   const onBusEvent = (ev: BusEvent) => {
+    if (ev.kind === 'task_done') closedTasks.add(ev.taskId);
+    if (ev.kind === 'task_done' || ev.kind === 'task_blocked' || ev.kind === 'task_deleted'
+        || ev.kind === 'mission_complete' || (ev.kind === 'turn_complete' && ev.outcome !== 'cancelled')) {
+      scheduleReturns();
+    }
     if (ev.kind === 'turn_complete') {
       // A turn a steer stopped is not an answer: the steered turn that follows
       // carries the return, the request reply and the wake (TODO #568).
       if (ev.outcome === 'cancelled') return;
       try {
         completeRequestReplies(ev.missionId, ev.outcome);
-        // A turn that ends on a failure (quota exit) is not a
-        // return: the process died without producing anything, and it is the
-        // mission's finalisation that will tell the pilot what happened.
-        if (ev.outcome !== 'failed') handleMissionTurnComplete(ev.missionId);
+        handleMissionTurnComplete(ev.missionId, ev.outcome === 'failed');
         if (ev.outcome !== 'failed') void askUnclosedTaskMission(ev.missionId);
         const agent = wakeMissions.get(ev.missionId) ?? dbApi.getMission(ev.missionId)?.agent_name;
         wakeMissions.delete(ev.missionId);
@@ -2178,6 +2202,7 @@ export function startWake(): () => void {
     }
   };
   bus.on('event', onBusEvent);
+  bus.on('mission_wait_changed', scheduleReturns);
   try { reconcileRequestReplies(); }
   catch (err) { console.error(`[wake] request reconciliation failed: ${(err as Error).message}`); }
 
@@ -2192,6 +2217,7 @@ export function startWake(): () => void {
   } catch (err) {
     console.error(`[wake] boot expire error: ${(err as Error).message}`);
   }
+  reconcileMissionReturns();
   sweepInboxes('boot sweep');
 
   // Reaper: continuously expire stale pending messages (live hygiene).
@@ -2214,12 +2240,15 @@ export function startWake(): () => void {
   const sweeper = setInterval(() => {
     try { reconcileRequestReplies(); }
     catch (err) { console.error(`[wake] request reconciliation failed: ${(err as Error).message}`); }
+    scheduleReturns();
     sweepInboxes('recurring sweep');
   }, SWEEP_INTERVAL_MS());
 
   console.log(`[wake] loop started (recurring sweep every ${Math.round(SWEEP_INTERVAL_MS() / 1000)}s)`);
   return () => {
     bus.off('event', onBusEvent);
+    bus.off('mission_wait_changed', scheduleReturns);
+    scheduled = false;
     clearInterval(reaper);
     clearInterval(sweeper);
     for (const state of wakeStates.values()) if (state.timer) clearTimeout(state.timer);
