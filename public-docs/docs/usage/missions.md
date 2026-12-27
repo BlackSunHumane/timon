@@ -185,6 +185,18 @@ When you start a new turn by typing or dictating a message, the answer stays in 
 
 Closing an idle process or restarting Timon while the mission waits sends no report, and the mission keeps waiting. A crash, a deliberate stop of the mission or an exhausted quota while work is pending reaches the delegating agent at once and counts as the report: results that come in later do not send a second one, unless Timon moves the job to a fallback provider and it goes on there. A turn that fails while work is pending is reported when that work is over. If you stop a turn without stopping the mission, the report never says `completed` for it. A delegated turn cut by a restart of Timon is reported as `failed`.
 
+The mission can also say how the job stands, with the `mission_report` tool or `timon mission report` and a summary of 1,000 characters at most. The delegating agent then receives the outcome, that summary and the command that opens the full report, at the end of the turn, even if you started that turn:
+
+| Outcome | When it reaches the delegating agent |
+|---|---|
+| `done` | Once nothing the mission started is still running. |
+| `blocked` | At the end of the turn, even if other work is still running. |
+| `needs_decision` | At the end of the turn, even if other work is still running. |
+
+If the mission reports twice in a turn, the last outcome counts. After `blocked` or `needs_decision`, results that come in later lead to a new report. A mission that says nothing keeps the ordinary report, with its last answer.
+
+A delegated mission can also go quiet without telling anyone how the job ended, for instance when your own message opened its last turn after it reported a blockage, or when a request it read is never answered. After 30 minutes with nothing left to wait for, Timon tells the delegating agent once that the job **stopped without a conclusion**. The delay counts across a restart. In the chat, the card of the report shows the outcome.
+
 On the Agents graph, the ring still pulses for an agent at work; a small dot on the node marks the other cases: green for a finished turn, grey for an open mission, red for an interrupted one. Hover the dot for the detail.
 
 The same fields (`liveness`, `interrupted_reason`, `pending_messages`, `open_deliveries`) come back from `GET /api/missions` and `GET /api/missions/:id`, and `timon status` reads them from the mission.
