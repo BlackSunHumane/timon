@@ -183,7 +183,8 @@ async function spawnSetupChat(
     } catch (error) {
       first.cancel();
       const limited = error instanceof BackendExhaustedError && interruptionForCooldown(error.backend) !== 'backend_unavailable';
-      failure = new SetupChatFailed(backend, limited ? 'limit' : failureOf(backend, config.model), (error as Error).message);
+      const { message } = error as Error;
+      failure = new SetupChatFailed(backend, limited ? 'limit' : MODEL_WITHDRAWN.test(message) ? 'model' : failureOf(backend, config.model), message);
       continue;
     }
     // Still thinking at the deadline is not a failure: the wizard keeps its loader up.
@@ -270,6 +271,13 @@ export function watchFirstTurn(missionId: string, timeoutMs: number): {
   return { outcome, reason: () => reason, cancel: () => done('pending') };
 }
 
+/**
+ * A provider that checks its model before the first prompt refuses the session
+ * with a sentence, the only thing a driver's failed start carries. A test holds
+ * this pattern to the sentence the free offer's provider writes.
+ */
+const MODEL_WITHDRAWN = /\bno longer offers the (?:free )?model\b/i;
+
 function turnFailureReason(type: string, payload: unknown): SetupChatFailureReason | null {
   if (isAuthFailureEvent(type, payload)) return 'signed_out';
   const limit = rateLimitFromEvent(type, payload);
@@ -277,8 +285,10 @@ function turnFailureReason(type: string, payload: unknown): SetupChatFailureReas
   const { error, api_error_status: status } = (payload ?? {}) as { error?: unknown; api_error_status?: unknown };
   if (error === 'model_not_found') return 'model';
   if (type !== 'result' || !isFailedResult(payload)) return null;
+  const text = resultFailureText(payload);
+  if (MODEL_WITHDRAWN.test(text)) return 'model';
   const transient = classifyTurnFailure({
-    error: resultFailureText(payload), apiErrorStatus: typeof status === 'number' ? status : null,
+    error: text, apiErrorStatus: typeof status === 'number' ? status : null,
     providerRetries: 0, rateLimited: false, authFailed: false, interrupted: false,
   }) === 'transient';
   return transient ? 'unreachable' : null;
