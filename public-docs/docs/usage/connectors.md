@@ -5,7 +5,7 @@ sidebar_position: 2.6
 
 The **official connectors** are the MCP servers of services your agents can work with, such as GitHub, Linear, Notion, Sentry, Stripe or Supabase. Each one is hosted by the service's own publisher. Connecting it takes one click and a sign-in on the publisher's site: you never copy an address or edit a configuration file.
 
-Open **Marketplace**, then the **MCP connectors** type at the top of the page. MCP is the standard that links these services to AI. The page opens on a few examples of what connectors are for, then **Connected**, the servers your agents can already be given, then the official connectors grouped by subject, under the same names as in the side column (**Development**, **Productivity**, **Data**, **Design**, **Finance**, **Marketing and sales**, **Research**, **Automation**). A subject shows its first few connectors there: **See all** opens all of them. A subject with no connector is not listed. Connectors also appear with plugins in the lists, in the search and under their subject in the side column, and the ones you connected are listed under **Installed**.
+Open **Marketplace**, then the **MCP connectors** type at the top of the page. MCP is the standard that links these services to AI. The page has two tabs. **Discover**, open first, shows what you can still add: a few examples of what connectors are for, some well-known services, then the official connectors grouped by subject, under the same names as in the side column (**Development**, **Productivity**, **Data**, **Design**, **Finance**, **Marketing and sales**, **Research**, **Automation**). A subject shows its first few connectors there: **See all** opens all of them. A subject with no connector is not listed. **My connectors** holds [everything already set up](#my-connectors-what-works-and-what-needs-you), with how many there are and a dot when one needs you. Connectors also appear with plugins in the lists, in the search and under their subject in the side column, and the ones you connected are listed under **Installed**.
 
 Click a connector to open its page. **Overview** shows examples of requests, how it connects, what it does, and links to the publisher's website, privacy policy and terms of use. **Agents** says who can use it. **Tools** lists the tool names Timon read the last time an agent started with the server, and says so when it has none yet.
 
@@ -48,11 +48,19 @@ Press **Connect**. The first time, the window asks [**Who can use it?**](#who-ca
 - **A key** (GitHub, for example). Paste the key in the masked field, then press **Connect**. The **Get a key** link opens the publisher's page that issues it. For GitHub, use a fine-grained personal access token: the token decides which repositories and actions your agents can reach. Timon keeps the key in its secrets vault, where it appears in **Settings → Secrets** as `MCP_APP_GITHUB_KEY`. No agent receives the key itself, and Timon sends it only to that connector. If the vault is switched off, a key connector cannot be connected.
 - **No account** (Context7, for example). Press **Connect** and the connector is ready.
 
-Connecting creates an MCP server named `app-<name>`, for example `app-linear`: it is an MCP server like the others, listed under **Connected**.
+Connecting creates an MCP server named `app-<name>`, for example `app-linear`: it is an MCP server like the others, listed under **My connectors**.
 
-## Connected: what works and what needs you
+## My connectors: what works and what needs you
 
-**Connected** lists every declared server: the official connectors, the servers you or an agent added, those a plugin brought, and those Claude loads from its local configuration on this machine (the [connectors of your claude.ai account](#connectors-of-your-claudeai-account) have their own line, at the bottom of the page). Each line says where the server stands, and when it needs you, offers the one step that repairs it: sign in again, replace the key, check the settings, open the plugin or open the vault. A connector a plugin declared, or one attached on its request, says **Provided by** and the plugin's name, which leads to the plugin's page.
+**My connectors** lists every declared server, in three blocks:
+
+- **To set up**: Timon's connectors that wait for a sign-in or do not respond. The block is not shown when there is none.
+- **In Timon**: those that work, with the agents that use them. The official connectors, the servers you or an agent added, those a plugin brought and your Google accounts are all there.
+- **From Claude**, folded: the servers Claude loads from its local configuration on this machine, and the line of the [connectors of your claude.ai account](#connectors-of-your-claudeai-account). Timon does not repair these: one that is down says **Not responding** and is not counted as something to set up.
+
+A service set up both in Timon and in Claude has a line in each block. The search narrows the three blocks, the folded one included.
+
+Each line says where the server stands, and when it needs you, offers the one step that repairs it: sign in again, replace the key, check the settings, open the plugin or open the vault. A connector a plugin declared, or one attached on its request, says **Provided by** and the plugin's name, which leads to the plugin's page.
 
 ## Who can use it?
 
@@ -86,9 +94,9 @@ Giving a server to all of Timon, or changing one that already is, asks for what 
 
 ## Connectors of your claude.ai account
 
-If you sign Claude in with a claude.ai account, the connectors you set up on claude.ai (Gmail, Asana, Box…) come with it. **Timon blocks them by default**: no agent loads them, in a chat, a task or a routine, whatever its own settings, and a connector you add on claude.ai later is blocked too. They are not listed among your connectors and do not count as connected.
+If you sign Claude in with a claude.ai account, the connectors you set up on claude.ai (Gmail, Asana, Box…) come with it. **Timon blocks them by default**: no agent loads them, in a chat, a task or a routine, whatever its own settings, and a connector you add on claude.ai later is blocked too. They are not listed one by one among your connectors, nor counted with them.
 
-When Timon has found some, one line at the bottom of **Marketplace → MCP connectors** says how many and where they stand. **Show the list** names them, **Allow** switches them on or off, and **Remove from Timon** takes them out. The same setting is on the page of the Claude provider, under **Settings → AI models → Providers → Anthropic**.
+When Timon has found some, one line at the end of **From Claude**, in **Marketplace → MCP connectors → My connectors**, says how many and where they stand. **Show the list** names them, **Allow** switches them on or off, and **Remove from Timon** takes them out. The same setting is on the page of the Claude provider, under **Settings → AI models → Providers → Anthropic**.
 
 | State | Agents | In Timon |
 |---|---|---|
@@ -140,7 +148,7 @@ The headers of a remote server, an API key for example, are kept in the secrets 
 
 A program that runs on your machine (a `stdio` server) with environment variables is handled the same way: its variables are kept in the secrets vault, show as `***` in the form, and are never written into the agent's configuration. Timon starts the program itself for each conversation that uses it, gives it its variables, and the agent reaches it through Timon. The program runs in the conversation's folder and stops when the conversation ends. Timon runs up to 8 such programs per conversation and, by default, as many as the parallel tasks need (at least 48 in all); **Settings → Missions → Bridged MCP servers** (`TIMON_MCP_BRIDGE_MAX`) sets that total yourself. Programs of conversations that already ended are stopped first when the total is reached. If it cannot start (the command is not found, or the total is reached, which the notification says), the agent runs without it and you receive a notification; its variables are never handed to the agent instead. A key passed on the command line is handled the same way when its flag or header names it, such as `--api-key xyz`, `--token=xyz` or `--header "Authorization: Bearer xyz"`: it is kept in the secrets vault and shows as `***` in the form; sending `***` back keeps it as long as the command and the other arguments are unchanged. The program still receives it on its command line, which other programs of your account can list: when a server accepts its key in an environment variable, prefer that. A program without variables or such keys is started by the agent's own tool, as before. Agents that cannot reach an MCP server through Timon yet, such as opencode and Hermes, start the program themselves and receive its variables, as in earlier versions. The **Run MCP servers with variables outside the agent** setting, under **Settings → Missions → Permissions**, turns this off: the agent's tool then starts the program and its variables are written into the agent's configuration, as in earlier versions.
 
-A plugin can also provide an MCP server of its own: it appears in **Connected** as provided by that plugin, read-only, since the plugin declares and changes it. Attach it to an agent like any other server, or delete it. The agent reaches it through Timon, which passes each call to the plugin on this machine and tells the plugin which agent and conversation is calling; no key is written into the agent's configuration. If the plugin is disabled or removed, agents no longer receive the server.
+A plugin can also provide an MCP server of its own: it appears in **My connectors** as provided by that plugin, read-only, since the plugin declares and changes it. Attach it to an agent like any other server, or delete it. The agent reaches it through Timon, which passes each call to the plugin on this machine and tells the plugin which agent and conversation is calling; no key is written into the agent's configuration. If the plugin is disabled or removed, agents no longer receive the server.
 
 Agents on opencode and Hermes do not receive a remote server that Timon relays, nor a plugin's own server, since they only load programs they start themselves.
 
