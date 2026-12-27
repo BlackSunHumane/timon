@@ -33,8 +33,7 @@ import { useNarrow } from './use-narrow';
 /**
  * Beside the filters the search gives its room up first: folded to its picto
  * and its key, it opens when the cursor enters it, and once the cursor left it
- * keeps enough to read its words. In a full column it opens without cutting a
- * filter.
+ * keeps enough to read its words. The filters scroll for what is still missing.
  */
 const FOLDING = [
   'flex-[0_9999_240px] min-w-[98px] motion-safe:transition-[min-width]',
@@ -71,19 +70,18 @@ function TypeRow({ types }: PluginTypesValue): ReactElement {
             data-type={chip.id}
             className={cn(
               'inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-card px-3.5 text-[13.5px] text-muted-foreground transition-colors',
-              // A small tablet's line then holds them all.
-              '[@container_(max-width:680px)]:px-3',
               TOUCH_TARGET,
               'hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               'aria-[current=page]:bg-foreground aria-[current=page]:font-medium aria-[current=page]:text-background',
-              '[.light_&]:shadow-[0_1px_2px_hsl(20_25%_30%/0.05),0_8px_24px_-16px_hsl(20_30%_30%/0.22)]',
+              // The narrow head is flat: no shadow under its filters.
+              'min-[900px]:[.light_&]:shadow-[0_1px_2px_hsl(20_25%_30%/0.05),0_8px_24px_-16px_hsl(20_30%_30%/0.22)]',
               !chip.current && `${RAISED_CONTROL} dark:text-foreground`,
             )}
           >
-            <Icon className="size-4 [@container_(max-width:1120px)]:hidden" aria-hidden />
+            {/* Icon and count stay at every width: short of room the line overflows, and its fade says so. */}
+            <Icon className="size-4" aria-hidden />
             {chip.label}
-            {/* The names first: the counts leave once the folded search no longer makes room for both. */}
-            {chip.count !== null && <span className="tabular-nums opacity-65 dark:opacity-75 [@container_(max-width:960px)]:hidden">{chip.count}</span>}
+            {chip.count !== null && <span className="tabular-nums opacity-65 dark:opacity-75">{chip.count}</span>}
           </Link>
         );
       })}
@@ -168,7 +166,7 @@ export function AreaHead(): ReactElement {
       // The screen's first line then comes up beside the search (`BESIDE_SEARCH`).
       data-search-alone={types.length === 0 ? '' : undefined}
     >
-      <div className="flex min-h-10 items-center gap-4 [container-type:inline-size]">
+      <div className="flex min-h-10 items-center gap-4">
         {types.length > 0 && <div className="min-w-0 flex-auto"><PluginTypes value={{ types }} /></div>}
         {/* Not mounted narrow, where the other head has its own: one field answers the keys. */}
         {narrow !== true && (

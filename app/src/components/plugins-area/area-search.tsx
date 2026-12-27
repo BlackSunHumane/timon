@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils';
 import { useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS } from '@/lib/view-search-shortcut';
 import { usePluginsArea } from './area-data';
 import { useSpaceRights } from './browse';
-import { RAISED_FIELD } from './raised';
+import { FLAT_FIELD_FOCUS, RAISED_FIELD } from './raised';
 import { replaceAddress } from './screen-parts';
 import { useAreaSources } from './sources';
 
@@ -166,13 +166,13 @@ export function AreaSearch({ band = false }: {
         aria-label={label}
         aria-keyshortcuts={VIEW_SEARCH_KEYSHORTCUTS}
         className={cn(
-          'w-full text-ellipsis border border-transparent pl-9 outline-none placeholder:text-muted-foreground focus:border-ring/60 [@media_(pointer:coarse)]:text-[16px] [&::-webkit-search-cancel-button]:hidden',
+          'w-full text-ellipsis pl-9 outline-none placeholder:text-muted-foreground [@media_(pointer:coarse)]:text-[16px] [&::-webkit-search-cancel-button]:hidden',
           // Folded in the head, there is no room for a word.
-          '[@container_(max-width:170px)]:placeholder:text-transparent',
+          '[@container_(max-width:170px)]:placeholder:!text-transparent',
           RAISED_FIELD,
           // The room of the shortcut is kept with or without it: nothing moves when it shows.
-          band ? 'h-11 rounded-[15px] bg-card pr-9 text-[14px]'
-            : 'h-9 [@media_(pointer:coarse)]:h-10 rounded-full bg-card pr-[60px] text-[13.5px] [.light_&]:shadow-[0_1px_2px_hsl(20_25%_30%/0.05),0_8px_24px_-16px_hsl(20_30%_30%/0.22)]',
+          band ? `h-11 rounded-[15px] bg-card pr-9 text-[14px] ${FLAT_FIELD_FOCUS}`
+            : 'border border-transparent focus:border-ring/60 dark:focus:border-ring h-9 [@media_(pointer:coarse)]:h-10 rounded-full bg-card pr-[60px] text-[13.5px] [.light_&]:shadow-[0_1px_2px_hsl(20_25%_30%/0.05),0_8px_24px_-16px_hsl(20_30%_30%/0.22)]',
         )}
       />
       {!band && !text && hint && (
