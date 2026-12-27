@@ -41,7 +41,6 @@
       "answer": "{agent} is waiting for your answer",
       "decide": "{agent} needs your decision",
       "left": "{count, plural, one {# question left} other {# questions left}}",
-      "more": "{count} more waiting",
       "fold": "Fold",
       "unfold": "Unfold",
       "asked": "{agent} asked you a question. Answer it above the message field.",

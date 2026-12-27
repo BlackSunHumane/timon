@@ -75,6 +75,7 @@ import { QuoteSelection } from './quote-selection';
 import { ReplyStrip } from './reply-quote';
 import { NewMissionMenu, type NewMissionOptions } from './new-mission-menu';
 import { ComposerProjectMenu } from './composer-project-menu';
+import { composerColumnClass } from './composer-stack';
 import { isModuleExplicitlyOn, isModuleOn, isWidgetSurfaceAllowed, isZoneVisible, useCapabilities, type Capabilities } from '@/lib/capabilities';
 import { fetchTerminalStatus, openConversationTerminal } from '@/lib/terminal-web';
 import { backendLabel, capabilitiesFor, isAccountInstance, nativeCompactFor, useBackendCatalog, type BackendName } from '@/lib/backends';
@@ -190,7 +191,7 @@ export type ChatComposerValue = {
   /** The project's agents the New button offers instead (TODO #344). */
   newMission?: NewMissionOptions | null;
   /** The page's buttons that open its side columns as drawers, when the
-   *  chat is too narrow to show them: drawn on each side of the tab. */
+   *  chat is too narrow to show them: drawn at each end of the tab. */
   columnToggles?: ComposerColumnToggles | null;
 };
 
@@ -1169,26 +1170,26 @@ function ComposerHeader({
 
   const sides = !compact && columnToggles && (columnToggles.left || columnToggles.right);
   return (
-    <div className={cn(
-      !compact && !narrow && 'mx-auto max-w-[calc(var(--chat-col,780px)+48px)]',
-      // The column buttons flank the tab, outside it, on its own line: they
-      // no longer float over the thread's last line.
-      sides && 'relative z-0 -mb-3 flex items-start gap-1',
-    )}>
-      {sides && <div className="flex shrink-0 gap-1 pt-0.5">{columnToggles.left}</div>}
-      <div className={cn(
+    <div className={compact ? undefined : composerColumnClass(narrow)}>
+      <div data-composer-header="" className={cn(
         'group/composer-bar relative z-0 flex items-center justify-between gap-2 tabular-nums text-muted-foreground',
         compact
           ? 'px-1 pb-1 pt-0.5 text-[9.5px]'
           : cn(
-              sides ? 'min-w-0 flex-1' : 'mx-3 -mb-3',
-              'rounded-t-xl bg-foreground/[0.05] px-3 pb-[1.125rem] pt-1.5 text-[11.5px]',
+              // As wide as the card, and 1rem under it: past the card's rounded
+              // corners, which would open on the thread otherwise. The tint is
+              // an image, so the stack can put an opaque colour behind it.
+              '-mb-4 rounded-t-xl bg-[linear-gradient(hsl(var(--foreground)/0.05),hsl(var(--foreground)/0.05))] px-3 pb-[1.375rem] pt-1.5 text-[11.5px]',
               // Outlined with the card, a shade softer than its edge. Its foot
               // hides under the card, so the two outlines never double.
               appearance.showInputBorder ? 'border border-border/60' : 'border border-transparent',
             ),
       )}>
         <div className="flex min-w-0 items-center gap-1.5">
+          {/* The column buttons sit in the tab: beside it, they would make it
+            * narrower than the card and the stack, and only show where the
+            * chat has no margin left to hold them. */}
+          {sides && columnToggles.left}
           {/* Only a project the agent declares: the name prefix guess is good
             * enough for a Git key, not for a title shown to the user. */}
           <ComposerProjectMenu project={agent.project ?? null} />
@@ -1213,9 +1214,9 @@ function ComposerHeader({
               <SquarePen className="size-3.5" />
             </button>
           </NewMissionMenu>
+          {sides && columnToggles.right}
         </div>
       </div>
-      {sides && <div className="flex shrink-0 gap-1 pt-0.5">{columnToggles.right}</div>}
     </div>
   );
 }

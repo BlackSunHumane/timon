@@ -41,7 +41,6 @@
       "answer": "{agent} attend votre réponse",
       "decide": "{agent} attend votre décision",
       "left": "{count, plural, one {# question restante} other {# questions restantes}}",
-      "more": "{count} autre(s) en attente",
       "fold": "Replier",
       "unfold": "Déplier",
       "asked": "{agent} vous a posé une question. Répondez-y au-dessus du champ de message.",
