@@ -223,7 +223,15 @@ async function cutWelcome(t: TestContext): Promise<string> {
   await until(() => limitOf(missionId) !== null, 'the usage limit of the welcome');
   return missionId;
 }
-const asked = (id: string) => dbApi.listEvents(id).filter((e) => e.type === 'user' && e.payload.includes('asks you to try again')).length;
+const retries = (id: string) => dbApi.listEvents(id).filter((e) => e.type === 'user' && e.payload.includes('asks you to try again'));
+const asked = (id: string) => retries(id).length;
+/** The retry is written for the agent, in English: the thread folds it whole, under a title it translates. */
+function assertFolded(id: string): void {
+  for (const event of retries(id)) {
+    const { message, origin } = JSON.parse(event.payload) as { message: { content: string }; origin: { presentation?: unknown } };
+    assert.deepEqual(origin.presentation, { version: 1, parts: [{ kind: 'instruction', label: 'welcomeRetry', text: message.content }] });
+  }
+}
 
 test('a welcome cut by the limit says which AI and when it reopens, and goes on with the same one', async (t) => {
   const missionId = await cutWelcome(t);
@@ -247,6 +255,7 @@ test('a welcome cut by the limit says which AI and when it reopens, and goes on 
   assert.deepEqual(await Promise.all([retry(), retry()]), [same, same]);
   await until(() => limitOf(missionId) === null && dbApi.missionTurnEnded(missionId), 'the welcome going on');
   assert.equal(asked(missionId), 1, 'clicked twice, asked once');
+  assertFolded(missionId);
   assert.deepEqual(await retry(), same);
   assert.equal(asked(missionId), 1, 'a welcome that goes on is asked nothing');
   assert.deepEqual(ran(), ['welcome-launch']);
@@ -262,6 +271,8 @@ test('the process freed while the limit lasted, the same conversation is still t
   clearBackendCooldown('welcome-launch');
   assert.deepEqual(await retry(), { missionId, agent: AGENT, resumed: true });
   await until(() => isRunning(missionId) && limitOf(missionId) === null, 'the welcome resumed');
+  assert.equal(asked(missionId), 1);
+  assertFolded(missionId);
   assert.deepEqual(liveWelcomes(), [missionId]);
 });
 

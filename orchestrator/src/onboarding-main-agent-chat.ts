@@ -34,6 +34,7 @@ import { missionBackend, missionUsageLimit } from './mission-usage-limit.js';
 import { mainAgentAiChosen, mainAgentAiChosenAt, notedWelcome, noteWelcome, SETUP_CHANNEL } from './onboarding-ai-choice.js';
 import { mainAgentOnboardingPending, MainAgentSetupError } from './onboarding-main-agent.js';
 import { firstResultTools, onboardingPreset } from './onboarding-preset.js';
+import { composePrompt } from './prompt-presentation.js';
 import { rateLimitFromEvent } from './rate-limit.js';
 import { expandSlashCommand } from './slash.js';
 import { classifyTurnFailure, isFailedResult, resultFailureText } from './turn-retry.js';
@@ -231,6 +232,8 @@ async function replaceSetupChat(
 
 const RETRY_MESSAGE = '[setup] You had reached your usage limit, and the user now asks you to try again. '
   + 'Carry on with the welcome where it stopped: their last message may still be waiting for your answer.';
+/** Written for the agent, in English: the thread folds it under a title in the person's language. */
+const RETRY_TURN = composePrompt([{ kind: 'instruction', label: 'welcomeRetry', text: RETRY_MESSAGE }]);
 
 /** The welcomes being asked to go on: a second click must not send the message twice. */
 const retrying = new Set<string>();
@@ -242,8 +245,9 @@ async function retryCutWelcome(mission: MissionRow): Promise<void> {
   const origin: UserEventOrigin = { kind: 'system', from: 'orchestrator', mission_id: mission.id };
   const turn = { replayContext: true };
   try {
-    const sent = await sendToAgent(mission.id, RETRY_MESSAGE, undefined, origin, null, undefined, turn);
-    if (sent === 'no_live_process') await respawnWithResume(mission.id, RETRY_MESSAGE, undefined, origin, null, undefined, turn);
+    const { text, presentation } = RETRY_TURN;
+    const sent = await sendToAgent(mission.id, text, undefined, origin, presentation, undefined, turn);
+    if (sent === 'no_live_process') await respawnWithResume(mission.id, text, undefined, origin, presentation, undefined, turn);
   } catch (error) {
     if (!(error instanceof BackendExhaustedError)) throw error;
   } finally {
