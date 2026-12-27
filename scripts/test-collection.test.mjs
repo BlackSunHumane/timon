@@ -65,9 +65,14 @@ export function globToRegExp(glob) {
   return new RegExp(`^${re}$`);
 }
 
-/** Each package's patterns, made relative to the repo root. */
+/**
+ * Each package's patterns, made relative to the repo root. A folder without a
+ * `package.json` is not a package (git leaves one behind when an ignored file
+ * outlives a removed plugin): it collects nothing, and the walk below still
+ * reads it, so a test file in there is reported as run by nobody.
+ */
 function collectedPatterns() {
-  return PACKAGES.flatMap((pkg) => {
+  return PACKAGES.filter((pkg) => existsSync(join(ROOT, pkg, 'package.json'))).flatMap((pkg) => {
     const json = JSON.parse(readFileSync(join(ROOT, pkg, 'package.json'), 'utf8'));
     const files = json.timonTests?.files ?? [];
     return files.map((f) => globToRegExp(toPosix(relative(ROOT, join(ROOT, pkg, f)))));
