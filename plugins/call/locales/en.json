@@ -77,6 +77,12 @@
     "gone": "That form is already closed.",
     "onScreen": "{agent} needs your decision on the screen. I cannot give it for you."
   },
+  "page": {
+    "ask": "Shall we go to {page}?",
+    "askConversation": "Shall we open that conversation?",
+    "settings": "Settings",
+    "failed": "I could not open that page."
+  },
   "hear": {
     "yes": "yes|yeah|yep|yup|sure|correct|exactly|that is right|that s right|confirm|submit|send|send it|send them|go ahead|do it",
     "no": "no|nope|nah|not yet|wait",

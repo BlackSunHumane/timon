@@ -8,6 +8,7 @@ import { turnText, type VoiceTurn } from './bridge.js';
 import type { WaitingCard } from './form-dialogue.js';
 import type { Question } from './form-reader.js';
 import type { News } from './news.js';
+import type { PageEvent } from './pages.js';
 
 /** Between two reads when the daemon says nothing: the heartbeat of the call, and what a cut stream would miss. */
 const BEAT_MS = 5_000;
@@ -205,10 +206,18 @@ export async function readCards(missionId: string): Promise<WaitingCard[] | null
     });
 }
 
+/** The decision on a page's card, by the route its button uses. `gone`: it was already decided. */
+export async function settlePage(id: string, decision: 'applied' | 'dismissed'): Promise<'done' | 'gone' | 'failed'> {
+  const res = await post(`/api/ui/layout/proposals/${encodeURIComponent(id)}/resolve`, { decision, origin: 'voice' }, false, AbortSignal.timeout(8_000));
+  if (res?.ok) return 'done';
+  return res?.status === 409 && (await bodyOf(res)).error === 'already_decided' ? 'gone' : 'failed';
+}
+
 export type CallEvent = { seq: number } & (
   | { type: 'utterance'; utterance: VoiceUtterance; said: boolean }
   | { type: 'cards'; screen: boolean }
   | { type: 'news' }
+  | ({ type: 'page' } & PageEvent)
 );
 export type CallEnd = 'hung-up' | 'replaced' | 'expired' | 'stopped' | 'unreachable';
 

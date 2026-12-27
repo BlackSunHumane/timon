@@ -77,6 +77,12 @@
     "gone": "Quel modulo è già chiuso.",
     "onScreen": "{agent} ha bisogno della tua decisione sullo schermo. Non posso darla al posto tuo."
   },
+  "page": {
+    "ask": "Andiamo alla pagina {page}?",
+    "askConversation": "Apriamo quella conversazione?",
+    "settings": "Impostazioni",
+    "failed": "Non sono riuscito ad aprire la pagina."
+  },
   "hear": {
     "yes": "sì|certo|esatto|esattamente|giusto|corretto|va bene così|confermo|conferma|invia|inviala|inviale|manda|procedi|vai",
     "no": "no|non ancora|aspetta",

@@ -585,6 +585,8 @@ function createCalls(deps) {
       heard: 0,
       news: createNews(),
       notes: 0,
+      page: null,
+      told: Promise.resolve(),
       hidden: false,
       lastSeen: Date.now()
     };
@@ -599,6 +601,7 @@ function createCalls(deps) {
   }
   function moveTo(call, conversation2, heardUntil) {
     if (call.conversation) call.news.clear();
+    call.page = null;
     call.conversation = conversation2;
     call.heard = heardUntil;
   }
@@ -618,10 +621,13 @@ function createCalls(deps) {
     if (call.ended) throw callNotFound();
     return call;
   }
-  async function tell(call, utterance) {
-    const said = await deps.voice.answer(call.id, utterance);
-    if (!call.ended) push(call, { type: "utterance", utterance, said });
-    return said;
+  function tell(call, utterance) {
+    const told = deps.voice.answer(call.id, utterance).then((said) => {
+      if (!call.ended) push(call, { type: "utterance", utterance, said });
+      return said;
+    });
+    call.told = told;
+    return told;
   }
   function push(call, event) {
     call.events.push({ seq: call.events.length + 1, ...event });
@@ -686,7 +692,29 @@ function createCalls(deps) {
         }
       }
       if (waiting.length === 0 && call.conversation?.missionId === missionId) note(call, call.conversation);
+      if (call.conversation?.missionId === missionId) askPage(call);
     }
+  }
+  const page = (userId, missionId, target, suggested) => {
+    const call = byUser.get(userId);
+    if (!call || call.conversation?.missionId !== missionId) return null;
+    const requested = [...call.pending.values()].some((asked) => asked.conversation.missionId === missionId);
+    if (suggested || !requested) {
+      call.page = target;
+      return "asked";
+    }
+    call.page = null;
+    push(call, { type: "page", ask: null, path: target.path, params: target.params });
+    return "opened";
+  };
+  function askPage(call) {
+    const target = call.page;
+    if (!target) return;
+    call.page = null;
+    void call.told.catch(() => {
+    }).then(() => {
+      if (!call.ended) push(call, { type: "page", ask: target.id, path: target.path, params: target.params });
+    });
   }
   function note(call, conversation2) {
     const events = conversation2.events();
@@ -741,7 +769,7 @@ function createCalls(deps) {
     clearInterval(sweep);
     for (const call of [...byUser.values()]) end(call, "stopped");
   }
-  return { start, join, expect, turnEnded, cardsChanged, jobSettled, takeNews, giveBackNews, muteNews, poll, setHidden, stop, dispose };
+  return { start, join, expect, turnEnded, page, cardsChanged, jobSettled, takeNews, giveBackNews, muteNews, poll, setHidden, stop, dispose };
 }
 
 // src/playback.ts
@@ -991,6 +1019,7 @@ function apply(ctx) {
   });
   registerRoutes(ctx.timon.http.router(), calls);
   ctx.effect(() => () => calls.dispose());
+  ctx.timon.voice.onPage(calls.page);
   followTurnEnds(calls);
   followCards(calls);
   ctx.events.on("job_settled", (job) => calls.jobSettled(job));

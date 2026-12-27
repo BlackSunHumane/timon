@@ -77,6 +77,12 @@
     "gone": "Dat formulier is al gesloten.",
     "onScreen": "{agent} heeft je beslissing op het scherm nodig. Die kan ik niet voor je nemen."
   },
+  "page": {
+    "ask": "Zullen we naar de pagina {page} gaan?",
+    "askConversation": "Zullen we dat gesprek openen?",
+    "settings": "Instellingen",
+    "failed": "Ik kon die pagina niet openen."
+  },
   "hear": {
     "yes": "ja|jawel|jazeker|klopt|precies|juist|correct|bevestig|verstuur|versturen|stuur|stuur maar|ga je gang|doe maar",
     "no": "nee|neen|nog niet|wacht",

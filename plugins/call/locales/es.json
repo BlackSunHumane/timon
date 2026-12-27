@@ -77,6 +77,12 @@
     "gone": "Ese formulario ya está cerrado.",
     "onScreen": "{agent} necesita tu decisión en la pantalla. No puedo darla por ti."
   },
+  "page": {
+    "ask": "¿Vamos a la página {page}?",
+    "askConversation": "¿Abrimos esa conversación?",
+    "settings": "Configuración",
+    "failed": "No he podido abrir esa página."
+  },
   "hear": {
     "yes": "sí|claro|exacto|correcto|eso es|así es|confirmo|confirma|envía|enviar|envíalo|envíala|envíalos|envíalas|adelante|hazlo",
     "no": "no|todavía no|aún no|espera",

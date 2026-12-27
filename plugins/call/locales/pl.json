@@ -77,6 +77,12 @@
     "gone": "Ten formularz jest już zamknięty.",
     "onScreen": "{agent} potrzebuje twojej decyzji na ekranie. Nie mogę podjąć jej za ciebie."
   },
+  "page": {
+    "ask": "Przejść do strony {page}?",
+    "askConversation": "Otworzyć tę rozmowę?",
+    "settings": "Ustawienia",
+    "failed": "Nie udało się otworzyć tej strony."
+  },
   "hear": {
     "yes": "tak|jasne|dokładnie|zgadza się|potwierdzam|wyślij|wysyłaj|wysłać|dawaj|zrób to",
     "no": "nie|jeszcze nie|czekaj|poczekaj",
