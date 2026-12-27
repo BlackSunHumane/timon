@@ -13,7 +13,7 @@ Open **Marketplace**: it starts on **Discover**. The area holds plugins, MCP con
 
 **Discover** opens on a mosaic of large cards:
 
-- two plugins put forward, the ones the catalog designates, else **Timon Mail** and **Growth Studio**. **View plugin** opens its page, where you install it or open it; a plugin that is neither installed nor listed says **Coming soon**. While the catalog cannot be read, a plugin you do not have says instead that the catalog is not available for now;
+- two plugins put forward, the ones the catalog designates, else **Timon Mail** and **Growth Studio**, each under its logo with a capture of its screen. **View plugin** opens its page, where you install it or open it; a plugin that is neither installed nor listed says **Coming soon**. While the catalog cannot be read, a plugin you do not have says instead that the catalog is not available for now;
 - **Connect your tools**, **Your AI subscriptions**, **Teach them your trade** and **Talk instead of typing**, which lead to the connectors, the AI providers, the skills and the voice plugins. A card shows only when your account may open where it leads and there is something there;
 - up to four categories of plugins, with how many each holds.
 
