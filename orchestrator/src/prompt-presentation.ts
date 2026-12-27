@@ -14,8 +14,9 @@ export type PromptPart = {
   segment?: number;
 };
 
-/** How the job of a mission without a task stands, as its return says it. */
-export type ReportedOutcome = 'done' | 'blocked' | 'needs_decision';
+/** How the job of a mission without a task stands, as its return says it. Its agent
+ *  declares the first three, Timon adds the last when it stopped without a word. */
+export type ReportedOutcome = 'done' | 'blocked' | 'needs_decision' | 'no_conclusion';
 
 /** What a work return says, as data: the chat draws it as a card instead of
  *  showing the text written for the pilot. Only what a human needs to read
@@ -27,7 +28,7 @@ export type ReturnCard = {
   status: string | null;
   /** Mission status, for a mission that ran without a task. */
   mission_status?: string;
-  /** How such a mission's job stands, as declared by its agent. */
+  /** How such a mission's job stands. */
   outcome?: ReportedOutcome;
   verdict?: 'pass' | 'changes_requested' | 'unknown';
   merged_sha?: string;

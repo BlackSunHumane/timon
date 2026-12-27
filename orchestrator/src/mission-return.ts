@@ -32,9 +32,10 @@ import { decodeDaemonMessage } from './daemon-message.js';
 import { toInterruptionReason, triggersBackendFallback } from './interruption.js';
 import { truncateFinalReport } from './wake-digest.js';
 import {
-  instructedByPilot, missionInTurn, missionWaitingFor, owesReturn, returnVerdict, RETURN_BROKEN, RETURN_OWED, RETURN_STUCK,
-  turnOpener, turnOpensDebt,
+  hasAbandonedRequest, instructedByPilot, leftWithoutConclusion, missionInTurn, missionWaitingFor, owesReturn, returnVerdict,
+  RETURN_BROKEN, RETURN_OWED, RETURN_STUCK, turnOpener, turnOpensDebt,
 } from './mission-wait.js';
+import type { ReportedOutcome } from './prompt-presentation.js';
 import { isPluginOwner } from './users/api-tokens.js';
 import type { UserEventOrigin } from './user-origin.js';
 
@@ -181,10 +182,12 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
   const status = ended ?? lastTurnStatus(m);
   let personal = false;
   let settled: 0 | typeof RETURN_BROKEN | typeof RETURN_STUCK = 0;
+  let inconclusive = false;
   if (owesByJob(m)) {
     personal = turnOpener(missionId) === 'person';
     const broken = jobBroken(m, status, cause);
-    const owed = owesReturn(m);
+    const left = cause === 'sweep' && leftWithoutConclusion(m);
+    const owed = left || owesReturn(m);
     const verdict = returnVerdict({
       owed,
       outcome: m.outcome,
@@ -203,9 +206,13 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
     const stuck = !!m.outcome && m.outcome !== 'done' && (owed || m.return_owed === RETURN_STUCK);
     if (broken) settled = RETURN_BROKEN;
     else if (stuck) settled = RETURN_STUCK;
+    inconclusive = left || (cause === 'sweep' && hasAbandonedRequest(missionId));
   } else if (cause === 'sweep' || task?.return_notified || m.return_notified) return false;
 
   const finalText = task || personal || m.outcome ? null : reportText(missionId);
+  // Nothing to read and no failure to explain it: the pilot must not take it for a success.
+  if (owesByJob(m) && status === 'completed' && !finalText) inconclusive = true;
+  const outcome: ReportedOutcome | null = m.outcome ?? (inconclusive ? 'no_conclusion' : null);
   // enqueueMessage publishes synchronously. A listener can re-enter this
   // path before it returns, so both markers must already be visible.
   if (task) dbApi.markTaskReturnNotified(task.id);
@@ -233,8 +240,8 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
       merged_commit_sha: task?.merged_commit_sha ?? null,
       done_comment: task?.done_comment ?? null,
       // Declared by the agent of a delegated job: the pilot reads these lines in
-      // place of the final text.
-      outcome: m.outcome,
+      // place of the final text. `no_conclusion` is Timon's own word.
+      outcome,
       summary: task?.done_summary ?? m.outcome_summary,
       blocked_reason: task?.blocked_reason ?? null,
       blocked_reason_code: decodeDaemonMessage(task?.blocked_reason_code),
@@ -258,8 +265,9 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
 const open = db.prepare('SELECT id FROM missions WHERE return_owed > 0 OR outcome IS NOT NULL').pluck();
 const publishReturn = db.transaction(queueReturn);
 
-/** Some settlements start no turn, and a restart ends one without a word.
- *  Look again at every return still owed, even if its process is gone. */
+/** Some settlements start no turn, a restart ends one without a word, and a job
+ *  can go quiet for good (`QUIET_MS`). Look again at every return still owed and
+ *  every stuck job, even if its process is gone. */
 export function reconcileMissionReturns(): void {
   for (const id of open.all() as string[]) {
     try {

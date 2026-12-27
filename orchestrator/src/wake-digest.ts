@@ -82,7 +82,8 @@ export type ReturnPayload = {
    *  task does not carry one — its `done_comment` says the same thing. */
   final_text?: string | null;
   /** What the agent of such a mission declared about its job: `summary` then
-   *  replaces the final report. */
+   *  replaces the final report. `no_conclusion` when it declared nothing and
+   *  stopped without an answer: the last text it wrote, if any, still follows. */
   outcome?: ReportedOutcome | null;
 };
 
@@ -200,6 +201,7 @@ const OUTCOME_WORDS: Record<ReportedOutcome, string> = {
   done: 'done',
   blocked: 'blocked',
   needs_decision: 'needs a decision',
+  no_conclusion: 'stopped without a conclusion',
 };
 
 function shortId(id: string | null | undefined): string {
@@ -290,8 +292,11 @@ function returnBody(p: ReturnPayload, share = Infinity, missionId: string | null
     // A declared outcome speaks for the job: the state of the process only
     // matters when it broke down.
     if (!p.outcome || p.status !== 'completed') text(`Mission ended (${p.status}).`);
+    if (p.outcome === 'no_conclusion') {
+      text('Stopped without a conclusion: nothing is running any more, and its agent did not say how the job stands.');
+    }
     if (report) {
-      text('Final report:');
+      text(p.outcome === 'no_conclusion' ? 'Last message:' : 'Final report:');
       text(squeeze(report, share, missionId ? `full report: timon status ${missionId}` : 'full report in the mission transcript'));
     } else if (p.outcome && missionId) text(`Full report: timon status ${missionId}`);
   }

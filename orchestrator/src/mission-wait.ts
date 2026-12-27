@@ -19,6 +19,10 @@
  *   for the work still awaited, `blocked` and `needs_decision` do not: the job is
  *   then STUCK, and the results still to come open a new debt. The last
  *   declaration wins, and a new instruction of the pilot cancels it.
+ * - NO CONCLUSION. Two silences would last for ever, so `QUIET_MS` bounds them. A
+ *   request somebody took out of the inbox without a turn to answer it in is no
+ *   longer awaited. A stuck job that a person took further, and that went quiet
+ *   without a new outcome, is reported once.
  * - SETTLED CHILD. A child is no longer awaited once its return is queued, its
  *   turn is closed, and it has neither an open request nor an unread answer.
  *   A child that reported a crash is settled whatever it left behind.
@@ -36,6 +40,11 @@ import { isPluginOwner } from './users/api-tokens.js';
 export const RETURN_OWED = 1;
 export const RETURN_BROKEN = -1;
 export const RETURN_STUCK = 2;
+
+/** How long a job stays quiet before Timon speaks for it. Three idle reaps: a
+ *  person who reads and answers, or a slow correspondent, is not cut short. Counted
+ *  from dates in the database, so a restart does not start it over. */
+export const QUIET_MS = 30 * 60_000;
 
 type ReturnState = {
   owed: boolean;
@@ -181,16 +190,38 @@ const taskOwners = db.prepare(`
   SELECT l.id, l.status FROM lineage l JOIN tasks t ON t.id = l.ancestor WHERE t.creator_mission_id = ?
 `);
 
+// Marked read (`timon msg pick` outside a mission, a plugin's `messages.pick`), but
+// no turn ever received it: nobody is known to be working on an answer. One that
+// comes all the same opens a turn of its own.
+const ABANDONED = `(q.status = 'picked' AND q.picked_at < ?
+  AND NOT EXISTS (SELECT 1 FROM agent_request_deliveries d WHERE d.request_id = q.id))`;
+
 const requests = db.prepare(`
-  SELECT q.id, EXISTS (
+  SELECT q.id, ${ABANDONED} AS abandoned, EXISTS (
     SELECT 1 FROM agent_messages r WHERE r.in_reply_to = q.id AND r.kind = 'response'
       AND r.from_agent = q.to_agent AND r.to_agent = q.from_agent AND r.owner_user_id IS q.owner_user_id
   ) AS answered
   FROM agent_messages q WHERE q.from_mission = ? AND q.kind = 'request' AND q.status IN ('pending', 'picked')
     AND NOT EXISTS (SELECT 1 FROM agent_request_deliveries d WHERE d.request_id = q.id AND d.settled_at IS NOT NULL)
 `);
+const sentRequests = (missionId: string) =>
+  requests.all(Date.now() - QUIET_MS, missionId) as { id: string; abandoned: number; answered: number }[];
 const openRequests = (missionId: string): { id: string; answered: boolean }[] =>
-  (requests.all(missionId) as { id: string; answered: number }[]).map(({ id, answered }) => ({ id, answered: !!answered }));
+  sentRequests(missionId).filter(({ abandoned }) => !abandoned).map(({ id, answered }) => ({ id, answered: !!answered }));
+
+/** Did the mission ask something that nobody will answer? */
+export function hasAbandonedRequest(missionId: string): boolean {
+  return sentRequests(missionId).some(({ abandoned, answered }) => !!abandoned && !answered);
+}
+
+const lastEvent = db.prepare('SELECT timestamp FROM events WHERE mission_id = ? ORDER BY id DESC LIMIT 1').pluck();
+
+/** A person continued a stuck job, and it has been quiet since. The pilot still
+ *  believes what it was told before that turn. */
+export function leftWithoutConclusion(m: Pick<MissionRow, 'id' | 'return_owed' | 'return_notified' | 'started_at'>): boolean {
+  return m.return_owed === RETURN_STUCK && !m.return_notified
+    && ((lastEvent.get(m.id) as number | undefined) ?? m.started_at) < Date.now() - QUIET_MS;
+}
 
 // What work a mission started sends back to it. `?` is WAKE_SENDER.
 const OWN_RESULT = `((kind = 'response' AND in_reply_to IS NOT NULL)

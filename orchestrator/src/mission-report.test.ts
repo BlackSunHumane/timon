@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
 import type { MissionOutcome } from './db.js';
+import type { ReportedOutcome } from './prompt-presentation.js';
 import type { RequestAuth } from './users/identity.js';
 
 const { db, dbApi } = await import('./db.js');
@@ -24,7 +25,7 @@ const { AGENTS_DIR } = await import('./paths.js');
 const {
   declareOutcome, enqueueMissionReturn, MissionReportSchema, OUTCOME_SUMMARY_MAX, reconcileMissionReturns, recordTurnInput,
 } = await import('./mission-return.js');
-const { missionWaitingFor } = await import('./mission-wait.js');
+const { missionWaitingFor, QUIET_MS } = await import('./mission-wait.js');
 const { handleMissionTurnComplete } = await import('./wake.js');
 const { formatInboxDigest } = await import('./wake-digest.js');
 const { createDaemonAuthMiddleware } = await import('./plugins-bundled/http/auth.js');
@@ -40,7 +41,7 @@ after(() => {
 });
 
 type Payload = {
-  kind: string; status: string; outcome: MissionOutcome | null; summary: string | null; final_text: string | null;
+  kind: string; status: string; outcome: ReportedOutcome | null; summary: string | null; final_text: string | null;
 };
 const inbox = db.prepare("SELECT * FROM agent_messages WHERE from_mission = ? AND to_agent = ? AND kind = 'notification' ORDER BY rowid");
 type Message = { from_agent: string; payload: string; created_at: number };
@@ -219,6 +220,134 @@ test('a declaration survives a restart: the first sweep reports it', () => {
 test('the sweep finds declared outcomes through its index', () => {
   const plan = db.prepare('EXPLAIN QUERY PLAN SELECT id FROM missions WHERE return_owed > 0 OR outcome IS NOT NULL').all() as { detail: string }[];
   assert.ok(plan.some((step) => step.detail.includes('idx_missions_return_open')), JSON.stringify(plan));
+});
+
+/* ── The safety net ────────────────────────────────────────────────────── */
+
+const quiet = (id: string, ms = QUIET_MS + 1_000) =>
+  db.prepare('UPDATE events SET timestamp = timestamp - ? WHERE mission_id = ?').run(ms, id);
+
+/** A request of the mission that somebody took out of the inbox without a turn. */
+function picked(id: string, ago: number): string {
+  const question = dbApi.enqueueMessage({
+    id: randomUUID(), fromMission: id, fromAgent: WORKER, toAgent: PEER, kind: 'request', payload: 'Ready?',
+  });
+  dbApi.pickMessage(question.id);
+  db.prepare('UPDATE agent_messages SET picked_at = picked_at - ? WHERE id = ?').run(ago, question.id);
+  return question.id;
+}
+
+test('a request picked without a turn holds the return for a while, not for ever', () => {
+  const id = delegated();
+  const question = picked(id, 0);
+  ends(id, 'Asked the peer.');
+  reconcileMissionReturns();
+  assert.deepEqual(returnsOf(id), [], 'its answer may still come');
+  db.prepare('UPDATE agent_messages SET picked_at = picked_at - ? WHERE id = ?').run(QUIET_MS + 1_000, question);
+  reconcileMissionReturns();
+  assert.deepEqual(told(id), [['completed', 'no_conclusion', null, 'Asked the peer.']]);
+  nothingMore(id);
+  assert.match(formatInboxDigest(messagesOf(id)), /job stopped without a conclusion: [\s\S]*Last message:\nAsked the peer\./);
+});
+
+test('a request a turn received holds the return as long as its answer is due', () => {
+  const id = delegated();
+  const question = picked(id, 10 * QUIET_MS);
+  const peer = randomUUID();
+  dbApi.createMission(peer, PEER, 'Answer.', { channel: 'agent' });
+  db.prepare('INSERT INTO agent_request_deliveries (request_id, mission_id, event_id) VALUES (?, ?, 1)').run(question, peer);
+  ends(id, 'Asked the peer.');
+  quiet(id);
+  reconcileMissionReturns();
+  assert.deepEqual(returnsOf(id), []);
+});
+
+test('an answer to a request given up on reopens the job', () => {
+  const id = delegated();
+  const question = picked(id, QUIET_MS + 1_000);
+  ends(id, 'Asked the peer.');
+  assert.deepEqual(told(id), [['completed', null, null, 'Asked the peer.']], 'nothing holds the turn that ends later');
+  const answer = dbApi.enqueueMessage({
+    id: randomUUID(), fromMission: id, fromAgent: PEER, toMission: id, toAgent: WORKER, kind: 'response',
+    inReplyTo: question, payload: 'Yes',
+  });
+  dbApi.pickMessage(answer.id);
+  const origin = { kind: 'agent' as const, from: PEER, message_ids: [answer.id] };
+  dbApi.openMissionTurn(id);
+  dbApi.insertEvent(id, 'user', { type: 'user', message: { content: 'Yes' }, origin });
+  recordTurnInput(id, origin);
+  ends(id, 'Peer is ready.');
+  assert.deepEqual(told(id).at(-1), ['completed', null, null, 'Peer is ready.']);
+});
+
+for (const cut of [false, true]) {
+  test(`a stuck job a person took further is reported once it is quiet${cut ? ', across a restart' : ''}`, () => {
+    const id = delegated();
+    declareOutcome(id, declared('needs_decision'));
+    ends(id);
+    opens(id, 'person');
+    reconcileMissionReturns();
+    quiet(id);
+    reconcileMissionReturns();
+    assert.equal(returnsOf(id).length, 1, 'the turn is open');
+    ends(id, 'Private answer.');
+    reconcileMissionReturns();
+    assert.equal(returnsOf(id).length, 1, 'the person may go on');
+    if (cut) dbApi.finishMission(id, 'terminated', null);
+    quiet(id);
+    reconcileMissionReturns();
+    assert.deepEqual(told(id).slice(1), [['completed', 'no_conclusion', null, null]]);
+    nothingMore(id, 2);
+    const digest = formatInboxDigest(messagesOf(id).slice(1));
+    assert.match(digest, /Stopped without a conclusion/);
+    assert.ok(digest.includes(`timon status ${id}`));
+    assert.doesNotMatch(digest, /Private/);
+  });
+}
+
+test('a stuck job is not reported again while its pilot thinks, nor while work runs', () => {
+  const id = delegated();
+  declareOutcome(id, declared('blocked'));
+  ends(id);
+  quiet(id);
+  reconcileMissionReturns();
+  assert.equal(returnsOf(id).length, 1, 'the pilot has the last word');
+  opens(id, 'person');
+  const work = task(id);
+  ends(id, 'Private answer.');
+  quiet(id);
+  reconcileMissionReturns();
+  assert.equal(returnsOf(id).length, 1);
+  dbApi.updateTaskStatus(work, 'DONE');
+  reconcileMissionReturns();
+  assert.deepEqual(told(id).at(-1), ['completed', 'no_conclusion', null, null]);
+  nothingMore(id, 2);
+});
+
+test('a person talking to a job that already reported owes the pilot nothing', () => {
+  const id = delegated();
+  ends(id, 'Done.');
+  opens(id, 'person');
+  ends(id, 'Private answer.');
+  quiet(id);
+  nothingMore(id);
+});
+
+test('a job that ends on a person\'s turn, or without a word, is not taken for a success', () => {
+  const id = delegated();
+  const work = task(id);
+  ends(id, 'Started.');
+  opens(id, 'person');
+  ends(id, 'Private answer.');
+  dbApi.updateTaskStatus(work, 'DONE');
+  reconcileMissionReturns();
+  const silent = delegated();
+  dbApi.insertEvent(silent, 'result', { type: 'result', subtype: 'success' });
+  handleMissionTurnComplete(silent);
+  for (const mission of [id, silent]) {
+    assert.deepEqual(told(mission), [['completed', 'no_conclusion', null, null]]);
+    nothingMore(mission);
+  }
 });
 
 /* ── What the pilot reads ──────────────────────────────────────────────── */
