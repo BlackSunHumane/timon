@@ -12,7 +12,7 @@
  * re-reads after a sign-in. A replacement paints, and calls these.
  */
 
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext } from 'react';
 import type { InstallJob, ProviderCli } from '@/lib/provider-clis';
 
 export type ProviderCliCardsMode = 'onboarding' | 'settings' | 'recovery';
@@ -21,8 +21,6 @@ export type ProviderCliCardsMode = 'onboarding' | 'settings' | 'recovery';
 export type ProviderCliSignInOutcome = 'terminal' | 'copied' | 'failed';
 
 export type ProviderCliCardsValue = {
-  /** The AI step also includes a local provider without a sign-in CLI. */
-  renderRows?: (row: (cli: ProviderCli, action?: ReactNode, primary?: boolean) => ReactNode) => ReactNode;
   /** `onboarding`: the "Your AIs" step. `recovery`: the chat could not start. `settings`: no longer painted, kept for the contract. */
   mode: ProviderCliCardsMode;
   /** The cards, in the product's order; `null` until the daemon answered. */

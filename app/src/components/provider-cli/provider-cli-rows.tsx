@@ -25,6 +25,7 @@ import { HostSignInDialog } from './host-sign-in-dialog';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useProviderCliCards, type ProviderCliSignInOutcome } from './provider-cli-context';
+import { useProviderCliRowOrder } from './provider-cli-row-order';
 
 /** Rows drawn while the daemon looks: the list's length is not known yet. */
 const SEARCH_ROWS = 3;
@@ -33,6 +34,7 @@ type Outcomes = Readonly<Record<string, ProviderCliSignInOutcome>>;
 
 export function ProviderCliRows(): ReactElement | null {
   const host = useProviderCliCards();
+  const order = useProviderCliRowOrder();
   // A sign-in happens in a terminal and a browser: coming back to this window is the moment to look again.
   const [awaiting, setAwaiting] = useState(false);
   const [outcomes, setOutcomes] = useState<Outcomes>({});
@@ -124,7 +126,7 @@ export function ProviderCliRows(): ReactElement | null {
     <div className="flex w-full min-h-0 flex-col items-center gap-2">
       <div className="w-full min-h-0 overflow-y-auto rounded-2xl bg-card p-1.5 text-left shadow-elev-2" data-provider-rows>
         {host.backends
-          ? host.renderRows ? host.renderRows(row) : host.backends.map((cli) => row(cli))
+          ? order ? order(row) : host.backends.map((cli) => row(cli))
           : Array.from({ length: SEARCH_ROWS }, (_, i) => <SearchRow key={i} />)}
       </div>
       {host.backends && (

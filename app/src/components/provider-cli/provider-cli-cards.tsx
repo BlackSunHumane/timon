@@ -37,13 +37,15 @@ import { HostSignInDialog } from './host-sign-in-dialog';
 import {
   ProviderCliCardsProvider, useProviderCliCards, type ProviderCliCardsMode, type ProviderCliCardsValue, type ProviderCliSignInOutcome,
 } from './provider-cli-context';
+import { ProviderCliRowOrderProvider, type ProviderCliRowOrder } from './provider-cli-row-order';
 import { ProviderCliRows } from './provider-cli-rows';
 
 /** How often a running install is read: often enough for a console to feel live. */
 const POLL_MS = 1000;
 
 type HostProps = {
-  renderRows?: ProviderCliCardsValue['renderRows'];
+  /** Arranges the product's rows; a plugin that takes the slot never sees it. */
+  renderRows?: ProviderCliRowOrder;
   mode: ProviderCliCardsMode;
   disabled?: boolean;
   /** Every list the daemon answers, for the surface around (the onboarding's "Continue"); `null` when it refused or could not be reached. */
@@ -131,7 +133,6 @@ export function ProviderCliCards({ mode, disabled = false, onBackends, renderRow
   }, [load]);
 
   const value: ProviderCliCardsValue = {
-    renderRows,
     mode,
     backends: list?.backends ?? null,
     unavailable,
@@ -147,7 +148,9 @@ export function ProviderCliCards({ mode, disabled = false, onBackends, renderRow
   const claimed = useSlotEntries(PROVIDER_CLI_SLOT).length > 0;
   return (
     <ProviderCliCardsProvider value={value}>
-      {claimed ? <SlotSingle name={PROVIDER_CLI_SLOT} /> : <ProductProviderCliCards />}
+      <ProviderCliRowOrderProvider value={renderRows ?? null}>
+        {claimed ? <SlotSingle name={PROVIDER_CLI_SLOT} /> : <ProductProviderCliCards />}
+      </ProviderCliRowOrderProvider>
     </ProviderCliCardsProvider>
   );
 }

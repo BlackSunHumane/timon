@@ -397,6 +397,36 @@ test('a plugin takes the slot on every host, reads the host, and its removal giv
   }
 });
 
+test('how the AI step arranges the product rows stays out of what a plugin reads, and is not exported to it', async () => {
+  const server: Server = { list: [cli('claude'), cli('grok')], job: null, posts: [] };
+  const m = await mount(server, [ACME]);
+  const seen: unknown[] = [];
+  try {
+    const step = m.React.createElement(m.cards.ProviderCliCards, {
+      mode: 'onboarding',
+      renderRows: (row) => m.React.createElement('div', { 'data-arranged': '' }, server.list.slice(1).map((entry) => row(entry))),
+    });
+    await m.render(step);
+    await m.until(() => document.querySelector('[data-arranged] section[aria-label="grok"]') !== null, 'the product rows, arranged by the step');
+    assert.equal(m.cardCount(), 1);
+
+    m.loader.setLoadClientModuleForTests(async () => ({
+      apply(ctx) { ctx.slots.register({ slot: 'providers.cli' }, acmeCards(m, seen)); },
+    }));
+    await m.React.act(async () => { await m.loader.syncClientPlugins(); });
+    await m.until(() => document.querySelectorAll('[data-acme-install]').length === 2, 'the replacement, with the whole list');
+    assert.equal(document.querySelector('[data-arranged]'), null, 'the step arranges only the product rows');
+    assert.deepEqual(Object.keys(seen.at(-1) as object).sort(), [
+      'backends', 'busy', 'checkUpdates', 'disabled', 'install', 'jobs', 'mode', 'refresh', 'signIn', 'unavailable', 'updateCheck',
+    ]);
+    const { UI_KIT } = await import('@/lib/plugin-host/ui-kit');
+    assert.ok('useProviderCliCards' in UI_KIT);
+    assert.deepEqual(Object.keys(UI_KIT).filter((name) => /RowOrder/.test(name)), []);
+  } finally {
+    await m.unmount();
+  }
+});
+
 /**
  * `examples/plugin-provider-cards`, loaded as the platform loads it: plain ESM
  * whose `react` and `@timon/ui` imports are the platform's own.
