@@ -528,7 +528,7 @@ export type {
   PluginIntegrationReceiptCounts, PluginIntegrationReceiptStatus,
 } from './contract/integration.js';
 
-/** Listening transports, followed conversations, prompts and access, available from apiVersion 40. */
+/** Listening transports, followed conversations, prompts and access, available from apiVersion 41. */
 export type {
   PluginConnectionAccess, PluginConnectionPerson, PluginConnectionPlace, PluginConnectionStatus,
   PluginInboundAttachment, PluginInboundResult, PluginListenerState, PluginMessagePlace,
@@ -537,7 +537,7 @@ export type {
   PluginTransportPost, PluginTransportPrompt, PluginTransportSink,
 } from './contract/integration.js';
 
-/** HTML cards an agent shows, carried to a messaging service and back, available from apiVersion 41. */
+/** HTML cards an agent shows, carried to a messaging service and back, available from apiVersion 42. */
 export type { PluginCardAction, PluginCardResult, PluginReplyCard, PluginTransportCards } from './contract/integration.js';
 
 /** Quota shapes carried by `ctx.usage` / `clientCtx.usage`. */
