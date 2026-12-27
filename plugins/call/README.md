@@ -5,7 +5,24 @@ engine carries it.
 
 It ships with Timon and can be removed like any plugin. An engine (the
 `gpt-live` package is one) only listens and speaks; without this package it does
-not run.
+not run, and the chat has no conversation button and no call settings.
+
+Browser half, `src/client.tsx`:
+
+- `client/control.ts`: what the chat drives, the engine chosen and one session.
+- `client/session.ts`: a call from its opening to its end. It lives outside
+  React, so a page that changes does not end it.
+- `client/requests.ts`: what is spoken to the agent, one request at a time, and
+  its answer said once, by the daemon or by the page.
+- `client/transcript.ts`, `client/journal.ts`: the spoken turns, on screen then
+  in the mission's history.
+- `client/bubble.tsx`, `client/settings.tsx`: the call on screen (slot
+  `call.bubble`, which another plugin may take) and its settings.
+
+The microphone, the sound, the consent and the strip that shows the microphone
+is open are Timon's own: neither this package nor an engine holds them.
+
+Daemon half, `src/index.ts`:
 
 - `src/calls.ts`: the calls in progress, one per person, and who says an answer.
 - `src/answer.ts`: the written answer of a turn, as a voice is to say it.
