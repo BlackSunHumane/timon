@@ -31,9 +31,10 @@ import { decodeDaemonMessage } from './daemon-message.js';
 import { toInterruptionReason, triggersBackendFallback } from './interruption.js';
 import { truncateFinalReport } from './wake-digest.js';
 import {
-  missionInTurn, missionWaitingFor, owesReturn, returnVerdict, RETURN_BROKEN, RETURN_OWED, turnOpener, turnOpensDebt,
+  instructedByPilot, missionInTurn, missionWaitingFor, owesReturn, returnVerdict, RETURN_BROKEN, RETURN_OWED, turnOpener, turnOpensDebt,
 } from './mission-wait.js';
 import { isPluginOwner } from './users/api-tokens.js';
+import type { UserEventOrigin } from './user-origin.js';
 
 export type MissionReturnStatus = 'completed' | 'failed' | 'terminated';
 
@@ -62,11 +63,12 @@ function owesByJob(m: MissionRow): boolean {
 }
 
 /** An input nobody typed was stored: does it owe the pilot a return? The opener
- *  of the turn decides, not a message that redirects it. `resumed`: Timon moved
- *  the job to another provider after it broke down, so it goes on. */
-export function recordTurnInput(missionId: string, resumed = false): void {
+ *  of the turn decides, unless the pilot itself wrote the input. `resumed`: Timon
+ *  moved the job to another provider after it broke down, so it goes on. */
+export function recordTurnInput(missionId: string, origin?: UserEventOrigin | null, resumed = false): void {
   const m = dbApi.getMission(missionId);
-  if (!m || !owesByJob(m) || !turnOpensDebt(resumed ? { id: m.id, return_owed: 0 } : m)) return;
+  if (!m || !owesByJob(m)) return;
+  if (!instructedByPilot(m, origin) && !turnOpensDebt(resumed ? { id: m.id, return_owed: 0 } : m)) return;
   dbApi.setMissionReturnOwed(missionId, RETURN_OWED);
 }
 

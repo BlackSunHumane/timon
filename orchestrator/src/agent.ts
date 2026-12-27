@@ -3229,7 +3229,7 @@ async function spawnTurn(args: {
   const logInput = (): void => {
     if (logUser) logUserInput(agent, args.logMessage ?? message, images, origin, args.presentation);
     // Without an input of its own, a launch replays the turn or moves it to another provider.
-    if (!reattach && !(logUser && typedByPerson(origin))) noteReturnOwed(missionId, !logUser && !!args.onStarted);
+    if (!reattach && !(logUser && typedByPerson(origin))) noteReturnOwed(missionId, origin, !logUser && !!args.onStarted);
   };
   let resolveStart!: () => void;
   let rejectStart!: (err: Error) => void;
@@ -3801,7 +3801,7 @@ export async function sendToAgent(
       live.session?.send(cleaned, images);
       // New turn starts now — claude will work until it emits `result`.
       beginTurn(live, origin);
-      if (!typedByPerson(origin)) noteReturnOwed(missionId);
+      if (!typedByPerson(origin)) noteReturnOwed(missionId, origin);
       live.budgetSince = live.turnSince;
       return 'delivered';
     }
@@ -5183,6 +5183,7 @@ export async function steerMission(
     // The instruction is part of the conversation: it shows in the thread, and a
     // resumed session finds it in the transcript.
     logUserInput(live, cleaned, undefined, origin ?? null, presentation ?? null);
+    if (!typedByPerson(origin)) noteReturnOwed(missionId, origin);
     return { outcome: 'steered', method: 'live' };
   }
 
@@ -8002,11 +8003,11 @@ function openTurn(missionId: string, origin: UserEventOrigin | null | undefined,
 }
 
 /** The input is stored: the mission may owe its pilot a return (`mission-wait.ts`). */
-function noteReturnOwed(missionId: string, resumed = false): void {
+function noteReturnOwed(missionId: string, origin: UserEventOrigin | null | undefined, resumed = false): void {
   try {
     // A chat reports to nobody at the end of its turns.
     const m = dbApi.getMission(missionId);
-    if (m && isAutonomousMission(m)) recordTurnInput(missionId, resumed);
+    if (m && isAutonomousMission(m)) recordTurnInput(missionId, origin, resumed);
   } catch (err) {
     console.warn(`[return] ${missionId.slice(0, 8)}: ${(err as Error).message}`);
   }

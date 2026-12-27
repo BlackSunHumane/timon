@@ -6,7 +6,8 @@
  *   stop of the scope. A person's turn, an idle reap, a restart or reading the
  *   inbox never does. An input from the daemon or from another agent counts as
  *   the pilot's. The results of the mission's own work continue the conversation
- *   that asked for them (`turnOpensDebt`).
+ *   that asked for them (`turnOpensDebt`). An instruction of the pilot itself
+ *   opens the debt even in the middle of a person's turn (`instructedByPilot`).
  * - SILENT. While it owes a return and awaits something (`missionWaitingFor`),
  *   nothing leaves, except on a crash, a kill or an exhausted quota.
  * - DUE. It owes a return, awaits nothing and has no open turn: one return
@@ -20,7 +21,7 @@
  * Everything is read from the database, so the rule survives a restart.
  */
 import { db, dbApi, type MissionRow, type TaskStatus } from './db.js';
-import { isHumanInput, isTurnInput, WAKE_SENDER } from './user-origin.js';
+import { isHumanInput, isTurnInput, WAKE_SENDER, type UserEventOrigin } from './user-origin.js';
 import { isChromeOrigin } from './chrome-extension/origin.js';
 import { isPluginOwner } from './users/api-tokens.js';
 
@@ -137,6 +138,13 @@ function worksForPilot(missionId: string): boolean {
 export function turnOpensDebt(m: Pick<MissionRow, 'id' | 'return_owed'>): boolean {
   if (m.return_owed === RETURN_BROKEN && turnOpener(m.id) === 'results') return false;
   return worksForPilot(m.id);
+}
+
+/** Did the mission's pilot write this input? It is a new instruction whoever
+ *  opened the turn it lands in. Its answer to a question of the mission is not. */
+export function instructedByPilot(m: Pick<MissionRow, 'parent_agent'>, origin: UserEventOrigin | null | undefined): boolean {
+  return !!m.parent_agent && origin?.from?.toLowerCase() === m.parent_agent.toLowerCase()
+    && origin.turn_retry === undefined && !bringsOwnResults(origin.message_ids ?? []);
 }
 
 /** Does the mission owe its pilot a return? A row from before `return_owed`
