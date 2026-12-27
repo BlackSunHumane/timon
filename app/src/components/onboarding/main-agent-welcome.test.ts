@@ -76,7 +76,6 @@ type DaemonState = {
   named: boolean; status: 'pending' | 'complete'; tour?: boolean; chat: 'ok' | 'refused'; skip?: boolean;
   /** What a refused start says of the AI. */
   failure?: { ai: string; reason: string; cli?: string; resets_at?: number };
-  free?: boolean;
   /** The provider cards the daemon lists. */
   clis?: object[];
   /** The conversation's mission is dead. */
@@ -127,7 +126,6 @@ type Rendered = {
 async function renderWelcome(state: DaemonState, run: (r: Rendered) => Promise<void>, opts: { mounts?: number; browserFetch?: boolean } = {}): Promise<void> {
   await withDom(async (_dom, React) => {
     const { createRoot } = await import('react-dom/client');
-    if (state.free) sessionStorage.setItem('timon.setup.chat.free', '1');
     const { MainAgentWelcomeView } = await import('./main-agent-welcome');
     const { chooseAnotherAi, useSetupChat } = await import('@/components/onboarding/setup-chat');
     const chosen: string[] = [];
@@ -357,14 +355,6 @@ test('a refused first turn shows the reopening time and a click asks for another
     assert.deepEqual(posts.map((c) => (c.body as { retry?: boolean }).retry), [undefined, true]);
     assert.ok(host.querySelector('[data-chat-unavailable="limit"]'));
   });
-});
-
-test('Start for free requests one trial, never a second on reload', async () => {
-  const failure = { ai: 'OpenCode', reason: 'limit' };
-  await renderWelcome({ named: true, status: 'pending', chat: 'refused', failure, free: true }, async ({ calls }) => {
-    const posts = calls.filter((c) => c.url === '/api/ui/setup/main-agent/chat');
-    assert.deepEqual(posts.map((c) => (c.body as { retry?: boolean }).retry), [true, undefined]);
-  }, { mounts: 2 });
 });
 
 test('an AI to sign in to keeps the tool cards; a reason this app does not know is said as unknown', async () => {

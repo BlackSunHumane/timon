@@ -14,20 +14,16 @@ On a server without a display, create the account from the terminal with `timon 
 After you create your account, **Choose your AI** lists connected AIs first, followed by those installed on this computer. Select **See more** for other options. If you have no AI installed, the full list opens automatically. Your choice sets your main agent’s AI and model.
 
 - **An AI is connected**: it is already selected. Click **Continue**, or select another one first.
-- **An AI is installed but not connected**: click **Sign in** on its row, or **Start for free**.
-- **No AI yet** — Click **Start for free** or install an AI you have an account for from the list.
+- **An AI is installed but not connected**: click **Sign in** on its row.
+- **No AI yet**: install one you have an account for from the list, run a model on this computer with **Ollama**, or click **Continue without AI** and connect one later.
 
-If you already use **OpenCode 2.x**, Timon leaves it in place. The free offer needs OpenCode 1.x to load its rules. Choose another AI or [keep both versions and point Timon to 1.x](../usage/opencode.md#set-it-up).
+**Continue without AI** shows whenever no AI is selected, so you can finish setup first. Your agent does not answer until you connect an AI, in Settings › AI models › Providers or with **Choose another AI** on the welcome.
 
-**Start for free** needs no account. Timon installs [opencode](../usage/opencode.md), a third-party tool, if it is missing, and your agent runs on its free DeepSeek model: your messages go to an outside provider, so do not give it confidential files. Nothing is installed before you click. Timon then checks that the model is still offered. If it is not, the screen says so and never picks another free model for you. If Timon cannot check, it says so and lets you continue: if the model turns out to be gone, nothing is sent, and the welcome says so and lets you [choose another AI](#if-your-ai-does-not-answer). Your agent starts in **Accept edits**, and [asks before it runs a command](../usage/opencode.md#on-a-free-model).
-
-**Continue without AI** appears only when the free offer is not possible, for example offline or after its installation failed. Your agent does not answer until you connect an AI in Settings › AI models › Providers.
-
-Some tools (Grok, Copilot CLI, Pi) cannot tell Timon whether you are signed in. They are never selected for you: if you are signed in, click **Already signed in? Use …** under the row.
+Some tools (Grok, Copilot CLI, Pi, opencode) cannot tell Timon whether you are signed in. They are never selected for you: if you are signed in, click **Already signed in? Use …** under the row. The row then names the model your agent will use; you can change it later. If you already use **OpenCode 2.x**, Timon leaves it in place and cannot run your agent on it: choose another AI or [keep both versions](../usage/opencode.md#set-it-up).
 
 **Ollama** is a row like the others. It can be selected once it is running, has a downloaded model that can chat (cloud and embedding models do not count) and the Codex CLI is installed: the row says what is missing. See [Ollama on this computer](../usage/add-a-provider.md#ollama-on-this-computer).
 
-**Back** returns to the welcome screen, where you can still change the language: your account is already made, so its screen does not open again. From the agent screen, **Back** opens this list with the AI you picked still selected, **Start for free** included. At the bottom, one line says that anonymous usage statistics are sent: they are on by default, and **Turn them off** switches them off at once, with a message saying where to turn them back on (Settings › System › Privacy). Nothing has to be ticked to continue; see [Privacy and what Timon sends](../usage/privacy.md#usage-statistics).
+**Back** returns to the welcome screen, where you can still change the language: your account is already made, so its screen does not open again. From the agent screen, **Back** opens this list with the AI you picked still selected. At the bottom, one line says that anonymous usage statistics are sent: they are on by default, and **Turn them off** switches them off at once, with a message saying where to turn them back on (Settings › System › Privacy). Nothing has to be ticked to continue; see [Privacy and what Timon sends](../usage/privacy.md#usage-statistics).
 
 If your session expires while you’re setting up your agent, Timon asks you to sign in again. Sign in with the same account in the same tab to return to your draft.
 
@@ -51,9 +47,9 @@ After that first result the rest of Timon opens, and your main agent stays in th
 
 ## If your AI does not answer
 
-Timon never replaces the AI you chose with another one. If it does not answer, the TIMs page says which AI failed, and why when Timon knows it: not signed in, usage limit reached, model no longer offered, service not responding, or program not found. **Try again** starts the same AI on the same model. **Choose another AI** opens the **Choose your AI** screen again, and its **Continue** brings you back to the welcome with the AI you picked there: your agent keeps its name, its look and its instructions. On that screen, the AI that failed says so and is not selected for you, and **Start for free** is offered even when another AI is connected.
+Timon never replaces the AI you chose with another one. If it does not answer, the TIMs page says which AI failed, and why when Timon knows it: not signed in, usage limit reached, model no longer offered, service not responding, or program not found. **Try again** starts the same AI on the same model. **Choose another AI** opens the **Choose your AI** screen again, and its **Continue** brings you back to the welcome with the AI you picked there: your agent keeps its name, its look and its instructions. On that screen, the AI that failed says so and is not selected for you.
 
-If the AI reaches its usage limit, even before its first reply, the card shows when you can try again if the provider gave a time. Timon may wait until then. Otherwise, **Try again** makes one new attempt immediately. Choosing **Start for free** again also makes one attempt. If the limit still applies, the card comes back. Automatic work keeps its usual waiting period.
+If the AI reaches its usage limit, even before its first reply, the card shows when you can try again if the provider gave a time. Timon may wait until then. Otherwise, **Try again** makes one new attempt immediately. If the limit still applies, the card comes back. Automatic work keeps its usual waiting period.
 
 If the welcome was already underway, trying the same AI again continues that conversation. Simply returning to the page does not retry a blocked turn. Picking a different AI starts the welcome over and keeps your agent’s name, look and instructions.
 

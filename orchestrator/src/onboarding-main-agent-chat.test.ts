@@ -330,7 +330,7 @@ test('a failed first turn says why when the stream does, and nothing when it doe
   assert.equal(await reasonOf('why-model', 'assistant', { error: 'model_not_found' }), 'model');
   assert.equal(await reasonOf('why-down', 'result', { ...failed, api_error_status: 503, result: 'Service unavailable' }), 'unreachable');
   assert.equal(await reasonOf('why-not', 'result', { ...failed, result: 'Something odd.' }), null);
-  // The free offer's model withdrawn since the choice: the provider's own sentence, as the runner reports a refused session.
+  // opencode's free model withdrawn since the choice: the provider's own sentence, as the runner reports a refused session.
   const free = new URL('../official-providers/provider-acp/lib/opencode-free.js', import.meta.url).href;
   const { MODEL_GONE } = await import(free) as { MODEL_GONE(model: string): string };
   assert.equal(await reasonOf('why-gone', 'result', { is_error: true, subtype: 'error', error: MODEL_GONE('opencode/some-free') }), 'model');

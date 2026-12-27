@@ -397,7 +397,7 @@ export function watchFirstTurn(missionId: string, timeoutMs: number): {
 /**
  * A provider that checks its model before the first prompt refuses the session
  * with a sentence, the only thing a driver's failed start carries. A test holds
- * this pattern to the sentence the free offer's provider writes.
+ * this pattern to the sentence opencode's provider writes.
  */
 const MODEL_WITHDRAWN = /\bno longer offers the (?:free )?model\b/i;
 

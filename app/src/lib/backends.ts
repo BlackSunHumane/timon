@@ -630,14 +630,12 @@ export function offeredPermissionModes<M extends string>(
   return supported ? all.filter((m) => keep.includes(m) || supported.includes(m)) : [...all];
 }
 
-/** The exact offer the user consents to. Never substitute a catalog default. */
-export const FREE_MODEL = 'opencode/deepseek-v4.1-flash-free';
-export const FREE_BACKEND = FREE_MODEL.split('/')[0]!;
+export const OPENCODE_BACKEND = 'opencode';
 
 /** Only explicit free slugs and the empty launch default are conclusive in
  * the browser. The mission's Zen key is deliberately private to the host. */
 export function guardedOpenCodeModel(entry: CatalogBackend | undefined, model: string): boolean {
-  if (!entry?.selfManagedPermissions || (entry.instanceOf ?? entry.id) !== FREE_BACKEND) return false;
+  if (!entry?.selfManagedPermissions || (entry.instanceOf ?? entry.id) !== OPENCODE_BACKEND) return false;
   const slug = model.trim();
   return !slug || slug === 'opencode/big-pickle' || (slug.startsWith('opencode/') && slug.endsWith('-free'));
 }
