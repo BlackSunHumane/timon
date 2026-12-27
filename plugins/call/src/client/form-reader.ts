@@ -17,15 +17,14 @@ export type Reading =
   | { kind: 'yes' | 'no' | 'repeat' | 'skip' | 'cancel' | 'next' | 'back' }
   /** `question` from 0; `null` when they did not say which. */
   | { kind: 'change'; question: number | null }
-  /** `near`: it is about the form, all the same. */
-  | { kind: 'unclear'; near: boolean }
+  | { kind: 'unclear' }
   /** About something else. */
   | { kind: 'other' };
 
 /** From this many telling words, what matches nothing is no failed answer: it is a message. */
 const MESSAGE_WORDS = 5;
 
-const unclear = (near: boolean): Reading => ({ kind: 'unclear', near });
+const unclear: Reading = { kind: 'unclear' };
 
 const PARENTHESES = /[(（[][^)）\]]*[)）\]]/g;
 
@@ -94,8 +93,8 @@ const asks = (text: string, said: string, words: Lexicon): boolean =>
 /** What matches nothing: too long for a failed answer, or a question back, it is for the agent. */
 function unmatched(text: string, said: string, words: Lexicon): Reading {
   const left = residue(said, words);
-  if (left === 0) return unclear(false);
-  return left >= MESSAGE_WORDS || asks(text, said, words) ? { kind: 'other' } : unclear(false);
+  if (left === 0) return unclear;
+  return left >= MESSAGE_WORDS || asks(text, said, words) ? { kind: 'other' } : unclear;
 }
 
 function command(said: string, words: Lexicon): Reading | null {
@@ -113,7 +112,7 @@ function readChange(said: string, questions: readonly Question[], words: Lexicon
   if (at) {
     if (residue(at.rest, words) >= MESSAGE_WORDS) return null;
     const question = at.at[0]! - 1;
-    return at.at.length === 1 && question >= 0 && question < questions.length ? { kind: 'change', question } : unclear(true);
+    return at.at.length === 1 && question >= 0 && question < questions.length ? { kind: 'change', question } : unclear;
   }
   const about = questions.flatMap((question, i) => {
     const own = telling(fold(`${question.header ?? ''} ${question.question}`), words.filler);
@@ -123,7 +122,7 @@ function readChange(said: string, questions: readonly Question[], words: Lexicon
   const left = residue(step.rest, words);
   if (left >= MESSAGE_WORDS) return null;
   if (about.length === 1) return { kind: 'change', question: about[0]! };
-  if (left > 0 || about.length > 1) return named ? null : unclear(true);
+  if (left > 0 || about.length > 1) return named ? null : unclear;
   return named ? null : { kind: 'change', question: questions.length === 1 ? 0 : null };
 }
 
@@ -152,9 +151,9 @@ function readChoice(text: string, said: string, question: Question, words: Lexic
   const pointed = positions(strip(beside, words.also).rest, options.length, words);
   // A plain "one" beside a label is the pronoun.
   if (pointed && (choices.size === 0 || !pointed.plain)) {
-    if (pointed.odd || pointed.at.some((n) => n < 1 || n > options.length)) return unclear(true);
+    if (pointed.odd || pointed.at.some((n) => n < 1 || n > options.length)) return unclear;
     // Said by its name and by its place: a single choice must be the same both ways.
-    if (choices.size > 0 && !several && pointed.at.some((n) => !choices.has(n - 1))) return unclear(true);
+    if (choices.size > 0 && !several && pointed.at.some((n) => !choices.has(n - 1))) return unclear;
     if (choices.size === 0) room = 2;
     rest = positions(rest, options.length, words)?.rest ?? rest;
     for (const n of pointed.at) choices.add(n - 1);
@@ -163,7 +162,7 @@ function readChoice(text: string, said: string, question: Question, words: Lexic
     const best = strip(said, words.recommended);
     if (best.found) {
       const marked = options.flatMap((option, i) => (isRecommended(option, words) ? [i] : []));
-      if (marked.length !== 1) return unclear(true);
+      if (marked.length !== 1) return unclear;
       choices.add(marked[0]!);
       rest = best.rest;
       room = 2;
@@ -172,16 +171,16 @@ function readChoice(text: string, said: string, question: Question, words: Lexic
   if (choices.size === 0) {
     const every = strip(said, words.all);
     if (every.found && residue(every.rest, words) <= 1) {
-      if (!several) return unclear(true);
+      if (!several) return unclear;
       return { kind: 'pick', choices: options.map((_, i) => i), add: false };
     }
     return null;
   }
   if (asks(text, said, words) && residue(rest, words) > 0) return { kind: 'other' };
   // "Not the first": the words left deny what the others name.
-  if (strip(rest, words.not).found) return unclear(true);
-  if (residue(rest, words) > room) return residue(rest, words) >= MESSAGE_WORDS ? { kind: 'other' } : unclear(true);
-  if (choices.size > 1 && !several) return unclear(true);
+  if (strip(rest, words.not).found) return unclear;
+  if (residue(rest, words) > room) return residue(rest, words) >= MESSAGE_WORDS ? { kind: 'other' } : unclear;
+  if (choices.size > 1 && !several) return unclear;
   return { kind: 'pick', choices: [...choices].sort((a, b) => a - b), add: several && also.found };
 }
 
@@ -191,7 +190,7 @@ export function readAnswer(text: string, questions: readonly Question[], index: 
   const options = question.options ?? [];
   const refusable = options.some((option) => words.no.includes(fold(option.label).split(' ')[0]!));
   const said = fold(refusable ? text : withoutLeadingNo(text, words));
-  if (!said) return unclear(false);
+  if (!said) return unclear;
   const order = command(said, words);
   if (options.length === 0) {
     if (order) return order;
@@ -205,7 +204,7 @@ export function readAnswer(text: string, questions: readonly Question[], index: 
     const same = options.some((option) => spokenForms(option.label, words).includes(said));
     if (same) return { kind: 'pick', choices: options.flatMap((o, i) => (spokenForms(o.label, words).includes(said) ? [i] : [])).slice(0, 1), add: false };
     const { choices } = wordsSaid(said, options, words);
-    return choices.length > 0 ? unclear(true) : order;
+    return choices.length > 0 ? unclear : order;
   }
   if (strip(said, words.agent).found) return { kind: 'other' };
   const own = strip(said, words.own);
@@ -216,7 +215,7 @@ export function readAnswer(text: string, questions: readonly Question[], index: 
   for (const list of [words.yes, words.no]) {
     if (!saysOnly(fold(text), list, words)) continue;
     const matching = options.flatMap((option, i) => (list.includes(fold(option.label).split(' ')[0]!) ? [i] : []));
-    return matching.length === 1 ? { kind: 'pick', choices: matching, add: false } : unclear(true);
+    return matching.length === 1 ? { kind: 'pick', choices: matching, add: false } : unclear;
   }
   return readChoice(text, said, question, words) ?? unmatched(text, said, words);
 }
@@ -224,7 +223,7 @@ export function readAnswer(text: string, questions: readonly Question[], index: 
 /** A reply to "shall I send it?". `changing`: to "which one do you want to change?". */
 export function readConfirmation(text: string, questions: readonly Question[], words: Lexicon, changing = false): Reading {
   const said = fold(text);
-  if (!said) return unclear(false);
+  if (!said) return unclear;
   if (saysOnly(said, words.yes, words)) return { kind: 'yes' };
   if (saysOnly(said, words.no, words)) return { kind: 'no' };
   const order = command(said, words);
@@ -233,7 +232,7 @@ export function readConfirmation(text: string, questions: readonly Question[], w
   const change = readChange(fold(withoutLeadingNo(text, words)), questions, words, changing);
   if (change) return change;
   // "Yes, and …" is no clean yes, and no other subject either.
-  if (words.yes.some((yes) => find(said, yes) === 0)) return unclear(true);
+  if (words.yes.some((yes) => find(said, yes) === 0)) return unclear;
   return unmatched(text, said, words);
 }
 

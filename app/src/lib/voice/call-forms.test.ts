@@ -102,17 +102,66 @@ test('four questions in a row, of every kind, with a correction before they leav
   }]);
 });
 
-test('an unclear answer is asked again, a second one that names nothing goes to the agent', async (t) => {
+for (const doubt of ['the first or the second', 'not the first', 'the third one', 'Indigo tunnels']) {
+  test(`"${doubt}" is no clear answer: said once, it is a message, and the form is left to it`, async (t) => {
+    const { live, answers, messages, resolved, page, last, voice, said } = await call(t, [form('f1', [ROAD])]);
+    await live();
+    await page.wait(20);
+    voice.spoke(last());
+    const read = said().length;
+    await answers(doubt);
+    assert.deepEqual(messages(), [`${doubt}\n`]);
+    assert.match(String(page.posted('/send')[0]!.voiceContext), /Which road\?/, 'the agent knows what it was said to');
+    assert.equal(said().length, read, 'the question is not asked again');
+    assert.equal(questionForm('f1')!.picks['Which road?'], '', 'nothing ticked');
+    // The daemon sets the form aside for the message: nothing said later is an answer to it.
+    await answers('the second one');
+    assert.deepEqual(messages(), [`${doubt}\n`, 'the second one\n']);
+    assert.equal(questionForm('f1')!.picks['Which road?'], '');
+    assert.deepEqual(resolved(), []);
+  });
+}
+
+test('answers read back: only a clean yes sends them, a doubtful one is a message', async (t) => {
   const { live, answers, messages, resolved, page } = await call(t, [form('f1', [ROAD])]);
   await live();
   await page.wait(20);
-  assert.match(await answers('the first or the second'), /^I did not get a clear answer\. Which road\?/);
-  assert.match(await answers('not the first'), /^I did not get a clear answer\./, 'about the form: asked as often as it takes');
-  assert.equal(questionForm('f1')!.picks['Which road?'], '');
-  assert.deepEqual(messages(), []);
-  await answers('Indigo tunnels');
-  assert.deepEqual(messages(), ['Indigo tunnels\n']);
+  await answers('left');
+  assert.match(await answers('next'), /^Your answer: Left\. Shall I send it\?$/, 'nothing comes next: read back again');
+  await answers('yes but later');
+  assert.deepEqual(messages(), ['yes but later\n']);
+  await answers('yes');
+  assert.deepEqual(messages(), ['yes but later\n', 'yes\n']);
   assert.deepEqual(resolved(), []);
+});
+
+test('two things said in a row past a form: the one refused during the turn goes once it ends, in order', async (t) => {
+  const voice = puppet();
+  const taken: string[] = [];
+  let turn = false;
+  const page = await callRig(t, voice.engine, {
+    answer: ({ url, body }) => {
+      if (url.startsWith('/api/ui/permissions?')) return Response.json({ pending: taken.length ? [] : [form('f1', [ROAD])] });
+      if (!url.endsWith('/send')) return undefined;
+      // One process per turn: the form's result carries the first, nothing else gets in before the end.
+      if (turn) return Response.json({ error: 'busy', code: 'turn_in_progress' }, { status: 409 });
+      turn = true;
+      taken.push(String(body.input));
+      return Response.json({ ok: true });
+    },
+  });
+  await page.live();
+  await page.until(() => voice.state.said.length === 1, 'the question');
+  for (const [i, text] of ['the first or the second', 'and run the lint'].entries()) {
+    voice.heard(text);
+    voice.tell({ type: 'request', requestId: `r${i}`, text });
+  }
+  await page.until(() => page.posted('/send').length === 2, 'the refusal of the second');
+  assert.deepEqual(taken, ['the first or the second\n']);
+  turn = false;
+  await page.until(() => taken.length === 2, 'the second, tried again');
+  await page.wait(20);
+  assert.deepEqual(taken, ['the first or the second\n', 'and run the lint\n']);
 });
 
 test('something else goes through at once, and the form is no longer answered aloud', async (t) => {

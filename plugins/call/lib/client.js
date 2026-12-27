@@ -851,7 +851,7 @@ function positions(text, count, words2) {
 
 // src/client/form-reader.ts
 var MESSAGE_WORDS = 5;
-var unclear = (near) => ({ kind: "unclear", near });
+var unclear = { kind: "unclear" };
 var PARENTHESES = /[(（[][^)）\]]*[)）\]]/g;
 function labelText(label, words2) {
   const text = label.replace(PARENTHESES, (aside) => strip(fold(aside), words2.recommended).found ? "" : aside);
@@ -899,8 +899,8 @@ function withoutLeadingNo(text, words2) {
 var asks = (text, said, words2) => /[?？]\s*$/.test(text) || words2.asks.some((start) => find(said, start) === 0);
 function unmatched(text, said, words2) {
   const left = residue(said, words2);
-  if (left === 0) return unclear(false);
-  return left >= MESSAGE_WORDS || asks(text, said, words2) ? { kind: "other" } : unclear(false);
+  if (left === 0) return unclear;
+  return left >= MESSAGE_WORDS || asks(text, said, words2) ? { kind: "other" } : unclear;
 }
 function command(said, words2) {
   for (const kind of ["repeat", "cancel", "skip", "next", "back"]) {
@@ -915,7 +915,7 @@ function readChange(said, questions, words2, named) {
   if (at) {
     if (residue(at.rest, words2) >= MESSAGE_WORDS) return null;
     const question = at.at[0] - 1;
-    return at.at.length === 1 && question >= 0 && question < questions.length ? { kind: "change", question } : unclear(true);
+    return at.at.length === 1 && question >= 0 && question < questions.length ? { kind: "change", question } : unclear;
   }
   const about = questions.flatMap((question, i) => {
     const own = telling(fold(`${question.header ?? ""} ${question.question}`), words2.filler);
@@ -925,7 +925,7 @@ function readChange(said, questions, words2, named) {
   const left = residue(step.rest, words2);
   if (left >= MESSAGE_WORDS) return null;
   if (about.length === 1) return { kind: "change", question: about[0] };
-  if (left > 0 || about.length > 1) return named ? null : unclear(true);
+  if (left > 0 || about.length > 1) return named ? null : unclear;
   return named ? null : { kind: "change", question: questions.length === 1 ? 0 : null };
 }
 function readChoice(text, said, question, words2) {
@@ -950,8 +950,8 @@ function readChoice(text, said, question, words2) {
   rest = also.rest;
   const pointed = positions(strip(beside, words2.also).rest, options.length, words2);
   if (pointed && (choices.size === 0 || !pointed.plain)) {
-    if (pointed.odd || pointed.at.some((n) => n < 1 || n > options.length)) return unclear(true);
-    if (choices.size > 0 && !several && pointed.at.some((n) => !choices.has(n - 1))) return unclear(true);
+    if (pointed.odd || pointed.at.some((n) => n < 1 || n > options.length)) return unclear;
+    if (choices.size > 0 && !several && pointed.at.some((n) => !choices.has(n - 1))) return unclear;
     if (choices.size === 0) room = 2;
     rest = positions(rest, options.length, words2)?.rest ?? rest;
     for (const n of pointed.at) choices.add(n - 1);
@@ -960,7 +960,7 @@ function readChoice(text, said, question, words2) {
     const best = strip(said, words2.recommended);
     if (best.found) {
       const marked = options.flatMap((option, i) => isRecommended(option, words2) ? [i] : []);
-      if (marked.length !== 1) return unclear(true);
+      if (marked.length !== 1) return unclear;
       choices.add(marked[0]);
       rest = best.rest;
       room = 2;
@@ -969,15 +969,15 @@ function readChoice(text, said, question, words2) {
   if (choices.size === 0) {
     const every = strip(said, words2.all);
     if (every.found && residue(every.rest, words2) <= 1) {
-      if (!several) return unclear(true);
+      if (!several) return unclear;
       return { kind: "pick", choices: options.map((_, i) => i), add: false };
     }
     return null;
   }
   if (asks(text, said, words2) && residue(rest, words2) > 0) return { kind: "other" };
-  if (strip(rest, words2.not).found) return unclear(true);
-  if (residue(rest, words2) > room) return residue(rest, words2) >= MESSAGE_WORDS ? { kind: "other" } : unclear(true);
-  if (choices.size > 1 && !several) return unclear(true);
+  if (strip(rest, words2.not).found) return unclear;
+  if (residue(rest, words2) > room) return residue(rest, words2) >= MESSAGE_WORDS ? { kind: "other" } : unclear;
+  if (choices.size > 1 && !several) return unclear;
   return { kind: "pick", choices: [...choices].sort((a, b) => a - b), add: several && also.found };
 }
 function readAnswer(text, questions, index, words2) {
@@ -985,7 +985,7 @@ function readAnswer(text, questions, index, words2) {
   const options = question.options ?? [];
   const refusable = options.some((option) => words2.no.includes(fold(option.label).split(" ")[0]));
   const said = fold(refusable ? text : withoutLeadingNo(text, words2));
-  if (!said) return unclear(false);
+  if (!said) return unclear;
   const order = command(said, words2);
   if (options.length === 0) {
     if (order) return order;
@@ -998,7 +998,7 @@ function readAnswer(text, questions, index, words2) {
     const same = options.some((option) => spokenForms(option.label, words2).includes(said));
     if (same) return { kind: "pick", choices: options.flatMap((o, i) => spokenForms(o.label, words2).includes(said) ? [i] : []).slice(0, 1), add: false };
     const { choices } = wordsSaid(said, options, words2);
-    return choices.length > 0 ? unclear(true) : order;
+    return choices.length > 0 ? unclear : order;
   }
   if (strip(said, words2.agent).found) return { kind: "other" };
   const own = strip(said, words2.own);
@@ -1008,13 +1008,13 @@ function readAnswer(text, questions, index, words2) {
   for (const list of [words2.yes, words2.no]) {
     if (!saysOnly(fold(text), list, words2)) continue;
     const matching = options.flatMap((option, i) => list.includes(fold(option.label).split(" ")[0]) ? [i] : []);
-    return matching.length === 1 ? { kind: "pick", choices: matching, add: false } : unclear(true);
+    return matching.length === 1 ? { kind: "pick", choices: matching, add: false } : unclear;
   }
   return readChoice(text, said, question, words2) ?? unmatched(text, said, words2);
 }
 function readConfirmation(text, questions, words2, changing = false) {
   const said = fold(text);
-  if (!said) return unclear(false);
+  if (!said) return unclear;
   if (saysOnly(said, words2.yes, words2)) return { kind: "yes" };
   if (saysOnly(said, words2.no, words2)) return { kind: "no" };
   const order = command(said, words2);
@@ -1022,7 +1022,7 @@ function readConfirmation(text, questions, words2, changing = false) {
   if (strip(said, words2.agent).found) return { kind: "other" };
   const change = readChange(fold(withoutLeadingNo(text, words2)), questions, words2, changing);
   if (change) return change;
-  if (words2.yes.some((yes) => find(said, yes) === 0)) return unclear(true);
+  if (words2.yes.some((yes) => find(said, yes) === 0)) return unclear;
   return unmatched(text, said, words2);
 }
 function needsScreen(questions, words2) {
@@ -1089,14 +1089,14 @@ function createDialogue({ forms, words: words2, t: t2, agent, say, after }) {
   function ask(index, before = "") {
     const form = formOf();
     if (!active || !form) return;
-    active = { ...active, mode: "asking", index, doubts: 0 };
+    active = { ...active, mode: "asking", index };
     change(form.id, () => ({ tab: index }));
     say([before, questionText(form, index)].filter(Boolean).join(" "), true);
   }
   function recap(before = "") {
     const form = formOf();
     if (!active || !form) return;
-    active = { ...active, mode: "recap", doubts: 0, recapped: answers(form) };
+    active = { ...active, mode: "recap", recapped: answers(form) };
     const one = form.questions.length === 1;
     const each = form.questions.map((question, i) => `${one ? "" : `${short(question.header ?? question.question, 80).replace(/[?:？：]\s*$/, "")}: `}${answerOf(form, i)}`);
     say([before, t2(one ? "form.recapOne" : "form.recapMany", one ? { answer: each[0] } : { answers: each.join("; ") })].filter(Boolean).join(" "), true);
@@ -1119,7 +1119,7 @@ function createDialogue({ forms, words: words2, t: t2, agent, say, after }) {
     for (let card = queue.shift(); card; card = queue.shift()) {
       const form = forms.open({ id: card.id, missionId: card.missionId, questions: card.questions });
       if (form.status !== "open") continue;
-      active = { id: card.id, mode: "asking", index: 0, doubts: 0, recapped: "" };
+      active = { id: card.id, mode: "asking", index: 0, recapped: "" };
       const message = gist(card.message);
       const opening = [
         form.questions.length > 1 ? t2("form.opensMany", { agent: agent(), count: form.questions.length }) : t2("form.opens", { agent: agent() }),
@@ -1206,7 +1206,7 @@ ${index}`, text);
     } else if (status === "failed") {
       const held = forms.get(id);
       if (!active && held?.status === "open") {
-        active = { id, mode: "recap", index: held.tab, doubts: 0, recapped: answers(held) };
+        active = { id, mode: "recap", index: held.tab, recapped: answers(held) };
         say(t2("form.sendFailed"), true);
         return;
       }
@@ -1220,6 +1220,7 @@ ${index}`, text);
     const form = formOf();
     if (!active || !form || !reading) return false;
     const { index, mode } = active;
+    const confirming = mode === "recap" || mode === "changing";
     switch (reading.kind) {
       case "pick":
         goOn(index, tick(form, index, reading.choices, reading.add));
@@ -1233,7 +1234,10 @@ ${index}`, text);
         say(t2("form.dictate"), true);
         return true;
       case "skip":
-        if (mode === "recap" || mode === "changing") break;
+        if (confirming) {
+          recap();
+          return true;
+        }
         write(form, index, t2("form.skippedAnswer"));
         goOn(index, t2("form.skipped"));
         return true;
@@ -1246,17 +1250,19 @@ ${index}`, text);
         void settle2(form.id, "cancel");
         return true;
       case "next":
-        if (mode === "recap" || mode === "changing") break;
+        if (confirming) {
+          recap();
+          return true;
+        }
         if (answerOf(form, index)) goOn(index);
         else if (form.questions.length > 1) ask((index + 1) % form.questions.length);
         else ask(index);
         return true;
       case "back":
-        ask(mode === "recap" || mode === "changing" ? form.questions.length - 1 : Math.max(0, index - 1));
+        ask(confirming ? form.questions.length - 1 : Math.max(0, index - 1));
         return true;
       case "yes":
-        if (mode !== "recap") break;
-        if (answers(form) !== active.recapped) recap();
+        if (mode !== "recap" || answers(form) !== active.recapped) recap();
         else void settle2(form.id, "submit");
         return true;
       case "no":
@@ -1264,7 +1270,7 @@ ${index}`, text);
           ask(0);
           return true;
         }
-        active = { ...active, mode: "changing", doubts: 0 };
+        active = { ...active, mode: "changing" };
         say(t2("form.whichChange"), true);
         return true;
       case "change":
@@ -1272,22 +1278,14 @@ ${index}`, text);
           ask(reading.question);
           return true;
         }
-        active = { ...active, mode: "changing", doubts: 0 };
+        active = { ...active, mode: "changing" };
         say(t2("form.whichChange"), true);
         return true;
+      // Never guessed, and never asked again: the agent would wait behind the form for as long as the doubt lasts.
+      case "unclear":
       case "other":
         return false;
-      case "unclear":
-        if (!reading.near && active.doubts > 0) return false;
     }
-    active = { ...active, doubts: active.doubts + 1 };
-    if (mode === "recap") say(t2("form.confirmUnclear"), true);
-    else if (mode === "changing") say(t2("form.whichChange"), true);
-    else {
-      const question = questionText({ ...form, questions: [form.questions[index]] }, 0);
-      say([t2("form.unclear"), question, ...form.questions[index].options?.length ? [t2("form.ownHint")] : []].join(" "), true);
-    }
-    return true;
   }
   return {
     update,
@@ -1395,14 +1393,11 @@ var de_default = {
     several: "Du kannst mehrere wählen.",
     recommended: "{choice}, empfohlen",
     free: "Antworte mit eigenen Worten.",
-    unclear: "Das war für mich keine klare Antwort.",
-    ownHint: "Für eine eigene Antwort beginne mit „meine Antwort ist“.",
     dictate: "Nur zu, ich höre.",
     skipped: "Übersprungen.",
     skippedAnswer: "(Übersprungen, keine Antwort)",
     recapOne: "Deine Antwort: {answer}. Soll ich sie senden?",
     recapMany: "Deine Antworten: {answers}. Soll ich sie senden?",
-    confirmUnclear: "Sag ja zum Senden oder sag mir, was ich ändern soll.",
     whichChange: "Welche Frage möchtest du ändern?",
     sent: "An {agent} gesendet.",
     sendFailed: "Deine Antworten sind nicht angekommen. Sag ja, um es noch einmal zu versuchen.",
@@ -1488,14 +1483,11 @@ var en_default = {
     several: "You can pick more than one.",
     recommended: "{choice}, recommended",
     free: "Answer in your own words.",
-    unclear: "I did not get a clear answer.",
-    ownHint: "To answer in your own words, start with “my answer is”.",
     dictate: "Go ahead, I am listening.",
     skipped: "Skipped.",
     skippedAnswer: "(Skipped, no answer)",
     recapOne: "Your answer: {answer}. Shall I send it?",
     recapMany: "Your answers: {answers}. Shall I send them?",
-    confirmUnclear: "Say yes to send, or tell me what to change.",
     whichChange: "Which question do you want to change?",
     sent: "Sent to {agent}.",
     sendFailed: "Your answers did not go through. Say yes to try again.",
@@ -1581,14 +1573,11 @@ var es_default = {
     several: "Puedes elegir varias.",
     recommended: "{choice}, recomendada",
     free: "Responde con tus palabras.",
-    unclear: "No he entendido una respuesta clara.",
-    ownHint: "Para responder con tus palabras, empieza por «mi respuesta es».",
     dictate: "Adelante, te escucho.",
     skipped: "Pregunta omitida.",
     skippedAnswer: "(Pregunta omitida, sin respuesta)",
     recapOne: "Tu respuesta: {answer}. ¿La envío?",
     recapMany: "Tus respuestas: {answers}. ¿Las envío?",
-    confirmUnclear: "Di sí para enviar o dime qué hay que cambiar.",
     whichChange: "¿Qué pregunta quieres cambiar?",
     sent: "Enviado a {agent}.",
     sendFailed: "Tus respuestas no se han enviado. Di sí para volver a intentarlo.",
@@ -1674,14 +1663,11 @@ var fr_default = {
     several: "Vous pouvez en choisir plusieurs.",
     recommended: "{choice}, recommandé",
     free: "Répondez avec vos mots.",
-    unclear: "Je n’ai pas compris votre réponse.",
-    ownHint: "Pour répondre avec vos mots, commencez par « ma réponse est ».",
     dictate: "Allez-y, je vous écoute.",
     skipped: "Question passée.",
     skippedAnswer: "(Question passée, sans réponse)",
     recapOne: "Votre réponse : {answer}. Je l’envoie ?",
     recapMany: "Vos réponses : {answers}. Je les envoie ?",
-    confirmUnclear: "Dites oui pour envoyer, ou dites-moi ce qu’il faut changer.",
     whichChange: "Quelle question voulez-vous changer ?",
     sent: "Envoyé à {agent}.",
     sendFailed: "Vos réponses ne sont pas parties. Dites oui pour réessayer.",
@@ -1767,14 +1753,11 @@ var it_default = {
     several: "Puoi sceglierne più di una.",
     recommended: "{choice}, consigliata",
     free: "Rispondi con parole tue.",
-    unclear: "Non ho capito una risposta chiara.",
-    ownHint: "Per rispondere con parole tue, inizia con «la mia risposta è».",
     dictate: "Dimmi pure, ti ascolto.",
     skipped: "Domanda saltata.",
     skippedAnswer: "(Domanda saltata, nessuna risposta)",
     recapOne: "La tua risposta: {answer}. La invio?",
     recapMany: "Le tue risposte: {answers}. Le invio?",
-    confirmUnclear: "Di’ sì per inviare, oppure dimmi cosa cambiare.",
     whichChange: "Quale domanda vuoi cambiare?",
     sent: "Inviato a {agent}.",
     sendFailed: "Le tue risposte non sono partite. Di’ sì per riprovare.",
@@ -1860,14 +1843,11 @@ var ja_default = {
     several: "複数選べます。",
     recommended: "{choice}、おすすめ",
     free: "自由にお答えください。",
-    unclear: "お答えをはっきり聞き取れませんでした。",
-    ownHint: "自分の言葉で答えるときは「私の答えは」から始めてください。",
     dictate: "どうぞ、お話しください。",
     skipped: "スキップしました。",
     skippedAnswer: "（スキップ、回答なし）",
     recapOne: "回答は「{answer}」です。送信しますか？",
     recapMany: "回答は次のとおりです。{answers}。送信しますか？",
-    confirmUnclear: "送信するなら「はい」、変更するなら変更したい内容を言ってください。",
     whichChange: "どの質問を変更しますか？",
     sent: "{agent}に送信しました。",
     sendFailed: "回答を送信できませんでした。もう一度試すなら「はい」と言ってください。",
@@ -1953,14 +1933,11 @@ var ko_default = {
     several: "여러 개를 고를 수 있습니다.",
     recommended: "{choice}, 추천",
     free: "편하게 말씀해 주세요.",
-    unclear: "답변을 분명히 알아듣지 못했습니다.",
-    ownHint: "직접 답하려면 “제 답은”으로 시작해 주세요.",
     dictate: "네, 말씀하세요.",
     skipped: "건너뛰었습니다.",
     skippedAnswer: "(건너뜀, 답변 없음)",
     recapOne: "답변은 {answer}입니다. 보낼까요?",
     recapMany: "답변은 다음과 같습니다. {answers}. 보낼까요?",
-    confirmUnclear: "보내려면 “네”라고 하시고, 바꿀 것이 있으면 말씀해 주세요.",
     whichChange: "어느 질문을 바꿀까요?",
     sent: "{agent} 에이전트에게 보냈습니다.",
     sendFailed: "답변을 보내지 못했습니다. 다시 시도하려면 “네”라고 말씀해 주세요.",
@@ -2046,14 +2023,11 @@ var nl_default = {
     several: "Je kunt er meer dan één kiezen.",
     recommended: "{choice}, aanbevolen",
     free: "Antwoord in je eigen woorden.",
-    unclear: "Ik heb geen duidelijk antwoord gehoord.",
-    ownHint: "Begin met ‘mijn antwoord is’ om in je eigen woorden te antwoorden.",
     dictate: "Ga je gang, ik luister.",
     skipped: "Overgeslagen.",
     skippedAnswer: "(Overgeslagen, geen antwoord)",
     recapOne: "Je antwoord: {answer}. Zal ik het versturen?",
     recapMany: "Je antwoorden: {answers}. Zal ik ze versturen?",
-    confirmUnclear: "Zeg ja om te versturen, of zeg wat er anders moet.",
     whichChange: "Welke vraag wil je wijzigen?",
     sent: "Verstuurd naar {agent}.",
     sendFailed: "Je antwoorden zijn niet verstuurd. Zeg ja om het opnieuw te proberen.",
@@ -2139,14 +2113,11 @@ var pl_default = {
     several: "Możesz wybrać więcej niż jedną odpowiedź.",
     recommended: "{choice}, zalecane",
     free: "Odpowiedz własnymi słowami.",
-    unclear: "Nie udało mi się zrozumieć odpowiedzi.",
-    ownHint: "Aby odpowiedzieć własnymi słowami, zacznij od „moja odpowiedź to”.",
     dictate: "Proszę mówić, słucham.",
     skipped: "Pominięto.",
     skippedAnswer: "(Pominięto, brak odpowiedzi)",
     recapOne: "Twoja odpowiedź: {answer}. Wysłać?",
     recapMany: "Twoje odpowiedzi: {answers}. Wysłać?",
-    confirmUnclear: "Powiedz tak, aby wysłać, albo powiedz, co zmienić.",
     whichChange: "Które pytanie chcesz zmienić?",
     sent: "Wysłano do: {agent}.",
     sendFailed: "Odpowiedzi nie zostały wysłane. Powiedz tak, aby spróbować ponownie.",
@@ -2232,14 +2203,11 @@ var pt_BR_default = {
     several: "Você pode escolher mais de uma.",
     recommended: "{choice}, recomendada",
     free: "Responda com suas palavras.",
-    unclear: "Não entendi uma resposta clara.",
-    ownHint: "Para responder com suas palavras, comece com “minha resposta é”.",
     dictate: "Pode falar, estou ouvindo.",
     skipped: "Pergunta pulada.",
     skippedAnswer: "(Pergunta pulada, sem resposta)",
     recapOne: "Sua resposta: {answer}. Posso enviar?",
     recapMany: "Suas respostas: {answers}. Posso enviar?",
-    confirmUnclear: "Diga sim para enviar ou me diga o que mudar.",
     whichChange: "Qual pergunta você quer mudar?",
     sent: "Enviado para {agent}.",
     sendFailed: "Suas respostas não foram enviadas. Diga sim para tentar de novo.",
@@ -2325,14 +2293,11 @@ var zh_CN_default = {
     several: "可以选多个。",
     recommended: "{choice}，推荐",
     free: "请用自己的话回答。",
-    unclear: "我没有听清你的回答。",
-    ownHint: "想用自己的话回答，请以“我的回答是”开头。",
     dictate: "请说，我在听。",
     skipped: "已跳过。",
     skippedAnswer: "（已跳过，未回答）",
     recapOne: "你的回答是：{answer}。要发送吗？",
     recapMany: "你的回答是：{answers}。要发送吗？",
-    confirmUnclear: "说“是”就发送，或者告诉我要改什么。",
     whichChange: "你想改哪个问题？",
     sent: "已发送给 {agent}。",
     sendFailed: "回答没有发出去。说“是”再试一次。",

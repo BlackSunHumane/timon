@@ -52,8 +52,6 @@ type Active = {
   id: string;
   mode: 'asking' | 'dictating' | 'recap' | 'changing';
   index: number;
-  /** Answers in a row that named nothing. */
-  doubts: number;
   /** The answers as they were read back. A yes is to those. */
   recapped: string;
 };
@@ -122,7 +120,7 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
   function ask(index: number, before = ''): void {
     const form = formOf();
     if (!active || !form) return;
-    active = { ...active, mode: 'asking', index, doubts: 0 };
+    active = { ...active, mode: 'asking', index };
     change(form.id, () => ({ tab: index }));
     say([before, questionText(form, index)].filter(Boolean).join(' '), true);
   }
@@ -130,7 +128,7 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
   function recap(before = ''): void {
     const form = formOf();
     if (!active || !form) return;
-    active = { ...active, mode: 'recap', doubts: 0, recapped: answers(form) };
+    active = { ...active, mode: 'recap', recapped: answers(form) };
     const one = form.questions.length === 1;
     const each = form.questions.map((question, i) => `${one ? '' : `${short(question.header ?? question.question, 80).replace(/[?:？：]\s*$/, '')}: `}${answerOf(form, i)}`);
     say([before, t(one ? 'form.recapOne' : 'form.recapMany', one ? { answer: each[0]! } : { answers: each.join('; ') })].filter(Boolean).join(' '), true);
@@ -154,7 +152,7 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
     for (let card = queue.shift(); card; card = queue.shift()) {
       const form = forms.open({ id: card.id, missionId: card.missionId, questions: card.questions! });
       if (form.status !== 'open') continue;
-      active = { id: card.id, mode: 'asking', index: 0, doubts: 0, recapped: '' };
+      active = { id: card.id, mode: 'asking', index: 0, recapped: '' };
       const message = gist(card.message);
       const opening = [
         form.questions.length > 1 ? t('form.opensMany', { agent: agent(), count: form.questions.length }) : t('form.opens', { agent: agent() }),
@@ -249,7 +247,7 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
     } else if (status === 'failed') {
       const held = forms.get(id);
       if (!active && held?.status === 'open') {
-        active = { id, mode: 'recap', index: held.tab, doubts: 0, recapped: answers(held) };
+        active = { id, mode: 'recap', index: held.tab, recapped: answers(held) };
         say(t('form.sendFailed'), true);
         return;
       }
@@ -265,12 +263,14 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
     const form = formOf();
     if (!active || !form || !reading) return false;
     const { index, mode } = active;
+    /** Every question has its answer. */
+    const confirming = mode === 'recap' || mode === 'changing';
     switch (reading.kind) {
       case 'pick': goOn(index, tick(form, index, reading.choices, reading.add)); return true;
       case 'text': write(form, index, text.replace(/\s+/g, ' ').trim()); goOn(index, ended(short(text, 200))); return true;
       case 'dictate': active = { ...active, mode: 'dictating' }; say(t('form.dictate'), true); return true;
       case 'skip':
-        if (mode === 'recap' || mode === 'changing') break;
+        if (confirming) { recap(); return true; }
         write(form, index, t('form.skippedAnswer'));
         goOn(index, t('form.skipped'));
         return true;
@@ -281,42 +281,33 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
         return true;
       case 'cancel': void settle(form.id, 'cancel'); return true;
       case 'next':
-        if (mode === 'recap' || mode === 'changing') break;
+        if (confirming) { recap(); return true; }
         if (answerOf(form, index)) goOn(index);
         else if (form.questions.length > 1) ask((index + 1) % form.questions.length);
         else ask(index);
         return true;
       case 'back':
-        ask(mode === 'recap' || mode === 'changing' ? form.questions.length - 1 : Math.max(0, index - 1));
+        ask(confirming ? form.questions.length - 1 : Math.max(0, index - 1));
         return true;
       case 'yes':
-        if (mode !== 'recap') break;
-        // Changed on screen since it was read back: the yes was to something else.
-        if (answers(form) !== active.recapped) recap();
+        // Said to "which question?", or changed on screen since it was read back: the yes was to something else.
+        if (mode !== 'recap' || answers(form) !== active.recapped) recap();
         else void settle(form.id, 'submit');
         return true;
       case 'no':
         if (mode === 'recap' && form.questions.length === 1) { ask(0); return true; }
-        active = { ...active, mode: 'changing', doubts: 0 };
+        active = { ...active, mode: 'changing' };
         say(t('form.whichChange'), true);
         return true;
       case 'change':
         if (reading.question !== null) { ask(reading.question); return true; }
-        active = { ...active, mode: 'changing', doubts: 0 };
+        active = { ...active, mode: 'changing' };
         say(t('form.whichChange'), true);
         return true;
-      case 'other': return false;
+      // Never guessed, and never asked again: the agent would wait behind the form for as long as the doubt lasts.
       case 'unclear':
-        if (!reading.near && active.doubts > 0) return false;
+      case 'other': return false;
     }
-    active = { ...active, doubts: active.doubts + 1 };
-    if (mode === 'recap') say(t('form.confirmUnclear'), true);
-    else if (mode === 'changing') say(t('form.whichChange'), true);
-    else {
-      const question = questionText({ ...form, questions: [form.questions[index]!] }, 0);
-      say([t('form.unclear'), question, ...(form.questions[index]!.options?.length ? [t('form.ownHint')] : [])].join(' '), true);
-    }
-    return true;
   }
 
   return {

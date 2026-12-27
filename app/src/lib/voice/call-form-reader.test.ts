@@ -6,7 +6,7 @@ import { packageSources } from '../package-client-test-dom';
 import { CALL_SOURCES } from './call-session.fixture';
 
 type Question = { question: string; header?: string; headerKey?: string; multiSelect?: boolean; options?: Array<{ label: string; description?: string; labelKey?: string }> };
-type Reading = { kind: string; choices?: number[]; add?: boolean; question?: number | null; near?: boolean };
+type Reading = { kind: string; choices?: number[]; add?: boolean; question?: number | null };
 type Reader = {
   readAnswer(text: string, questions: Question[], index: number, words: unknown): Reading;
   readConfirmation(text: string, questions: Question[], words: unknown, changing?: boolean): Reading;
@@ -31,7 +31,7 @@ const ask = (...labels: string[]): Question => ({ question: 'Which one?', option
 function told(reading: Reading): string {
   if (reading.kind === 'pick') return `${reading.add ? '+' : ''}${reading.choices!.map((i) => i + 1).join(',')}`;
   if (reading.kind === 'change') return `change ${reading.question === null ? '?' : reading.question! + 1}`;
-  return reading.kind === 'unclear' ? `unclear${reading.near ? ' near' : ''}` : reading.kind;
+  return reading.kind;
 }
 /** Every sentence of the table, so that one run shows all that is misread. */
 const reads = (question: Question, table: Record<string, string>, lexicon = words, questions = [question]) => {
@@ -58,17 +58,17 @@ test('one choice: by its label, by its place, or in other words that name only i
 test('what could be two answers, or none, is never guessed', () => {
   reads(ask('Merge into main', 'Merge into the release', 'Wait'), {
     'merge': 'unclear',
-    'merge into main or the release': 'unclear near',
-    'not the first': 'unclear near',
-    'the fourth': 'unclear near',
-    'the first or the second': 'unclear near',
-    'both': 'unclear near',
-    'yes': 'unclear near',
+    'merge into main or the release': 'unclear',
+    'not the first': 'unclear',
+    'the fourth': 'unclear',
+    'the first or the second': 'unclear',
+    'both': 'unclear',
+    'yes': 'unclear',
     'hmm': 'unclear',
-    'the recommended one': 'unclear near',
+    'the recommended one': 'unclear',
   });
-  reads(ask('Keep 2 copies', 'Keep 1 copy'), { 'the second': '2', 'keep 2 copies': '1', '2': 'unclear near' });
-  reads(ask('Cancel the job', 'Keep it'), { cancel: 'unclear near', 'cancel the job': '1' });
+  reads(ask('Keep 2 copies', 'Keep 1 copy'), { 'the second': '2', 'keep 2 copies': '1', '2': 'unclear' });
+  reads(ask('Cancel the job', 'Keep it'), { cancel: 'unclear', 'cancel the job': '1' });
   reads(ask('Yes', 'No'), { 'yes please': '1', no: '2', 'No.': '2' });
   reads(ask('Do not merge', 'Merge'), { 'do not merge': '1', merge: '2' });
 });
@@ -104,8 +104,8 @@ test('several choices at once', () => {
     'Linux and the last one': '1,4',
     'and also the web': '+4',
     'one and three': '1,3',
-    'the first and three': 'unclear near',
-    'Linux, not Windows': 'unclear near',
+    'the first and three': 'unclear',
+    'Linux, not Windows': 'unclear',
     Windows: '3',
   });
 });
@@ -120,8 +120,8 @@ test('a free answer is taken as said, a question back is not', () => {
 test('before anything is sent: a yes alone sends, a change names its question', () => {
   const questions = [{ ...ask('Left', 'Right'), header: 'Road' }, { question: 'Which name?', header: 'Name' }, { question: 'Which day?' }];
   const table: Record<string, string> = {
-    'yes': 'yes', 'Yes, send it.': 'yes', 'go ahead': 'yes', 'no': 'no', 'okay': 'unclear', 'yes but later': 'unclear near',
-    'Change the second one': 'change 2', 'no, change the name': 'change 2', 'change question 3': 'change 3', 'change the fifth': 'unclear near',
+    'yes': 'yes', 'Yes, send it.': 'yes', 'go ahead': 'yes', 'no': 'no', 'okay': 'unclear', 'yes but later': 'unclear',
+    'Change the second one': 'change 2', 'no, change the name': 'change 2', 'change question 3': 'change 3', 'change the fifth': 'unclear',
     'change it': 'change ?', 'repeat': 'repeat', 'cancel': 'cancel', 'By the way, are the tests of yesterday green?': 'other',
   };
   assert.deepEqual(Object.fromEntries(Object.keys(table).map((said) => [said, told(readConfirmation(said, questions, words))])), table);
@@ -133,7 +133,7 @@ test('before anything is sent: a yes alone sends, a change names its question', 
 test('the other languages of the person, and labels in another one', () => {
   reads(ask('Fusionner dans main (recommandé)', 'Attendre la relecture', 'Jeter la branche'), { // french-ok: what a French speaker is asked
     'la deuxième': '2', 'je prends la première, s\'il te plaît': '1', 'plutôt attendre la relecture': '2', // french-ok: spoken answers
-    'celle que tu recommandes': '1', 'pas la première': 'unclear near', 'répète': 'repeat', 'annule': 'cancel', // french-ok: spoken answers
+    'celle que tu recommandes': '1', 'pas la première': 'unclear', 'répète': 'repeat', 'annule': 'cancel', // french-ok: spoken answers
     'ma réponse est de tout refaire': 'text', 'numéro trois': '3', 'the second one': '2', // french-ok: spoken answers
   }, heardWords(['fr-FR', 'en']));
   const several = { ...ask('Linux', 'macOS', 'Windows'), multiSelect: true };
