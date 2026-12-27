@@ -1,56 +1,96 @@
 /**
- * `/api/gpt-live/*`: an anonymous caller is refused before anything else, and a
- * playback report carries no speech. Isolated TIMON_HOME, witness on
- * 127.0.0.1:0.
+ * `/api/plugins/gpt-live/*`: only a signed-in person holding `missions:spawn`,
+ * and only the owner of a call drives it. Temporary home, a fake app-server.
  */
-import { mkdtempSync } from 'node:fs';
+import { createTestAccount, grantTestPermissions } from '../../tests/helpers/accounts.js';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { once } from 'node:events';
-import type { AddressInfo } from 'node:net';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 
-process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-gpt-live-'));
+process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-voice-routes-'));
 await import('../../tests/helpers/paid-license.js');
 process.env.TIMON_RESOURCE_GUARD_ENABLED = '0';
 
 const { createDaemonAuthMiddleware } = await import('../plugins-bundled/http/auth.js');
 const { registerRoutes: registerUserRoutes } = await import('../plugins-bundled/users/routes.js');
-const { registerRoutes, GPT_LIVE_SETTING, DEFAULT_INSTRUCTIONS, voicePrompt } = await import('../../../plugins/gpt-live/src/routes.js');
-const { setSetting } = await import('../settings.js');
+const { createCodexVoice } = await import('../../../plugins/gpt-live/src/codex/calls.js');
+const { codexAuthFile } = await import('../../../plugins/gpt-live/src/codex/home.js');
+const { registerRoutes } = await import('../../../plugins/gpt-live/src/routes.js');
+const { invalidateSettingsCache, resolve, retiredSettingsInUse, setSetting } = await import('../settings.js');
+const { issueMissionApiToken } = await import('../users/api-tokens.js');
 const { SESSION_COOKIE } = await import('../users/session.js');
+const { dbApi } = await import('../db.js');
+const { hashPassword } = await import('../users/password.js');
 const { useTimon } = await import('../../../plugins/gpt-live/src/timon.js');
 const { systemApi } = await import('../../tests/helpers/system-api.js');
+const { identityFromRequest, runPluginRequest } = await import('./als.js');
+const { callControl, voiceFor } = await import('./voice-facade.js');
 useTimon(await systemApi('gpt-live'));
 
 const TOKEN = 'witness-daemon-token';
+const FAKE = fileURLToPath(new URL('../../tests/fixtures/fake-app-server.mjs', import.meta.url));
+
+const dir = mkdtempSync(join(tmpdir(), 'voice-routes-'));
+// The CLI's own sign-in, as the product resolves it: never the real `~/.codex`.
+process.env.CODEX_AUTH_DIR = dir;
+writeFileSync(join(dir, 'auth.json'), JSON.stringify({ tokens: { access_token: 'x' } }));
+let spawned = 0;
+let cliVersion: string | null = 'codex-cli 0.179.0';
+const voice = createCodexVoice({
+  launcher: {
+    version: async () => cliVersion,
+    spawn: (_args, options) => {
+      spawned += 1;
+      return spawn(process.execPath, [FAKE, 'ok', join(dir, 'log.jsonl')], { ...options, stdio: ['pipe', 'pipe', 'pipe'] });
+    },
+  },
+  authFile: codexAuthFile,
+  homeRoot: join(dir, 'runs'),
+  limits: { pollWaitMs: 50 },
+});
+// As `apply` wires it.
+const host = voiceFor('gpt-live', [{ id: 'gpt-live' }], () => {});
+host.onAnswer('gpt-live', voice.say);
+host.onCallEnded(voice.release);
+/** The call package's own hold on the calls. */
+const control = callControl();
 
 const app = express();
 app.use(createDaemonAuthMiddleware({ token: TOKEN, required: true }));
 app.use(express.json());
 registerUserRoutes(app, { setupPolicy: 'free' });
-registerRoutes(app);
+const engine = express.Router();
+engine.use((req, _res, next) => { runPluginRequest(identityFromRequest(req), next); });
+registerRoutes(engine, voice, host.ownsCall);
+// Stands for `POST /api/call`: a call exists before its engine is asked anything.
+engine.post('/begin/:id', (req, res) => {
+  res.json({ begun: control.begin(req, req.params.id, 'gpt-live', 'gpt-live') });
+});
+const ROOT = '/api/plugins/gpt-live';
+app.use(ROOT, engine);
 
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const { port } = server.address() as AddressInfo;
-const base = `http://127.0.0.1:${port}`;
-test.after(() => { server.close(); });
+test.after(async () => { server.close(); await voice.dispose(); });
 
 async function call(method: string, path: string, opts: { body?: unknown; cookie?: string; bearer?: string } = {}) {
   const headers: Record<string, string> = {};
   if (opts.body !== undefined) headers['content-type'] = 'application/json';
   if (opts.cookie) headers.cookie = `${SESSION_COOKIE}=${encodeURIComponent(opts.cookie)}`;
   if (opts.bearer) headers.authorization = `Bearer ${opts.bearer}`;
-  const res = await fetch(`${base}${path}`, {
-    method,
-    headers,
-    ...(opts.body === undefined ? {} : { body: JSON.stringify(opts.body) }),
+  const res = await fetch(`http://127.0.0.1:${port}${path}`, {
+    method, headers, ...(opts.body === undefined ? {} : { body: JSON.stringify(opts.body) }),
   });
   const text = await res.text();
-  return { status: res.status, text, json: text.startsWith('{') ? JSON.parse(text) as Record<string, unknown> : null, res };
+  return { status: res.status, json: text ? JSON.parse(text) as Record<string, unknown> : null, res };
 }
 
 function sessionCookie(res: Response): string {
@@ -59,104 +99,120 @@ function sessionCookie(res: Response): string {
   return decodeURIComponent(line.split(';')[0]!.slice(SESSION_COOKIE.length + 1));
 }
 
+async function account(email: string, isSuperadmin: boolean): Promise<{ id: string; cookie: string }> {
+  const user = createTestAccount(dbApi, { email, name: email, passwordHash: await hashPassword('a-long-secret'), isSuperadmin });
+  const login = await call('POST', '/api/auth/login', { body: { email, password: 'a-long-secret' } });
+  assert.equal(login.status, 200);
+  return { id: user.id, cookie: sessionCookie(login.res) };
+}
+
+/** A call begun by the call package for the holder of `cookie`: its address on the engine. */
+async function begun(cookie: string, last: number): Promise<{ id: string; url: string }> {
+  const id = `00000000-0000-4000-8000-${String(last).padStart(12, '0')}`;
+  assert.equal((await call('POST', `${ROOT}/begin/${id}`, { cookie })).json?.begun, true);
+  return { id, url: `${ROOT}/calls/${id}` };
+}
+
 const setup = await call('POST', '/api/auth/setup', {
   body: { email: 'admin@example.com', name: 'Admin', password: 'admin-secret' },
 });
 assert.equal(setup.status, 201);
 const admin = sessionCookie(setup.res);
+const ada = await account('ada@example.com', false);
+const mute = await account('mute@example.com', false);
+grantTestPermissions(dbApi, ada.id, ['missions:spawn']);
+grantTestPermissions(dbApi, mute.id, ['missions:spawn', '-missions:spawn']);
 
-test('an anonymous caller is refused', async () => {
-  assert.equal((await call('GET', '/api/gpt-live/status')).status, 401);
-  assert.equal((await call('POST', '/api/gpt-live/diagnostics', { body: {} })).status, 401);
-});
+const OFFER = { sdp: 'v=0 offer' };
+const said = (): string[] => readFileSync(join(dir, 'log.jsonl'), 'utf8').split('\n').filter((line) => line.includes('"thread/realtime/appendSpeech"'));
 
-test('the status says whether the voice is on and how quickly it talks, and nothing else', async () => {
-  assert.deepEqual((await call('GET', '/api/gpt-live/status', { cookie: admin })).json, { enabled: false, pace: 'normal' });
-  assert.deepEqual(setSetting(GPT_LIVE_SETTING, '1'), { ok: true });
-  assert.deepEqual((await call('GET', '/api/gpt-live/status', { cookie: admin })).json, { enabled: true, pace: 'normal' });
-});
-
-test('the voice prompt carries the three delegation labels OpenAI trains on', () => {
-  for (const label of ['Delegation policy:', 'Backend tools:', 'Delegate to the backend when:', 'Do not delegate to the backend when:']) {
-    assert.ok(DEFAULT_INSTRUCTIONS.includes(label), label);
+test('an anonymous caller, the daemon token, an agent and a user without the right are refused everywhere', async () => {
+  // An agent of someone who may call: it is not that person.
+  dbApi.createMission('ada-agent-mission', 'demo.agent', 'voice', undefined, ada.id);
+  const agent = issueMissionApiToken('ada-agent-mission');
+  const url = `${ROOT}/calls/00000000-0000-4000-8000-000000000000`;
+  for (const [method, path, body] of [
+    ['GET', `${ROOT}/status`], ['POST', url, OFFER], ['GET', `${url}/events`], ['POST', `${url}/say`, { text: 'x', kind: 'answer' }], ['DELETE', url],
+  ] as Array<[string, string, unknown?]>) {
+    assert.equal((await call(method, path, { body })).status, 401, `${method} ${path}`);
+    assert.equal((await call(method, path, { body, bearer: TOKEN })).status, 403, `${method} ${path}`);
+    assert.equal((await call(method, path, { body, bearer: agent })).status, 403, `${method} ${path}`);
+    assert.equal((await call(method, path, { body, cookie: mute.cookie })).status, 403, `${method} ${path}`);
   }
-  assert.ok(DEFAULT_INSTRUCTIONS.includes('Do not guess the result while waiting.'));
+  assert.equal(spawned, 0);
 });
 
-test('the pace setting words the prompt the next call opens with, answers read out included', async () => {
-  assert.doesNotMatch(DEFAULT_INSTRUCTIONS, /unhurried|pace/);
-  for (const [pace, words] of [['normal', 'natural and lively'], ['calm', 'pace: calm'], ['fast', 'pace: fast']] as const) {
-    assert.deepEqual(setSetting('TIMON_GPT_LIVE_PACE', pace), { ok: true });
-    assert.equal((await call('GET', '/api/gpt-live/status', { cookie: admin })).json?.pace, pace);
-    const prompt = voicePrompt('Speak French.');
-    assert.ok(prompt.startsWith(DEFAULT_INSTRUCTIONS));
-    assert.ok(prompt.includes(words), pace);
-    assert.equal(prompt.match(/Speaking pace:/g)?.length, 1);
-    assert.match(prompt, /including when you read out or sum up the backend agent's answers/);
-    assert.ok(prompt.endsWith('Speak French.'));
+test('a call needs the engine on, an offer and a bounded history', async () => {
+  const { id, url } = await begun(admin, 1);
+  const start = (body: unknown) => call('POST', url, { cookie: admin, body });
+  assert.equal((await start(OFFER)).json?.code, 'gpt_live_disabled');
+  assert.equal((await call('GET', `${ROOT}/status`, { cookie: admin })).json?.enabled, false);
+  assert.deepEqual(setSetting('TIMON_GPT_LIVE_ENABLED', '1'), { ok: true });
+  const tooMany = Array.from({ length: 41 }, () => ({ role: 'user', text: 'x' }));
+  for (const wrong of [{}, { ...OFFER, history: tooMany }, { ...OFFER, history: [{ role: 'system', text: 'x' }] }]) {
+    assert.equal((await start(wrong)).status, 400);
   }
-  assert.equal(setSetting('TIMON_GPT_LIVE_PACE', 'warp').ok, false);
-  assert.deepEqual(setSetting('TIMON_GPT_LIVE_PACE', 'normal'), { ok: true });
+  assert.equal(spawned, 0);
+  assert.deepEqual((await call('GET', `${ROOT}/status`, { cookie: admin })).json,
+    { state: 'ready', version: '0.179.0', required: '0.179.0', enabled: true, pace: 'normal' });
+  control.end(id);
 });
 
-test('the voice presents itself as the voice of the mission\'s agent, and says what it is when asked', () => {
-  assert.match(DEFAULT_INSTRUCTIONS, /voice of Timon for the agent of the user's current mission/);
-  assert.match(DEFAULT_INSTRUCTIONS, /Never call yourself ChatGPT/);
-  assert.match(DEFAULT_INSTRUCTIONS, /Do not offer to do the work yourself/);
-  assert.match(DEFAULT_INSTRUCTIONS, /What they do not say, you do not know/);
-  assert.match(voicePrompt(), /you are a voice provided by OpenAI through Codex\./);
+// Someone who used the voice with an API key, before it was withdrawn.
+test('a stored choice of connection is ignored, and without the Codex CLI the call says what is missing', async () => {
+  dbApi.setSetting('TIMON_GPT_LIVE_SOURCE', 'api_key');
+  invalidateSettingsCache();
+  assert.equal(resolve('TIMON_GPT_LIVE_SOURCE'), undefined);
+  assert.deepEqual(retiredSettingsInUse(), []);
+  const { id, url } = await begun(admin, 2);
+  cliVersion = null;
+  const res = await call('POST', url, { cookie: admin, body: OFFER });
+  cliVersion = 'codex-cli 0.179.0';
+  assert.deepEqual([res.status, res.json?.code], [409, 'gpt_live_codex_cli_missing']);
+  assert.equal(spawned, 0);
+  control.end(id);
 });
 
-test('the voice prompt forbids claiming work it did not delegate, and expects unrequested results', () => {
-  assert.match(DEFAULT_INSTRUCTIONS, /Never say you are looking, checking or doing something unless you delegate it/);
-  assert.match(DEFAULT_INSTRUCTIONS, /results can reach you without you asking/);
+test('the engine speaks for a call of the call package, for its owner alone and until it is over', async () => {
+  assert.deepEqual(setSetting('TIMON_GPT_LIVE_PACE', 'fast'), { ok: true });
+  const by = (cookie: string) => (method: string, path: string, body?: unknown) => call(method, path, { cookie, body });
+  const byAda = by(ada.cookie);
+  const none = await byAda('POST', `${ROOT}/calls/00000000-0000-4000-8000-000000000003`, OFFER);
+  assert.deepEqual([none.status, none.json?.code], [404, 'gpt_live_codex_call_not_found'], 'no such call');
+  assert.equal((await byAda('GET', `${ROOT}/calls/not-an-id/events`)).status, 404);
+
+  const { id, url } = await begun(ada.cookie, 3);
+  // The administrator included.
+  for (const [method, path, body] of [
+    ['POST', url, OFFER], ['GET', `${url}/events`], ['POST', `${url}/say`, { text: 'x', kind: 'answer' }], ['DELETE', url],
+  ] as Array<[string, string, unknown?]>) {
+    assert.equal((await by(admin)(method, path, body)).status, 404, `${method} ${path}`);
+  }
+  assert.equal(spawned, 0);
+  const started = await byAda('POST', url, OFFER);
+  assert.deepEqual([started.status, started.json], [201, { sdp: 'v=0 answer to v=0 offer' }]);
+  const opening = readFileSync(join(dir, 'log.jsonl'), 'utf8').split('\n').find((line) => line.includes('"thread/realtime/start"'));
+  assert.match(opening ?? '', /Speaking pace: fast/);
+  assert.match(opening ?? '', /a voice provided by OpenAI through Codex/);
+  assert.deepEqual((await byAda('GET', `${url}/events?after=0`)).json, { events: [], ended: null });
+  assert.equal((await byAda('GET', `${url}/events?after=-1`)).status, 400);
+
+  assert.equal(await control.answer(id, { id: 'r1', kind: 'answer', text: 'From the daemon.' }), true);
+  assert.equal((await byAda('POST', `${url}/say`, { text: 'From the page.', kind: 'answer' })).status, 204);
+  assert.equal((await byAda('POST', `${url}/say`, { text: 'x', kind: 'shout' })).status, 400);
+  assert.equal(said().length, 2);
+
+  control.end(id);
+  await voice.settled();
+  assert.equal((await byAda('GET', `${url}/events`)).status, 404);
+  assert.equal(await control.answer(id, { id: 'r2', kind: 'answer', text: 'Too late.' }), false);
 });
 
-test('a playback report is logged for a signed-in person, content-free and bounded', async (t) => {
-  const info = t.mock.method(console, 'info', () => {});
-  const report = {
-    when: 'end', verdict: 'received_not_played', refusal: 'NotAllowedError',
-    attached: true, paused: true, muted: false, silenced: false, readyState: 4, advancing: false,
-    trackMuted: false, bytes: 4_200, energy: 0.4, spoke: true, blocked: true, seconds: 12,
-    mic: 'speakerphone', inputs: ['speakerphone', 'bluetooth'], sink: 'default', visibility: 'visible',
-  };
-  const post = (opts: Parameters<typeof call>[2]) => call('POST', '/api/gpt-live/diagnostics', opts);
-  assert.equal((await post({ body: report })).status, 401);
-  assert.equal((await post({ body: report, bearer: TOKEN })).status, 403);
-  // Nothing that could carry speech: an extra key or a free label is refused.
-  assert.equal((await post({ cookie: admin, body: { ...report, transcript: 'hello' } })).status, 400);
-  assert.equal((await post({ cookie: admin, body: { ...report, mic: 'Jane’s headphones' } })).status, 400);
-  assert.equal((await post({ cookie: admin, body: { ...report, source: 'hello' } })).status, 400);
-  assert.equal(info.mock.callCount(), 0);
-
-  assert.equal((await post({ cookie: admin, body: report })).status, 204);
-  assert.equal(info.mock.callCount(), 1);
-  assert.equal(info.mock.calls[0]?.arguments[0], `[gpt-live] playback: ${JSON.stringify(report)}`);
-
-  // A page still open from an older version names its connection: still heard.
-  for (const source of ['api_key', 'codex']) assert.equal((await post({ cookie: admin, body: { ...report, source } })).status, 204);
-  assert.equal(info.mock.callCount(), 3);
-
-  // How the sphere ran is optional: a page that predates it is still heard.
-  const sphere = { images: 1_800, fps: 58.7, worstMs: 420, slowShare: 0.031, rung: 1, targetFps: 60, drawMs: 1.24, longTasks: 3, longTaskMs: 610 };
-  for (const extra of [sphere, { ...sphere, longTasks: null, longTaskMs: null }, null]) {
-    assert.equal((await post({ cookie: admin, body: { ...report, sphere: extra } })).status, 204);
-    assert.equal(info.mock.calls.at(-1)?.arguments[0], `[gpt-live] playback: ${JSON.stringify({ ...report, sphere: extra })}`);
-  }
-  for (const wrong of [{ ...sphere, note: 'hello' }, { ...sphere, fps: 'fast' }, { ...sphere, slowShare: 2 }, { fps: 60 }]) {
-    assert.equal((await post({ cookie: admin, body: { ...report, sphere: wrong } })).status, 400);
-  }
-  assert.equal(info.mock.callCount(), 6);
-
-  // What went on off screen: numbers only, and only when the page left it.
-  const hidden = { periods: 2, seconds: 95, longestGap: 61, bytes: 380_000, energy: 1.2, playedSeconds: 94, micMuted: false };
-  assert.equal((await post({ cookie: admin, body: { ...report, hidden } })).status, 204);
-  assert.equal(info.mock.calls.at(-1)?.arguments[0], `[gpt-live] playback: ${JSON.stringify({ ...report, hidden })}`);
-  for (const wrong of [{ ...hidden, said: 'hello' }, { ...hidden, micMuted: 'no' }, { periods: 1 }]) {
-    assert.equal((await post({ cookie: admin, body: { ...report, hidden: wrong } })).status, 400);
-  }
-  assert.equal(info.mock.callCount(), 7);
-
-  for (let i = 0; i < 20; i += 1) assert.equal((await post({ cookie: admin, body: report })).status, 204);
-  assert.equal(info.mock.callCount(), 10);
+test('the page that hangs up ends the session at once', async () => {
+  const { id, url } = await begun(ada.cookie, 4);
+  assert.equal((await call('POST', url, { cookie: ada.cookie, body: OFFER })).status, 201);
+  assert.equal((await call('DELETE', url, { cookie: ada.cookie })).status, 204);
+  await voice.settled();
+  assert.deepEqual((await call('GET', `${url}/events`, { cookie: ada.cookie })).json, { events: [], ended: { error: null } });
+  control.end(id);
 });

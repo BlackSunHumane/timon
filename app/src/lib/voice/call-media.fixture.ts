@@ -4,6 +4,7 @@ import type { TestContext } from 'node:test';
 export class FakeTrack extends EventTarget {
   readonly kind = 'audio';
   readonly label = 'Default';
+  readonly muted = false;
   readyState: 'live' | 'ended' = 'live';
   #enabled = true;
   get enabled() { return this.#enabled; }
@@ -40,13 +41,16 @@ export class FakeSource extends FakeNode {
   finish() { this.onended?.(); }
 }
 
+/** The window keeps one player from a call to the next, so from a test to the next. */
+const elements: Array<{ paused: boolean; srcObject: unknown }> = [];
+
 export function fakeMedia(t: TestContext) {
   const media = {
     streams: [] as FakeStream[],
     sources: [] as FakeSource[],
     contexts: [] as Array<{ state: string }>,
     worklets: [] as Array<{ port: { onmessage: ((message: { data: Float32Array }) => void) | null } }>,
-    elements: [] as Array<{ paused: boolean; srcObject: unknown }>,
+    elements,
     cancelledVoices: 0,
     /** What `getUserMedia` answers. */
     ask: (): Promise<FakeStream> => Promise.resolve(new FakeStream()),
@@ -68,7 +72,9 @@ export function fakeMedia(t: TestContext) {
     constructor() { media.contexts.push(this); }
     async resume() {}
     async close() { this.state = 'closed'; }
-    createAnalyser() { return Object.assign(new FakeNode(), { fftSize: 0, smoothingTimeConstant: 0, getByteTimeDomainData: (into: Uint8Array) => { into.fill(192); } }); }
+    addEventListener() {}
+    removeEventListener() {}
+    createAnalyser() { return Object.assign(new FakeNode(), { context: this, fftSize: 0, smoothingTimeConstant: 0, getByteTimeDomainData: (into: Uint8Array) => { into.fill(192); } }); }
     createMediaStreamSource() { return new FakeNode(); }
     createGain() { return Object.assign(new FakeNode(), { gain: { value: 1 } }); }
     createBuffer(_channels: number, length: number, rate: number) { const data = new Float32Array(length); return { duration: length / rate, getChannelData: () => data }; }

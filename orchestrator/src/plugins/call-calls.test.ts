@@ -64,6 +64,26 @@ const request = (m: Mission, text: string) => ({ conversation: m.conversation, t
 const settle = () => new Promise((resolve) => setTimeout(resolve, 15));
 const refused = (code: string) => (error: unknown) => error instanceof CallError && error.body.code === code;
 
+test('a thread that becomes a mission during the call has its first answer told, already over or not', (t) => {
+  const { calls, said, start } = rig(t);
+  const id = start('ada');
+  const quick = mission();
+  quick.asked('typed first');
+  quick.turn('Done already.');
+  calls.join('ada', id, quick.conversation);
+  calls.join('ada', id, quick.conversation);
+  assert.deepEqual(said, ['note: Done already.']);
+
+  const slow = mission('m2');
+  slow.asked('typed too');
+  calls.join('ada', id, slow.conversation);
+  assert.equal(said.length, 1);
+  slow.turn('Done later.');
+  calls.turnEnded('m2');
+  assert.deepEqual(said, ['note: Done already.', 'note: Done later.']);
+  assert.throws(() => calls.join('bob', id, slow.conversation), refused('call_not_found'));
+});
+
 test('the answer goes to the engine at the end of the turn, and the page is told it was said', async (t) => {
   const { calls, said, start } = rig(t);
   const m = mission();
@@ -89,36 +109,43 @@ test('the answer goes to the engine at the end of the turn, and the page is told
   assert.deepEqual(said, ['answer: All green.', 'answer: Nothing written.']);
 });
 
-test('an answer is said once while the page and the daemon race', async (t) => {
+test('retrying a pending registration keeps the original request and the current conversation', async (t) => {
+  const { calls, said, start } = rig(t);
+  const first = mission();
+  const next = mission('m2');
+  const id = start('ada');
+  first.asked('first');
+  calls.expect('ada', id, 'r1', request(first, 'first'));
+  calls.expect('ada', id, 'r2', request(next, 'second'));
+  calls.expect('ada', id, 'r1', { ...request(first, 'first'), askedAt: Date.now() + 60_000 });
+  first.turn('One.');
+  calls.turnEnded('m1');
+  next.asked('second');
+  next.turn('Two.');
+  calls.turnEnded('m2');
+  next.turn('Still here.');
+  calls.turnEnded('m2');
+  await settle();
+  assert.deepEqual(said, ['answer: One.', 'answer: Two.', 'note: Still here.']);
+  assert.deepEqual((await calls.poll('ada', id, 0)).events.map(({ utterance }) => utterance.id), ['r1', 'r2', 'note-1']);
+});
+
+test('the page is told of an answer once the engine is done with it, not before', async (t) => {
   let release!: (value: boolean) => void;
   const { calls, said, start } = rig(t, () => new Promise<boolean>((resolve) => { release = resolve; }));
   const m = mission();
   const id = start('ada');
-  const page: string[] = [];
-  const bring = (requestId: string, words: string) => calls.bring('ada', id, requestId, async () => { page.push(words); });
-
   calls.expect('ada', id, 'r1', request(m, 'first'));
   m.asked('first');
   m.turn('One.');
   calls.turnEnded('m1');
-  // The engine is still speaking: the page keeps quiet.
-  await bring('r1', 'One, from the page.');
-  assert.deepEqual([said, page], [['answer: One.'], []]);
+  // Named again while the engine still speaks: not said twice.
+  calls.expect('ada', id, 'r1', request(m, 'first'));
+  assert.deepEqual((await calls.poll('ada', id, 0)).events, []);
   release(true);
   await settle();
-  await bring('r1', 'One, from the page.');
-  assert.deepEqual(page, []);
-
-  // The page first: the daemon keeps quiet.
-  calls.expect('ada', id, 'r2', request(m, 'second'));
-  await bring('r2', 'Two, from the page.');
-  m.asked('second');
-  m.turn('Two.');
-  calls.turnEnded('m1');
-  calls.expect('ada', id, 'r2', request(m, 'second'));
-  await settle();
-  assert.deepEqual(page, ['Two, from the page.']);
-  assert.ok(!said.includes('answer: Two.'));
+  assert.deepEqual((await calls.poll('ada', id, 0)).events.map((event) => event.said), [true]);
+  assert.deepEqual(said, ['answer: One.']);
 });
 
 test('an answer the engine did not say is left to the page, once', async (t) => {
@@ -130,12 +157,10 @@ test('an answer the engine did not say is left to the page, once', async (t) => 
   calls.expect('ada', id, 'r1', request(m, 'first'));
   const { events } = await calls.poll('ada', id, 0);
   assert.deepEqual(events.map((event) => [event.utterance.text, event.said]), [['One.', false]]);
-  const page: string[] = [];
-  await assert.rejects(calls.bring('ada', id, 'r1', async () => { throw new Error('no'); }));
-  await calls.bring('ada', id, 'r1', async () => { page.push('One.'); });
-  await calls.bring('ada', id, 'r1', async () => { page.push('One.'); });
+  calls.expect('ada', id, 'r1', request(m, 'first'));
   calls.turnEnded('m1');
-  assert.deepEqual([said, page], [['answer: One.'], ['One.']]);
+  assert.deepEqual(said, ['answer: One.']);
+  assert.deepEqual((await calls.poll('ada', id, 1)).events, []);
 });
 
 test('a turn nobody asked for by voice is a note; what was there before the call is not', async (t) => {

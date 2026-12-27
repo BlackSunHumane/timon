@@ -10,6 +10,7 @@
 import type { Request, Response, Router } from 'express';
 import type { Calls, Conversation } from './calls.js';
 import { callFailed, callInvalid, callNotFound, CallError, missionNotFound } from './errors.js';
+import { createPlaybackLog, PlaybackReport } from './playback.js';
 import { schema, timon } from './timon.js';
 
 const GPT_LIVE_SETTING = 'TIMON_GPT_LIVE_ENABLED';
@@ -33,8 +34,8 @@ const VoiceTranscriptBody = schema((z) => z.object({
   /** The voice reading out an answer the agent already wrote in the thread:
    *  kept for the record, hidden from the thread so it is not shown twice. */
   relay: z.boolean().optional(),
-  /** The name shown for the voice. Absent: GPT-Live, from a page that only knows it. */
-  engine: z.string().trim().min(1).max(80).optional(),
+  /** The name shown for the voice. */
+  engine: z.string().trim().min(1).max(80),
 }));
 
 const CallId = schema((z) => z.string().uuid());
@@ -46,6 +47,7 @@ const StartBody = schema((z) => z.object({
   /** The person agreed to end their call in progress. */
   replace: z.boolean().optional(),
 }).strict());
+const ConversationBody = schema((z) => z.object({ missionId: MissionId() }).strict());
 const RequestBody = schema((z) => z.object({
   requestId: z.string().min(1).max(200),
   missionId: MissionId(),
@@ -121,14 +123,21 @@ export function registerRoutes(router: Router, calls: Calls): void {
     res.status(201).json({ callId: id });
   }));
 
+  router.post('/api/call/:id/conversation', guarded((req, res, userId) => {
+    const id = callId(req);
+    calls.join(userId, id, conversation(req, valid(ConversationBody().safeParse(req.body ?? {}), 'a mission is required').missionId));
+    res.status(204).end();
+  }));
+
   // The page posts the message to the mission itself, then names it here: a
   // phone may freeze the page before the agent answers.
   router.post('/api/call/:id/requests', guarded((req, res, userId) => {
     const id = callId(req);
     const { requestId, missionId, text, fallback, askedMsAgo } = valid(RequestBody().safeParse(req.body ?? {}),
       'a request, its mission, its text and a fallback text are required');
-    calls.expect(userId, id, requestId, { conversation: conversation(req, missionId), text, fallback, askedAt: Date.now() - askedMsAgo });
-    res.status(204).end();
+    const kind = calls.expect(userId, id, requestId, { conversation: conversation(req, missionId), text, fallback, askedAt: Date.now() - askedMsAgo });
+    if (kind === 'note') res.json({ noted: true });
+    else res.status(204).end();
   }));
 
   // Held for a few seconds when nothing happened; also the call's heartbeat.
@@ -149,6 +158,12 @@ export function registerRoutes(router: Router, calls: Calls): void {
     res.status(204).end();
   }));
 
+  const logPlayback = createPlaybackLog();
+  router.post('/api/call/diagnostics', guarded((req, res, userId) => {
+    logPlayback(userId, valid(PlaybackReport().safeParse(req.body ?? {}), 'not a playback report'));
+    res.status(204).end();
+  }));
+
   // The spoken exchange is written into the mission's history, never sent to
   // its agent: the voice answered those turns itself, and the ones it passed on
   // reach the agent as ordinary messages through `/api/agents/:id/send`.
@@ -159,9 +174,8 @@ export function registerRoutes(router: Router, calls: Calls): void {
     // Someone else's mission and a missing one get the same answer.
     if (!mission) { res.status(404).json(apiError('mission_not_found', 'mission not found')); return; }
     const parsed = VoiceTranscriptBody().safeParse(req.body ?? {});
-    if (!parsed.success) { res.status(400).json(apiError('gpt_live_transcript_invalid', 'a role and a non-empty text (4000 characters max) are required')); return; }
+    if (!parsed.success) { res.status(400).json(apiError('gpt_live_transcript_invalid', 'a role, a non-empty text (4000 characters max) and the name of the engine are required')); return; }
     const { role, text, startMs, endMs, clientId, relay, engine } = parsed.data;
-    if (engine === undefined && !settingBool(GPT_LIVE_SETTING)) { res.status(409).json(apiError('gpt_live_disabled', 'GPT-Live is disabled')); return; }
     const payload = {
       type: VOICE_TRANSCRIPT_EVENT,
       role,
@@ -170,7 +184,7 @@ export function registerRoutes(router: Router, calls: Calls): void {
       end_ms: endMs ?? null,
       client_id: clientId ?? null,
       ...(relay && role === 'voice' ? { relay: true } : {}),
-      ...(engine === undefined ? {} : { engine }),
+      engine,
     };
     res.status(201).json(timon.missions.record(mission.id, VOICE_TRANSCRIPT_EVENT, payload));
   });

@@ -1,0 +1,50 @@
+{
+  "settingsTitle": "Rozmowy głosowe",
+  "engine": "Silnik głosowy",
+  "engineAuto": "Automatycznie",
+  "engineGone": "{engine} (już niezainstalowany)",
+  "noEngine": "Nie zainstalowano żadnego silnika głosowego.",
+  "refused": "Nie zezwolono na {engine} w rozmowach.",
+  "openSettings": "Ustawienia głosu",
+  "consentRefused": "{engine} nie ma zgody na udział w rozmowach",
+  "consentGranted": "{engine} ma zgodę na udział w rozmowach",
+  "consentAgain": "Zapytaj ponownie",
+  "mute": "Wycisz mikrofon",
+  "unmute": "Włącz ponownie mikrofon",
+  "openConversation": "Otwórz rozmowę",
+  "restart": "Zadzwoń ponownie",
+  "phase": {
+    "connecting": "Łączenie…",
+    "reconnecting": "Ponowne łączenie…",
+    "ended": "Rozmowa zakończona"
+  },
+  "activity": {
+    "listening": "Słucha",
+    "hearing": "Słyszy Cię",
+    "working": "Pracuje nad tym",
+    "speaking": "Mówi"
+  },
+  "didNotCatch": "Nie zrozumiałem. Czy możesz powtórzyć?",
+  "noWrittenAnswer": "Agent zakończył bez pisemnej odpowiedzi.",
+  "stillLoading": "Rozmowa wciąż się wczytuje. Spróbuj ponownie za chwilę.",
+  "notLoaded": "Nie udało się wczytać rozmowy, więc nic nie wysłano.",
+  "tooMany": "Zbyt wiele próśb już czeka. Spróbuj ponownie, gdy któraś się zakończy.",
+  "requestFailed": "Nie udało się wysłać prośby.",
+  "sendUnconfirmed": "Brak potwierdzenia wysłania. Sprawdź rozmowę, zanim powtórzysz prośbę.",
+  "answerUnconfirmed": "Prośba wysłana. Odpowiedź może nie zostać odczytana na głos. Sprawdź rozmowę.",
+  "notOpened": "Nie udało się rozpocząć rozmowy.",
+  "microphoneLost": "Mikrofon został odłączony.",
+  "endedLimit": "Rozmowa osiągnęła maksymalną długość.",
+  "dropped": "Rozmowa została przerwana.",
+  "replaced": "Rozmowę przejęło inne okno lub urządzenie.",
+  "problem": {
+    "unavailable": "Silnik głosowy jest niedostępny.",
+    "needs-setup": "Silnik głosowy nie jest jeszcze skonfigurowany.",
+    "busy": "Inna rozmowa już się rozpoczyna.",
+    "denied": "Odmówiono dostępu do mikrofonu.",
+    "quota": "Osiągnięto limit użycia usługi głosowej.",
+    "network": "Nie można połączyć się z usługą głosową.",
+    "crashed": "Silnik głosowy przestał działać.",
+    "unsupported": "Silnik głosowy nie działa z tą wersją."
+  }
+}

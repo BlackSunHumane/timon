@@ -33,7 +33,10 @@ type Entry = {
   message?: { id?: number; method?: string; params?: Record<string, unknown>; error?: unknown };
 };
 
-function rig(scenario = 'ok', limits: Record<string, number> = {}, over: { version?: string | null; authFile?: (user: string) => string } = {}, onEnded?: (callId: string) => void) {
+const INPUT = { sdp: 'v=0 offer', prompt: 'Be the voice.', history: [{ role: 'user' as const, text: 'Code name ORION.' }] };
+let started = 0;
+
+function rig(scenario = 'ok', limits: Record<string, number> = {}, over: { version?: string | null; authFile?: (user: string) => string } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'voice-rig-'));
   const log = join(dir, 'log.jsonl');
   const authFile = join(dir, 'auth.json');
@@ -51,13 +54,16 @@ function rig(scenario = 'ok', limits: Record<string, number> = {}, over: { versi
     authFile: over.authFile ?? (() => authFile),
     homeRoot,
     limits: { ...FAST, ...limits },
-    ...(onEnded && { onEnded }),
   });
+  /** Starts a session for a call of `userId`, one more unless named. */
+  const start = async (userId: string, callId = `call-${started += 1}`): Promise<{ callId: string; sdp: string }> =>
+    ({ callId, sdp: await voice.start(userId, callId, INPUT) });
   const entries = (): Entry[] => existsSync(log)
     ? readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Entry)
     : [];
   return {
     voice,
+    start,
     authFile,
     spawned,
     entries,
@@ -66,8 +72,6 @@ function rig(scenario = 'ok', limits: Record<string, number> = {}, over: { versi
     homes: () => (existsSync(homeRoot) ? readdirSync(homeRoot) : []),
   };
 }
-
-const INPUT = { sdp: 'v=0 offer', prompt: 'Be the voice.', history: [{ role: 'user' as const, text: 'Code name ORION.' }] };
 
 function alive(pid: number): boolean {
   try { process.kill(pid, 0); return true; } catch { return false; }
@@ -107,7 +111,7 @@ test('the status names what is missing', async () => {
 
 test('the call opens a locked-down session and hands back the SDP answer', async () => {
   const r = rig();
-  const { sdp } = await r.voice.start('ada', INPUT);
+  const { sdp } = await r.start('ada');
   assert.equal(sdp, 'v=0 answer to v=0 offer');
 
   assert.deepEqual(r.spawned, [APP_SERVER_ARGS]);
@@ -143,7 +147,7 @@ test('a turn is interrupted, a server request refused, a delegation told once', 
   const logged: string[] = [];
   t.mock.method(console, 'info', (line: string) => { logged.push(line); });
   const r = rig('delegates');
-  const { callId } = await r.voice.start('ada', INPUT);
+  const { callId } = await r.start('ada');
   await until(() => r.entries().some((e) => e.message?.id === 900), 'the refusal of the server request');
   await until(() => r.sent('turn/interrupt').length === 1, 'the interrupt');
   assert.deepEqual(r.sent('turn/interrupt'), [{ threadId: 't1', turnId: 'turn-1' }]);
@@ -157,22 +161,20 @@ test('a turn is interrupted, a server request refused, a delegation told once', 
   await r.voice.dispose();
 });
 
-test('answers are said aloud, notes are only given', async () => {
+test('what the page brings is said aloud', async () => {
   const r = rig();
-  const { callId } = await r.voice.start('ada', INPUT);
-  await r.voice.speak('ada', callId, 'All green.', 'answer');
-  await r.voice.speak('ada', callId, 'Ask again.', 'note');
+  const { callId } = await r.start('ada');
+  await r.voice.speak('ada', callId, 'All green.');
   assert.deepEqual(r.sent('thread/realtime/appendSpeech'), [{ threadId: 't1', text: 'All green.' }]);
-  assert.deepEqual(r.sent('thread/realtime/appendText'), [{ threadId: 't1', text: 'Ask again.', role: 'developer' }]);
   await r.voice.dispose();
 });
 
 test('a call answers to its owner alone', async () => {
   const r = rig();
-  const { callId } = await r.voice.start('ada', INPUT);
+  const { callId } = await r.start('ada');
   for (const attempt of [
     () => r.voice.poll('bob', callId, 0),
-    () => r.voice.speak('bob', callId, 'x', 'answer'),
+    () => r.voice.speak('bob', callId, 'x'),
     async () => r.voice.stop('bob', callId),
   ]) {
     assert.equal((await refusal(attempt())).code, 'gpt_live_codex_call_not_found');
@@ -186,69 +188,53 @@ test('what the call package brings is said, or refused so the page may say it', 
   const warned: string[] = [];
   t.mock.method(console, 'warn', (line: string) => { warned.push(line); });
   const r = rig();
-  const { callId } = await r.voice.start('ada', INPUT);
+  const { callId } = await r.start('ada');
   assert.equal(await r.voice.say(callId, { text: 'All green.', kind: 'answer' }), true);
   assert.equal(await r.voice.say(callId, { text: 'Read me as I am.', kind: 'notice' }), true);
   assert.equal(await r.voice.say(callId, { text: 'Typed meanwhile.', kind: 'note' }), true);
   assert.equal(await r.voice.say('another', { text: 'x', kind: 'answer' }), false);
-  assert.deepEqual(r.sent('thread/realtime/appendSpeech').map((params) => params.text), ['All green.', 'Read me as I am.']);
-  assert.deepEqual(r.sent('thread/realtime/appendText').map((params) => params.text), ['Typed meanwhile.']);
-  assert.throws(() => r.voice.setHidden('bob', callId, true), { name: 'VoiceError' });
-  assert.throws(() => r.voice.delegatedAt('bob', callId, 'h1'), { name: 'VoiceError' });
+  // The answer to a typed message is a note: said like the others, or nobody hears it.
+  assert.deepEqual(r.sent('thread/realtime/appendSpeech').map((params) => params.text), ['All green.', 'Read me as I am.', 'Typed meanwhile.']);
+  assert.deepEqual(r.sent('thread/realtime/appendText'), []);
   r.voice.stop('ada', callId);
   assert.equal(await r.voice.say(callId, { text: 'Too late.', kind: 'answer' }), false);
   await r.voice.dispose();
   assert.deepEqual(warned, []);
 });
 
-test('a session of the call package lives until that package ends it, whoever polls', async () => {
-  const over: string[] = [];
-  const r = rig('ok', { idleMs: 40, hiddenIdleMs: 40 }, {}, (callId) => over.push(callId));
-  const { callId } = await r.voice.start('ada', INPUT, { callId: 'given', watched: false });
-  assert.equal(callId, 'given');
+test('a session lives until the call package ends it, whoever polls', async () => {
+  const r = rig();
+  await r.start('ada', 'given');
   await new Promise((resolve) => setTimeout(resolve, 200));
   assert.ok(alive(r.boots()[0]!.pid));
-  assert.deepEqual(over, []);
   r.voice.release('given');
   r.voice.release('given');
   await r.voice.settled();
   assert.equal(alive(r.boots()[0]!.pid), false);
-  assert.deepEqual(over, ['given']);
   // A call that starts again under the same id is not forgotten with the first.
-  await r.voice.start('ada', INPUT, { callId: 'given', watched: false });
+  await r.start('ada', 'given');
   assert.equal((await r.voice.poll('ada', 'given', 0)).ended, null);
-  await r.voice.dispose();
-});
-
-test('a page in the background keeps its call longer, not forever', async () => {
-  const r = rig('ok', { idleMs: 80, hiddenIdleMs: 600 });
-  const { callId } = await r.voice.start('ada', INPUT);
-  r.voice.setHidden('ada', callId, true);
-  await new Promise((resolve) => setTimeout(resolve, 250));
-  assert.equal(r.boots().filter((boot) => alive(boot.pid)).length, 1);
-  await until(() => !alive(r.boots()[0]!.pid), 'the hang-up');
-  assert.equal((await r.voice.poll('ada', callId, 0)).ended?.error?.code, 'gpt_live_codex_expired');
   await r.voice.dispose();
 });
 
 test('hanging up stops the session, ends the process and removes its folder', async () => {
   const r = rig();
-  const { callId } = await r.voice.start('ada', INPUT);
+  const { callId } = await r.start('ada');
   r.voice.stop('ada', callId);
   await r.voice.settled();
   assert.deepEqual(r.sent('thread/realtime/stop'), [{ threadId: 't1' }]);
   assert.equal(alive(r.boots()[0]!.pid), false);
   assert.deepEqual(r.homes(), []);
   assert.deepEqual((await r.voice.poll('ada', callId, 0)).ended, { error: null });
-  assert.equal((await refusal(r.voice.speak('ada', callId, 'x', 'answer'))).status, 404);
+  assert.equal((await refusal(r.voice.speak('ada', callId, 'x'))).status, 404);
   await r.voice.dispose();
 });
 
 test('one call per user: a new one ends the previous one, another user keeps theirs', async () => {
   const r = rig();
-  await r.voice.start('bob', INPUT);
-  await r.voice.start('ada', INPUT);
-  await r.voice.start('ada', INPUT);
+  await r.start('bob');
+  await r.start('ada');
+  await r.start('ada');
   await r.voice.settled();
   const [bob, first, second] = r.boots().map((boot) => boot.pid);
   assert.deepEqual([alive(bob!), alive(first!), alive(second!)], [true, false, true]);
@@ -260,7 +246,7 @@ test('one call per user: a new one ends the previous one, another user keeps the
 
 test('two starts at once keep a single process', async () => {
   const r = rig();
-  const results = await Promise.allSettled([r.voice.start('ada', INPUT), r.voice.start('ada', INPUT)]);
+  const results = await Promise.allSettled([r.start('ada'), r.start('ada')]);
   assert.deepEqual(results.map((result) => result.status), ['rejected', 'fulfilled']);
   await r.voice.settled();
   assert.equal(r.boots().filter((boot) => alive(boot.pid)).length, 1);
@@ -268,14 +254,13 @@ test('two starts at once keep a single process', async () => {
 });
 
 for (const [name, scenario, limits, code] of [
-  ['a page that stopped polling', 'ok', { idleMs: 100 }, 'gpt_live_codex_expired'],
   ['the maximum duration', 'ok', { maxCallMs: 100 }, 'gpt_live_codex_max_duration'],
   ['the death of the process', 'dies', {}, 'gpt_live_codex_stopped'],
   ['a session closed for its usage', 'closes', {}, 'gpt_live_codex_usage_limit'],
 ] as const) {
   test(`${name} ends the call and says why`, async () => {
     const r = rig(scenario, limits);
-    const { callId } = await r.voice.start('ada', INPUT);
+    const { callId } = await r.start('ada');
     await until(() => !alive(r.boots()[0]!.pid) && r.homes().length === 0, 'the end of the call');
     assert.deepEqual((await r.voice.poll('ada', callId, 0)).ended?.error?.code, code);
     await r.voice.dispose();
@@ -284,7 +269,7 @@ for (const [name, scenario, limits, code] of [
 
 test('a process that ignores the hang-up is killed', async () => {
   const r = rig('stubborn');
-  const { callId } = await r.voice.start('ada', INPUT);
+  const { callId } = await r.start('ada');
   r.voice.stop('ada', callId);
   await r.voice.settled();
   assert.equal(alive(r.boots()[0]!.pid), false);
@@ -302,7 +287,7 @@ for (const [scenario, code] of [
     const warned: string[] = [];
     t.mock.method(console, 'warn', (line: string) => { warned.push(line); });
     const r = rig(scenario);
-    assert.equal((await refusal(r.voice.start('ada', INPUT))).code, code);
+    assert.equal((await refusal(r.start('ada'))).code, code);
     await r.voice.settled();
     assert.equal(alive(r.boots()[0]!.pid), false);
     assert.deepEqual(r.homes(), []);
@@ -321,13 +306,13 @@ test('a CLI that cannot start is refused, not a crash', async () => {
     homeRoot: mkdtempSync(join(tmpdir(), 'voice-runs-')),
     limits: FAST,
   });
-  assert.equal((await refusal(voice.start('ada', INPUT))).code, 'gpt_live_codex_failed');
+  assert.equal((await refusal(voice.start('ada', 'call', INPUT))).code, 'gpt_live_codex_failed');
   await voice.dispose();
 });
 
 test('a sign-in refreshed during a call goes back to its account', async () => {
   const r = rig('refresh');
-  await r.voice.start('ada', INPUT);
+  await r.start('ada');
   await until(() => readFileSync(r.authFile, 'utf8').includes('refreshed'), 'the write-back');
   await r.voice.dispose();
   assert.deepEqual(r.homes(), []);

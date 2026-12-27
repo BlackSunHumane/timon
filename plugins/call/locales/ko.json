@@ -1,0 +1,50 @@
+{
+  "settingsTitle": "음성 통화",
+  "engine": "음성 엔진",
+  "engineAuto": "자동",
+  "engineGone": "{engine}(더 이상 설치되어 있지 않음)",
+  "noEngine": "설치된 음성 엔진이 없습니다.",
+  "refused": "통화에서 {engine} 사용을 허용하지 않았습니다.",
+  "openSettings": "음성 설정",
+  "consentRefused": "{engine}이(가) 통화에서 허용되지 않음",
+  "consentGranted": "{engine}이(가) 통화에서 허용됨",
+  "consentAgain": "다시 묻기",
+  "mute": "마이크 음소거",
+  "unmute": "마이크 다시 켜기",
+  "openConversation": "대화 열기",
+  "restart": "다시 통화하기",
+  "phase": {
+    "connecting": "연결 중…",
+    "reconnecting": "다시 연결 중…",
+    "ended": "통화 종료"
+  },
+  "activity": {
+    "listening": "듣는 중",
+    "hearing": "말씀을 듣는 중",
+    "working": "작업 중",
+    "speaking": "말하는 중"
+  },
+  "didNotCatch": "잘 듣지 못했습니다. 다시 말씀해 주시겠어요?",
+  "noWrittenAnswer": "에이전트가 글로 된 답변 없이 작업을 마쳤습니다.",
+  "stillLoading": "대화를 아직 불러오는 중입니다. 잠시 후 다시 시도하세요.",
+  "notLoaded": "대화를 불러오지 못해 아무것도 보내지 않았습니다.",
+  "tooMany": "이미 대기 중인 요청이 너무 많습니다. 하나가 끝나면 다시 시도하세요.",
+  "requestFailed": "요청을 보내지 못했습니다.",
+  "sendUnconfirmed": "전송 여부를 확인할 수 없습니다. 요청을 반복하기 전에 대화를 확인하세요.",
+  "answerUnconfirmed": "요청을 보냈습니다. 답변이 음성으로 재생되지 않을 수 있으니 대화를 확인하세요.",
+  "notOpened": "통화를 시작하지 못했습니다.",
+  "microphoneLost": "마이크 연결이 끊어졌습니다.",
+  "endedLimit": "통화가 최대 시간에 도달했습니다.",
+  "dropped": "통화가 중단되었습니다.",
+  "replaced": "다른 창이나 기기가 통화를 이어받았습니다.",
+  "problem": {
+    "unavailable": "음성 엔진을 사용할 수 없습니다.",
+    "needs-setup": "음성 엔진이 아직 설정되지 않았습니다.",
+    "busy": "다른 통화가 이미 시작되고 있습니다.",
+    "denied": "마이크 접근이 거부되었습니다.",
+    "quota": "음성 서비스의 사용 한도에 도달했습니다.",
+    "network": "음성 서비스에 연결할 수 없습니다.",
+    "crashed": "음성 엔진이 작동을 멈췄습니다.",
+    "unsupported": "음성 엔진이 이 버전에서 작동하지 않습니다."
+  }
+}

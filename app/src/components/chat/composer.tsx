@@ -53,7 +53,7 @@ import {
   type PendingFile,
 } from '@/lib/attachments';
 import { t as i18n } from '@/lib/i18n';
-import type { GptLiveState } from '@/lib/gpt-live/use-gpt-live';
+import type { ComposerCall } from '@/app/chat/use-chat-call';
 import { BRAND } from '@/lib/brand';
 import { BrandMark } from '@/components/brand-mark';
 import { LlmMenu, type SwitchContextChoice } from '@/components/chat/llm-menu';
@@ -179,8 +179,8 @@ export type ChatComposerValue = {
   audioLevels: number[];
   visualizerActive: boolean;
   missionCwd: string | null;
-  /** GPT-Live conversation: null while the feature is off or has no key. */
-  gptLive: { state: GptLiveState; toggle: () => void } | null;
+  /** The voice call of this conversation: null without an engine to carry one. */
+  call: ComposerCall | null;
   thinking: boolean;
   stopping: boolean;
   turnResumable: boolean;
@@ -360,7 +360,7 @@ function ChatComposer() {
     pendingFiles, setPendingFiles, addAnyFiles, capturePastedText, setCaret,
     slashOpen, slashSuggestions, slashSel, setSlashSel, setSlashDismissed, acceptSlash,
     recording, toggleDictation, dictationUnavailable, audioLevels, visualizerActive, missionCwd,
-    gptLive, thinking, stopping, turnResumable, stopTurn, onNewConversation, newMission,
+    call, thinking, stopping, turnResumable, stopTurn, onNewConversation, newMission,
     columnToggles,
   } = c;
   // Declared by the backend: a remote agent cannot open a file announced by
@@ -386,14 +386,15 @@ function ChatComposer() {
       mod: detectTerminalPlatform() === 'mac' ? '⌘' : 'Ctrl',
     })
     : placeholder;
-  const liveOn = gptLive !== null && gptLive.state !== 'idle';
-  // The sphere over the input no longer says what the session is doing: this
-  // button, which ends it, is the one place that names its state.
-  const gptLiveLabel = !gptLive || gptLive.state === 'idle'
-    ? i18n('gptLive.start')
-    : gptLive.state === 'connecting'
-      ? i18n('gptLive.connecting')
-      : `${i18n('gptLive.live')} · ${i18n('gptLive.stop')}`;
+  const liveOn = call !== null && call.state !== 'idle';
+  // The sphere over the input does not say what the call is doing: this
+  // button, which ends it, names its state.
+  const callConnects = call?.state === 'connecting' || call?.state === 'reconnecting';
+  const callLabel = !call || call.state === 'idle'
+    ? i18n('voiceCall.start', { engine: call?.engine ?? '' })
+    : callConnects
+      ? i18n('voiceCall.connecting')
+      : `${i18n('voiceCall.live')} · ${i18n('voiceCall.stop')}`;
   // During a call the composer recedes behind the sphere, unless something is
   // being written in it (globals.css holds the focus and pointer cases).
   const voiceCall = !liveOn ? undefined : hasDraft || reply || recording || dragging ? 'writing' : 'quiet';
@@ -745,10 +746,10 @@ function ChatComposer() {
           </button>
         </span>
         </div>
-        {gptLive && (
+        {call && (
           <button
             type="button"
-            onClick={gptLive.toggle}
+            onClick={call.toggle}
             data-voice-keep=""
             className={cn(
               'relative grid size-8 place-items-center rounded-full transition-colors',
@@ -756,13 +757,13 @@ function ChatComposer() {
                 ? 'bg-primary/15 text-primary'
                 : 'text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground',
             )}
-            title={gptLiveLabel}
-            aria-label={gptLiveLabel}
+            title={callLabel}
+            aria-label={callLabel}
             aria-pressed={liveOn}
           >
-            {gptLive.state === 'connecting'
+            {callConnects
               ? <Loader2 className="size-4 animate-spin" />
-              : <AudioLines className={cn('size-4', gptLive.state === 'live' && 'motion-safe:animate-pulse')} />}
+              : <AudioLines className={cn('size-4', liveOn && 'motion-safe:animate-pulse')} />}
           </button>
         )}
         <div data-voice-fade="" className="flex shrink-0 items-center gap-0.5">

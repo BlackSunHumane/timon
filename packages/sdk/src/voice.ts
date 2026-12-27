@@ -24,8 +24,11 @@ export type VoiceMicrophone = {
 
 /** Where an engine puts its sound. Timon plays it, so it can cut it. */
 export type VoiceOutput = {
-  /** A remote WebRTC track. Returns the way out. */
-  attach(stream: MediaStream): () => void;
+  /**
+   * A remote WebRTC track. Returns the way out. `stats`, the peer's `getStats`:
+   * with it Timon tells a link that delivers nothing from a device that plays nothing.
+   */
+  attach(stream: MediaStream, stats?: () => Promise<RTCStatsReport>): () => void;
   /** Queues mono PCM after what is already queued. */
   play(pcm: Float32Array, sampleRate: number): void;
   /** Drops what is queued and what is playing. */
@@ -73,7 +76,7 @@ export type VoiceStartOptions = {
 };
 
 export type VoiceEngineSession = {
-  /** Resolves when the voice took it: `said`, cut by the person, or dropped by the end of the call. */
+  /** Lasts as long as the reading, then says how it went: `said` to the end, cut by the person, or dropped by the end of the call. */
   say(utterance: VoiceUtterance): Promise<'said' | 'interrupted' | 'dropped'>;
   /** Silence now, listening goes on. */
   interrupt(): void;

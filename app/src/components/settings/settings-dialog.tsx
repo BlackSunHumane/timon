@@ -28,7 +28,6 @@ import { LanguageSettings } from '@/components/settings/language-settings';
 import { VoiceDictationSettings } from '@/components/voice-dictation-settings';
 import { DictationEnginesSettings } from '@/components/dictation/dictation-engines-settings';
 import { SecretsClient } from '@/plugins-client/secrets-vault/secrets-page';
-import { GptLiveSettings } from '@/components/gpt-live-settings';
 import { WebUiSettings } from '@/components/webui-settings';
 import { SettingsAccount } from '@/components/settings/settings-account';
 import { ProfileClient } from '@/app/(main)/profile/profile-client';
@@ -600,7 +599,7 @@ function TabContent({
           </div>
         );
       case 'voice':
-        return <><VoiceDictationSettings /><DictationEnginesSettings /><GptLiveSettings />{grafts}</>;
+        return <><VoiceDictationSettings /><DictationEnginesSettings />{grafts}</>;
       case 'webui':
         return (
           <div>

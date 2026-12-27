@@ -1,16 +1,16 @@
 /**
  * The voice calls in progress. A call is one `codex app-server` process held
- * from the SDP exchange to its end: hang-up, a page that stopped asking, the
- * maximum duration, the process dying or the daemon stopping the module. Audio
- * flows browser ↔ OpenAI; the process only holds the server side of the
- * session, where the answers of the mission are pushed and the delegations read.
+ * from the SDP exchange to its end: the call package saying the call is over (it
+ * notices a page that went away), the maximum duration, the process dying or the
+ * daemon stopping the module. Audio flows browser ↔ OpenAI; the process only
+ * holds the server side of the session, where the answers of the mission are
+ * pushed and the delegations read.
  */
 import type { ChildProcess } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
 import { schema, timon } from '../timon.js';
 import { AppServer, RpcError } from './app-server.js';
 import {
-  callNotFound, cliMissing, cliOutdated, expired, failed, incompatible, maxDuration, noAccount, refused, signedOut,
+  callNotFound, cliMissing, cliOutdated, failed, incompatible, maxDuration, noAccount, refused, signedOut,
   stopped, usageLimit, VoiceError, type ApiErrorBody,
 } from './errors.js';
 import { createVoiceHome, isChatGptSignIn, removeVoiceHome, returnRefreshedAuth, sweepVoiceHomes, type VoiceHome } from './home.js';
@@ -33,10 +33,6 @@ const MAX_INITIAL_BYTES = 24_000;
 export type VoiceLimits = {
   /** How long a poll is held. Under the 8 s a relay to another machine allows. */
   pollWaitMs: number;
-  /** A call whose page stopped polling for this long is ended. */
-  idleMs: number;
-  /** The same for a page that said it went to the background: a phone slows or freezes it. */
-  hiddenIdleMs: number;
   maxCallMs: number;
   sweepMs: number;
   rpcMs: number;
@@ -48,8 +44,6 @@ export type VoiceLimits = {
 
 const DEFAULT_LIMITS: VoiceLimits = {
   pollWaitMs: 5_000,
-  idleMs: 45_000,
-  hiddenIdleMs: 10 * 60_000,
   maxCallMs: 30 * 60_000,
   sweepMs: 5_000,
   rpcMs: 20_000,
@@ -136,19 +130,14 @@ type Call = {
   server: AppServer | null;
   home: VoiceHome | null;
   threadId: string | null;
-  /** Set once the SDP answer is out: from then on the page must keep polling. */
+  /** Set once the SDP answer is out. */
   live: boolean;
   ended: CallEnd | null;
   events: CallEvent[];
-  /** When each delegation was heard of. */
-  delegated: Map<string, number>;
-  /** The page said it is in the background. */
-  hidden: boolean;
-  /** Whether its own polls keep it alive: `false` when the call package does. */
-  watched: boolean;
+  /** The delegations already heard of. */
+  delegated: Set<string>;
   waiters: Set<() => void>;
   unknown: Set<string>;
-  lastSeen: number;
   startedAt: number;
   answer: { resolve: (sdp: string) => void; reject: (error: Error) => void } | null;
   /** Resolves when the process is gone and its folder removed. */
@@ -174,8 +163,6 @@ export type CodexVoiceDeps = {
   /** Where the private `CODEX_HOME` of each call is made. */
   homeRoot: string;
   limits?: Partial<VoiceLimits>;
-  /** The call is over, whatever ended it. */
-  onEnded?: (callId: string) => void;
 };
 
 export type CodexVoice = ReturnType<typeof createCodexVoice>;
@@ -229,7 +216,6 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     call.done = finished;
     void finished.finally(() => ending.delete(finished));
     setTimeout(() => forget(call), limits.retainMs).unref();
-    deps.onEnded?.(call.id);
   }
 
   /** An id given by the caller may name a newer call by now. */
@@ -258,7 +244,7 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
         return;
       case 'delegation': {
         if (call.delegated.has(notice.id)) return;
-        call.delegated.set(notice.id, Date.now());
+        call.delegated.add(notice.id);
         call.events.push({ seq: call.events.length + 1, type: 'delegation', id: notice.id, request: notice.request });
         wake(call);
         return;
@@ -356,19 +342,13 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     }
   }
 
-  /**
-   * One call per user: a new one ends the previous one. `watched: false`: the
-   * call package notices a page that went away, and says so through `release`.
-   */
-  async function start(
-    userId: string, input: StartInput, { callId = randomUUID(), watched = true }: { callId?: string; watched?: boolean } = {},
-  ): Promise<{ callId: string; sdp: string }> {
+  /** The SDP answer. One call per user: a new one ends the previous one. */
+  async function start(userId: string, callId: string, input: StartInput): Promise<string> {
     const previous = byUser.get(userId);
     if (previous) end(previous, null);
     const call: Call = {
-      id: callId, userId, server: null, home: null, threadId: null, live: false, ended: null,
-      events: [], delegated: new Map(), hidden: false, watched,
-      waiters: new Set(), unknown: new Set(), lastSeen: 0, startedAt: 0, answer: null, done: Promise.resolve(),
+      id: callId, userId, server: null, home: null, threadId: null, live: false, ended: null, events: [], delegated: new Set(),
+      waiters: new Set(), unknown: new Set(), startedAt: 0, answer: null, done: Promise.resolve(),
     };
     // Taken before the first await, so two starts cannot both keep a process.
     calls.set(call.id, call);
@@ -377,8 +357,8 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
       const sdp = await open(call, input);
       if (call.ended) throw new Error('the call ended while it was starting');
       call.live = true;
-      call.startedAt = call.lastSeen = Date.now();
-      return { callId: call.id, sdp };
+      call.startedAt = Date.now();
+      return sdp;
     } catch (error) {
       end(call, failed());
       forget(call);
@@ -393,10 +373,9 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     return call;
   }
 
-  /** What happened since `after`, held a moment when nothing did. Also the heartbeat. */
+  /** What happened since `after`, held a moment when nothing did. */
   async function poll(userId: string, callId: string, after: number): Promise<CallPoll> {
     const call = owned(userId, callId);
-    call.lastSeen = Date.now();
     const fresh = (): CallEvent[] => call.events.filter((event) => event.seq > after);
     if (!call.ended && fresh().length === 0) {
       await new Promise<void>((resolve) => {
@@ -412,53 +391,35 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     return { events: fresh(), ended: call.ended };
   }
 
-  function liveCall(userId: string, callId: string): Call {
-    const call = owned(userId, callId);
-    if (call.ended) throw callNotFound();
-    return call;
-  }
-
-  async function push(call: Call, text: string, kind: 'answer' | 'note'): Promise<void> {
+  async function push(call: Call, text: string): Promise<void> {
     if (call.ended || !call.server || !call.threadId) throw callNotFound();
     try {
-      if (kind === 'answer') {
-        await call.server.request('thread/realtime/appendSpeech', { threadId: call.threadId, text }, limits.rpcMs);
-      } else {
-        await call.server.request('thread/realtime/appendText', { threadId: call.threadId, text, role: 'developer' }, limits.rpcMs);
-      }
+      await call.server.request('thread/realtime/appendSpeech', { threadId: call.threadId, text }, limits.rpcMs);
     } catch (error) {
       throw toVoiceError(error);
     }
   }
 
-  /** `answer` is said aloud; `note` only informs the voice. */
-  async function speak(userId: string, callId: string, text: string, kind: 'answer' | 'note'): Promise<void> {
-    await push(owned(userId, callId), text, kind);
+  /** Said aloud, brought by the page of the call's owner. */
+  async function speak(userId: string, callId: string, text: string): Promise<void> {
+    await push(owned(userId, callId), text);
   }
 
-  /** What the call package brings, page frozen or not. `false`: the voice did not take it. */
-  async function say(callId: string, { text, kind }: { text: string; kind: 'answer' | 'note' | 'notice' }): Promise<boolean> {
+  /**
+   * What the call package brings, page frozen or not. `false`: the voice did not
+   * take it. A note is said too: given as mere context, this voice keeps it to
+   * itself, and the person would never hear the answer to what they typed.
+   */
+  async function say(callId: string, { text }: { text: string; kind: 'answer' | 'note' | 'notice' }): Promise<boolean> {
     const call = calls.get(callId);
     if (!call || call.ended) return false;
     try {
-      await push(call, text, kind === 'note' ? 'note' : 'answer');
+      await push(call, text);
       return true;
     } catch {
       console.warn('[gpt-live] the voice did not take an answer');
       return false;
     }
-  }
-
-  /** When the voice delegated it, or now for one the daemon never heard of. */
-  function delegatedAt(userId: string, callId: string, delegationId: string): number {
-    return liveCall(userId, callId).delegated.get(delegationId) ?? Date.now();
-  }
-
-  /** The page says it leaves the screen, or comes back. */
-  function setHidden(userId: string, callId: string, hidden: boolean): void {
-    const call = liveCall(userId, callId);
-    call.hidden = hidden;
-    call.lastSeen = Date.now();
   }
 
   function stop(userId: string, callId: string): void {
@@ -475,8 +436,7 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     const now = Date.now();
     for (const call of byUser.values()) {
       if (!call.live) continue;
-      if (call.watched && now - call.lastSeen > (call.hidden ? limits.hiddenIdleMs : limits.idleMs)) end(call, expired());
-      else if (now - call.startedAt > limits.maxCallMs) end(call, maxDuration());
+      if (now - call.startedAt > limits.maxCallMs) end(call, maxDuration());
       // A sign-in refreshed during a long call reaches the account at once.
       else if (call.home) returnRefreshedAuth(call.home.dir);
     }
@@ -502,5 +462,5 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     await Promise.all([...ending]);
   }
 
-  return { status, start, poll, speak, say, delegatedAt, setHidden, stop, release, dispose, settled };
+  return { status, start, poll, speak, say, stop, release, dispose, settled };
 }

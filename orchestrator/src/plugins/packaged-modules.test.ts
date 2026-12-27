@@ -235,7 +235,7 @@ const PACKAGES: Package[] = [
   { module: '@timon/ui-documents', route: '/api/ui-documents', seed: aDocument },
   { module: '@timon/computer-use', route: '/api/computer/hosts', seed: nothingStored },
   { module: '@timon/workflows', route: '/api/workflows', seed: workflowRow },
-  { module: '@timon/gpt-live', route: '/api/gpt-live/status', seed: nothingStored },
+  { module: '@timon/gpt-live', route: null, seed: nothingStored },
   { module: '@timon/memory', route: '/api/memory/rules', seed: aRule },
   { module: '@timon/dreams', route: '/api/dreams/config', seed: nothingStored },
   { module: '@timon/tts', route: null, seed: nothingStored },

@@ -1,3 +1,15 @@
+import { SPHERE_FFT_SIZE } from '../voice-sphere-motion';
+
+/** What the voice sphere listens to. Fed, never routed to the speakers. */
+export function sphereEar(context: AudioContext): AnalyserNode {
+  const node = context.createAnalyser();
+  node.fftSize = SPHERE_FFT_SIZE;
+  // The sphere smooths by elapsed time; this one would add a delay that
+  // depends on how often the analyser is read.
+  node.smoothingTimeConstant = 0;
+  return node;
+}
+
 /** Reads how loud a sound is, 0 to 1. Measured, never routed to the speakers. */
 export type Meter = { read(): number; stop(): void; readonly node: AnalyserNode };
 
