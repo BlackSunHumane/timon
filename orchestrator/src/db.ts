@@ -1744,9 +1744,14 @@ if (!cols.includes('preamble')) db.exec(`ALTER TABLE missions ADD COLUMN preambl
 if (!cols.includes('return_notified')) db.exec(`ALTER TABLE missions ADD COLUMN return_notified INTEGER NOT NULL DEFAULT 0`);
 // `return_notified` speaks of a turn, this one of the job (`mission-wait.ts`): 1 = the
 // mission owes its pilot a return, whatever turns follow, -1 = it reported that the job
-// broke down. Rows from before the column owe nothing, so an update replays no old return.
+// broke down, 2 = it reported that the job is stuck. Rows from before the column owe
+// nothing, so an update replays no old return.
 if (!cols.includes('return_owed')) db.exec(`ALTER TABLE missions ADD COLUMN return_owed INTEGER NOT NULL DEFAULT 0`);
-db.exec('CREATE INDEX IF NOT EXISTS idx_missions_return_owed ON missions(id) WHERE return_owed = 1');
+// What the agent declared about its job (`mission_report`), until its pilot is told.
+if (!cols.includes('outcome')) db.exec(`ALTER TABLE missions ADD COLUMN outcome TEXT`);
+if (!cols.includes('outcome_summary')) db.exec(`ALTER TABLE missions ADD COLUMN outcome_summary TEXT`);
+db.exec('DROP INDEX IF EXISTS idx_missions_return_owed');
+db.exec('CREATE INDEX IF NOT EXISTS idx_missions_return_open ON missions(id) WHERE return_owed > 0 OR outcome IS NOT NULL');
 // Last event before the current turn opened. A turn the CLI opens by itself, or one that
 // moves to another provider, writes no `user` event to tell it from the turn before.
 if (!cols.includes('turn_opened_event')) db.exec(`ALTER TABLE missions ADD COLUMN turn_opened_event INTEGER`);
@@ -3678,6 +3683,10 @@ export type TaskInterruptionOutcome = 'requeued' | 'blocked' | 'escalated' | 'no
 /** Who ran a task's mission and on what: the board's read (#1109). */
 export type MissionRunnerRow = Pick<MissionRow, 'agent_name' | 'source_meta' | 'backend_override' | 'model_override'>;
 
+/** How a delegated job stands, in the words of the agent that ran it (`mission_report`). */
+export const MISSION_OUTCOMES = ['done', 'blocked', 'needs_decision'] as const;
+export type MissionOutcome = (typeof MISSION_OUTCOMES)[number];
+
 export type MissionRow = {
   /** Frozen browser assignment. Null with resolved=1 explicitly disables browsing. */
   browser_profile_id: string | null;
@@ -3725,8 +3734,11 @@ export type MissionRow = {
   title_generation: number;
   /** Work return already delivered to the pilot for the current turn. */
   return_notified: number;
-  /** Return owed for the delegated job, across turns: 1 owed, 0 none, -1 reported as broken. */
+  /** Return owed for the delegated job, across turns: 1 owed, 0 none, -1 reported as broken, 2 as stuck. */
   return_owed: number;
+  /** What the agent declared about its delegated job, NULL once its pilot was told. */
+  outcome: MissionOutcome | null;
+  outcome_summary: string | null;
   /** Last event stored when the current turn opened. NULL = opened before the column. */
   turn_opened_event: number | null;
   /** Owning account (`docs/MULTI-USER.md` §5). NULL = system / unattributed. */
@@ -4720,9 +4732,14 @@ const markTaskStrictAgentStmt = db.prepare(`UPDATE tasks SET strict_agent = 1 WH
 const setTaskPreambleStmt = db.prepare(`UPDATE tasks SET preamble = ? WHERE id = ?`);
 const setMissionPreambleStmt = db.prepare(`UPDATE missions SET preamble = ? WHERE id = ?`);
 const markMissionReturnNotifiedStmt = db.prepare(`UPDATE missions SET return_notified = ? WHERE id = ?`);
+// A settled return takes the declared outcome with it.
 const setMissionReturnOwedStmt = db.prepare(
-  `UPDATE missions SET return_owed = @owed, return_notified = @owed <> 1 WHERE id = @id`,
+  `UPDATE missions SET return_owed = @owed, return_notified = @owed <> 1,
+                       outcome = CASE WHEN @owed = 1 THEN outcome END,
+                       outcome_summary = CASE WHEN @owed = 1 THEN outcome_summary END
+   WHERE id = @id`,
 );
+const setMissionOutcomeStmt = db.prepare(`UPDATE missions SET outcome = ?, outcome_summary = ? WHERE id = ?`);
 const openMissionTurnStmt = db.prepare(
   `UPDATE missions SET return_notified = CASE WHEN ? THEN 0 ELSE return_notified END,
                        turn_opened_event = (SELECT MAX(id) FROM events WHERE mission_id = missions.id)
@@ -8375,9 +8392,13 @@ export const dbApi = {
   markMissionReturnNotified(id: string, notified = true): void {
     markMissionReturnNotifiedStmt.run(notified ? 1 : 0, id);
   },
-  /** Open (1) or settle (0, or -1 for a broken job) the return this mission owes. */
-  setMissionReturnOwed(id: string, owed: 1 | 0 | -1): void {
+  /** Open (1) or settle (0, -1 for a broken job, 2 for a stuck one) the return this mission owes. */
+  setMissionReturnOwed(id: string, owed: 1 | 0 | -1 | 2): void {
     setMissionReturnOwedStmt.run({ id, owed });
+  },
+  /** Keep what the agent declared about its job until its pilot is told; null forgets it. */
+  setMissionOutcome(id: string, declared: { outcome: MissionOutcome; summary: string } | null): void {
+    setMissionOutcomeStmt.run(declared?.outcome ?? null, declared?.summary ?? null, id);
   },
   /** A turn opens. `rearm` = false when an input only redirects the turn in progress. */
   openMissionTurn(id: string, rearm = true): void {

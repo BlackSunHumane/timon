@@ -18,7 +18,7 @@ import { readAgentDisplayName } from '../../agent-display-name.js';
 import { messageDateTime } from '../../message-dates.js';
 import { asBackendName, defaultBackendName } from '../../backends/index.js';
 import { config } from '../../config/load.js';
-import { db, dbApi, MISSION_ARCHIVED_FILTERS, missionsUnbounded, SPAN_CURSOR_PATTERN, type EventRow, type MissionListHead, type MissionListRow, type MissionRow } from '../../db.js';
+import { db, dbApi, MISSION_ARCHIVED_FILTERS, MISSION_OUTCOMES, missionsUnbounded, SPAN_CURSOR_PATTERN, type EventRow, type MissionListHead, type MissionListRow, type MissionRow } from '../../db.js';
 import { handleSpawn } from '../../http-helpers.js';
 import { agentCommunicationAllowed } from '../../users/agent-permissions.js';
 import { createDelegationHandler } from '../../mission-delegation.js';
@@ -52,6 +52,7 @@ import { missionSessionIds, purgeMissionFiles, purgeMissionRows, purgeMissionSes
 import { sendMedia } from '../../media-send.js';
 import { MediaRequestSchema, addMissionMedia, mediaErrorResponse } from '../../chat-media-block.js';
 import { ChatPostRequestSchema, MAX_CHAT_POST_CHARS, postAgentMessage } from '../../chat-post.js';
+import { declareOutcome, MissionReportSchema, OUTCOME_SUMMARY_MAX, type DeclaredOutcome } from '../../mission-return.js';
 import { bus } from '../../bus.js';
 import { providerMediaRoots } from '../../backends/provider-media.js';
 import { viewerFromRequest, type DbViewer, type RequestAuth, isPersonAuth } from '../../users/identity.js';
@@ -89,6 +90,14 @@ const WriteGuardBodySchema = z.object({
   tool_use_id: z.string().min(1).max(200),
   tool_input: z.unknown().optional(),
 });
+
+/** Read by the agent whose report is refused: each one says what to do instead. */
+const REPORT_REFUSALS: Record<Extract<DeclaredOutcome, { ok: false }>['reason'], string> = {
+  task: 'this mission works on a Kanban task: close it with kanban_mark_as_done or kanban_mark_as_failed',
+  workflow_node: 'this mission runs a workflow step: finish it with workflow_node_done',
+  not_delegated: 'no agent delegated this mission: your last message is your answer',
+  already_reported: 'this turn already sent its report: nothing more to send until your next turn',
+};
 
 /** The Missions widget's search (`GET /api/missions/find`). */
 const MissionFindQuerySchema = z.object({
@@ -1575,6 +1584,35 @@ export function registerRoutes(
     }
     const row = postAgentMessage(mission.id, parsed.data.text, 'chat_post_message');
     res.status(201).json({ posted: true, event_id: row.id });
+  });
+
+  // An agent declares how its delegated job stands (`mission_report`). Only the
+  // token issued to THIS mission closes its job: another mission, a session or
+  // the daemon token would wake the pilot in its name.
+  app.post('/api/missions/:id/report', (req, res) => {
+    const mission = scopedDb(viewerFromRequest(req)).getMission(req.params.id);
+    if (!mission) {
+      res.status(404).json(apiError('mission_not_found', 'mission not found'));
+      return;
+    }
+    if (req.auth?.kind !== 'api-token' || req.auth.missionId !== mission.id) {
+      forbidden(req, res, { kind: 'scope', reason: 'only this mission\'s agent can report the outcome of its job' });
+      return;
+    }
+    const parsed = MissionReportSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(apiError('invalid_request',
+        `expected { outcome: ${MISSION_OUTCOMES.join(' | ')}, summary: string } with a summary of 1 to ${OUTCOME_SUMMARY_MAX} characters`));
+      return;
+    }
+    const declared = isAutonomousMission(mission)
+      ? declareOutcome(mission.id, parsed.data)
+      : { ok: false, reason: 'not_delegated' } as const;
+    if (!declared.ok) {
+      res.status(409).json(apiError('mission_report_refused', REPORT_REFUSALS[declared.reason]));
+      return;
+    }
+    res.json({ outcome: parsed.data.outcome, reported: declared.reported, waiting_for: declared.waiting_for });
   });
 
   app.post('/api/agents/:id/send', async (req, res) => {

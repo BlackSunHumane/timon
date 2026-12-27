@@ -13,25 +13,34 @@
  * - DUE. It owes a return, awaits nothing and has no open turn: one return
  *   leaves, whichever event made it due. After a person's turn, the return
  *   carries no text: that answer is private.
- * - NO DEBT. Nothing leaves.
+ * - NO DEBT. Nothing leaves, unless the agent declares an outcome.
+ * - DECLARED (`missions.outcome`). What the agent says of its job leaves at the
+ *   end of the turn, even one a person opened, in place of the text. `done` waits
+ *   for the work still awaited, `blocked` and `needs_decision` do not: the job is
+ *   then STUCK, and the results still to come open a new debt. The last
+ *   declaration wins, and a new instruction of the pilot cancels it.
  * - SETTLED CHILD. A child is no longer awaited once its return is queued, its
  *   turn is closed, and it has neither an open request nor an unread answer.
  *   A child that reported a crash is settled whatever it left behind.
  *
  * Everything is read from the database, so the rule survives a restart.
  */
-import { db, dbApi, type MissionRow, type TaskStatus } from './db.js';
+import { db, dbApi, type MissionOutcome, type MissionRow, type TaskStatus } from './db.js';
 import { isHumanInput, isTurnInput, WAKE_SENDER, type UserEventOrigin } from './user-origin.js';
 import { isChromeOrigin } from './chrome-extension/origin.js';
 import { isPluginOwner } from './users/api-tokens.js';
 
 /** `missions.return_owed`. BROKEN: nothing is owed either, the pilot was told
- *  that the job broke down while some of its work may still be running. */
+ *  that the job broke down while some of its work may still be running. STUCK: the
+ *  agent told its pilot that the job is blocked or needs a decision, so it is not over. */
 export const RETURN_OWED = 1;
 export const RETURN_BROKEN = -1;
+export const RETURN_STUCK = 2;
 
 type ReturnState = {
   owed: boolean;
+  /** What the agent declared about its job. */
+  outcome: MissionOutcome | null;
   /** The agent answered its pilot itself during this turn. */
   answered: boolean;
   inTurn: boolean;
@@ -42,10 +51,11 @@ type ReturnState = {
 
 /** `hold` keeps the debt for a later event, `none` has nothing to report. */
 export function returnVerdict(state: ReturnState): 'none' | 'hold' | 'send' {
-  if (!state.owed) return 'none';
+  if (!state.owed && !state.outcome) return 'none';
   if (state.inTurn) return 'hold';
+  if (state.outcome && state.outcome !== 'done') return 'send';
   if (state.waiting) return state.broken ? 'send' : 'hold';
-  return state.answered ? 'none' : 'send';
+  return state.answered && !state.outcome ? 'none' : 'send';
 }
 
 type WaitSnapshot = {
@@ -134,9 +144,12 @@ function worksForPilot(missionId: string): boolean {
 
 /** Does the last turn open a debt? After a crash report the results of what the
  *  job left behind do not. After a normal return nothing was awaited: a result
- *  then comes from work somebody resumed, and the pilot has yet to hear of it. */
+ *  then comes from work somebody resumed, and the pilot has yet to hear of it.
+ *  The results of a stuck job are news to the pilot, whoever spoke last. */
 export function turnOpensDebt(m: Pick<MissionRow, 'id' | 'return_owed'>): boolean {
-  if (m.return_owed === RETURN_BROKEN && turnOpener(m.id) === 'results') return false;
+  if ((m.return_owed === RETURN_BROKEN || m.return_owed === RETURN_STUCK) && turnOpener(m.id) === 'results') {
+    return m.return_owed === RETURN_STUCK;
+  }
   return worksForPilot(m.id);
 }
 
@@ -222,7 +235,10 @@ function childState(child: Child, seen: Set<string>): WaitSnapshot['children'][n
   if (child.return_owed === RETURN_OWED) return { ...state, waiting: true };
   if (child.return_owed === RETURN_BROKEN) return { ...state, reported: true };
   const working = missionInTurn(child) && worksForPilot(child.id);
-  if (owesReturn(child)) return { ...state, working, waiting: !working && missionWaitingFor(child.id, seen).length > 0 };
+  // A stuck child reports again when the rest of its work comes in.
+  if (owesReturn(child) || child.return_owed === RETURN_STUCK) {
+    return { ...state, working, waiting: !working && missionWaitingFor(child.id, seen).length > 0 };
+  }
   // A person's turn cleared the flag: what the child does now is between them.
   const asking = !!child.return_notified && (openRequests(child.id).some((request) => !request.answered)
     || unreadReturns(child.id).some((message) => message.kind === 'response'));

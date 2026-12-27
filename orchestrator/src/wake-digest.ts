@@ -23,7 +23,7 @@ import { parseReviewVerdict } from './review-verdict.js';
 import { builtinDefinitionFor } from './pipeline-modes.js';
 import { nextStep } from './pipeline-evaluator.js';
 import type { PipelineDefinition } from './pipeline-definition.js';
-import { composePrompt, type PromptPart, type PromptSegment, type ReturnCard } from './prompt-presentation.js';
+import { composePrompt, type PromptPart, type PromptSegment, type ReportedOutcome, type ReturnCard } from './prompt-presentation.js';
 
 /** What the digest needs from an inbox message. A deliberate subset of
  *  `AgentMessageRow` so that this module stays independent of `db.ts`. */
@@ -81,6 +81,9 @@ export type ReturnPayload = {
    *  the last text written by the agent, already shortened by the producer. A
    *  task does not carry one — its `done_comment` says the same thing. */
   final_text?: string | null;
+  /** What the agent of such a mission declared about its job: `summary` then
+   *  replaces the final report. */
+  outcome?: ReportedOutcome | null;
 };
 
 const RETURN_KINDS = new Set(['mission_complete', 'task_closed']);
@@ -192,6 +195,13 @@ function reportsOf(p: ReturnPayload): { comment: string | null; report: string |
   };
 }
 
+/** The outcomes as the pilot reads them. */
+const OUTCOME_WORDS: Record<ReportedOutcome, string> = {
+  done: 'done',
+  blocked: 'blocked',
+  needs_decision: 'needs a decision',
+};
+
 function shortId(id: string | null | undefined): string {
   return id ? id.slice(0, 8) : '?';
 }
@@ -201,7 +211,8 @@ function shortId(id: string | null | undefined): string {
  *  of an agent→agent message, so that the digest stays homogeneous. */
 function returnHeader(p: ReturnPayload): string {
   const type = p.task_type ? `[${p.task_type}] ` : '';
-  const state = p.task_status ?? (p.status ? `mission ${p.status}` : 'unknown status');
+  const state = p.task_status
+    ?? (p.outcome ? `job ${OUTCOME_WORDS[p.outcome]}` : p.status ? `mission ${p.status}` : 'unknown status');
   const title = p.task_title ?? `mission ${shortId(p.mission_id)}`;
   return `${type}${state}: ${title}`;
 }
@@ -276,11 +287,13 @@ function returnBody(p: ReturnPayload, share = Infinity, missionId: string | null
   // report is missing — mission killed mid-turn — the status line alone
   // stays the right fallback.
   if (!p.task_id && p.status) {
-    text(`Mission ended (${p.status}).`);
+    // A declared outcome speaks for the job: the state of the process only
+    // matters when it broke down.
+    if (!p.outcome || p.status !== 'completed') text(`Mission ended (${p.status}).`);
     if (report) {
       text('Final report:');
       text(squeeze(report, share, missionId ? `full report: timon status ${missionId}` : 'full report in the mission transcript'));
-    }
+    } else if (p.outcome && missionId) text(`Full report: timon status ${missionId}`);
   }
   return lines;
 }
@@ -304,6 +317,7 @@ export function returnCardOf(p: ReturnPayload): ReturnCard {
     status: p.task_status ?? null,
   };
   if (!p.task_id && p.status) card.mission_status = p.status;
+  if (!p.task_id && p.outcome) card.outcome = p.outcome;
   if (p.task_type === 'review') {
     const review = parseReviewVerdict(p.done_comment ?? null);
     card.verdict = review.verdict;

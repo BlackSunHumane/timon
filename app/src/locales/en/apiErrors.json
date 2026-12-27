@@ -120,6 +120,7 @@
     "invalid_query": "The query is invalid.",
     "mission_not_found": "This mission no longer exists.",
     "mission_not_running": "No agent is running for this mission.",
+    "mission_report_refused": "This mission has no outcome to report.",
     "mission_share_person_only": "A conversation is shared by its owner, from the app.",
     "mission_share_owner_only": "Only the owner of this conversation can do that.",
     "mission_share_user_invalid": "Choose an account to share this conversation with.",

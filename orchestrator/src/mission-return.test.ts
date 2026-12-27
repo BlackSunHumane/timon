@@ -96,7 +96,7 @@ test('waiting reasons distinguish work from idle sessions, settled requests and 
 });
 
 test('a return leaves when it is owed, nothing is awaited and no turn is open', () => {
-  const due = { owed: true, answered: false, inTurn: false, waiting: false, broken: false };
+  const due = { owed: true, outcome: null, answered: false, inTurn: false, waiting: false, broken: false };
   assert.equal(returnVerdict(due), 'send');
   assert.equal(returnVerdict({ ...due, owed: false }), 'none');
   assert.equal(returnVerdict({ ...due, owed: false, broken: true }), 'none');
@@ -105,6 +105,13 @@ test('a return leaves when it is owed, nothing is awaited and no turn is open', 
   assert.equal(returnVerdict({ ...due, waiting: true, broken: true }), 'send');
   assert.equal(returnVerdict({ ...due, answered: true }), 'none', 'the agent answered its pilot itself');
   assert.equal(returnVerdict({ ...due, answered: true, waiting: true }), 'hold', 'it answered before the end of the work');
+  for (const outcome of ['done', 'blocked', 'needs_decision'] as const) {
+    const declared = { ...due, owed: false, answered: true, outcome };
+    assert.equal(returnVerdict(declared), 'send', 'a declared outcome needs no debt');
+    assert.equal(returnVerdict({ ...declared, inTurn: true }), 'hold');
+    assert.equal(returnVerdict({ ...declared, waiting: true }), outcome === 'done' ? 'hold' : 'send');
+    assert.equal(returnVerdict({ ...declared, waiting: true, broken: true }), 'send');
+  }
 });
 
 test('follow-ups count through review, merge and doc, until only a blockage remains', () => {
