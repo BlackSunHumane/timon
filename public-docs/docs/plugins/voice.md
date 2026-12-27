@@ -32,6 +32,14 @@ A complete engine reports [events](api-reference/type-aliases/VoiceEngineEvent.m
 
 A complete engine with a host half can use [ctx.voice](api-reference/type-aliases/VoiceHostApi.md). Check `ownsCall(req, callId)` on each route. Only a signed-in person who owns that engine's live call passes. Return true from `onAnswer`'s handler only when the engine handled the utterance. Timon waits for the result until the call ends, however long the reading. Return false, or throw, as soon as the engine cannot say it: the page then says it instead. Release call resources on `onCallEnded`.
 
+## Accounts
+
+A voice engine whose service runs on accounts can implement `accounts()`. It returns the [accounts](api-reference/type-aliases/VoiceAccount.md) the calling person may use, their usual one first: an ID that only the engine reads, the name to show, whether it can answer now and, if known, when it reopens. Never put an email address, a path or a token in either field. An engine without `accounts()` works as before and always receives `null`.
+
+With at least two accounts, the call settings offer **Automatic** or one of them, kept for each person and engine. `start()` then receives the ID in `account`; `null` means the usual account. Check on your host half that the person may use that account: the ID comes from the page.
+
+To refuse an account, report a fatal `error` event, then reject `start()`. With the code `quota` (its limit is reached) or `account` (it can no longer be used), Timon starts the engine again on the next account, once each, before the call is live. Any other code ends the call. Timon never changes the account of a live call. Consent covers the service, not the account: choosing another one does not ask again.
+
 ## Call bubble
 
 The bubble can read recent turns and control the call. Use `levels()` for animation and the supplied commands for user actions. If the component throws during rendering, the product bubble takes over for the rest of the call. The call session lives outside the component, and the component stays mounted while the person goes from page to page. `docked` is true while the frame sits in the page of its conversation. A bubble that replaces the product's is docked only where the page leaves it the height of the `mini` size, and keeps its own frame elsewhere.
