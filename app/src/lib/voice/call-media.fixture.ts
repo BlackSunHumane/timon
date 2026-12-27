@@ -41,13 +41,16 @@ export class FakeSource extends FakeNode {
   finish() { this.onended?.(); }
 }
 
+/** The window keeps one player from a call to the next, so from a test to the next. */
+const elements: Array<{ paused: boolean; srcObject: unknown }> = [];
+
 export function fakeMedia(t: TestContext) {
   const media = {
     streams: [] as FakeStream[],
     sources: [] as FakeSource[],
     contexts: [] as Array<{ state: string }>,
     worklets: [] as Array<{ port: { onmessage: ((message: { data: Float32Array }) => void) | null } }>,
-    elements: [] as Array<{ paused: boolean; srcObject: unknown }>,
+    elements,
     cancelledVoices: 0,
     /** What `getUserMedia` answers. */
     ask: (): Promise<FakeStream> => Promise.resolve(new FakeStream()),

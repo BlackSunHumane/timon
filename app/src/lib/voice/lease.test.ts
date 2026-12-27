@@ -211,15 +211,19 @@ test('the voice is queued, dropped at once by an interruption, and cut without t
 
 test('how the voice played is told from what the engine knows of its link, and only then', async (t) => {
   let say = (_text: string) => {};
-  setup(t, { start: async (opts) => {
+  const { media } = setup(t, { start: async (opts) => {
     say = (text) => opts.onEvent({ type: 'spoken', turnId: 'v', text, final: false });
     return { say: async () => 'said', interrupt() {}, stop() {} };
   } });
-  const reports: Array<{ when: string; spoke: boolean; attached: boolean }> = [];
+  const reports: Array<{ when: string; spoke: boolean; attached: boolean; paused: boolean }> = [];
+  const cut: unknown[] = [];
   const heard: string[] = [];
   const run = async (attach: (lease: CallLease) => void) => {
     const lease = await openAllowed();
-    lease.onPlayback((report) => { reports.push(report); });
+    lease.onPlayback((report) => {
+      reports.push(report);
+      cut.push(media.elements.at(-1)?.paused);
+    });
     await lease.engine.start({ ...options(lease), onEvent: (event) => { heard.push(event.type); } });
     assert.ok(callEars()?.person && callEars()?.voice);
     attach(lease);
@@ -230,7 +234,12 @@ test('how the voice played is told from what the engine knows of its link, and o
   };
   const remote = () => new FakeStream() as unknown as MediaStream;
   await run((lease) => { lease.output.attach(remote(), async () => new Map() as unknown as RTCStatsReport); });
-  assert.deepEqual(reports.map(({ when, spoke, attached }) => ({ when, spoke, attached })), [{ when: 'end', spoke: true, attached: true }]);
+  assert.deepEqual(
+    reports.map(({ when, spoke, attached, paused }) => ({ when, spoke, attached, paused })),
+    [{ when: 'end', spoke: true, attached: true, paused: false }],
+    'measured while it still played: hanging up is not a player that stopped',
+  );
+  assert.deepEqual(cut, [true], 'the voice is cut before anybody is told');
   await run((lease) => { lease.output.attach(remote()); });
   assert.equal(reports.length, 1, 'a link that says nothing of itself is not called silent');
   await run((lease) => { lease.output.play(new Float32Array(160), 16_000); });

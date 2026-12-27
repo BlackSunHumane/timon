@@ -163,11 +163,12 @@ export function openCallOutput(opts: {
       closed = true;
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
-      // The sound first: nothing below may keep the voice going.
-      element.pause();
-      flush();
-      detach();
-      device.close();
+      // The sound before anything told outside: no listener may keep the voice going.
+      device.close(() => {
+        element.pause();
+        flush();
+        detach();
+      });
       pcm.stop();
       ear.disconnect();
       void context.close().catch(() => {});
