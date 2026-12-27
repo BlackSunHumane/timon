@@ -85,6 +85,8 @@ export function WaitingCardDock({
           className={cn(
             'flex min-h-0 flex-col rounded-xl border border-[hsl(var(--warning)/0.45)] bg-card shadow-elev-1 dark:bg-surface-2',
             !isFolded && 'max-h-[min(26rem,50dvh)]',
+            // The message field's own margin on a phone, where the thread has none.
+            !compact && 'max-sm:mx-2',
             highlighted && 'ring-2 ring-[hsl(var(--warning))]',
           )}
         >
@@ -133,7 +135,7 @@ export function AskedLine({ id, agent, form, title, onShow }: {
       data-asked-id={id}
       onClick={onShow}
       title={title}
-      className="mx-auto max-w-full scroll-mt-24 truncate rounded-md px-2 py-1 text-center text-[11.5px] text-muted-foreground/80 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50"
+      className="mx-auto max-w-full scroll-mt-24 text-balance break-words rounded-md px-2 py-1 text-center text-[11.5px] text-muted-foreground/80 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary/50"
     >
       {t(form ? 'chatSurface.waitingCard.asked' : 'chatSurface.waitingCard.askedDecision', { agent })}
     </button>
