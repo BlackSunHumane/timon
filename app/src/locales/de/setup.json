@@ -183,7 +183,7 @@
     "unsupervisedHint": "Dieser Rechner hat keinen Dienstmanager, daher kann nichts den Daemon für dich neu starten. Du kannst fortfahren — deine Konfiguration wird beim nächsten Start gelesen.",
     "continueAnyway": "Ohne Neustart fortfahren",
     "doneTitle": "Timon ist bereit.",
-    "doneDescription": "Der Daemon wurde neu gestartet und läuft jetzt mit deiner Konfiguration.",
+    "doneDescription": "Der Daemon läuft mit deiner Konfiguration.",
     "open": "Timon öffnen"
   },
   "setupSteps": {

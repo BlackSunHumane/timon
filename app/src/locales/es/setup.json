@@ -183,7 +183,7 @@
     "unsupervisedHint": "Esta máquina no tiene un gestor de servicios, así que nada puede reiniciar el daemon por ti. Puedes continuar: tu configuración se leerá la próxima vez que arranque.",
     "continueAnyway": "Continuar sin reiniciar",
     "doneTitle": "Timon está listo.",
-    "doneDescription": "El daemon se reinició y ahora funciona con tu configuración.",
+    "doneDescription": "El daemon funciona con tu configuración.",
     "open": "Abrir Timon"
   },
   "setupSteps": {

@@ -184,7 +184,7 @@
     "unsupervisedHint": "Cette machine n'a aucun gestionnaire de services : rien ne peut redémarrer le daemon à votre place. Vous pouvez continuer — votre configuration sera lue à son prochain démarrage.",
     "continueAnyway": "Continuer sans redémarrer",
     "doneTitle": "Timon est prêt.",
-    "doneDescription": "Le daemon a redémarré et tourne maintenant sur votre configuration.",
+    "doneDescription": "Le daemon tourne sur votre configuration.",
     "open": "Ouvrir Timon"
   },
   "setupSteps": {

@@ -1489,6 +1489,7 @@
       "taskBlocked": "任务受阻",
       "taskReturn": "任务进展",
       "missionReturn": "任务会话结果",
+      "agentNote": "发给智能体的说明",
       "agentMessage": "智能体消息"
     },
     "returnCard": {

@@ -1460,6 +1460,7 @@
       "taskBlocked": "タスクがブロックされました",
       "taskReturn": "タスクの更新",
       "missionReturn": "ミッションの報告",
+      "agentNote": "エージェントへの連絡",
       "agentMessage": "エージェントのメッセージ"
     },
     "returnCard": {

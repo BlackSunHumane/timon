@@ -183,7 +183,7 @@
     "unsupervisedHint": "Ta maszyna nie ma menedżera usług, więc nic nie może uruchomić demona ponownie za ciebie. Możesz kontynuować — konfiguracja zostanie odczytana przy jego następnym starcie.",
     "continueAnyway": "Kontynuuj bez restartu",
     "doneTitle": "Timon jest gotowy.",
-    "doneDescription": "Demon uruchomił się ponownie i działa teraz z twoją konfiguracją.",
+    "doneDescription": "Demon działa z twoją konfiguracją.",
     "open": "Otwórz Timon"
   },
   "setupSteps": {
