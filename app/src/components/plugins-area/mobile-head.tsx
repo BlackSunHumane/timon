@@ -13,7 +13,7 @@ import { t } from '@/lib/i18n';
 import { useReturnFocus } from '@/lib/return-focus';
 import { useMobileFilters } from './mobile-filters';
 import { AddSheet, FilterSheet } from './mobile-sheets';
-import { SidebarSearch } from './sidebar-search';
+import { AreaSearch } from './area-search';
 import { useSpaceModel } from './space-model';
 import { useNarrow } from './use-narrow';
 
@@ -54,7 +54,7 @@ function Head(): ReactElement {
         className="mb-2 flex h-11 gap-2 motion-safe:transition-opacity motion-safe:group-data-[tight]/scroll:opacity-0"
       >
         <div className="min-w-0 flex-1">
-          <SidebarSearch band />
+          <AreaSearch band />
         </div>
         {model.gestures.length > 0 && (
           <button

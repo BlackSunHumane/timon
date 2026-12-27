@@ -131,7 +131,7 @@ test('on the page, each key puts the cursor in the view\'s search, its text sele
 test('one handler at a time: on the Projects view the agent search yields, on the canvas it opens', async (t) => {
   const w = await mount(t);
   const { AgentsViewContext } = await import('@/lib/agents-views');
-  const { AgentsSearch } = await import('./agents-search');
+  const { AgentsSearch } = await import('@/app/agents/agents-search');
   const calls = { count: 0 };
   const View = await projectsLikeView(w.React, calls);
   const h = w.React.createElement;

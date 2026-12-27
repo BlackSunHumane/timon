@@ -78,7 +78,7 @@ function useListedSearch(): { listed: boolean; scoped: boolean; own: OwnList | n
   };
 }
 
-export function SidebarSearch({ band = false }: {
+export function AreaSearch({ band = false }: {
   /** In the narrow screen's head: a finger's height. */
   band?: boolean;
 } = {}): ReactElement {

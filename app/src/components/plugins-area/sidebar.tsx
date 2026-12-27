@@ -7,7 +7,7 @@
 import type { ReactElement } from 'react';
 import { t } from '@/lib/i18n';
 import { PluginsNav } from './plugins-nav';
-import { SidebarSearch } from './sidebar-search';
+import { AreaSearch } from './area-search';
 import { useNarrow } from './use-narrow';
 
 export function PluginsSidebar(): ReactElement {
@@ -20,7 +20,7 @@ export function PluginsSidebar(): ReactElement {
       {/* Empty when narrow: its search must not answer `/` twice. */}
       {narrow !== true && (
         <>
-          <SidebarSearch />
+          <AreaSearch />
           <PluginsNav />
         </>
       )}
