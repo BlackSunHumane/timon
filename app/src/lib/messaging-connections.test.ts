@@ -1,4 +1,4 @@
-/** `useMessagingConnections` (`@timon/ui`, client API 40): what a transport's settings read, and the gestures they send. */
+/** `useMessagingConnections` (`@timon/ui`, client API 41): what a transport's settings read, and the gestures they send. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { waitUntil } from './test-wait';

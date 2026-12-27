@@ -1,4 +1,4 @@
-# Listening messaging transport: an SDK 40 example
+# Listening messaging transport: an SDK 41 example
 
 An agent in a chat service, on a computer nobody can reach from outside: the
 plugin opens the connection, Timon keeps it alive. The service here is a small

@@ -494,12 +494,12 @@ test('the snapshot states the API version the SDK and the daemon declare', () =>
   }
 });
 
-test('the messaging connections of the settings open wave 40 in the browser', () => {
-  // A host 39 has no such export: a plugin that imports it declares 40.
+test('the messaging connections of the settings open wave 41 in the browser', () => {
+  // A host 40 (voice calls) has no such export: a plugin that imports it declares 41.
   const declarations = readFileSync(join(process.cwd(), '../packages/sdk/src/ui.d.ts'), 'utf8');
   assert.equal(UI_KIT.useMessagingConnections, useMessagingConnections);
   assert.ok(platformModuleExports('ui.js').includes('useMessagingConnections'));
-  assert.equal(snapshot.modules['ui.js']?.useMessagingConnections?.since, 40);
+  assert.equal(snapshot.modules['ui.js']?.useMessagingConnections?.since, 41);
   assert.ok(declarations.includes('export function useMessagingConnections('));
 });
 
