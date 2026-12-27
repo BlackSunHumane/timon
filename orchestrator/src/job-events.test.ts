@@ -135,12 +135,32 @@ test('a blocked step is told at once under the title of its job, unless a person
   assert.deepEqual(words(), ['Export the invoices: blocked', 'Export the invoices: done (merged)']);
 });
 
-test('an approval asked and a person\'s step opened say the job waits for a person', async () => {
+test('the same outcome is told once whichever step it comes from, and again when the job itself runs again', async () => {
+  const from = pilot();
+  const code = plan(from, 'Import the contacts', { type: 'code', pipeline: 'full' });
+  const review = plan(from, 'review: import the contacts', { type: 'review', deps: [code] });
+  const block = async (taskId: string) => {
+    start(taskId);
+    dbApi.updateTaskStatus(taskId, 'BLOCKED', { blockedReason: 'the tests do not start' });
+    await settle();
+  };
+  await close(code);
+  await block(review);
+  dbApi.updateTaskStatus(review, 'PENDING');
+  await block(review);
+  assert.deepEqual(words(), ['Import the contacts: blocked']);
+  dbApi.updateTaskStatus(code, 'PENDING');
+  await block(code);
+  assert.deepEqual(words(), ['Import the contacts: blocked', 'Import the contacts: blocked']);
+});
+
+test('an approval asked, then a person\'s step opened, say once that the job waits for a person', async () => {
   const from = pilot();
   const code = plan(from, 'New price list', { type: 'code' });
   start(code);
   bus.publish({ kind: 'approval_pending', approvalId: 'a1', taskId: code, rootId: code, stepId: 'ok', missionId: null });
   await settle();
+  assert.deepEqual(words(), ['New price list: needs_person'], 'told at once');
   const step = randomUUID();
   db.transaction(() => {
     dbApi.createTask(step, 'check: new price list', WORKER, { type: 'chore', deps: [code], parentTaskId: code });
@@ -151,7 +171,7 @@ test('an approval asked and a person\'s step opened say the job waits for a pers
   })();
   bus.publish({ kind: 'task_created', taskId: step });
   await settle();
-  assert.deepEqual(words(), ['New price list: needs_person', 'New price list: needs_person']);
+  assert.deepEqual(words(), ['New price list: needs_person']);
 });
 
 test('a delegated mission is told by the return its pilot gets, a task\'s mission by its task', async () => {

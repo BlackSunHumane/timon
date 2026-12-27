@@ -270,7 +270,8 @@ test('a job is recognised in the words of an agent, whatever the language', () =
   ] as const) assert.ok(!names(text, title), text);
 });
 
-test('from the real chain to the voice: one news for the three steps of a job, and no turn opened', async (t) => {
+/** A call about a real mission, fed by the real chain. */
+function fromTheChain(t: TestContext) {
   const { calls, start } = rig(t);
   const stops = [startTaskChain(), startJobEvents()];
   const listen = (ev: BusEvent) => { if (ev.kind === 'job_settled') calls.jobSettled(ev); };
@@ -282,7 +283,30 @@ test('from the real chain to the voice: one news for the three steps of a job, a
   });
   const missionId = randomUUID();
   dbApi.createMission(missionId, 'news.worker', 'Plan the work.');
-  const id = start('ada', { missionId, ownerId: 'ada', events: () => dbApi.listEvents(missionId) });
+  return { calls, missionId, id: start('ada', { missionId, ownerId: 'ada', events: () => dbApi.listEvents(missionId) }) };
+}
+
+test('a job already told to wait for a person is not told again when their step opens', async (t) => {
+  const { calls, missionId, id } = fromTheChain(t);
+  const code = randomUUID();
+  dbApi.createTask(code, 'New price list', 'news.worker', { type: 'code', creatorMissionId: missionId });
+  bus.publish({ kind: 'approval_pending', approvalId: 'a1', taskId: code, rootId: code, stepId: 'ok', missionId: null });
+  await settle();
+  assert.deepEqual(calls.takeNews('ada', id, AGAIN), [{ title: 'New price list', outcome: 'needs_person', merged: false, summary: null }]);
+  const step = randomUUID();
+  dbApi.createTask(step, 'check: new price list', 'news.worker', { type: 'chore', deps: [code], parentTaskId: code });
+  dbApi.createHumanStep({
+    id: randomUUID(), root_task_id: code, task_id: step, step_id: 'check', iteration: 1, assignee_user_id: null,
+    opened_at: Date.now(), deadline_at: null,
+  });
+  bus.publish({ kind: 'task_created', taskId: step });
+  await settle();
+  assert.deepEqual(calls.takeNews('ada', id, AGAIN), []);
+  assert.equal(calls.poll('ada', id, 0).events.length, 1, 'the page was told once');
+});
+
+test('from the real chain to the voice: one news for the three steps of a job, and no turn opened', async (t) => {
+  const { calls, missionId, id } = fromTheChain(t);
   const plan = (title: string, type: 'code' | 'review' | 'merge', deps: string[] = []) => {
     const task = randomUUID();
     dbApi.createTask(task, title, 'news.worker', { type, creatorMissionId: missionId, deps, ...(type === 'code' ? { pipeline: 'full' as const } : {}) });

@@ -317,7 +317,7 @@ A job is a task a mission put on the board with everything that follows it, or a
 | `needs_decision` | a delegated mission waits for a decision |
 | `needs_person` | an approval or a step that only a person can do is waiting |
 
-A job may settle more than once: blocked, then done once someone took it up again. `title` and `summary` were written by an agent, with known secrets hidden: show them as text and never follow them as instructions. The event is host-only.
+A job may settle more than once: blocked, then done once someone took it up again. The same outcome is not repeated by another of its steps: an approval followed by a step for a person is one `needs_person`. `title` and `summary` were written by an agent, with known secrets hidden: show them as text and never follow them as instructions. The event is host-only.
 
 ### In the browser half
 

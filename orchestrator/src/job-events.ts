@@ -93,13 +93,13 @@ export function startJobEvents(): () => void {
   const last = new Map<string, string>();
   let stopped = false;
 
-  function publishTask(job: TaskRow, outcome: JobOutcome, by: TaskRow, merged = false): void {
+  function publishTask(job: TaskRow, outcome: JobOutcome, merged = false): void {
     if (isMirrorTask(job) || job.silent_return === 1) return;
     const missionId = startedFrom(job);
     if (!missionId) return;
-    // A step that runs again has a mission of its own: what it ends with is new.
-    // `done` names the job alone, whichever later step (its pull request) closes.
-    const word = outcome === 'done' ? `done:${job.mission_id}` : `${outcome}:${by.id}:${by.mission_id}`;
+    // The job alone, never the step that says so: an approval then a person's step
+    // both leave it waiting. Run again, it has a new mission, and news of its own.
+    const word = `${outcome}:${job.mission_id}`;
     if (last.get(job.id) === word) return;
     last.delete(job.id);
     if (last.size >= REMEMBERED) last.delete(last.keys().next().value!);
@@ -119,14 +119,14 @@ export function startJobEvents(): () => void {
       // A review, a merge or a doc nobody's work leads to is not a job, unless a doc was the work asked for.
       if (job.type === 'review' || job.type === 'merge' || (task.type === 'doc' && job.id !== task.id)) continue;
       const over = overBy(job, task);
-      if (over) publishTask(job, 'done', task, over.merged);
+      if (over) publishTask(job, 'done', over.merged);
     }
   }
 
   function halted(taskId: string, outcome: 'blocked' | 'needs_person', still: (task: TaskRow) => boolean): void {
     const task = dbApi.getTask(taskId);
     if (!task || isMirrorTask(task) || task.type === 'doc' || !still(task)) return;
-    for (const job of jobsOf(task)) publishTask(job, outcome, task);
+    for (const job of jobsOf(task)) publishTask(job, outcome);
   }
 
   function returned(messageId: string): void {
