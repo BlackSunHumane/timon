@@ -1,6 +1,7 @@
 /**
  * Mission events as a third-party plugin receives them (`ctx.events.on`, API 10):
- * `mission_started` and `turn_complete` (permission `missions:read`), and the
+ * `mission_started`, `turn_complete`, `mission_title_changed`, and since API 40
+ * `mission_outcome` and `mission_quiet` (permission `missions:read`), and the
  * transcript stream `event` / `event_delta` (permission `missions:transcript`).
  *
  * The bus events stay as they are. A plugin gets a translation instead, and
@@ -35,7 +36,9 @@ export type {
   PluginMissionEventHandler,
 } from './sdk-contract/missions.js';
 
-export const PLUGIN_MISSION_EVENT_KINDS = Object.freeze(['mission_started', 'turn_complete', 'mission_title_changed', 'event', 'event_delta'] as const);
+export const PLUGIN_MISSION_EVENT_KINDS = Object.freeze([
+  'mission_started', 'turn_complete', 'mission_title_changed', 'mission_outcome', 'mission_quiet', 'event', 'event_delta',
+] as const);
 /** `PluginMissionEventKind` spells this list out in the public contract; compilation fails if they part. */
 type _PluginMissionEventKindsMatchContract = Assert<Equals<(typeof PLUGIN_MISSION_EVENT_KINDS)[number], PluginMissionEventKind>>;
 
@@ -73,6 +76,15 @@ export function pluginMissionEventFromBus(ev: BusEvent, facts: MissionFacts): Pl
       return Object.freeze({ kind: 'turn_complete', missionId: ev.missionId, agent: facts.agent, outcome: ev.outcome === 'failed' || ev.outcome === 'cancelled' ? ev.outcome : 'completed' });
     case 'mission_title_changed':
       return Object.freeze({ kind: 'mission_title_changed', missionId: ev.missionId, agent: facts.agent, title: ev.title, source: ev.source, origin: ev.origin });
+    case 'mission_outcome':
+      return Object.freeze({
+        kind: 'mission_outcome', missionId: ev.missionId, agent: facts.agent, outcome: ev.outcome, at: ev.at,
+        origin: Object.freeze({ kind: 'agent', id: ev.missionId }),
+      });
+    case 'mission_quiet':
+      return Object.freeze({
+        kind: 'mission_quiet', missionId: ev.missionId, agent: facts.agent, at: ev.at, origin: Object.freeze({ kind: 'system', id: null }),
+      });
     case 'event':
       return Object.freeze({ kind: 'event', missionId: ev.missionId, agent: facts.agent, type: ev.type, timestamp: ev.timestamp, payload: ev.payload });
     case 'event_delta':
@@ -130,6 +142,9 @@ class PluginMissionEventHub {
     if (!translated) return;
     const identity = this.audience(facts.ownerUserId);
     if (identity === undefined) return;
+    // A person can keep a mission of a project they were removed from: how that
+    // work stands is no longer theirs to follow (`lineage.ts` hides it too).
+    if ((ev.kind === 'mission_outcome' || ev.kind === 'mission_quiet') && identity && !dbApi.getMission(ev.missionId, identity.viewer)) return;
     this.enqueue({ ev: translated, identity });
   };
 

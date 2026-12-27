@@ -185,6 +185,7 @@ import {
 import {
   seriesFor, type PluginSeriesFallbackInput, type PluginSeriesRoleInput, type ScopedSeries, type SeriesCallerScope,
 } from './series-facade.js';
+import type { PluginMissionLineageOptions, PluginTaskLineageOptions } from './sdk-contract/lineage.js';
 import {
   worktreesFor, type ScopedWorktrees, type WorktreeCallerScope,
 } from './worktrees-facade.js';
@@ -842,6 +843,7 @@ export function createPluginContext(
       unattended: job || pluginCallUnattended(),
       superadmin: !job && viewer?.isSuperadmin === true,
       projects: job && can('kanban:read:project') ? grantedKanbanProjects(id) : [],
+      transcript: can('missions:transcript'),
     };
   };
   const tasks = (permission: PluginPermission): ScopedTasks => {
@@ -871,7 +873,9 @@ export function createPluginContext(
   const missionControl = (permission: PluginPermission): ScopedMissionControl => {
     assert(permission);
     if (!host.missionControl) throw new Error('Mission control host unavailable');
-    return host.missionControl.open({ pluginId: id, viewer: currentPluginViewer(id), transcript: can('missions:transcript') });
+    return host.missionControl.open({
+      pluginId: id, viewer: currentPluginViewer(id), transcript: can('missions:transcript'), projects: taskScope().projects,
+    });
   };
 
   // The account of the REQUEST, reopened per call like the other facades: a job has none.
@@ -1706,6 +1710,11 @@ export function createPluginContext(
       async search(q: string, filter?: PluginMissionSearchFilter) { return missionControl('missions:transcript').search(q, filter); },
       async stopScope(scope: PluginStopScope) { return missionControl('missions:control').stopScope(scope); },
       async rename(missionId: string, title: string | null) { return missionControl('missions:control').rename(missionId, title); },
+      async lineage(missionId: string, opts?: PluginMissionLineageOptions) {
+        // It carries both sides of the work, so it takes both reads.
+        assert('kanban:read');
+        return missionControl('missions:read').lineage(missionId, opts);
+      },
     },
     traces: {
       async get(traceId: string, opts?: PluginTraceOptions) { return missionControl('missions:read').traces.get(traceId, opts); },
@@ -1727,6 +1736,10 @@ export function createPluginContext(
         return host.kanban.list(filter.status as string | undefined, taskScope()) as PluginTask[];
       },
       async get(taskId: string): Promise<PluginTask | undefined> { return tasks('kanban:read').get(taskId); },
+      async lineage(taskId: string, opts?: PluginTaskLineageOptions) {
+        assert('missions:read');
+        return tasks('kanban:read').lineage(taskId, opts);
+      },
       async ensure(task: PluginTaskInput, links: readonly PluginTaskLinkInput[]) {
         return tasks('kanban:write').ensure(task, links);
       },

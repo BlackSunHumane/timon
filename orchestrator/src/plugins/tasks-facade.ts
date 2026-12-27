@@ -73,11 +73,13 @@ import {
   backendRefusal, isPlausibleGitRef, pipelineRefusal, planGroupRefusal, projectRefusal,
 } from '../kanban/task-field-guards.js';
 import { linkSchema } from '../kanban/todo-api.js';
+import { LineageInputError, taskLineage } from './lineage.js';
 
 import type {
   PluginTask, PluginTaskLink, PluginTaskLinkInput, PluginTaskInput, PluginTaskPatch, PluginTaskFilter,
   PluginTaskDoneInput, PluginTaskErrorCode,
 } from './sdk-contract/tasks.js';
+import type { PluginTaskLineage, PluginTaskLineageOptions } from './sdk-contract/lineage.js';
 export type {
   PluginTask, PluginTaskLink, PluginTaskLinkInput, PluginTaskInput, PluginTaskPatch, PluginTaskFilter,
   PluginTaskDoneInput, PluginTaskErrorCode,
@@ -103,6 +105,8 @@ export type TaskCallerScope = {
   superadmin: boolean;
   /** Projects a job may read beyond its own tasks (`grantedKanbanProjects`). */
   projects: readonly string[];
+  /** The manifest declares `missions:transcript`: a lineage says why a mission is blocked. */
+  transcript?: boolean;
   /**
    * The account link the task is opened through (`account-links-facade.ts`):
    * written in the task's `source_meta`, so the plugin's standby holds a
@@ -114,6 +118,7 @@ export type TaskCallerScope = {
 export type ScopedTasks = {
   get(id: string): PluginTask | undefined;
   list(filter?: PluginTaskFilter): PluginTask[];
+  lineage(id: string, opts?: PluginTaskLineageOptions): PluginTaskLineage | undefined;
   create(input: PluginTaskInput): PluginTask;
   /** Create, or return the task already tied to one of `links`. */
   ensure(input: PluginTaskInput, links: readonly PluginTaskLinkInput[]): { task: PluginTask; created: boolean };
@@ -468,6 +473,17 @@ export function tasksFor(scope: TaskCallerScope): ScopedTasks {
       return page.map((t) => ({
         ...withoutAsker(t), mirror: isMirrorTask(t), links: links.get(t.id) ?? [], attachment_count: attachments.get(t.id) ?? 0,
       }) as PluginTask);
+    },
+
+    lineage(id, opts) {
+      if (!scope.viewer) throw new PluginTaskError('forbidden', 'the lineage of a task needs an authenticated account');
+      if (!text(id) || !TASK_ID.test(id)) return undefined;
+      try {
+        return taskLineage({ viewer: scope.viewer, projects: [...granted], transcript: scope.transcript === true }, id, opts);
+      } catch (err) {
+        if (err instanceof LineageInputError) throw new PluginTaskError('invalid', err.message);
+        throw err;
+      }
     },
 
     create: (input) => {

@@ -25,7 +25,7 @@ export function buildTraceView(scope: ReturnType<typeof scopedDb>, requested: st
   const visibleMissions = scope.listMissionsByTrace(traceId);
   if (visibleMissions.length === 0) return undefined;
   const missions = opts.redactContent
-    ? visibleMissions.map((m) => ({ ...withoutAsker(m), mission: REDACTED_CONTENT, summary: null, source_meta: null, outcome_summary: null }))
+    ? visibleMissions.map((m) => ({ ...withoutAsker(m), mission: REDACTED_CONTENT, summary: null, source_meta: null, outcome_summary: null, last_outcome_summary: null }))
     : visibleMissions.map(withoutAsker);
   // Only the missions the caller may see feed the spans AND the sums: a
   // trace can hold another owner's mission, whose cost must not leak.

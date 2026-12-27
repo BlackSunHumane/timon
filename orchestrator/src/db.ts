@@ -310,6 +310,14 @@ export function missionProjectOfRow(row: Pick<MissionPlaceRow, 'task_id' | 'cwd_
   return missionProjectResolver(taskProject, row.cwd_override ?? null, row.agent_name, missionRegistry());
 }
 
+/** `missionProjectOfRow` for a list whose task projects are already read: the registry is read once. */
+export function missionProjectsOfRows(
+  rows: readonly Readonly<{ id: string; cwd_override: string | null; agent_name: string; task_project: string | null }>[],
+): Map<string, string | null> {
+  const registry = missionRegistry();
+  return new Map(rows.map((row) => [row.id, missionProjectResolver(row.task_project, row.cwd_override, row.agent_name, registry)]));
+}
+
 /** The scoped-read rule of a task (owner, `:read:all`, then project sharing). */
 export function taskRowVisible<T extends Pick<TaskRow, 'owner_user_id' | 'project' | 'agent_name'>>(
   row: T | undefined,
@@ -1751,6 +1759,10 @@ if (!cols.includes('return_owed')) db.exec(`ALTER TABLE missions ADD COLUMN retu
 // What the agent declared about its job (`mission_report`), until its pilot is told.
 if (!cols.includes('outcome')) db.exec(`ALTER TABLE missions ADD COLUMN outcome TEXT`);
 if (!cols.includes('outcome_summary')) db.exec(`ALTER TABLE missions ADD COLUMN outcome_summary TEXT`);
+// The same, kept once the pilot was told, or `no_conclusion` when Timon said it in the
+// agent's place: how the job stands, until a new instruction or a plain return.
+if (!cols.includes('last_outcome')) db.exec(`ALTER TABLE missions ADD COLUMN last_outcome TEXT`);
+if (!cols.includes('last_outcome_summary')) db.exec(`ALTER TABLE missions ADD COLUMN last_outcome_summary TEXT`);
 db.exec('DROP INDEX IF EXISTS idx_missions_return_owed');
 db.exec('CREATE INDEX IF NOT EXISTS idx_missions_return_open ON missions(id) WHERE return_owed > 0 OR outcome IS NOT NULL');
 // Last event before the current turn opened. A turn the CLI opens by itself, or one that
@@ -2687,6 +2699,20 @@ END;
 // Task the orchestrator created in reaction to another (review, merge, doc,
 // repair iteration): the start of such a follow-up is not announced.
 if (!taskCols.includes('parent_task_id')) db.exec(`ALTER TABLE tasks ADD COLUMN parent_task_id TEXT`);
+// What a mission created and what followed a task (`plugins/lineage.ts`).
+db.exec(`CREATE INDEX IF NOT EXISTS idx_tasks_creator ON tasks(creator_mission_id) WHERE creator_mission_id IS NOT NULL`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_task_id) WHERE parent_task_id IS NOT NULL`);
+/**
+ * A follow-up created by hand, or an old one, only names what it follows by its
+ * first dep. The queries repeat the terms of the index, or SQLite scans the table.
+ */
+export function followedByDepSql(alias = ''): { dep: string; applies: string } {
+  return {
+    dep: `CASE WHEN json_valid(${alias}deps) THEN json_extract(${alias}deps, '$[0]') END`,
+    applies: `${alias}parent_task_id IS NULL AND ${alias}verification_root_id IS NULL AND ${alias}type IN ('review', 'merge', 'doc')`,
+  };
+}
+db.exec(`CREATE INDEX IF NOT EXISTS idx_tasks_followed_dep ON tasks(${followedByDepSql().dep}) WHERE ${followedByDepSql().applies}`);
 // TODO #845: the code and params of a sentence the daemon wrote, as JSON
 // (`daemon-message.ts`), for the webview to translate. The English columns stay
 // what every other reader shows; NULL = no code, which describes every earlier row.
@@ -3766,6 +3792,9 @@ export type MissionRow = {
   /** What the agent declared about its delegated job, NULL once its pilot was told. */
   outcome: MissionOutcome | null;
   outcome_summary: string | null;
+  /** How the job stands by its last report, kept after the pilot was told. */
+  last_outcome: MissionOutcome | 'no_conclusion' | null;
+  last_outcome_summary: string | null;
   /** Last event stored when the current turn opened. NULL = opened before the column. */
   turn_opened_event: number | null;
   /** Whom the turn of the parent that asked for this job served, NULL = unknown. Never shown to a plugin. */
@@ -4774,7 +4803,9 @@ const setMissionAskedByStmt = db.prepare(`UPDATE missions SET asked_by = ? WHERE
 const setTaskAskedByStmt = db.prepare(`UPDATE tasks SET asked_by = ? WHERE id = ?`);
 const reportedAskerStmt = db.prepare(`SELECT CASE WHEN @task IS NOT NULL
   THEN (SELECT asked_by FROM tasks WHERE id = @task) ELSE (SELECT asked_by FROM missions WHERE id = @mission) END`).pluck();
-const setMissionOutcomeStmt = db.prepare(`UPDATE missions SET outcome = ?, outcome_summary = ? WHERE id = ?`);
+const setMissionOutcomeStmt = db.prepare(`UPDATE missions SET outcome = @outcome, outcome_summary = @summary,
+  last_outcome = @outcome, last_outcome_summary = @summary WHERE id = @id`);
+const setMissionLastOutcomeStmt = db.prepare(`UPDATE missions SET last_outcome = ?, last_outcome_summary = ? WHERE id = ?`);
 const openMissionTurnStmt = db.prepare(
   `UPDATE missions SET return_notified = CASE WHEN ? THEN 0 ELSE return_notified END,
                        turn_opened_event = (SELECT MAX(id) FROM events WHERE mission_id = missions.id)
@@ -8472,7 +8503,11 @@ export const dbApi = {
   },
   /** Keep what the agent declared about its job until its pilot is told; null forgets it. */
   setMissionOutcome(id: string, declared: { outcome: MissionOutcome; summary: string } | null): void {
-    setMissionOutcomeStmt.run(declared?.outcome ?? null, declared?.summary ?? null, id);
+    setMissionOutcomeStmt.run({ id, outcome: declared?.outcome ?? null, summary: declared?.summary ?? null });
+  },
+  /** How the job stands by the return that leaves now; null for a plain one. */
+  setMissionLastOutcome(id: string, outcome: MissionRow['last_outcome'], summary: string | null): void {
+    setMissionLastOutcomeStmt.run(outcome, summary, id);
   },
   /** A turn opens. `rearm` = false when an input only redirects the turn in progress. */
   openMissionTurn(id: string, rearm = true): void {

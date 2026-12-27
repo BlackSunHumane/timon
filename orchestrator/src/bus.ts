@@ -179,6 +179,11 @@ export type BusEvent =
   // polling. Carries `missionId` (the child) so that the ownership filter and
   // the per-mission channel of `sse.ts` apply without a special case.
   | { kind: 'mission_child_started'; missionId: string; parentMissionId: string; agent: string }
+  /** The agent of a delegated mission said how its job stands (`mission-return.ts`).
+   *  Never its summary: that is its own text. */
+  | { kind: 'mission_outcome'; missionId: string; outcome: 'done' | 'blocked' | 'needs_decision'; at: number }
+  /** A delegated job stopped without a conclusion: its pilot was told `no_conclusion`. */
+  | { kind: 'mission_quiet'; missionId: string; at: number }
   | { kind: 'task_done'; taskId: string }
   // A user pipeline step closed and its chain waits for a person's approval
   // (`chain-approval.ts`), then that person decided. Ids only: the step's

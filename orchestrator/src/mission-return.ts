@@ -27,6 +27,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { bus } from './bus.js';
 import { db, dbApi, MISSION_OUTCOMES, type MissionRow } from './db.js';
 import { decodeDaemonMessage } from './daemon-message.js';
 import { toInterruptionReason, triggersBackendFallback } from './interruption.js';
@@ -117,7 +118,9 @@ export type DeclaredOutcome =
 /** The agent of a delegated mission declares how its job stands. The end of the
  *  turn reports it, or this call when no turn is open (a job left in the background). */
 export function declareOutcome(missionId: string, declared: z.infer<typeof MissionReportSchema>): DeclaredOutcome {
-  return declare.immediate(missionId, declared);
+  const result = declare.immediate(missionId, declared);
+  if (result.ok) bus.publish({ kind: 'mission_outcome', missionId, outcome: declared.outcome, at: Date.now() });
+  return result;
 }
 
 const declare = db.transaction((missionId: string, declared: z.infer<typeof MissionReportSchema>): DeclaredOutcome => {
@@ -244,6 +247,7 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
   // path before it returns, so both markers must already be visible.
   if (task) dbApi.markTaskReturnNotified(task.id);
   dbApi.setMissionReturnOwed(missionId, settled);
+  dbApi.setMissionLastOutcome(missionId, outcome, m.outcome_summary);
   dbApi.enqueueMessage({
     id: randomUUID(),
     fromMission: missionId,
@@ -285,6 +289,7 @@ function queueReturn(missionId: string, ended: MissionReturnStatus | null, cause
       final_text: finalText ? truncateFinalReport(finalText, missionId) : null,
     }),
   });
+  if (outcome === 'no_conclusion') bus.publish({ kind: 'mission_quiet', missionId, at: Date.now() });
   return true;
 }
 

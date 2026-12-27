@@ -214,8 +214,11 @@ const taskOwners = db.prepare(`
     FROM lineage l JOIN tasks t ON t.id = l.ancestor
     WHERE t.creator_mission_id IS NULL
   )
-  SELECT l.id, l.status FROM lineage l JOIN tasks t ON t.id = l.ancestor WHERE t.creator_mission_id = ?
+  SELECT l.id, l.status, t.creator_mission_id AS mission FROM lineage l JOIN tasks t ON t.id = l.ancestor
+  WHERE t.creator_mission_id IN (SELECT value FROM json_each(?))
 `);
+type OwnedTask = WaitSnapshot['tasks'][number] & { mission: string };
+const tasksOwnedBy = (missionIds: readonly string[]) => taskOwners.all(JSON.stringify(missionIds)) as OwnedTask[];
 
 // Marked read (`timon msg pick` outside a mission, a plugin's `messages.pick`), but
 // no turn ever received it: nobody is known to be working on an answer. One that
@@ -359,11 +362,30 @@ export function missionWaitingFor(missionId: string, seen = new Set<string>()): 
   if (seen.has(missionId)) return [];
   seen.add(missionId);
   return missionWaitReasons({
-    tasks: taskOwners.all(missionId) as WaitSnapshot['tasks'],
+    tasks: tasksOwnedBy([missionId]),
     children: (delegations.all(missionId) as Child[])
       .filter((child) => !isPluginOwner(child.owner_user_id))
       .map((child) => childState(child, seen)),
     requests: openRequests(missionId),
     pendingReturns: unreadReturns(missionId).map((message) => message.id),
   });
+}
+
+// Most missions of a list started nothing and wrote to nobody.
+const withOtherWaits = db.prepare(`
+  SELECT value FROM json_each(?) WHERE EXISTS (SELECT 1 FROM missions WHERE parent_mission_id = value AND parent_agent IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM agent_messages WHERE from_mission = value AND kind = 'request' AND status IN ('pending', 'picked'))
+    OR EXISTS (SELECT 1 FROM agent_messages WHERE to_mission = value AND status = 'pending')
+`).pluck();
+
+/** `missionWaitingFor` for a list: one read for all the tasks, then only the missions
+ *  that can wait for anything else are looked at one by one. */
+export function missionsWaitingFor(missionIds: readonly string[]): Map<string, MissionWaitReason[]> {
+  const waits = new Map<string, MissionWaitReason[]>();
+  for (const task of tasksOwnedBy(missionIds)) {
+    const reasons = missionWaitReasons({ tasks: [task], children: [], requests: [], pendingReturns: [] });
+    if (reasons.length) waits.set(task.mission, [...(waits.get(task.mission) ?? []), ...reasons]);
+  }
+  for (const id of withOtherWaits.all(JSON.stringify(missionIds)) as string[]) waits.set(id, missionWaitingFor(id));
+  return waits;
 }

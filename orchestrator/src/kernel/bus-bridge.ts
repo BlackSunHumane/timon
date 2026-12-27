@@ -39,6 +39,8 @@ declare module '@deepseek-ai/cordis' {
     'timon/compact_progress'(ev: Extract<BusEvent, { kind: 'compact_progress' }>): void;
     'timon/mission_started'(ev: Extract<BusEvent, { kind: 'mission_started' }>): void;
     'timon/mission_child_started'(ev: Extract<BusEvent, { kind: 'mission_child_started' }>): void;
+    'timon/mission_outcome'(ev: Extract<BusEvent, { kind: 'mission_outcome' }>): void;
+    'timon/mission_quiet'(ev: Extract<BusEvent, { kind: 'mission_quiet' }>): void;
     'timon/mission_title_changed'(ev: Extract<BusEvent, { kind: 'mission_title_changed' }>): void;
     'timon/task_blocked'(ev: Extract<BusEvent, { kind: 'task_blocked' }>): void;
     'timon/task_done'(ev: Extract<BusEvent, { kind: 'task_done' }>): void;
