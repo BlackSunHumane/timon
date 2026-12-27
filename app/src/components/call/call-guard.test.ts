@@ -38,10 +38,10 @@ async function mount(t: { after(fn: () => void): void }, form: Form) {
   const { CallGuard } = await import('./call-guard');
   const { CallGuardSphere } = await import('./call-guard-sphere');
   const { CallGuardStrip } = await import('./call-guard-strip');
-  const calls = { ended: 0, dialog: [] as boolean[] };
+  const calls = { ended: 0, heard: 0, dialog: [] as boolean[] };
   const h = React.createElement;
   const hostRef = { current: null as HTMLElement | null };
-  const common = { state: 'open' as const, service: 'Acme Voice', silent: false, onHear() {}, onEnd: () => { calls.ended += 1; } };
+  const common = { state: 'open' as const, service: 'Acme Voice', silent: form === 'sphere', onHear() { calls.heard += 1; }, onEnd: () => { calls.ended += 1; } };
   const nothing = () => {};
   const guard = form === 'sphere'
     ? h(CallGuardSphere, {
@@ -97,6 +97,12 @@ for (const form of ['docked pill', 'window bar', 'sphere'] as const) test(`under
     await new Promise((r) => setTimeout(r, 5));
   });
   assert.equal(page.calls.ended, 1);
+  if (form === 'sphere') {
+    const hear = page.shadow.querySelector<HTMLButtonElement>('[data-action="hear"]')!;
+    assert.equal(hear.title, 'Turn on sound');
+    await page.React.act(async () => { hear.click(); });
+    assert.equal(page.calls.heard, 1);
+  }
   assert.deepEqual(page.calls.dialog, []);
   assert.equal(document.activeElement, field);
 
