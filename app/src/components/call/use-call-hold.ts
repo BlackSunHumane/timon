@@ -21,13 +21,10 @@ function write(node: HTMLElement, box: Box): void {
  * without a render, the stage by a transform so that its canvas is not drawn
  * again for each step. `settle` tells where it ended.
  */
-export function useCallHold({ box, row, bounds, kind, over, settle }: {
+export function useCallHold({ box, bounds, kind, over, settle }: {
   box: Box;
-  /** Docked, the height of the row that is the guard's: the stage begins under it. */
-  row: number;
   bounds: Bounds;
-  /** `docked`: it follows the page, nobody holds it. */
-  kind: 'docked' | 'window' | 'sphere';
+  kind: 'window' | 'sphere';
   over: boolean;
   settle(box: Box, resized: boolean): void;
 }) {
@@ -89,15 +86,15 @@ export function useCallHold({ box, row, bounds, kind, over, settle }: {
 
   // On every render: whatever moved, the page is written once, before it is painted.
   useLayoutEffect(() => {
-    if (kind !== 'docked' && hold.active()) { paint(live.current); return; }
+    if (hold.active()) { paint(live.current); return; }
     drawn.current = live.current = box;
     if (stage.current) {
-      write(stage.current, kind === 'docked' ? { ...box, top: box.top + row, height: Math.max(0, box.height - row) } : box);
+      write(stage.current, box);
       stage.current.style.transform = '';
     }
-    if (kind !== 'docked') paint(box);
+    paint(box);
   });
-  useEffect(() => { if (kind === 'docked' || over) hold.stop(); }, [hold, kind, over]);
+  useEffect(() => { if (over) hold.stop(); }, [hold, over]);
   useEffect(() => () => hold.stop(), [hold]);
 
   return { stage, guard, live, hold, arrange };

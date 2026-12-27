@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { PluginBoundary } from '@/lib/plugin-host/plugin-boundary';
@@ -9,11 +9,11 @@ import { t } from '@/lib/i18n';
 import { coverNativeViews } from '@/lib/native-view-cover';
 import { CallBubbleSlot, useCallBubbles, type BubbleFall } from '@/lib/voice/bubble';
 import { CALL_BUBBLE_SLOT, type CallBubbleContext } from '@/lib/voice/contract';
-import { callDock, subscribeCallDock } from '@/lib/voice/dock';
 import {
-  isInside, readSpot, sphereSize, storeSpot, toPlace, toPoint, windowSize, type Bounds, type Box, type Spot,
+  openingSizes, openingSpot, readSpot, sphereSize, storeSpot, toPlace, toPoint, windowSize, type Bounds, type Box,
 } from '@/lib/voice/frame-position';
 import { callConsentAsk, callFrame, hangUpCall, hearCall, mountCallStage, subscribeCall, type CallFrame } from '@/lib/voice/lease';
+import { isConversationShown, subscribeShownConversations } from '@/lib/voice/shown';
 import { cn } from '@/lib/utils';
 import { CallGuard } from './call-guard';
 import { CallGuardSphere } from './call-guard-sphere';
@@ -67,35 +67,18 @@ function useBounds(): Bounds {
   return bounds;
 }
 
-/**
- * The rectangle of the page's own place for this call; `null` when no page has
- * one whole on screen. Scrolled away, it would take the strip and its hang-up
- * button along: the frame goes back to where the person keeps it.
- */
-function useDockBox(frame: CallFrame, bounds: Bounds, minHeight: number): Box | null {
-  const { missionId, draftKey } = frame;
-  const find = useCallback(() => callDock({ missionId, draftKey }), [missionId, draftKey]);
-  const anchor = useSyncExternalStore(subscribeCallDock, find, () => null);
-  const [box, setBox] = useState<Box | null>(null);
-  useLayoutEffect(() => {
-    if (!anchor) { setBox(null); return; }
-    const measure = () => {
-      const { left, top, width, height } = anchor.getBoundingClientRect();
-      const at = { left, top, width, height };
-      const next = width > 0 && height >= minHeight && isInside(at, bounds) ? at : null;
-      setBox((before) => (same(before, next) ? before : next));
-    };
-    measure();
-    // A neighbour that grows (a tray, the text being typed) pushes the anchor
-    // without an event for it: it is looked at with every picture.
-    let picture = requestAnimationFrame(function look() { measure(); picture = requestAnimationFrame(look); });
-    document.addEventListener('scroll', measure, true);
-    return () => {
-      cancelAnimationFrame(picture);
-      document.removeEventListener('scroll', measure, true);
-    };
-  }, [anchor, bounds, minHeight]);
-  return anchor ? box : null;
+/** The parts of a chat a call never opens over, where there is a choice: what is written with, the last card, the last message's buttons. */
+const CLEAR_ALL = '[data-composer-dock] > *, .composer-tray';
+const CLEAR_LAST = ['[data-perm-id]', '[data-message-actions]'];
+
+function keepClear(bounds: Bounds): Box[] {
+  const topbar = parseFloat(window.getComputedStyle(document.documentElement).getPropertyValue('--timon-topbar-h')) || 0;
+  const nodes = Array.from(document.querySelectorAll('[data-chat-shell]')).flatMap((chat) => [
+    ...Array.from(chat.querySelectorAll(CLEAR_ALL)),
+    ...CLEAR_LAST.flatMap((part) => Array.from(chat.querySelectorAll(part)).slice(-1)),
+  ]);
+  return [{ left: bounds.left, top: 0, width: bounds.width, height: topbar }, ...nodes.map((node) => node.getBoundingClientRect())]
+    .filter(({ width, height }) => width > 0 && height > 0);
 }
 
 /**
@@ -122,34 +105,36 @@ function useCoverBrowser(at: { readonly current: Box }, reach: number): void {
   }, [at, reach]);
 }
 
-/** What a window needs of the page to be laid over it: its bar, and a line of its own. */
-const WINDOW_DOCK_H = GUARD_STRIP_H + 56;
-
 function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
   const bounds = useBounds();
-  const [spot, setSpot] = useState<Spot>(readSpot);
+  const [kept, setKept] = useState(readSpot);
   const [fallen, setFallen] = useState<BubbleFall | null>(null);
   const onFall = useCallback((to: BubbleFall) => setFallen((before) => (before === 'nothing' ? before : to)), []);
   const { product, replacement } = useCallBubbles();
   const { view, commands, muted, silent, levels, live: calling } = frame;
   const empty = !view || !commands || fallen === 'nothing' || (!product && !replacement);
   const windowed = !empty && !fallen && !!replacement && replacement.bubble?.frame !== 'none';
-  // Over, the call only has something to say, which needs room: it leaves the page's place.
-  const dockBox = useDockBox(frame, bounds, !calling ? Infinity : windowed ? WINDOW_DOCK_H : GUARD_STRIP_H);
-  const docked = dockBox !== null;
-  const kind = docked ? 'docked' : windowed ? 'window' : 'sphere';
+  const kind = windowed ? 'window' : 'sphere';
   const over = !calling;
+  const { missionId, draftKey } = frame;
+  const here = useSyncExternalStore(subscribeShownConversations, () => isConversationShown({ missionId, draftKey }), () => false);
 
-  const width = sphereSize(spot.size, bounds);
+  // Looked for once in each form, not on every page: the call does not jump when the page changes.
+  const opening = useRef<{ kind: typeof kind; spot: ReturnType<typeof openingSpot> } | null>(null);
+  if (!kept && opening.current?.kind !== kind) {
+    opening.current = { kind, spot: openingSpot(bounds, windowed ? [windowSize(bounds, GUARD_STRIP_H)] : openingSizes(bounds), keepClear(bounds)) };
+  }
+  const place = kept?.place ?? opening.current!.spot.place;
+  const width = sphereSize(kept?.size ?? opening.current?.spot.size.width ?? null, bounds);
   const outer = windowed ? windowSize(bounds, GUARD_STRIP_H) : { width, height: width };
-  const box: Box = dockBox ?? { ...toPoint(spot.place, bounds, outer), ...outer };
+  const box: Box = { ...toPoint(place, bounds, outer), ...outer };
   const strip: Box = { ...box, height: GUARD_STRIP_H };
 
   const { stage, guard, live, hold, arrange } = useCallHold({
-    box, row: GUARD_STRIP_H, bounds, kind, over,
+    box, bounds, kind, over,
     settle: (at, resized) => {
-      const next = { place: toPlace(at, bounds, at, spot.place), size: resized ? at.width : spot.size };
-      setSpot(next);
+      const next = { place: toPlace(at, bounds, at, place), size: resized ? at.width : kept?.size ?? null };
+      setKept(next);
       storeSpot(next);
     },
   });
@@ -166,9 +151,9 @@ function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
   const bubble = useMemo(() => {
     if (!view || !commands) return null;
     // The microphone's state is the core's word, not the view's.
-    const value: CallBubbleContext = { call: { ...view, muted }, commands, docked, levels };
+    const value: CallBubbleContext = { call: { ...view, muted }, commands, levels };
     return <CallBubbleSlot callId={frame.id} value={value} onFall={onFall} />;
-  }, [frame.id, view, commands, muted, docked, levels, onFall]);
+  }, [frame.id, view, commands, muted, levels, onFall]);
 
   if (over && empty) return null;
   const state = over ? 'ended' : muted ? 'muted' : 'open';
@@ -193,7 +178,7 @@ function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
             onEnd={hangUpCall}
             onHear={hearCall}
             onMute={over || !commands ? null : () => commands.setMuted(!muted)}
-            onOpen={commands && commands.openConversation}
+            onOpen={here || !commands ? null : commands.openConversation}
             onRestart={over && commands ? commands.restart : null}
             grab={over ? null : hold.down}
             onPress={onPress}
@@ -204,11 +189,9 @@ function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
             state={state}
             service={service}
             silent={silent}
-            docked={docked}
-            width={box.width}
             onEnd={hangUpCall}
             onHear={hearCall}
-            move={docked ? null : { onPointerDown: hold.down, onKeyDown: hold.key }}
+            move={{ onPointerDown: hold.down, onKeyDown: hold.key }}
           />
         )}
       </CallGuard>
@@ -220,12 +203,12 @@ function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
           data-timon-call-frame={kind}
           className={cn(
             'fixed z-[45]',
-            // The sphere, or the row of the pill: what is drawn there lets the page work around it.
-            kind === 'sphere' || (docked && box.height <= GUARD_STRIP_H)
+            // Around the disc the page is still the page's.
+            kind === 'sphere'
               ? 'pointer-events-none origin-top-left'
               : 'overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-elev-3',
           )}
-          // The window is one surface and its bar lies on it; docked, the row of the pill stays the page's.
+          // The window is one surface and its bar lies on it.
           style={{ paddingTop: kind === 'window' ? GUARD_STRIP_H : 0 }}
         >
           {/* The slot has its own boundaries; this one is for what is ours around them. */}

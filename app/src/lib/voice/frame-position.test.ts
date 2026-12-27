@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  centreOf, controlsPoint, isInside, keepInside, sphereAround, sphereSize, SPHERE_MAX, SPHERE_MIN, toPlace, toPoint, windowSize, type Bounds, type Box,
+  centreOf, controlsPoint, keepInside, openingSizes, openingSpot, sphereAround, sphereSize, SPHERE_MAX, SPHERE_MIN, toPlace, toPoint, windowSize,
+  type Bounds, type Box,
 } from './frame-position';
 
 const wide: Bounds = { left: 0, top: 0, width: 1200, height: 800 };
@@ -11,6 +12,9 @@ const STRIP = 36;
 
 const square = (left: number, top: number, width: number): Box => ({ left, top, width, height: width });
 const overlap = (a: Box, b: Box) => a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+
+const isInside = (box: Box, bounds: Bounds) => box.left >= bounds.left - 0.01 && box.top >= bounds.top - 0.01
+  && box.left + box.width <= bounds.left + bounds.width + 0.01 && box.top + box.height <= bounds.top + bounds.height + 0.01;
 
 test('a sphere against an edge stays on it when the window shrinks, and stays whole', () => {
   const size = square(0, 0, 200);
@@ -64,17 +68,35 @@ test('the window of a bubble that keeps one is never larger than the screen', ()
   assert.equal(windowSize({ ...phone, height: 30 }, STRIP).height, STRIP);
 });
 
-test('a place of the page counts only when it is whole on screen, to a pixel', () => {
-  const bounds: Bounds = { left: 40, top: 48, width: 660, height: 300 };
-  const box = { left: 40, top: 48, width: 660, height: 300 };
-  assert.equal(isInside(box, bounds), true);
-  assert.equal(isInside({ ...box, top: 47.4 }, bounds), true);
-  for (const out of [{ top: 40 }, { left: 30 }, { width: 670 }, { height: 310 }]) assert.equal(isInside({ ...box, ...out }, bounds), false);
-});
-
 test('dragged out it comes back; let go near an edge it stays there; without room the old share is kept', () => {
   const size = square(0, 0, 200);
   assert.deepEqual(keepInside({ left: -500, top: 5000 }, wide, size), { left: 8, top: 800 - 8 - 200 });
   assert.deepEqual(keepInside({ left: 20, top: 300 }, wide, size), { left: 20, top: 300 });
   assert.equal(toPlace({ left: 8, top: 8 }, { ...wide, width: 216 }, size, { x: 0.7, y: 0 }).x, 0.7);
+});
+
+test('a call opens off what must stay clear: in the corner beside a chat, else from the top, smaller when that is what it takes', () => {
+  const opens = (bounds: Bounds, clear: Box[]) => {
+    const { place, size } = openingSpot(bounds, openingSizes(bounds), clear);
+    return { ...toPoint(place, bounds, size), ...size };
+  };
+  const bar = (bounds: Bounds, height: number): Box => ({ left: 0, top: 0, width: bounds.width, height });
+  assert.deepEqual(opens(wide, []), square(1200 - 8 - 192, 800 - 8 - 192, 192));
+  // A column of 700 px in the middle leaves the corner free.
+  assert.deepEqual(opens(wide, [bar(wide, 68), { left: 250, top: 660, width: 700, height: 130 }]), square(1000, 600, 192));
+
+  const composer = { left: 8, top: 540, width: 359, height: 119 };
+  const beside = opens(phone, [bar(phone, 56), composer]);
+  assert.ok(beside.top >= 64 && beside.top < 100, 'at the top: what is new in a chat comes at its foot');
+  assert.equal(beside.left + beside.width, 375 - 8);
+
+  for (const top of [240, 170, 150]) {
+    const card = { left: 8, top, width: 359, height: 530 - top };
+    const at = opens(phone, [bar(phone, 56), card, composer]);
+    assert.ok(isInside(at, phone) && at.width >= SPHERE_MIN);
+    for (const part of [bar(phone, 56), card, composer]) assert.ok(!overlap(at, part), JSON.stringify({ top, at }));
+  }
+  // A card that takes the whole chat: as little over it as can be, and the composer stays free.
+  const full = opens(phone, [bar(phone, 56), { left: 8, top: 60, width: 359, height: 470 }, composer]);
+  assert.ok(isInside(full, phone) && !overlap(full, composer));
 });

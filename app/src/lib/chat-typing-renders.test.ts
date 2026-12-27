@@ -447,9 +447,7 @@ test('the call of another conversation draws nothing here and leaves the button 
       calls.say([{ id: 'v1', speaker: 'user', text: 'Indigo and Mousse sleep' }]);
     });
     assert.doesNotMatch(document.body.textContent ?? '', /Indigo and Mousse sleep/);
-    assert.equal(document.querySelector('[data-voice-keep]')!.getAttribute('aria-pressed'), 'false');
-    assert.ok(!document.querySelector('[data-call-dock]'), 'no place offered to it');
-    assert.ok(!document.querySelector('[data-composer-dock]')!.hasAttribute('data-voice-call'));
+    assert.equal(document.querySelector('[data-call-button]')!.getAttribute('aria-pressed'), 'false');
   } finally {
     await chat.close();
   }
@@ -458,8 +456,7 @@ test('the call of another conversation draws nothing here and leaves the button 
 test('without a package for the calls, the composer offers none', async () => {
   const chat = await chatDom();
   try {
-    assert.ok(!document.querySelector('[data-voice-keep]'));
-    assert.ok(!document.querySelector('[data-call-dock]'));
+    assert.ok(!document.querySelector('[data-call-button]'));
   } finally {
     await chat.close();
   }
@@ -469,7 +466,7 @@ test('a conversation begun by voice gets its mission from the first spoken reque
   const calls = fakeCalls();
   const chat = await chatDom({ calls, search: 'agent=sable' });
   try {
-    await chat.React.act(async () => { document.querySelector<HTMLButtonElement>('[data-voice-keep]')!.click(); });
+    await chat.React.act(async () => { document.querySelector<HTMLButtonElement>('[data-call-button]')!.click(); });
     const { missionId, draftKey, blocked, launch } = calls.who();
     assert.deepEqual([missionId, blocked, launch], [null, null, { resume_session_id: null }]);
     await chat.React.act(async () => { calls.say([{ id: 'v1', speaker: 'user', text: 'Water the garden' }]); });
@@ -484,7 +481,7 @@ test('a conversation begun by voice gets its mission from the first spoken reque
     await chat.settle();
     assert.ok(FakeStream.opened.at(-1)?.url.startsWith('/api/ui/missions/m-new/stream'), 'the answer will show');
     assert.deepEqual([calls.who().missionId, calls.who().draftKey], ['m-new', draftKey], 'the same conversation');
-    assert.ok(document.querySelector('[data-call-dock]'), 'the call stays docked');
+    assert.equal(document.querySelector('[data-call-button]')!.getAttribute('aria-pressed'), 'true', 'the call is still this conversation\'s');
     // A message typed now goes to that mission, not to one of its own.
     for (const char of 'Also') await chat.type(char);
     await chat.press('Enter');
@@ -500,7 +497,7 @@ test('a call whose conversation has nothing written yet is found again on the pa
   const calls = fakeCalls();
   const first = await chatDom({ calls, search: 'agent=sable' });
   try {
-    await first.React.act(async () => { document.querySelector<HTMLButtonElement>('[data-voice-keep]')!.click(); });
+    await first.React.act(async () => { document.querySelector<HTMLButtonElement>('[data-call-button]')!.click(); });
     await first.React.act(async () => { calls.say([{ id: 'v1', speaker: 'user', text: 'Water the garden' }]); });
   } finally {
     await first.close();
@@ -509,8 +506,7 @@ test('a call whose conversation has nothing written yet is found again on the pa
   const again = await chatDom({ calls, search: 'agent=sable' });
   try {
     assert.match(document.body.textContent ?? '', /Water the garden/);
-    assert.equal(document.querySelector('[data-voice-keep]')!.getAttribute('aria-pressed'), 'true');
-    assert.ok(document.querySelector('[data-call-dock]'));
+    assert.equal(document.querySelector('[data-call-button]')!.getAttribute('aria-pressed'), 'true');
   } finally {
     await again.close();
   }
@@ -564,29 +560,19 @@ test('a call and the dictation never hold the microphone together', async (t) =>
   }
 });
 
-test('during a voice call the composer recedes, and reads in full while something is written', async () => {
+test('a call floats over the chat: it takes no room there, and changes nothing but the button that ends it', async () => {
   const chat = await chatDom({ calls: fakeCalls() });
   try {
-    const dock = () => document.querySelector('[data-composer-dock]')!;
-    const button = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label^="${label}"]`)!;
-    assert.equal(dock().getAttribute('data-voice-call'), null, 'nothing changes outside a call');
-    await chat.React.act(async () => { button('Start a voice conversation').click(); });
+    const button = () => document.querySelector<HTMLButtonElement>('[data-call-button]')!;
+    const parts = () => Array.from(document.querySelector('[data-chat-shell]')!.children, (node) => node.className);
+    const before = parts();
+    await chat.React.act(async () => { button().click(); });
     await chat.settle();
-    assert.equal(dock().getAttribute('data-voice-call'), 'quiet');
-    const place = document.querySelector('[data-call-dock]')!;
-    assert.equal(place.nextElementSibling?.contains(dock()), true, 'the call is laid just above the composer');
-    assert.ok(place.classList.contains('h-9'), 'as high as its strip, no higher');
-    await chat.type('a');
-    assert.equal(dock().getAttribute('data-voice-call'), 'writing');
-
-    const hangUp = document.querySelector<HTMLButtonElement>('[data-voice-keep]')!;
-    assert.equal(hangUp.getAttribute('aria-pressed'), 'true', 'the button that stays in full ends the call');
-    assert.equal(hangUp.closest('[data-voice-fade]'), null, 'no faded box holds it');
-    assert.ok(document.querySelector('textarea')!.hasAttribute('data-voice-fade'));
-
-    await chat.React.act(async () => { hangUp.click(); });
+    assert.equal(button().getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(parts(), before);
+    await chat.React.act(async () => { button().click(); });
     await chat.settle();
-    assert.equal(dock().getAttribute('data-voice-call'), null);
+    assert.equal(button().getAttribute('aria-pressed'), 'false');
   } finally {
     await chat.close();
   }
@@ -688,14 +674,14 @@ test('a call begun before the chat is ready is told to wait, then with which con
   const calls = fakeCalls();
   const chat = await chatDom({ agentRead, calls, search: 'agent=sable' });
   try {
-    await chat.React.act(async () => { document.querySelector<HTMLButtonElement>('[data-voice-keep]')!.click(); });
+    await chat.React.act(async () => { document.querySelector<HTMLButtonElement>('[data-call-button]')!.click(); });
     const { draftKey } = calls.who();
     assert.equal(calls.who().blocked, 'loading', 'a request must not start a mission of its own yet');
     release();
     await chat.settle();
     assert.equal(calls.who().blocked, null);
     assert.equal(calls.who().draftKey, draftKey, 'still the conversation the call is with');
-    assert.equal(document.querySelector('[data-voice-keep]')!.getAttribute('aria-pressed'), 'true');
+    assert.equal(document.querySelector('[data-call-button]')!.getAttribute('aria-pressed'), 'true');
   } finally {
     release();
     await chat.close();

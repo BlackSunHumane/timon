@@ -35,7 +35,7 @@ test('a bubble crash restores the product for the rest of the call without hangi
       engine: { id: 'my-engine', label: 'Test', account: null }, turns: [], pendingRequests: 0, problem: null,
     },
     commands: { hangUp() { ended = true; }, interrupt() {}, restart() {}, setMuted() {}, openConversation() {} },
-    docked: false, levels: () => ({ person: 0, voice: 0 }),
+    levels: () => ({ person: 0, voice: 0 }),
   };
   let fail = true;
   let fallen: string | null = null;

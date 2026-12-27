@@ -139,7 +139,6 @@ export type CallCommands = {
 export type CallBubbleContext = {
   readonly call: CallView;
   readonly commands: CallCommands;
-  readonly docked: boolean;
   levels(): { readonly person: number; readonly voice: number };
 };
 
