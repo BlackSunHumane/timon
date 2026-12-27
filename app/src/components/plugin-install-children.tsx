@@ -28,7 +28,7 @@ import { cn } from '@/lib/utils';
 
 const TONE: Record<'ok' | 'warn' | 'danger', string> = {
   ok: 'text-emerald-700 dark:text-emerald-400',
-  warn: 'text-amber-800 dark:text-amber-300',
+  warn: 'text-warning',
   danger: 'text-destructive',
 };
 

@@ -93,7 +93,7 @@ function Warnings({ model, page, view, unread }: {
         <Note tone="plain" testId="page-stale">{t('pluginsPage.discover.pageStale', { date: page.fetchedAt ? formatDate(page.fetchedAt) : '' })}</Note>
       )}
       {refused && (
-        <Note tone={refused.code === 'revoked' ? 'red' : 'amber'} testId="page-refused" title={refused.message} data-code={refused.code}>
+        <Note tone={refused.code === 'revoked' ? 'red' : 'warning'} testId="page-refused" title={refused.message} data-code={refused.code}>
           {refusalText(refused)}
         </Note>
       )}
@@ -153,7 +153,7 @@ function Actions({ model, page, view, area }: {
         )}
       </div>
       {model.update?.asksMore && (
-        <span className="text-[12px] text-amber-700 dark:text-amber-400">{t('pluginsPage.discover.updateAsksMore')}</span>
+        <span className="text-[12px] text-warning">{t('pluginsPage.discover.updateAsksMore')}</span>
       )}
     </div>
   );

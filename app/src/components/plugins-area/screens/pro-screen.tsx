@@ -65,7 +65,7 @@ export function ProScreen(): ReactElement {
       />
       <AreaNotices />
       {standing.ended && (
-        <p className="m-0 mt-4 rounded-2xl bg-amber-500/10 px-4 py-3 text-[13.5px] text-amber-700 dark:text-amber-400" role="status" data-testid="pro-ended">
+        <p className="m-0 mt-4 rounded-2xl bg-warning/10 px-4 py-3 text-[13.5px] text-warning" role="status" data-testid="pro-ended">
           {t('pluginsPro.gate.ended')}
         </p>
       )}

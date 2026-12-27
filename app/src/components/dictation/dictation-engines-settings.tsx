@@ -98,7 +98,7 @@ export function DictationEnginesSettings({ navigation, overview }: {
   const controls = (
     <>
       {resetFrom ? (
-        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-amber-500/10 p-3">
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning/10 p-3">
           <span className="text-[12px] leading-snug">{t('dictation.choice.resetNotice', { engine: resetFrom })}</span>
           <Button size="sm" variant="ghost" onClick={dismissDictationChoiceReset}>{t('dictation.choice.dismiss')}</Button>
         </div>

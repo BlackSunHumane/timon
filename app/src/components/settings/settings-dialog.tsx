@@ -542,7 +542,7 @@ function CategoryItem({
         <Icon className="size-4 shrink-0" aria-hidden />
         <span className="min-w-0 flex-1 truncate">{categoryLabel(category.id)}</span>
         {waiting > 0 && (
-          <span className="shrink-0 rounded-full bg-amber-500/15 px-1.5 text-[10.5px] font-medium tabular-nums text-amber-600 dark:text-amber-300">
+          <span className="shrink-0 rounded-full bg-warning/10 px-1.5 text-[10.5px] font-medium tabular-nums text-warning">
             <span aria-hidden>{waiting}</span>
             <span className="sr-only">{t('session.pluginLinksWaiting', { count: waiting })}</span>
           </span>

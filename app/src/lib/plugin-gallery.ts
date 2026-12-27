@@ -229,11 +229,11 @@ export function toCardData(plugin: PluginPublic): PluginCardData {
  * stays installed with its data: it gets its own sentence, around the reason
  * the revocation list gives.
  */
-/** The colours of the refusal line: red for a revocation, amber for any other incident. */
+/** The colours of the refusal line: red for a revocation, the warning colour for any other incident. */
 export function blockedTone(plugin: Pick<PluginCardData, 'revoked'>): string {
   return plugin.revoked
     ? 'bg-destructive/10 text-destructive'
-    : 'bg-amber-500/10 text-amber-700 dark:text-amber-400';
+    : 'bg-warning/10 text-warning';
 }
 
 function refusalText(plugin: Pick<PluginPublic, 'reason' | 'error'>): string | null {

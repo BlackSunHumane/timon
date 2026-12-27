@@ -83,7 +83,7 @@ function ConnectionBlock({ connection, onChanged }: { connection: IntegrationRec
             {!connection.enabled && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{t('integrationReceipts.disabled')}</span>}
             {connection.enabled && connection.listener && <Listener listener={connection.listener} />}
             <Count value={counts.failed} labelKey="integrationReceipts.countFailed" tone="bg-destructive/15 text-destructive" />
-            <Count value={counts.retrying} labelKey="integrationReceipts.countRetrying" tone="bg-amber-500/15 text-amber-700 dark:text-amber-300" />
+            <Count value={counts.retrying} labelKey="integrationReceipts.countRetrying" tone="bg-warning/10 text-warning" />
             <Count value={counts.queued} labelKey="integrationReceipts.countQueued" />
           </div>
           <p className="truncate text-[11px] text-muted-foreground">
