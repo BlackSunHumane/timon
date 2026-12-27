@@ -13,7 +13,7 @@ export function liveTurns(state: VoiceTranscript, now = Date.now()): LiveTurns {
   return { visible: [...state.held, ...voice], speaking: isSpeaking(state, now) };
 }
 
-/** An agent answer read aloud has no bubble: the written one already says it. */
+/** What is said about an agent answer has no bubble: the written one already says it, or is about to. */
 function hasBubble(turn: VoiceTurn): boolean {
   return !turn.relay && !!turnText(turn);
 }
@@ -23,16 +23,14 @@ function hasBubble(turn: VoiceTurn): boolean {
 export function turnsChange(before: readonly VoiceTurn[], after: readonly VoiceTurn[]): 'none' | 'words' | 'turns' {
   const same = before.length === after.length && before.every((turn, i) => {
     const now = after[i]!;
-    return turn === now || (turn.id === now.id && !!turn.anchored === !!now.anchored && hasBubble(turn) === hasBubble(now));
+    return turn === now || (turn.id === now.id && hasBubble(turn) === hasBubble(now));
   });
   if (!same) return 'turns';
   return before.some((turn, i) => turn.text !== after[i]!.text && hasBubble(turn)) ? 'words' : 'none';
 }
 
 export function threadTurns(turns: readonly VoiceTurn[]): CallTurn[] {
-  return turns.filter(hasBubble).map((turn) => ({
-    id: turn.id, speaker: turn.speaker, text: turnText(turn), ...(turn.anchored ? { anchored: true } : {}),
-  }));
+  return turns.filter(hasBubble).map((turn) => ({ id: turn.id, speaker: turn.speaker, text: turnText(turn) }));
 }
 
 type BubbleTurn = CallView['turns'][number];

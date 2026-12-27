@@ -35,7 +35,7 @@ export type CallControlView = {
 };
 
 export type CallControlEvent =
-  /** The words of these turns became a message of the mission, or are written after it: their bubbles go. */
+  /** The words of these turns became a message of the mission, or only announced its answer: their bubbles go. */
   | { readonly type: 'delegated'; readonly ids: readonly string[] }
   /** A spoken request reached the mission, the call being over or not: a thread without one may just have been given it. */
   | { readonly type: 'sent'; readonly missionId: string; readonly draftKey: string };

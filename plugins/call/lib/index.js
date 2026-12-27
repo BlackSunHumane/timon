@@ -850,10 +850,10 @@ var VoiceTranscriptBody = schema((z) => z.object({
   /** Browser-minted id of the bubble already on screen, so the echo coming
    *  back through the stream does not paint it a second time. */
   clientId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
-  /** The voice reading out an answer the agent already wrote in the thread:
-   *  kept for the record, hidden from the thread so it is not shown twice. */
+  /** Said about an answer the agent wrote in the thread, or was about to: kept
+   *  for the record, hidden from the thread so it is not shown twice. */
   relay: z.boolean().optional(),
-  /** The name shown for the voice. */
+  /** The service that spoke: for the record, the thread shows the agent's name. */
   engine: z.string().trim().min(1).max(80)
 }));
 var CallId = schema((z) => z.string().uuid());

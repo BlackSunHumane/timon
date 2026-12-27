@@ -391,7 +391,7 @@ function ChatComposer() {
   // it, names its state.
   const callConnects = call?.state === 'connecting' || call?.state === 'reconnecting';
   const callLabel = !call || call.state === 'idle'
-    ? i18n('voiceCall.start', { engine: call?.engine ?? '' })
+    ? i18n('voiceCall.start')
     : callConnects
       ? i18n('voiceCall.connecting')
       : `${i18n('voiceCall.live')} · ${i18n('voiceCall.stop')}`;

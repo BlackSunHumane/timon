@@ -13,7 +13,7 @@ import {
 } from '@timon/system';
 import { firstReopening, planAccounts, whenText, type Attempt } from './accounts.js';
 import {
-  closeIdle, emptyTranscript, endRelay, flushAll, journalAnchored, startRelay, takeDelegation, TURN_GAP_MS, type Step, type VoiceTurn,
+  awaitAnswer, closeIdle, emptyTranscript, endRelay, flushAll, journalAnchored, startRelay, takeDelegation, TURN_GAP_MS, type Step, type VoiceTurn,
 } from './bridge.js';
 import {
   closeCall, expectAnswer, giveBackNews, muteNews, openCall, readCards, readHistory, settlePage, takeNews, tellConversation, tellHidden, tellPlayback,
@@ -37,17 +37,18 @@ const HISTORY_MS = 3_000;
 /** Left to the engine to say itself why the call is over, before the daemon's word is taken. */
 const REASON_MS = 1_500;
 
-/** How a voice behaves in Timon, for an engine that takes instructions. */
-const BRIEF = [
-  'You are the voice of a conversation between a person and an agent that works for them in writing.',
-  'You listen and you speak. The agent does the work: pass on every request as the person said it, and never claim to have done something yourself.',
-  'Until its answer reaches you, say only that it has the request. When it does, say it faithfully and briefly: the person has it in writing.',
+/** How a voice behaves in Timon, for an engine that takes instructions. It speaks as the agent: the person talks to one of them, not two. */
+const briefFor = (agent: string): string => [
+  `You are ${agent}, the agent this person works with, and this is your voice. Speak as ${agent}, in the first person.`,
+  `Asked who you are, say that you are ${agent}. Never introduce yourself by the name of a voice service, a model or a company. You are an AI: never claim to be a person. Asked which service carries your voice, say that the voice settings of Timon name it.`,
+  'You listen and you speak. The work is done in writing, in the same conversation: pass on every request as the person said it, and never claim to have done something yourself. Only the written answer says what was done.',
+  'Until the written answer reaches you, say only that the request is taken. When it does, say it faithfully and briefly: the person has it in writing.',
   'You cannot look anything up or come back later on your own: what there is to say is brought to you. Never promise it.',
   'When you are given a question to read, read it as written, then pass on what the person answers word for word, however short. Never answer it for them.',
   'You can ask for a page of Timon, such as the board, the settings or a conversation: pass that on like any request, and it opens on their screen without a click.',
   'Answer yourself only small talk, or a question about what was just said.',
   'You may also be given the news of a job that has just finished, stopped or waits for the person: say it in one short sentence, once.',
-  'Asked what is finished or where the work stands, pass the question on: only the agent knows. Asked to stop telling such news, just agree: it is taken care of.',
+  'Asked what is finished or where the work stands, pass the question on: you do not know it by yourself. Asked to stop telling such news, just agree: it is taken care of.',
 ].join('\n');
 
 /** Put before what is read from a form, for an engine that words things its own way. */
@@ -62,6 +63,8 @@ const FREE_ANSWER_MS = 2_000;
 /** An engine that passes on late what was already taken. */
 const LATE_REQUEST_MS = 10_000;
 const CARDS_RETRY_MS = 1_500;
+
+const MAX_NAME = 80;
 
 const newTurnId = (): string => `v_${crypto.randomUUID().replace(/-/g, '')}`;
 
@@ -181,7 +184,23 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     news.speaking();
     void session.say(utterance).catch(() => { console.warn('[call] the engine could not say what it was given'); });
   };
-  const notice = (text: string) => { say({ id: `notice-${notices += 1}`, kind: 'notice', text }); };
+  /** Set while words are handed to a form or a page: whether it had something to say to them. */
+  let replied: boolean | null = null;
+  /** For what the thread does not hold: said, it shows as the voice's own words. */
+  const notice = (text: string) => {
+    if (replied === null) apply(endRelay(transcript));
+    else replied = true;
+    say({ id: `notice-${notices += 1}`, kind: 'notice', text });
+  };
+  const noLongerAwaited = (id: string): boolean => {
+    const waited = pending.delete(id);
+    transcript = awaitAnswer(transcript, pending.size > 0);
+    return waited;
+  };
+  /** What the voice said over a request, on screen before it was known to be one. */
+  const withdraw = (said: readonly VoiceTurn[]) => {
+    if (said.length > 0) host.event({ type: 'delegated', ids: said.map((turn) => turn.id) });
+  };
   const news = createCallNews({
     // After a question, what the person says next is an answer to it.
     busy: () => state !== 'live' || !session || dialogue.active() || pages.active() || ['hearing', 'speaking'].includes(activity()),
@@ -207,7 +226,7 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
           // A reply may have beaten both acknowledgements back to this page.
           // A form the agent opened before the daemon knew this call follows it.
           void readForms();
-          if (kind === 'answer' || over() || !pending.delete(asked.id)) return;
+          if (kind === 'answer' || over() || !noLongerAwaited(asked.id)) return;
           if (kind === 'note') { paint(); return; }
           const message = t('answerUnconfirmed');
           requestProblem = { id: asked.id, problem: { code: 'network', message } };
@@ -220,14 +239,14 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
       host.event({ type: 'sent', missionId, draftKey: thread.who().draftKey });
       if (over()) return;
       apply(journalAnchored(transcript));
-      if (dialogue.held()) notice(t('heldByCard', { agent: thread.who().label }));
+      if (dialogue.held()) notice(t('heldByCard'));
       paint();
     },
     delayed() {
-      if (!over()) notice(t(dialogue.held() ? 'heldByCard' : 'busy', { agent: thread.who().label }));
+      if (!over()) notice(t(dialogue.held() ? 'heldByCard' : 'busy'));
     },
     failed(asked, why) {
-      pending.delete(asked.id);
+      noLongerAwaited(asked.id);
       // Some engines provide the words only with the request.
       thread.write(asked.consumed.length ? asked.consumed : [{
         id: newTurnId(), speaker: 'user', text: asked.text, lastAt: Date.now(), startMs: null, endMs: null,
@@ -256,14 +275,15 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
       pending.set(id, t('noWrittenAnswer'));
     }
     // Out of the words being said before their bubbles go: they would come back.
-    apply({ state: next, journal: [] });
+    apply({ state: pending.has(id) ? awaitAnswer(next, true) : next, journal: [] });
     flushScreen();
+    withdraw(said);
     if (!request) {
       notice(t('didNotCatch'));
       return;
     }
-    if (!settled && requests.add({ id, text: [request, given].filter(Boolean).join('\n\n'), context, consumed, over: said })) return;
-    pending.delete(id);
+    if (!settled && requests.add({ id, text: [request, given].filter(Boolean).join('\n\n'), context, consumed })) return;
+    noLongerAwaited(id);
     thread.write(consumed);
     apply(journalAnchored(transcript));
     host.turnsChanged();
@@ -280,11 +300,7 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     open: openProposedPage,
     nameOf: (path) => (path === '/settings' ? t('page.settings') : navLabelOf(path)),
     settle: settlePage,
-    say(text, answerable) {
-      // The thread does not hold this question: it shows as the voice's own words.
-      apply(endRelay(transcript));
-      readAloud(text, answerable ? READ_PAGE : READ_ALOUD);
-    },
+    say: (text, answerable) => readAloud(text, answerable ? READ_PAGE : READ_ALOUD),
     after: (ms, run) => after(ms, run),
     over,
   });
@@ -294,7 +310,6 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     },
     words,
     t,
-    agent: () => thread.who().label,
     say: (text, answerable) => readAloud(text, answerable ? READ_FORM : READ_ALOUD),
     after: (ms, run) => after(ms, run),
   });
@@ -320,18 +335,26 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
   /** Gives a question of a page, or a form, what was said to it. `false`: it was no answer, or nothing was asked. */
   const answer = (announced: string | null): boolean => {
     if (!pages.active() && !dialogue.waits()) return false;
-    const { state: next, request, consumed } = takeDelegation(transcript, announced ?? '');
+    const { state: next, request, consumed, over: said } = takeDelegation(transcript, announced ?? '');
     // A page is asked for last: a bare "yes" is for it. Anything else still goes by the forms, those kept for the screen included.
     const asking = [announced, request].some((text) => !!text && pages.certain(text) === 'yes') ? pages : dialogue;
     // Words said before the question may still be held: the engine's own cut is the answer when it is a clear one.
-    const said = announced && asking.certain(announced) === 'yes' ? announced : request;
-    if (!said || !asking.hear(said)) return false;
+    const reply = announced && asking.certain(announced) === 'yes' ? announced : request;
+    if (!reply) return false;
+    replied = false;
+    const heard = asking.hear(reply);
+    const answers = replied as boolean;
+    replied = null;
+    if (!heard) return false;
     // The agent gets the decision, not these words: they stay a spoken turn, and its context.
     apply({
       state: { ...next, recent: transcript.recent },
-      journal: consumed.length > 0 ? consumed : [{ id: newTurnId(), speaker: 'user', text: said, lastAt: Date.now(), startMs: null, endMs: null }],
+      journal: consumed.length > 0 ? consumed : [{ id: newTurnId(), speaker: 'user', text: reply, lastAt: Date.now(), startMs: null, endMs: null }],
     });
+    withdraw(said);
     apply(journalAnchored(transcript));
+    // Once these words are settled: what it says next is its reply to them.
+    if (answers) apply(endRelay(transcript));
     host.turnsChanged();
     paint();
     return true;
@@ -354,10 +377,10 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
   };
   const answered = (utterance: VoiceUtterance, said: boolean) => {
     const written = utterance.text !== pending.get(utterance.id);
-    pending.delete(utterance.id);
+    noLongerAwaited(utterance.id);
     if (requestProblem?.id === utterance.id) requestProblem = null;
-    // What the voice says next is the agent's text read aloud: the thread has it already.
-    if (written) apply(startRelay(transcript));
+    // What the voice says next is the agent's text read aloud: the thread has it already. That there is none is written nowhere.
+    apply(written ? startRelay(transcript) : endRelay(transcript));
     news.speaking();
     if (!said) say(utterance);
     paint();
@@ -434,7 +457,7 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     if (event.type !== 'cards') { answered(event.utterance, event.said); return; }
     // From here a "yes" could be meant for that card: the page's stays in the thread.
     pages.leave();
-    if (event.screen) readAloud(t('form.onScreen', { agent: thread.who().label }), READ_ALOUD);
+    if (event.screen) readAloud(t('form.onScreen'), READ_ALOUD);
     void readForms();
   };
   const daemonEnded = (reason: CallEnd) => {
@@ -565,7 +588,8 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     if (now && now !== missionId) tellConversation(opened, now);
     const said = await history;
     if (over()) return;
-    const { label: agent, backend, model } = thread.who();
+    const { label, backend, model } = thread.who();
+    const agent = label.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
     hear = createHearing(newTurnId);
     const plan = await planned;
     if (over()) return;
@@ -574,7 +598,7 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
       host.told(t('accountGone', { account: plan.gone.label }));
     }
     const ready = await connect(plan.attempts, (id, listener) => held.engine.start({
-      callId: opened, account: id, language: getLocale(), microphone: held.microphone, output: held.output, brief: BRIEF,
+      callId: opened, account: id, language: getLocale(), microphone: held.microphone, output: held.output, brief: briefFor(agent),
       context: { history: said, facts: { agent, ...(backend ? { backend } : {}), ...(model ? { model } : {}) } },
       signal: held.signal, onEvent: listener,
     }));

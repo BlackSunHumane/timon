@@ -667,19 +667,14 @@ type Msg = {
   /** Where a rewind cut the thread (role === 'notice', docs/specs/rewind.md). */
   rewindMark?: boolean;
   /** A turn of a voice call: `user` = the user's words as transcribed (role
-   *  `user`), `voice` = what the voice said (role `agent`). Never merged with
-   *  the agent's own bubbles. */
+   *  `user`), `voice` = what the voice said (role `agent`), shown under the
+   *  agent's name. Never merged with what the agent wrote. */
   voice?: CallSpeaker;
-  /** The voice engine of that call, as its journal names it. */
-  voiceEngine?: string;
 };
 
 function voiceBubbleHtml(text: string): string {
   return `<p>${escapeHtml(text.replace(/\s+/g, ' ').trim())}</p>`;
 }
-
-/** Who the voice of a turn was: a journal written before several engines existed names none. */
-const voiceName = (msg: Pick<Msg, 'voiceEngine'>): string => msg.voiceEngine ?? 'GPT-Live';
 
 /** The part of a new mission's body that says who answers, and from where. */
 function launchChoices({ model, backend, effort, fresh, sessionId }: {
@@ -3962,15 +3957,15 @@ export function ChatClient({
     // event: it opens no agent turn and raises no "thinking" indicator. The
     // live bubble already on screen carries the same id — keep it.
     if (meta.type === 'voice_transcript') {
-      const p = payload as { role?: unknown; text?: unknown; client_id?: unknown; relay?: unknown; engine?: unknown };
+      const p = payload as { role?: unknown; text?: unknown; client_id?: unknown; relay?: unknown };
       if ((p.role !== 'user' && p.role !== 'voice') || typeof p.text !== 'string' || !p.text.trim()) return;
-      // The voice reading out an agent answer the thread already shows.
+      // Said about an answer the thread shows in writing.
       if (p.relay === true) return;
       const speaker: CallSpeaker = p.role;
       const id = typeof p.client_id === 'string' && p.client_id ? p.client_id : crypto.randomUUID();
       const content = voiceBubbleHtml(p.text);
       setMessages((m) => withJournaled(m, id, content, () => ({
-        ...voiceBubble(id, speaker, content), t: fmtTimeAt(meta.timestamp), ...(typeof p.engine === 'string' && p.engine ? { voiceEngine: p.engine } : {}),
+        ...voiceBubble(id, speaker, content), t: fmtTimeAt(meta.timestamp),
       })));
       return;
     }
@@ -6107,7 +6102,7 @@ export function ChatClient({
     // Every turn still open or held is drawn as it is heard, at the place it
     // began; the journal echo lands on the same id.
     onTurns: (turns) => setMessages((m) => withLiveTurns(m, turns, voiceBubbleHtml,
-      (bubble) => ({ ...bubble, t: fmtTimeAt(Date.now()), voiceEngine: call?.engine }))),
+      (bubble) => ({ ...bubble, t: fmtTimeAt(Date.now()) }))),
     onDelegated: (ids) => {
       setMessages((m) => withoutTurns(m, ids));
     },
@@ -7912,7 +7907,7 @@ function MessageBody({
               isUser ? 'text-primary' : 'text-foreground',
             )}
           >
-            {isUser ? (human?.name.trim() || 'you') : sender ? sender.label : msg.voice === 'voice' ? voiceName(msg) : (
+            {isUser ? (human?.name.trim() || 'you') : sender ? sender.label : (
               <button
                 type="button"
                 onClick={() => openAgentEditor({ agent: agentName })}
@@ -7925,8 +7920,8 @@ function MessageBody({
           </span>
           {msg.voice && (
             <span
-              className="inline-flex items-center gap-1 rounded border border-primary/30 bg-primary/10 px-1.5 py-0.5 tabular-nums text-[10px] lowercase text-primary"
-              title={i18n(msg.voice === 'user' ? 'voiceCall.userHint' : 'voiceCall.agentHint', { engine: voiceName(msg) })}
+              className="inline-flex items-center gap-1 text-[10.5px] lowercase text-muted-foreground/60"
+              title={i18n(msg.voice === 'user' ? 'voiceCall.userHint' : 'voiceCall.agentHint')}
             >
               {msg.voice === 'user' ? <Mic className="size-3" aria-hidden /> : <Volume2 className="size-3" aria-hidden />}
               {i18n('voiceCall.tag')}
@@ -8015,7 +8010,7 @@ function MessageBody({
           {msg.reply && <ReplyQuote reply={msg.reply} />}
           {html && (
             <div
-              data-chat-quote-source={sender?.label ?? (msg.role === 'agent' ? (msg.voice === 'voice' ? voiceName(msg) : agentShown) : undefined)}
+              data-chat-quote-source={sender?.label ?? (msg.role === 'agent' ? agentShown : undefined)}
               dangerouslySetInnerHTML={{ __html: html }}
             />
           )}

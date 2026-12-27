@@ -32,6 +32,8 @@ test('a call opens on its conversation, with what was said in it, and an engine 
     facts: { agent: 'Tim', backend: 'Claude' },
   });
   assert.match(brief, /never claim to have done something yourself/);
+  assert.match(brief, /^You are Tim, /);
+  assert.ok(!brief.includes('Acme'), 'the engine is nobody in the conversation');
   const { phase, interlocutor, engine } = page.view()!;
   assert.deepEqual([phase, interlocutor.label, engine.label], ['live', 'Tim', 'Acme Voice']);
   // The same button again changes nothing.
@@ -99,7 +101,7 @@ test('a request is sent once with what was said before it, and its answer is sai
   assert.deepEqual(page.posted('/send'), [{ input: 'Run the tests\n', voiceContext: 'User: What time is it?\nVoice assistant: It is half past three in the afternoon.' }]);
   const [expected] = page.posted('/requests');
   assert.deepEqual({ ...expected, askedMsAgo: 0 }, {
-    requestId: 'r1', missionId: 'm1', text: 'Run the tests', fallback: 'The agent finished without a written answer.', askedMsAgo: 0,
+    requestId: 'r1', missionId: 'm1', text: 'Run the tests', fallback: 'I finished without writing an answer.', askedMsAgo: 0,
   });
   assert.deepEqual(page.told.at(-1), { type: 'sent', missionId: 'm1', draftKey: 'd1' });
   assert.equal(page.view()?.pendingRequests, 1);
@@ -417,7 +419,7 @@ test('a refusal is remembered and the click says where to undo it; undone, it is
   assert.deepEqual(page.posted('/api/ui/call'), []);
 });
 
-test('what the voice said over a request already on screen: the message, then its bubble, each once', async (t) => {
+test('what the voice said over a request already on screen goes with it: the answer will be written', async (t) => {
   const voice = puppet();
   const page = await callRig(t, voice.engine);
   await page.live();
@@ -427,10 +429,30 @@ test('what the voice said over a request already on screen: the message, then it
   voice.tell({ type: 'request', requestId: 'r1', text: 'Run the tests' });
   await page.until(() => page.posted('/voice-transcript').length === 1, 'the words of the voice');
   await page.wait(20);
-  assert.deepEqual(page.screen(), ['message: Run the tests', said]);
+  assert.deepEqual(page.screen(), ['message: Run the tests']);
   page.control.stop();
   await page.wait(20);
-  assert.deepEqual(page.screen(), ['message: Run the tests', said]);
+  assert.deepEqual(page.screen(), ['message: Run the tests']);
+  assert.deepEqual(page.reloaded(), page.screen());
+  assert.ok(page.posted('/voice-transcript').every((body) => body.relay === true), 'kept for the record');
+});
+
+test('until the answer is written, only what the voice says of something else shows', async (t) => {
+  const voice = puppet();
+  const page = await callRig(t, voice.engine);
+  await page.live();
+  voice.heard('Run the tests');
+  voice.tell({ type: 'request', requestId: 'r1', text: 'Run the tests' });
+  await page.until(() => page.posted('/requests').length === 1, 'the request');
+  page.step(() => voice.spoke('I am looking into it, it should not take long.'));
+  page.step(() => voice.heard('What is the capital of Peru?'), () => voice.spoke('Lima, on the coast, with ten million people.'));
+  await page.poll({ events: [{ seq: 1, type: 'utterance', utterance: { id: 'r1', kind: 'answer', text: 'I finished without writing an answer.' }, said: true }], ended: null });
+  page.step(() => voice.spoke('I finished without writing an answer.'));
+  page.control.stop();
+  await page.wait(20);
+  assert.deepEqual(page.screen(), [
+    'message: Run the tests', 'user: What is the capital of Peru?', 'voice: Lima, on the coast, with ten million people.', 'voice: I finished without writing an answer.',
+  ]);
   assert.deepEqual(page.reloaded(), page.screen());
 });
 

@@ -31,7 +31,7 @@
     "muted": "Va bene, non annuncio più nulla fino alla fine della chiamata."
   },
   "didNotCatch": "Non ho capito. Puoi ripetere?",
-  "noWrittenAnswer": "L’agente ha terminato senza una risposta scritta.",
+  "noWrittenAnswer": "Ho terminato senza scrivere una risposta.",
   "stillLoading": "La conversazione è ancora in caricamento. Riprova tra un momento.",
   "notLoaded": "Non è stato possibile caricare la conversazione: non è stato inviato nulla.",
   "tooMany": "Ci sono già troppe richieste in attesa. Riprova quando una sarà conclusa.",
@@ -54,11 +54,11 @@
     "crashed": "Il motore vocale ha smesso di funzionare.",
     "unsupported": "Il motore vocale non funziona con questa versione."
   },
-  "busy": "{agent} è nel mezzo di un lavoro. Il tuo messaggio parte appena può riceverne uno.",
-  "heldByCard": "{agent} aspetta la tua decisione sullo schermo e leggerà il messaggio subito dopo.",
+  "busy": "Sono nel mezzo di un lavoro. Il tuo messaggio parte appena posso riceverne uno.",
+  "heldByCard": "Aspetto la tua decisione sullo schermo e leggerò il messaggio subito dopo.",
   "form": {
-    "opens": "{agent} ha una domanda per te.",
-    "opensMany": "{agent} ha {count} domande per te.",
+    "opens": "Ho una domanda per te.",
+    "opensMany": "Ho {count} domande per te.",
     "position": "Domanda {n} di {count}.",
     "choices": "Le scelte sono: {choices}.",
     "several": "Puoi sceglierne più di una.",
@@ -71,11 +71,11 @@
     "recapMany": "Le tue risposte: {answers}. Le invio?",
     "given": "Risposte che avevo già dato, non confermate: {answers}",
     "whichChange": "Quale domanda vuoi cambiare?",
-    "sent": "Inviato a {agent}.",
+    "sent": "Inviato.",
     "sendFailed": "Le tue risposte non sono partite. Di’ sì per riprovare.",
     "cancelled": "Ho chiuso il modulo senza risposta.",
     "gone": "Quel modulo è già chiuso.",
-    "onScreen": "{agent} ha bisogno della tua decisione sullo schermo. Non posso darla al posto tuo."
+    "onScreen": "Ho bisogno della tua decisione sullo schermo. Non si può dare a voce."
   },
   "page": {
     "ask": "Andiamo alla pagina {page}?",

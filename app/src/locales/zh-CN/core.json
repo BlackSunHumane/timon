@@ -3114,15 +3114,15 @@
     }
   },
   "voiceCall": {
-    "start": "开始语音通话（{engine}）",
+    "start": "开始语音通话",
     "stop": "结束语音通话",
     "connecting": "正在连接语音通话…",
     "live": "语音通话中",
     "dictationStopped": "听写已停止：语音通话正在使用麦克风。",
     "dictationBlocked": "语音通话正在使用麦克风。请先结束通话再听写。",
     "tag": "语音",
-    "userHint": "{engine} 通话中的发言（语音转写）",
-    "agentHint": "由 {engine} 朗读"
+    "userHint": "语音通话中的发言（语音转写）",
+    "agentHint": "语音通话中说出的内容"
   },
   "triggersPage": {
     "actions": {

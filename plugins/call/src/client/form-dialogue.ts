@@ -37,7 +37,6 @@ export type DialogueDeps = {
   forms: FormStore;
   words: Lexicon;
   t: typeof translate;
-  agent(): string;
   /** `answerable`: what the person says next is an answer to it. */
   say(text: string, answerable: boolean): void;
   after(ms: number, run: () => void): void;
@@ -71,7 +70,7 @@ export function gist(markdown: string): string {
 
 const ended = (text: string): string => (/[.!?…:。！？]$/.test(text) ? text : `${text}.`);
 
-export function createDialogue({ forms, words, t, agent, say, after }: DialogueDeps) {
+export function createDialogue({ forms, words, t, say, after }: DialogueDeps) {
   let active: Active | null = null;
   let queue: WaitingCard[] = [];
   let waiting: readonly WaitingCard[] = [];
@@ -162,7 +161,7 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
       active = { id: card.id, mode: 'asking', index: 0, recapped: '' };
       const message = gist(card.message);
       const opening = [
-        form.questions.length > 1 ? t('form.opensMany', { agent: agent(), count: form.questions.length }) : t('form.opens', { agent: agent() }),
+        form.questions.length > 1 ? t('form.opensMany', { count: form.questions.length }) : t('form.opens'),
         ...(message ? [ended(message)] : []),
       ].join(' ');
       // Begun by hand, it goes on from there.
@@ -203,7 +202,7 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
       onlyScreen = true;
       if (card.form) kept.add(card.id);
     }
-    if (onlyScreen) say(t('form.onScreen', { agent: agent() }), false);
+    if (onlyScreen) say(t('form.onScreen'), false);
     // Settled elsewhere: closing it here moves the call on.
     if (active && !here.has(active.id)) {
       const { id } = active;
@@ -254,7 +253,7 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
     if (active?.id === id) active = null;
     const { status } = await sending;
     if (status === 'done') {
-      say(t(how === 'submit' ? 'form.sent' : 'form.cancelled', { agent: agent() }), false);
+      say(t(how === 'submit' ? 'form.sent' : 'form.cancelled'), false);
     } else if (status === 'failed') {
       const held = forms.get(id);
       if (!active && held?.status === 'open') {
@@ -289,7 +288,7 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
     const reading = read(text);
     const form = formOf();
     if (refused(text, reading)) {
-      const notice = t('form.onScreen', { agent: agent() });
+      const notice = t('form.onScreen');
       if (reading) again(notice);
       else say(notice, false);
       return true;
@@ -308,7 +307,7 @@ export function createDialogue({ forms, words, t, agent, say, after }: DialogueD
         goOn(index, t('form.skipped'));
         return true;
       case 'repeat': again(); return true;
-      case 'screen': say(t('form.onScreen', { agent: agent() }), false); return true;
+      case 'screen': say(t('form.onScreen'), false); return true;
       case 'cancel': void settle(form.id, 'cancel'); return true;
       case 'next':
         if (confirming) { recap(); return true; }
