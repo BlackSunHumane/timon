@@ -32,6 +32,8 @@ A complete engine reports [events](api-reference/type-aliases/VoiceEngineEvent.m
 
 A complete engine with a host half can use [ctx.voice](api-reference/type-aliases/VoiceHostApi.md). Check `ownsCall(req, callId)` on each route. Only a signed-in person who owns that engine's live call passes. Return true from `onAnswer`'s handler only when the engine handled the utterance. Timon waits for the result until the call ends, however long the reading. Return false, or throw, as soon as the engine cannot say it: the page then says it instead. Release call resources on `onCallEnded`.
 
+Never keep a request to Timon open while the call lasts. A browser opens at most six connections to Timon, shared by all its tabs, and with a few tabs open the next page would wait until the call ends. Answer your routes at once, and tell the page there is something to read with a [live update](realtime.md).
+
 ## Accounts
 
 A voice engine whose service runs on accounts can implement `accounts()`. It returns the [accounts](api-reference/type-aliases/VoiceAccount.md) the calling person may use, their usual one first: an ID that only the engine reads, the name to show, whether it can answer now and, if known, when it reopens. Never put an email address, a path or a token in either field. An engine without `accounts()` works as before and always receives `null`.

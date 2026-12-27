@@ -23,7 +23,7 @@
     "description": "Talk out loud with a mission, through OpenAI GPT-Live.",
     "author": "Timon",
     "icon": "icon.svg",
-    "permissions": ["voice:engine"],
+    "permissions": ["voice:engine", "realtime:publish"],
     "requires": { "call": "0.1.0" },
     "system": ["backends", "host", "identity", "kit", "settings"],
     "voice": {

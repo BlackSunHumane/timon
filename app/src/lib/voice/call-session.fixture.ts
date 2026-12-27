@@ -10,7 +10,7 @@ import { announceAccount } from '../account-change';
 import { packageSources } from '../package-client-test-dom';
 import { grantClientPermissions } from '../plugin-host/plugin-permissions';
 import { register, resetSlotsForTests } from '../plugin-host/slots';
-import { fakeMedia, type FakeTrack } from './call-media.fixture';
+import { fakeMedia, fakeRealtime, type FakeRealtime, type FakeTrack } from './call-media.fixture';
 import { consentRequest } from './consent';
 import type { CallView, VoiceEngine, VoiceEngineEvent, VoiceStartOptions, VoiceUtterance } from './contract';
 import { registerCallControl, type CallControl, type CallControlEvent, type CallInterlocutor } from './control';
@@ -168,9 +168,10 @@ export async function callRig(t: TestContext, make: VoiceEngine | (() => Promise
   const infos: string[] = [];
   t.mock.method(kit.toast, 'info', (message: unknown) => { infos.push(String(message)); return 0; });
   const { createCallControl } = (await callSources())['client/control'] as unknown as {
-    createCallControl(): { control: CallControl; choiceChanged(): void; dispose(): void };
+    createCallControl(realtime: FakeRealtime): { control: CallControl; choiceChanged(): void; dispose(): void };
   };
-  const { control, choiceChanged, dispose } = createCallControl();
+  const realtime = fakeRealtime();
+  const { control, choiceChanged, dispose } = createCallControl(realtime);
   const leave = registerCallControl(control);
   cleanups.push(() => { hangUpCall(); leave(); dispose(); });
 
@@ -207,8 +208,12 @@ export async function callRig(t: TestContext, make: VoiceEngine | (() => Promise
     view: (): CallView | null => callFrame()?.view ?? null,
     frame: callFrame,
     track: () => media.streams.at(-1)!.tracks[0] as FakeTrack,
-    /** What the daemon has to say, at the call's next question. */
+    realtime,
+    /** The reads of the call the daemon has not answered: each holds a connection of the browser. */
+    reading: () => polls.length,
+    /** What the daemon has to say: the call is told, and comes for it. */
     poll: async (body: unknown, status = 200) => {
+      if (polls.length === 0) realtime.ring(`call-${calls}`);
       await until(() => polls.length > 0, 'a poll');
       polls.shift()!(Response.json(body, { status }));
       await new Promise((resolve) => setTimeout(resolve, 5));

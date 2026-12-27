@@ -2,7 +2,7 @@
 import { installPackageStyles, registerCallControl, registerDefaultOccupant, scopedToPackage } from "@timon/system";
 
 // timon:styles
-var styles_default = ":where([data-timon-in-call]) .pointer-events-none, :where([data-timon-in-call]).pointer-events-none {\npointer-events: none\n}\n:where([data-timon-in-call]) .visible, :where([data-timon-in-call]).visible {\nvisibility: visible\n}\n:where([data-timon-in-call]) .static, :where([data-timon-in-call]).static {\nposition: static\n}\n:where([data-timon-in-call]) .fixed, :where([data-timon-in-call]).fixed {\nposition: fixed\n}\n:where([data-timon-in-call]) .absolute, :where([data-timon-in-call]).absolute {\nposition: absolute\n}\n:where([data-timon-in-call]) .inset-x-0, :where([data-timon-in-call]).inset-x-0 {\nleft: 0px;\nright: 0px\n}\n:where([data-timon-in-call]) .left-1\\/2, :where([data-timon-in-call]).left-1\\/2 {\nleft: 50%\n}\n:where([data-timon-in-call]) .top-0, :where([data-timon-in-call]).top-0 {\ntop: 0px\n}\n:where([data-timon-in-call]) .mt-0\\.5, :where([data-timon-in-call]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-call]) .mt-1, :where([data-timon-in-call]).mt-1 {\nmargin-top: 0.25rem\n}\n:where([data-timon-in-call]) .mt-2, :where([data-timon-in-call]).mt-2 {\nmargin-top: 0.5rem\n}\n:where([data-timon-in-call]) .mt-8, :where([data-timon-in-call]).mt-8 {\nmargin-top: 2rem\n}\n:where([data-timon-in-call]) .line-clamp-2, :where([data-timon-in-call]).line-clamp-2 {\noverflow: hidden;\ndisplay: -webkit-box;\n-webkit-box-orient: vertical;\n-webkit-line-clamp: 2\n}\n:where([data-timon-in-call]) .\\!block, :where([data-timon-in-call]).\\!block {\ndisplay: block !important\n}\n:where([data-timon-in-call]) .block, :where([data-timon-in-call]).block {\ndisplay: block\n}\n:where([data-timon-in-call]) .flex, :where([data-timon-in-call]).flex {\ndisplay: flex\n}\n:where([data-timon-in-call]) .table, :where([data-timon-in-call]).table {\ndisplay: table\n}\n:where([data-timon-in-call]) .hidden, :where([data-timon-in-call]).hidden {\ndisplay: none\n}\n:where([data-timon-in-call]) .size-14, :where([data-timon-in-call]).size-14 {\nwidth: 3.5rem;\nheight: 3.5rem\n}\n:where([data-timon-in-call]) .size-4, :where([data-timon-in-call]).size-4 {\nwidth: 1rem;\nheight: 1rem\n}\n:where([data-timon-in-call]) .size-9, :where([data-timon-in-call]).size-9 {\nwidth: 2.25rem;\nheight: 2.25rem\n}\n:where([data-timon-in-call]) .size-\\[max\\(5rem\\2c min\\(clamp\\(10rem\\2c 52cqw-6\\.4rem\\2c 14rem\\)\\2c 115cqw-14\\.5rem\\)\\)\\], :where([data-timon-in-call]).size-\\[max\\(5rem\\2c min\\(clamp\\(10rem\\2c 52cqw-6\\.4rem\\2c 14rem\\)\\2c 115cqw-14\\.5rem\\)\\)\\] {\nwidth: max(5rem, min(clamp(10rem, 52cqw - 6.4rem, 14rem), 115cqw - 14.5rem));\nheight: max(5rem, min(clamp(10rem, 52cqw - 6.4rem, 14rem), 115cqw - 14.5rem))\n}\n:where([data-timon-in-call]) .h-0, :where([data-timon-in-call]).h-0 {\nheight: 0px\n}\n:where([data-timon-in-call]) .h-7, :where([data-timon-in-call]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-call]) .h-full, :where([data-timon-in-call]).h-full {\nheight: 100%\n}\n:where([data-timon-in-call]) .min-h-0, :where([data-timon-in-call]).min-h-0 {\nmin-height: 0px\n}\n:where([data-timon-in-call]) .w-56, :where([data-timon-in-call]).w-56 {\nwidth: 14rem\n}\n:where([data-timon-in-call]) .min-w-0, :where([data-timon-in-call]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-call]) .max-w-2xl, :where([data-timon-in-call]).max-w-2xl {\nmax-width: 42rem\n}\n:where([data-timon-in-call]) .max-w-full, :where([data-timon-in-call]).max-w-full {\nmax-width: 100%\n}\n:where([data-timon-in-call]) .flex-1, :where([data-timon-in-call]).flex-1 {\nflex: 1 1 0%\n}\n:where([data-timon-in-call]) .shrink-0, :where([data-timon-in-call]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-call]) .grow, :where([data-timon-in-call]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-call]) .basis-56, :where([data-timon-in-call]).basis-56 {\nflex-basis: 14rem\n}\n:where([data-timon-in-call]) .-translate-x-1\\/2, :where([data-timon-in-call]).-translate-x-1\\/2 {\n--tw-translate-x: -50%;\ntransform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))\n}\n:where([data-timon-in-call]) .-translate-y-1\\/4, :where([data-timon-in-call]).-translate-y-1\\/4 {\n--tw-translate-y: -25%;\ntransform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))\n}\n:where([data-timon-in-call]) .flex-col, :where([data-timon-in-call]).flex-col {\nflex-direction: column\n}\n:where([data-timon-in-call]) .flex-wrap, :where([data-timon-in-call]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-call]) .items-center, :where([data-timon-in-call]).items-center {\nalign-items: center\n}\n:where([data-timon-in-call]) .items-stretch, :where([data-timon-in-call]).items-stretch {\nalign-items: stretch\n}\n:where([data-timon-in-call]) .justify-end, :where([data-timon-in-call]).justify-end {\njustify-content: flex-end\n}\n:where([data-timon-in-call]) .justify-between, :where([data-timon-in-call]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-call]) .gap-1, :where([data-timon-in-call]).gap-1 {\ngap: 0.25rem\n}\n:where([data-timon-in-call]) .gap-2, :where([data-timon-in-call]).gap-2 {\ngap: 0.5rem\n}\n:where([data-timon-in-call]) .gap-3, :where([data-timon-in-call]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-call]) .gap-6, :where([data-timon-in-call]).gap-6 {\ngap: 1.5rem\n}\n:where([data-timon-in-call]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) :is(.space-y-5 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-5 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1.25rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) .truncate, :where([data-timon-in-call]).truncate {\noverflow: hidden;\ntext-overflow: ellipsis;\nwhite-space: nowrap\n}\n:where([data-timon-in-call]) .rounded-lg, :where([data-timon-in-call]).rounded-lg {\nborder-radius: var(--radius)\n}\n:where([data-timon-in-call]) .bg-card, :where([data-timon-in-call]).bg-card {\nbackground-color: hsl(var(--card))\n}\n:where([data-timon-in-call]) .p-2, :where([data-timon-in-call]).p-2 {\npadding: 0.5rem\n}\n:where([data-timon-in-call]) .p-3, :where([data-timon-in-call]).p-3 {\npadding: 0.75rem\n}\n:where([data-timon-in-call]) .p-4, :where([data-timon-in-call]).p-4 {\npadding: 1rem\n}\n:where([data-timon-in-call]) .text-\\[12px\\], :where([data-timon-in-call]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-call]) .text-\\[13px\\], :where([data-timon-in-call]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-call]) .font-medium, :where([data-timon-in-call]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-call]) .font-semibold, :where([data-timon-in-call]).font-semibold {\nfont-weight: 600\n}\n:where([data-timon-in-call]) .leading-snug, :where([data-timon-in-call]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-call]) .tracking-\\[-0\\.01em\\], :where([data-timon-in-call]).tracking-\\[-0\\.01em\\] {\nletter-spacing: -0.01em\n}\n:where([data-timon-in-call]) .text-destructive, :where([data-timon-in-call]).text-destructive {\ncolor: hsl(var(--destructive))\n}\n:where([data-timon-in-call]) .text-muted-foreground, :where([data-timon-in-call]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-call]) .shadow-elev-1, :where([data-timon-in-call]).shadow-elev-1 {\n--tw-shadow: var(--shadow-1);\n--tw-shadow-colored: var(--shadow-1);\nbox-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)\n}\n:where([data-timon-in-call]) .outline, :where([data-timon-in-call]).outline {\noutline-style: solid\n}\n:where([data-timon-in-call]) .filter, :where([data-timon-in-call]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n:where([data-timon-in-call]) .transition, :where([data-timon-in-call]).transition {\ntransition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-call]) .paused, :where([data-timon-in-call]).paused {\nanimation-play-state: paused\n}\n:where([data-timon-in-call]) .\\[container-type\\:inline-size\\], :where([data-timon-in-call]).\\[container-type\\:inline-size\\] {\ncontainer-type: inline-size\n}\n:where([data-timon-in-call]) .\\[overflow-wrap\\:anywhere\\], :where([data-timon-in-call]).\\[overflow-wrap\\:anywhere\\] {\noverflow-wrap: anywhere\n}";
+var styles_default = ":where([data-timon-in-call]) .pointer-events-none, :where([data-timon-in-call]).pointer-events-none {\npointer-events: none\n}\n:where([data-timon-in-call]) .visible, :where([data-timon-in-call]).visible {\nvisibility: visible\n}\n:where([data-timon-in-call]) .static, :where([data-timon-in-call]).static {\nposition: static\n}\n:where([data-timon-in-call]) .fixed, :where([data-timon-in-call]).fixed {\nposition: fixed\n}\n:where([data-timon-in-call]) .absolute, :where([data-timon-in-call]).absolute {\nposition: absolute\n}\n:where([data-timon-in-call]) .inset-x-0, :where([data-timon-in-call]).inset-x-0 {\nleft: 0px;\nright: 0px\n}\n:where([data-timon-in-call]) .left-1\\/2, :where([data-timon-in-call]).left-1\\/2 {\nleft: 50%\n}\n:where([data-timon-in-call]) .top-0, :where([data-timon-in-call]).top-0 {\ntop: 0px\n}\n:where([data-timon-in-call]) .mt-0\\.5, :where([data-timon-in-call]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-call]) .mt-1, :where([data-timon-in-call]).mt-1 {\nmargin-top: 0.25rem\n}\n:where([data-timon-in-call]) .mt-2, :where([data-timon-in-call]).mt-2 {\nmargin-top: 0.5rem\n}\n:where([data-timon-in-call]) .mt-8, :where([data-timon-in-call]).mt-8 {\nmargin-top: 2rem\n}\n:where([data-timon-in-call]) .line-clamp-2, :where([data-timon-in-call]).line-clamp-2 {\noverflow: hidden;\ndisplay: -webkit-box;\n-webkit-box-orient: vertical;\n-webkit-line-clamp: 2\n}\n:where([data-timon-in-call]) .\\!block, :where([data-timon-in-call]).\\!block {\ndisplay: block !important\n}\n:where([data-timon-in-call]) .block, :where([data-timon-in-call]).block {\ndisplay: block\n}\n:where([data-timon-in-call]) .flex, :where([data-timon-in-call]).flex {\ndisplay: flex\n}\n:where([data-timon-in-call]) .table, :where([data-timon-in-call]).table {\ndisplay: table\n}\n:where([data-timon-in-call]) .hidden, :where([data-timon-in-call]).hidden {\ndisplay: none\n}\n:where([data-timon-in-call]) .size-14, :where([data-timon-in-call]).size-14 {\nwidth: 3.5rem;\nheight: 3.5rem\n}\n:where([data-timon-in-call]) .size-4, :where([data-timon-in-call]).size-4 {\nwidth: 1rem;\nheight: 1rem\n}\n:where([data-timon-in-call]) .size-9, :where([data-timon-in-call]).size-9 {\nwidth: 2.25rem;\nheight: 2.25rem\n}\n:where([data-timon-in-call]) .size-\\[max\\(5rem\\2c min\\(clamp\\(10rem\\2c 52cqw-6\\.4rem\\2c 14rem\\)\\2c 115cqw-14\\.5rem\\)\\)\\], :where([data-timon-in-call]).size-\\[max\\(5rem\\2c min\\(clamp\\(10rem\\2c 52cqw-6\\.4rem\\2c 14rem\\)\\2c 115cqw-14\\.5rem\\)\\)\\] {\nwidth: max(5rem, min(clamp(10rem, 52cqw - 6.4rem, 14rem), 115cqw - 14.5rem));\nheight: max(5rem, min(clamp(10rem, 52cqw - 6.4rem, 14rem), 115cqw - 14.5rem))\n}\n:where([data-timon-in-call]) .h-0, :where([data-timon-in-call]).h-0 {\nheight: 0px\n}\n:where([data-timon-in-call]) .h-7, :where([data-timon-in-call]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-call]) .h-full, :where([data-timon-in-call]).h-full {\nheight: 100%\n}\n:where([data-timon-in-call]) .min-h-0, :where([data-timon-in-call]).min-h-0 {\nmin-height: 0px\n}\n:where([data-timon-in-call]) .w-56, :where([data-timon-in-call]).w-56 {\nwidth: 14rem\n}\n:where([data-timon-in-call]) .min-w-0, :where([data-timon-in-call]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-call]) .max-w-2xl, :where([data-timon-in-call]).max-w-2xl {\nmax-width: 42rem\n}\n:where([data-timon-in-call]) .max-w-full, :where([data-timon-in-call]).max-w-full {\nmax-width: 100%\n}\n:where([data-timon-in-call]) .flex-1, :where([data-timon-in-call]).flex-1 {\nflex: 1 1 0%\n}\n:where([data-timon-in-call]) .shrink-0, :where([data-timon-in-call]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-call]) .grow, :where([data-timon-in-call]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-call]) .basis-56, :where([data-timon-in-call]).basis-56 {\nflex-basis: 14rem\n}\n:where([data-timon-in-call]) .-translate-x-1\\/2, :where([data-timon-in-call]).-translate-x-1\\/2 {\n--tw-translate-x: -50%;\ntransform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))\n}\n:where([data-timon-in-call]) .-translate-y-1\\/4, :where([data-timon-in-call]).-translate-y-1\\/4 {\n--tw-translate-y: -25%;\ntransform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))\n}\n:where([data-timon-in-call]) .flex-col, :where([data-timon-in-call]).flex-col {\nflex-direction: column\n}\n:where([data-timon-in-call]) .flex-wrap, :where([data-timon-in-call]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-call]) .items-center, :where([data-timon-in-call]).items-center {\nalign-items: center\n}\n:where([data-timon-in-call]) .items-stretch, :where([data-timon-in-call]).items-stretch {\nalign-items: stretch\n}\n:where([data-timon-in-call]) .justify-end, :where([data-timon-in-call]).justify-end {\njustify-content: flex-end\n}\n:where([data-timon-in-call]) .justify-between, :where([data-timon-in-call]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-call]) .gap-1, :where([data-timon-in-call]).gap-1 {\ngap: 0.25rem\n}\n:where([data-timon-in-call]) .gap-2, :where([data-timon-in-call]).gap-2 {\ngap: 0.5rem\n}\n:where([data-timon-in-call]) .gap-3, :where([data-timon-in-call]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-call]) .gap-6, :where([data-timon-in-call]).gap-6 {\ngap: 1.5rem\n}\n:where([data-timon-in-call]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) :is(.space-y-5 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-5 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1.25rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) .truncate, :where([data-timon-in-call]).truncate {\noverflow: hidden;\ntext-overflow: ellipsis;\nwhite-space: nowrap\n}\n:where([data-timon-in-call]) .rounded-lg, :where([data-timon-in-call]).rounded-lg {\nborder-radius: var(--radius)\n}\n:where([data-timon-in-call]) .bg-card, :where([data-timon-in-call]).bg-card {\nbackground-color: hsl(var(--card))\n}\n:where([data-timon-in-call]) .p-2, :where([data-timon-in-call]).p-2 {\npadding: 0.5rem\n}\n:where([data-timon-in-call]) .p-3, :where([data-timon-in-call]).p-3 {\npadding: 0.75rem\n}\n:where([data-timon-in-call]) .p-4, :where([data-timon-in-call]).p-4 {\npadding: 1rem\n}\n:where([data-timon-in-call]) .text-\\[12px\\], :where([data-timon-in-call]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-call]) .text-\\[13px\\], :where([data-timon-in-call]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-call]) .font-medium, :where([data-timon-in-call]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-call]) .font-semibold, :where([data-timon-in-call]).font-semibold {\nfont-weight: 600\n}\n:where([data-timon-in-call]) .leading-snug, :where([data-timon-in-call]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-call]) .tracking-\\[-0\\.01em\\], :where([data-timon-in-call]).tracking-\\[-0\\.01em\\] {\nletter-spacing: -0.01em\n}\n:where([data-timon-in-call]) .text-destructive, :where([data-timon-in-call]).text-destructive {\ncolor: hsl(var(--destructive))\n}\n:where([data-timon-in-call]) .text-muted-foreground, :where([data-timon-in-call]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-call]) .shadow-elev-1, :where([data-timon-in-call]).shadow-elev-1 {\n--tw-shadow: var(--shadow-1);\n--tw-shadow-colored: var(--shadow-1);\nbox-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)\n}\n:where([data-timon-in-call]) .outline, :where([data-timon-in-call]).outline {\noutline-style: solid\n}\n:where([data-timon-in-call]) .ring, :where([data-timon-in-call]).ring {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-call]) .filter, :where([data-timon-in-call]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n:where([data-timon-in-call]) .transition, :where([data-timon-in-call]).transition {\ntransition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-call]) .paused, :where([data-timon-in-call]).paused {\nanimation-play-state: paused\n}\n:where([data-timon-in-call]) .\\[container-type\\:inline-size\\], :where([data-timon-in-call]).\\[container-type\\:inline-size\\] {\ncontainer-type: inline-size\n}\n:where([data-timon-in-call]) .\\[overflow-wrap\\:anywhere\\], :where([data-timon-in-call]).\\[overflow-wrap\\:anywhere\\] {\noverflow-wrap: anywhere\n}";
 
 // src/client/bubble.tsx
 import { createElement as createElement3 } from "react";
@@ -1380,6 +1380,7 @@ function journalAnchored(state) {
 }
 
 // src/client/daemon.ts
+var BEAT_MS = 5e3;
 var RETRY_MS = 1e3;
 var MAX_FAILURES = 5;
 var HISTORY_MESSAGES = 20;
@@ -1518,37 +1519,79 @@ async function holdsMessage(missionId, input, after) {
     return wordsOf(payload).split("\n\n<voice_conversation>", 1)[0].trim() === input.trim();
   });
 }
-async function watchCall(callId, handlers, signal, retryMs = RETRY_MS) {
+function createBell(realtime, callId, signal) {
+  let rung = false;
+  let wake = () => {
+  };
+  const ring = () => {
+    rung = true;
+    wake();
+  };
+  const off = realtime.subscribe("changed", (payload) => {
+    if (payload?.callId === callId) ring();
+  });
+  const stop = () => {
+    off();
+    ring();
+  };
+  signal.addEventListener("abort", stop, { once: true });
+  return {
+    /** Before a read: what rings during it asks for another. */
+    reset() {
+      rung = false;
+    },
+    async wait(ms) {
+      if (rung) return;
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, ms);
+        wake = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+      });
+    },
+    off() {
+      off();
+      signal.removeEventListener("abort", stop);
+    }
+  };
+}
+async function watchCall(realtime, callId, handlers, signal, retryMs = RETRY_MS) {
   let after = 0;
   let failures = 0;
-  while (!signal.aborted) {
-    const res = await request(`${call(callId)}/events?after=${after}`, { cache: "no-store", signal });
-    const body = res?.ok ? await bodyOf(res) : null;
-    if (signal.aborted) return;
-    if (!body) {
-      if (res && [401, 403, 404].includes(res.status)) {
-        handlers.ended("expired");
+  const bell = createBell(realtime, callId, signal);
+  try {
+    while (!signal.aborted) {
+      bell.reset();
+      const res = await request(`${call(callId)}/events?after=${after}`, { cache: "no-store", signal });
+      const body = res?.ok ? await bodyOf(res) : null;
+      if (signal.aborted) return;
+      if (!body) {
+        if (res && [401, 403, 404].includes(res.status)) {
+          handlers.ended("expired");
+          return;
+        }
+        failures += 1;
+        if (failures >= MAX_FAILURES) {
+          handlers.ended("unreachable");
+          return;
+        }
+        await bell.wait(retryMs);
+        continue;
+      }
+      failures = 0;
+      for (const event of body.events ?? []) {
+        after = Math.max(after, event.seq);
+        handlers.event(event);
+      }
+      if (body.ended) {
+        handlers.ended(body.ended);
         return;
       }
-      failures += 1;
-      if (failures >= MAX_FAILURES) {
-        handlers.ended("unreachable");
-        return;
-      }
-      await new Promise((resolve) => {
-        setTimeout(resolve, retryMs);
-      });
-      continue;
+      await bell.wait(BEAT_MS);
     }
-    failures = 0;
-    for (const event of body.events ?? []) {
-      after = Math.max(after, event.seq);
-      handlers.event(event);
-    }
-    if (body.ended) {
-      handlers.ended(body.ended);
-      return;
-    }
+  } finally {
+    bell.off();
   }
 }
 
@@ -2031,7 +2074,7 @@ var BRIEF = [
   "Asked what is finished or where the work stands, pass the question on: only the agent knows. Asked to stop telling such news, just agree: it is taken care of."
 ].join("\n");
 var newTurnId = () => `v_${crypto.randomUUID().replace(/-/g, "")}`;
-function createSession(engine, start, host) {
+function createSession(engine, start, host, realtime) {
   const { pluginId, engineId, label } = engine;
   let state = "connecting";
   let transcript = emptyTranscript();
@@ -2403,7 +2446,7 @@ function createSession(engine, start, host) {
       return;
     }
     callId = opened;
-    void watchCall(opened, {
+    void watchCall(realtime, opened, {
       event: (event) => {
         if (event.type === "news") news.arrived();
         else answered(event.utterance, event.said);
@@ -2486,7 +2529,7 @@ function createSession(engine, start, host) {
 
 // src/client/control.ts
 var NONE = [];
-function createCallControl() {
+function createCallControl(realtime) {
   const listeners = /* @__PURE__ */ new Set();
   const eventListeners = /* @__PURE__ */ new Set();
   let current = null;
@@ -2550,7 +2593,7 @@ function createCallControl() {
         turns = NONE;
         viewChanged();
       }
-    });
+    }, realtime);
     const take = () => {
       if (mine.state()) {
         current = mine;
@@ -2701,7 +2744,7 @@ function apply(ctx) {
   ctx.effect(() => installPackageStyles(PLUGIN, styles_default));
   registerDefaultOccupant(ctx, "call.bubble", scopedToPackage(PLUGIN, CallBubble));
   ctx.effect(() => {
-    const { control, choiceChanged, dispose } = createCallControl();
+    const { control, choiceChanged, dispose } = createCallControl(ctx.realtime);
     const leave = registerCallControl(control);
     ctx.slots.register({ slot: "settings.voice", key: PLUGIN }, scopedToPackage(PLUGIN, settingsOf(choiceChanged)));
     return () => {

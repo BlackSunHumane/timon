@@ -46,10 +46,11 @@ function rig(t: TestContext) {
   const unload: Array<() => void> = [];
   const engine = voiceFor('acme', [{ id: 'one' }], (dispose) => unload.push(dispose));
   engine.onAnswer('one', async (_, utterance) => { said.push(`${utterance.kind}: ${utterance.text}`); return true; });
-  const calls = createCalls({ voice: callControl(), limits: { pollWaitMs: 20 } });
+  const changed: string[] = [];
+  const calls = createCalls({ voice: callControl(), changed: (user, callId) => { changed.push(`${user} ${callId}`); } });
   t.after(() => { calls.dispose(); for (const dispose of unload) dispose(); });
   return {
-    calls, said,
+    calls, said, changed,
     start: (user: string, conversation?: Mission['conversation']) =>
       calls.start(as(user), user, { engine: { pluginId: 'acme', engineId: 'one' }, ...(conversation ? { conversation } : {}) }),
     titles: (user: string, id: string) => calls.takeNews(user, id, AGAIN).map(({ title }) => title),
@@ -85,12 +86,13 @@ const settle = (ms = 250) => new Promise((resolve) => { setTimeout(resolve, ms);
 const returnOf = (one: JobSettled) => `[Task finished] ${one.title} (${one.job.id})`;
 
 test('the page learns that something settled, takes it once, and gets words fit to be said', async (t) => {
-  const { calls, start } = rig(t);
+  const { calls, changed, start } = rig(t);
   const m = mission();
   const id = start('ada', m.conversation);
   calls.jobSettled(job('feat(call): Floating sphere (#412)', { merged: true, summary: 'See `app/src/lib/a.ts`. It follows you **everywhere**.' }));
   calls.jobSettled(job('Price list', { outcome: 'needs_person' }));
   assert.deepEqual((await calls.poll('ada', id, 0)).events, [{ seq: 1, type: 'news' }, { seq: 2, type: 'news' }]);
+  assert.deepEqual(changed, [`ada ${id}`, `ada ${id}`], 'told to come and read at once');
   assert.deepEqual(calls.takeNews('ada', id, AGAIN), [
     { title: 'Floating sphere', outcome: 'done', merged: true, summary: 'It follows you everywhere.' },
     { title: 'Price list', outcome: 'needs_person', merged: false, summary: null },

@@ -16,7 +16,7 @@ import {
 } from './bridge.js';
 import {
   closeCall, expectAnswer, muteNews, openCall, readHistory, takeNews, tellConversation, tellHidden, tellPlayback, watchCall,
-  type CallEnd, type History,
+  type CallEnd, type History, type Realtime,
 } from './daemon.js';
 import type { ChosenEngine } from './engine.js';
 import { createHearing } from './hearing.js';
@@ -71,7 +71,7 @@ export type Session = {
   learn(who: CallInterlocutor): void;
 };
 
-export function createSession(engine: ChosenEngine, start: CallInterlocutor, host: SessionHost): Session {
+export function createSession(engine: ChosenEngine, start: CallInterlocutor, host: SessionHost, realtime: Realtime): Session {
   const { pluginId, engineId, label } = engine;
   let state: 'connecting' | 'live' | 'reconnecting' | null = 'connecting';
   let transcript = emptyTranscript();
@@ -428,7 +428,7 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     if (over()) { if (opened) closeCall(opened); return; }
     if (!opened) { fail('unavailable', t('notOpened')); held.release(); return; }
     callId = opened;
-    void watchCall(opened, {
+    void watchCall(realtime, opened, {
       event: (event) => { if (event.type === 'news') news.arrived(); else answered(event.utterance, event.said); },
       ended: daemonEnded,
     }, watching.signal);

@@ -32,8 +32,6 @@ const MAX_INITIAL_ITEMS = 128;
 const MAX_INITIAL_BYTES = 24_000;
 
 export type VoiceLimits = {
-  /** How long a poll is held. Under the 8 s a relay to another machine allows. */
-  pollWaitMs: number;
   maxCallMs: number;
   sweepMs: number;
   rpcMs: number;
@@ -46,7 +44,6 @@ export type VoiceLimits = {
 };
 
 const DEFAULT_LIMITS: VoiceLimits = {
-  pollWaitMs: 5_000,
   maxCallMs: 30 * 60_000,
   sweepMs: 5_000,
   rpcMs: 20_000,
@@ -150,7 +147,6 @@ type Call = {
   events: CallEvent[];
   /** The delegations already heard of. */
   delegated: Set<string>;
-  waiters: Set<() => void>;
   unknown: Set<string>;
   startedAt: number;
   answer: { resolve: (sdp: string) => void; reject: (error: Error) => void } | null;
@@ -176,6 +172,8 @@ export type CodexVoiceDeps = {
   accounts: (userId: string) => CodexAccount[];
   /** Where the private `CODEX_HOME` of each call is made. */
   homeRoot: string;
+  /** This call has something new for its page, which comes and reads it (`poll`). */
+  changed: (userId: string, callId: string) => void;
   limits?: Partial<VoiceLimits>;
 };
 
@@ -226,10 +224,6 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     if (reopensAt !== null) reopenings.set(call.account, reopensAt);
   }
 
-  function wake(call: Call): void {
-    for (const resolve of [...call.waiters]) resolve();
-  }
-
   /** Ends a call once, whoever asks first. */
   function end(call: Call, reason: VoiceError | null): void {
     if (call.ended) return;
@@ -237,7 +231,7 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     if (byUser.get(call.userId) === call) byUser.delete(call.userId);
     call.answer?.reject(new Error('the call ended before the session answered'));
     call.answer = null;
-    wake(call);
+    deps.changed(call.userId, call.id);
     const { server, home, threadId } = call;
     const finished = (async () => {
       if (server) {
@@ -282,7 +276,7 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
         if (call.delegated.has(notice.id)) return;
         call.delegated.add(notice.id);
         call.events.push({ seq: call.events.length + 1, type: 'delegation', id: notice.id, request: notice.request });
-        wake(call);
+        deps.changed(call.userId, call.id);
         return;
       }
       case 'failed':
@@ -389,7 +383,7 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     if (previous) end(previous, null);
     const call: Call = {
       id: callId, userId, account: null, server: null, home: null, threadId: null, live: false, ended: null, events: [], delegated: new Set(),
-      waiters: new Set(), unknown: new Set(), startedAt: 0, answer: null, done: Promise.resolve(),
+      unknown: new Set(), startedAt: 0, answer: null, done: Promise.resolve(),
     };
     // Taken before the first await, so two starts cannot both keep a process.
     calls.set(call.id, call);
@@ -417,22 +411,10 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     return call;
   }
 
-  /** What happened since `after`, held a moment when nothing did. */
-  async function poll(userId: string, callId: string, after: number): Promise<CallPoll> {
+  /** What happened since `after`, answered at once: a connection held here is one less for the pages of the browser. */
+  function poll(userId: string, callId: string, after: number): CallPoll {
     const call = owned(userId, callId);
-    const fresh = (): CallEvent[] => call.events.filter((event) => event.seq > after);
-    if (!call.ended && fresh().length === 0) {
-      await new Promise<void>((resolve) => {
-        const done = (): void => {
-          clearTimeout(timer);
-          call.waiters.delete(done);
-          resolve();
-        };
-        const timer = setTimeout(done, limits.pollWaitMs);
-        call.waiters.add(done);
-      });
-    }
-    return { events: fresh(), ended: call.ended };
+    return { events: call.events.filter((event) => event.seq > after), ended: call.ended };
   }
 
   async function push(call: Call, text: string): Promise<void> {

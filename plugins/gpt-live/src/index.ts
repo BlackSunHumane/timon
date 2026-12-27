@@ -25,7 +25,7 @@ import { useTimon, type Timon } from './timon.js';
 
 const ENGINE_ID = 'gpt-live';
 
-type Context = Pick<PluginContext, 'router' | 'voice'> & { timon: Timon; effect(run: () => () => void): unknown };
+type Context = Pick<PluginContext, 'realtime' | 'router' | 'voice'> & { timon: Timon; effect(run: () => () => void): unknown };
 
 export function apply(ctx: Context): void {
   useTimon(ctx.timon);
@@ -33,6 +33,10 @@ export function apply(ctx: Context): void {
     launcher: hostCodexLauncher(),
     accounts: codexAccounts,
     homeRoot: ctx.timon.host.homeFolder('voice-runs'),
+    changed: (ownerUserId, callId) => {
+      // Refused, or the package is going: the page asks again by itself a few seconds later.
+      try { ctx.realtime.publish('changed', { callId }, { ownerUserId }); } catch { console.warn('[gpt-live] the page could not be told'); }
+    },
   });
   registerRoutes(ctx.router(), voice, ctx.voice.ownsCall);
   ctx.voice.onAnswer(ENGINE_ID, voice.say);

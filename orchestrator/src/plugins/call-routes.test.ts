@@ -39,7 +39,7 @@ const app = express();
 app.use(createDaemonAuthMiddleware({ token: TOKEN, required: true }));
 app.use(express.json());
 registerUserRoutes(app, { setupPolicy: 'free' });
-const calls = createCalls({ voice: system.voice, limits: { pollWaitMs: 50 } });
+const calls = createCalls({ voice: system.voice, changed: () => {} });
 registerRoutes(app, calls);
 
 const server = app.listen(0, '127.0.0.1');
