@@ -74,6 +74,18 @@ const AGENT_ROUTINE_OFF = 'Saved switched off: a routine an agent sets up only r
   + '(Triggers page). Tell the user it is waiting for them; do not create it again.';
 const ROUTINE_BEHAVIOUR = ['agent_name', 'prompt', 'task_type', 'cron_expr', 'project', 'strict_agent'] as const;
 
+/** A card failure after a successful save must not prompt the agent to retry the write. */
+function activationMessage(req: Request, row: RoutineRow, message: string | null = null): string {
+  try {
+    return offerActivation(req, row, message) ? ROUTINE_ON_CARD : AGENT_ROUTINE_OFF;
+  } catch (err) {
+    // The error message may contain the routine's prompt.
+    const kind = err instanceof Error ? err.constructor.name : typeof err;
+    console.warn(`[routines] Could not offer an activation card for saved routine ${row.id} (${req.method}, ${kind})`);
+    return AGENT_ROUTINE_OFF;
+  }
+}
+
 /**
  * The extras a routine copies onto each task it opens (`kanban_add`'s fields,
  * same bounds). Absent = unchanged on an update; null or an empty list clears.
@@ -259,18 +271,10 @@ export function registerRoutes(app: Router): void {
       timon.automations.traceUnattended(bypass, { id: r.id, name: r.name, source: 'schedule', enabled: r.enabled }, []);
       timon.identity.auditRequest(req, 'routine.create.unattended', r.id);
     }
-    let onCard = false;
-    if (guarded && body.enabled !== false) {
-      try {
-        onCard = offerActivation(req, r, card.message);
-      } catch {
-        // The routine is already saved. Point to Triggers so the agent won't retry the creation.
-      }
-    }
     res.status(201).json({
       routine: r,
       ...(bypass ? { created_unattended: true, message: timon.automations.unattendedMessage(r.enabled === 1, false) } : {}),
-      ...(guarded ? { needs_activation: true, message: onCard ? ROUTINE_ON_CARD : AGENT_ROUTINE_OFF } : {}),
+      ...(guarded ? { needs_activation: true, message: body.enabled === false ? AGENT_ROUTINE_OFF : activationMessage(req, r, card.message) } : {}),
     });
   });
 
@@ -343,18 +347,19 @@ export function registerRoutes(app: Router): void {
           || extrasChanged(extras.value, r));
       if (switchedOff) fields.enabled = false;
     }
+    let updated: RoutineRow;
     try {
-      const updated = timon.routines.updateRoutine(r.id, fields);
-      timon.automations.emitAutomationEvent({ kind: 'routine_updated', row: updated, origin: timon.automations.automationOriginOf(req) });
-      if (bypass) timon.identity.auditRequest(req, 'routine.update.unattended', r.id);
-      const onCard = (switchedOff || asksPerson) && offerActivation(req, updated);
-      res.json({
-        routine: updated,
-        ...(switchedOff || asksPerson ? { needs_activation: true, message: onCard ? ROUTINE_ON_CARD : AGENT_ROUTINE_OFF } : {}),
-      });
+      updated = timon.routines.updateRoutine(r.id, fields);
     } catch (err) {
       res.status(400).json(timon.kit.apiError('routine_save_failed', (err as Error).message, { detail: (err as Error).message }));
+      return;
     }
+    timon.automations.emitAutomationEvent({ kind: 'routine_updated', row: updated, origin: timon.automations.automationOriginOf(req) });
+    if (bypass) timon.identity.auditRequest(req, 'routine.update.unattended', r.id);
+    res.json({
+      routine: updated,
+      ...(switchedOff || asksPerson ? { needs_activation: true, message: activationMessage(req, updated) } : {}),
+    });
   });
 
   app.delete('/api/routines/:id', (req, res) => {

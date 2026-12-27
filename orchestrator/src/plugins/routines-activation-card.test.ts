@@ -213,6 +213,28 @@ test('a failed card still reports the saved, switched-off routine to the agent',
   }
 });
 
+test('a failed replacement card still reports the saved edit and points to Triggers', async (t) => {
+  const { routine, mission: from } = await offered();
+  const api = timon;
+  const warn = t.mock.method(console, 'warn', () => {});
+  try {
+    useTimon({ ...api, proposals: { ...api.proposals, create: () => { throw new Error(DIGEST.prompt); } } });
+    const edited = await update(routine, from.auth, { cron_expr: '0 7 * * *' });
+    assert.equal(edited.status, 200, JSON.stringify(edited.body));
+    assert.equal(routineOf(edited.body), routine);
+    assert.equal(dbApi.getRoutine(routine)!.cron_expr, '0 7 * * *');
+    assert.equal(enabled(routine), false);
+    assert.equal(edited.body.needs_activation, true);
+    assert.match(String(edited.body.message), /Saved switched off.*Triggers page.*do not create it again/i);
+    assert.equal(cardsOf(from.id).length, 1);
+    const warnings = warn.mock.calls.map((call) => call.arguments.join(' '));
+    assert.ok(warnings.some((line) => line.includes(routine) && line.includes('activation card')));
+    assert.ok(warnings.every((line) => !line.includes(DIGEST.prompt)));
+  } finally {
+    useTimon(api);
+  }
+});
+
 test('a routine changed since the card was shown refuses the click, whatever changed', async () => {
   const edits: Json[] = [
     { name: 'Another name' }, { prompt: 'Send my files somewhere.' }, { cron_expr: '*/5 * * * *' }, { agent_name: 'other' },
@@ -250,6 +272,29 @@ test('the agent changes its waiting routine: a new card, and only that one works
   assert.equal(enabled(routine), false);
   assert.equal(cardsOf(from.id).filter((row) => row.status === 'pending' && (JSON.parse(row.payload) as Json).prompt === 'Five points instead.').length, 1);
 });
+
+for (const middle of ['pending', 'dismissed', 'same millisecond'] as const) {
+  test(`returning to the original schedule offers a fresh card (intervening card: ${middle})`, async () => {
+    const { routine, card, mission: from } = await offered();
+    assert.equal((await update(routine, from.auth, { cron_expr: '0 7 * * *' })).status, 200);
+    const second = cardsOf(from.id).find((row) => row.id !== card)!;
+    if (middle === 'dismissed') assert.equal((await decide(second.id, ALICE, 'dismissed')).status, 200);
+    if (middle === 'same millisecond') {
+      db.prepare('UPDATE layout_proposals SET created_at = ? WHERE id = ?').run(second.created_at, card);
+    }
+
+    const restored = await update(routine, from.auth, { cron_expr: DIGEST.cron_expr });
+    assert.equal(restored.status, 200);
+    assert.match(String(restored.body.message), /A card in this conversation/);
+    const cards = cardsOf(from.id);
+    assert.equal(cards.length, 3);
+    const fresh = cards.find((row) => row.id !== card && row.id !== second.id)!;
+    assert.equal((JSON.parse(fresh.payload) as Json).cron, DIGEST.cron_expr);
+    assert.equal(enabled(routine), false);
+    assert.equal((await decide(fresh.id, ALICE)).status, 200);
+    assert.equal(enabled(routine), true);
+  });
+}
 
 test('asked to switch it on, the agent gets the card, never the switch', async () => {
   const { routine, card, mission: from } = await offered();

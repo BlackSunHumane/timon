@@ -116,19 +116,19 @@ export function registerActivationCard(rules: ActivationRules): void {
   });
 }
 
-/** The pending cards of a routine in one conversation, whatever version of it they show. */
-function pendingCards(ownerUserId: string, missionId: string, routineId: string) {
-  return timon.proposals.listByKind(ROUTINE_ACTIVATION_KIND, { ownerUserId, status: 'pending', limit: 500 })
+/** Cards of one routine in this conversation, newest first. */
+function routineCards(ownerUserId: string, missionId: string, routineId: string, status?: LayoutProposalStatus) {
+  return timon.proposals.listByKind(ROUTINE_ACTIVATION_KIND, { ownerUserId, status, limit: 500 })
     .filter((card) => card.mission_id === missionId)
-    .map((card) => timon.proposals.view(card).payload)
-    .filter((payload) => (payload as { routineId?: unknown } | null)?.routineId === routineId);
+    .map((card) => timon.proposals.view(card))
+    .filter(({ payload }) => (payload as { routineId?: unknown } | null)?.routineId === routineId);
 }
 
 /** Whether the calling mission already asked its person about this routine, and waits. */
 export function awaitsActivation(req: Request, routineId: string): boolean {
   const owner = req.auth?.user;
   const missionId = req.auth?.missionId;
-  return !!owner && !!missionId && pendingCards(owner.id, missionId, routineId).length > 0;
+  return !!owner && !!missionId && routineCards(owner.id, missionId, routineId, 'pending').length > 0;
 }
 
 /** The calling mission and its account while a person is in front of it; null for a Kanban task, a routine, a wake or a sub-mission. */
@@ -148,7 +148,7 @@ export function canOfferActivation(req: Request): boolean {
 /**
  * Puts the card of `row` in the calling mission's conversation. False when
  * nobody is in front of that mission: the routine then waits in the Triggers
- * page. A card that already shows this very routine is kept, not doubled.
+ * page. Only the last card in the thread can still show buttons.
  */
 export function offerActivation(req: Request, row: RoutineRow, message: string | null = null): boolean {
   const watched = watchedMission(req);
@@ -156,7 +156,12 @@ export function offerActivation(req: Request, row: RoutineRow, message: string |
   const { mission, owner } = watched;
   const payload = shownRoutine(row);
   const shown = JSON.stringify(payload);
-  if (pendingCards(owner.id, mission.id, row.id).some((other) => JSON.stringify(other) === shown)) return true;
+  const cards = routineCards(owner.id, mission.id, row.id);
+  const latest = cards[0];
+  // Even a dismissed card replaces earlier buttons. On a timestamp tie, any
+  // of the tied cards could be last in the thread, so all must match.
+  if (latest && cards.every((card) => card.createdAt < latest.createdAt
+    || (card.status === 'pending' && JSON.stringify(card.payload) === shown))) return true;
   timon.proposals.create({ id: randomUUID(), kind: ROUTINE_ACTIVATION_KIND, mission, owner, payload, message });
   return true;
 }
