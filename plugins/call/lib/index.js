@@ -138,7 +138,6 @@ var missionNotFound = () => new CallError(
 
 // src/calls.ts
 var DEFAULT_LIMITS = {
-  pollWaitMs: 5e3,
   idleMs: 45e3,
   hiddenIdleMs: 10 * 6e4,
   sweepMs: 5e3,
@@ -150,16 +149,13 @@ function createCalls(deps) {
   const limits = { ...DEFAULT_LIMITS, ...deps.limits };
   const calls = /* @__PURE__ */ new Map();
   const byUser = /* @__PURE__ */ new Map();
-  function wake(call) {
-    for (const resolve of [...call.waiters]) resolve();
-  }
   function end(call, reason) {
     if (call.ended) return;
     call.ended = reason;
     if (byUser.get(call.userId) === call) byUser.delete(call.userId);
     call.pending.clear();
     deps.voice.end(call.id);
-    wake(call);
+    deps.changed(call.userId, call.id);
     setTimeout(() => calls.delete(call.id), limits.retainMs).unref();
   }
   function start(request, userId, input) {
@@ -180,8 +176,7 @@ function createCalls(deps) {
       heard: 0,
       notes: 0,
       hidden: false,
-      lastSeen: Date.now(),
-      waiters: /* @__PURE__ */ new Set()
+      lastSeen: Date.now()
     };
     if (input.conversation) follow(call, input.conversation);
     calls.set(id, call);
@@ -216,7 +211,7 @@ function createCalls(deps) {
   }
   function push(call, event) {
     call.events.push({ seq: call.events.length + 1, ...event });
-    wake(call);
+    deps.changed(call.userId, call.id);
   }
   function cardsChanged(missionId, screen) {
     for (const call of byUser.values()) {
@@ -290,22 +285,10 @@ function createCalls(deps) {
     call.heard = lastEvent(events);
     if (text) void tell(call, { id: `note-${call.notes += 1}`, kind: "note", text });
   }
-  async function poll(userId, callId2, after) {
+  function poll(userId, callId2, after) {
     const call = owned(userId, callId2);
     call.lastSeen = Date.now();
-    const fresh = () => call.events.filter((event) => event.seq > after);
-    if (!call.ended && fresh().length === 0) {
-      await new Promise((resolve) => {
-        const done = () => {
-          clearTimeout(timer);
-          call.waiters.delete(done);
-          resolve();
-        };
-        const timer = setTimeout(done, limits.pollWaitMs);
-        call.waiters.add(done);
-      });
-    }
-    return { events: fresh(), ended: call.ended };
+    return { events: call.events.filter((event) => event.seq > after), ended: call.ended };
   }
   function setHidden(userId, callId2, hidden) {
     const call = liveCall(userId, callId2);
@@ -499,10 +482,10 @@ function registerRoutes(router, calls) {
     if (kind === "note") res.json({ noted: true });
     else res.status(204).end();
   }));
-  router.get("/api/call/:id/events", guarded(async (req, res, userId) => {
+  router.get("/api/call/:id/events", guarded((req, res, userId) => {
     const id = callId(req);
     const { after } = valid(EventsQuery().safeParse(req.query), "after must be a positive integer");
-    res.json(await calls.poll(userId, id, after));
+    res.json(calls.poll(userId, id, after));
   }));
   router.post("/api/call/:id/visibility", guarded((req, res, userId) => {
     const id = callId(req);
@@ -549,7 +532,16 @@ function registerRoutes(router, calls) {
 // src/index.ts
 function apply(ctx) {
   useTimon(ctx.timon);
-  const calls = createCalls({ voice: ctx.timon.voice });
+  const calls = createCalls({
+    voice: ctx.timon.voice,
+    changed: (ownerUserId, callId2) => {
+      try {
+        ctx.realtime.publish("changed", { callId: callId2 }, { ownerUserId });
+      } catch {
+        console.warn("[call] the page could not be told");
+      }
+    }
+  });
   registerRoutes(ctx.timon.http.router(), calls);
   ctx.effect(() => () => calls.dispose());
   followTurnEnds(calls);

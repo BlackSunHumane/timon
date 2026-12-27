@@ -140,11 +140,11 @@ export function registerRoutes(router: Router, calls: Calls): void {
     else res.status(204).end();
   }));
 
-  // Held for a few seconds when nothing happened; also the call's heartbeat.
-  router.get('/api/call/:id/events', guarded(async (req, res, userId) => {
+  // Never held: the page is told when to come back. Also the call's heartbeat.
+  router.get('/api/call/:id/events', guarded((req, res, userId) => {
     const id = callId(req);
     const { after } = valid(EventsQuery().safeParse(req.query), 'after must be a positive integer');
-    res.json(await calls.poll(userId, id, after));
+    res.json(calls.poll(userId, id, after));
   }));
 
   router.post('/api/call/:id/visibility', guarded((req, res, userId) => {

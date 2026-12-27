@@ -896,6 +896,14 @@
       "useCallBubble": {
         "type": "export",
         "since": 40
+      },
+      "callInProgress": {
+        "type": "export",
+        "since": 40
+      },
+      "onCallStart": {
+        "type": "export",
+        "since": 40
       }
     },
     "api.js": {

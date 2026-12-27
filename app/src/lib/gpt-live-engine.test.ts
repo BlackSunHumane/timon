@@ -9,11 +9,12 @@ import { test, type TestContext } from 'node:test';
 import './i18n-test-locales';
 import { packageSources } from './package-client-test-dom';
 import { OPENING, REQUEST, REQUESTED, WAITING } from './voice/gpt-live-events.fixture';
+import { fakeRealtime, type FakeRealtime } from './voice/call-media.fixture';
 import { FakeLink, handOver, heard, spoke } from './voice/gpt-live-link.fixture';
 import type { VoiceEngine, VoiceEngineEvent, VoiceStartOptions } from './voice/contract';
 
 type Daemon = { url: string; method: string; body: unknown; keepalive?: boolean };
-type EngineModule = { createEngine(api: (path: string, init?: RequestInit) => Promise<Response>): VoiceEngine };
+type EngineModule = { createEngine(api: (path: string, init?: RequestInit) => Promise<Response>, realtime: FakeRealtime): VoiceEngine };
 const READY = { state: 'ready', version: '0.179.0', required: '0.179.0', enabled: true, pace: 'normal' };
 
 const until = async (condition: () => boolean, what: string) => {
@@ -41,6 +42,7 @@ async function setup(t: TestContext, opts: { status?: unknown; accounts?: () => 
 
   const sent: Daemon[] = [];
   let answerPoll: ((response: Response) => void) | null = null;
+  const realtime = fakeRealtime();
   const engine = createEngine(async (path, init = {}) => {
     sent.push({ url: path, method: init.method ?? 'GET', body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined, keepalive: init.keepalive });
     if (path === 'status') return Response.json(opts.status ?? READY);
@@ -48,7 +50,7 @@ async function setup(t: TestContext, opts: { status?: unknown; accounts?: () => 
     if (path.includes('/events?')) return new Promise<Response>((resolve) => { answerPoll = resolve; });
     if (path.endsWith('/say')) return opts.say?.() ?? new Response(null, { status: 204 });
     return init.method === 'POST' ? opts.open?.() ?? Response.json({ sdp: 'answer' }, { status: 201 }) : new Response(null, { status: 204 });
-  });
+  }, realtime);
   const events: VoiceEngineEvent[] = [];
   const attached: Array<{ stats: unknown }> = [];
   let detached = 0;
@@ -61,7 +63,7 @@ async function setup(t: TestContext, opts: { status?: unknown; accounts?: () => 
     output: { attach: (_stream, stats) => { attached.push({ stats }); return () => { detached += 1; }; }, play() {}, flush() {}, drained: async () => {} },
   });
   return {
-    engine, sent, events, attached, abort, start, microphone,
+    engine, sent, events, realtime, attached, abort, start, microphone,
     link: () => FakeLink.last!,
     detached: () => detached,
     /** Last text of each turn, in the order they began. */
@@ -72,6 +74,7 @@ async function setup(t: TestContext, opts: { status?: unknown; accounts?: () => 
     },
     requests: () => events.filter((event) => event.type === 'request').map(({ requestId, text }) => [requestId, text]),
     poll: async (body: unknown, status = 200) => {
+      if (!answerPoll) realtime.ring('call/1');
       await until(() => answerPoll !== null, 'a poll');
       const resolve = answerPoll!;
       answerPoll = null;
@@ -178,7 +181,11 @@ test('a delegation only the daemon announces still becomes a request, and one wi
   page.link().receive(heard(5_000, 5_500, ' Et le lint'));
   page.link().receive(handOver(5_600, '', 'item_2'));
   assert.deepEqual(page.requests()[1], ['item_2', null]);
-  assert.match(page.sent.filter((call) => call.url.includes('/events')).at(-1)!.url, /after=1$/);
+  const reads = () => page.sent.filter((call) => call.url.includes('/events'));
+  assert.equal(reads().length, 1, 'nothing is asked while the daemon has nothing to say');
+  page.realtime.ring('call/1');
+  await until(() => reads().length === 2, 'a read');
+  assert.match(reads().at(-1)!.url, /after=1$/);
 });
 
 test('a silence starts another turn, words that follow on do not, and a sniff takes no floor', async (t) => {

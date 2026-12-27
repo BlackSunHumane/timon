@@ -17,7 +17,7 @@ import {
 } from './bridge.js';
 import {
   closeCall, expectAnswer, openCall, readCards, readHistory, tellConversation, tellHidden, tellPlayback, watchCall,
-  type CallEnd, type CallEvent, type History,
+  type CallEnd, type CallEvent, type History, type Realtime,
 } from './daemon.js';
 import type { ChosenEngine } from './engine.js';
 import { createDialogue } from './form-dialogue.js';
@@ -85,7 +85,7 @@ export type Session = {
   learn(who: CallInterlocutor): void;
 };
 
-export function createSession(engine: ChosenEngine, start: CallInterlocutor, host: SessionHost): Session {
+export function createSession(engine: ChosenEngine, start: CallInterlocutor, host: SessionHost, realtime: Realtime): Session {
   const { pluginId, engineId, label } = engine;
   let state: 'connecting' | 'live' | 'reconnecting' | null = 'connecting';
   let transcript = emptyTranscript();
@@ -509,7 +509,7 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     if (over()) { if (opened) closeCall(opened); return; }
     if (!opened) { fail('unavailable', t('notOpened')); held.release(); return; }
     callId = opened;
-    void watchCall(opened, { event: onDaemon, ended: daemonEnded }, watching.signal);
+    void watchCall(realtime, opened, { event: onDaemon, ended: daemonEnded }, watching.signal);
     document.addEventListener('visibilitychange', onVisibility);
     // Locked while the call was opening.
     if (document.visibilityState === 'hidden') tellHidden(opened, true);

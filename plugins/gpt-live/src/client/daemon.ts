@@ -4,9 +4,13 @@
  * data channel stay the browser's; what the voice says and the hang-up go
  * through the daemon.
  */
+import type { ClientContext } from '@timon/system';
+
 /** `ctx.api`: a path under the package's routes. */
 export type Api = (path: string, init?: RequestInit) => Promise<Response>;
 
+/** Between two reads when the daemon says nothing: what a cut stream would miss. */
+const BEAT_MS = 5_000;
 /** After a failed poll. */
 const RETRY_MS = 1_000;
 /** Consecutive failed polls before the call is given up. */
@@ -62,45 +66,81 @@ type Poll = {
   ended?: { error?: unknown } | null;
 };
 
+/** `ctx.realtime`: the word of the daemon, on the stream every page of Timon already holds. */
+export type Realtime = Pick<ClientContext['realtime'], 'subscribe'>;
+
+/**
+ * When to read the events of a call again: the daemon said there are some, or
+ * `ms` went by. No request waits for them: a browser opens six connections to
+ * Timon for all its tabs, and with those of the call no other page opened.
+ */
+function createBell(realtime: Realtime, callId: string, signal: AbortSignal) {
+  let rung = false;
+  let wake = () => {};
+  const ring = () => { rung = true; wake(); };
+  const off = realtime.subscribe('changed', (payload) => { if ((payload as { callId?: unknown } | null)?.callId === callId) ring(); });
+  const stop = () => { off(); ring(); };
+  signal.addEventListener('abort', stop, { once: true });
+  return {
+    /** Before a read: what rings during it asks for another. */
+    reset() { rung = false; },
+    async wait(ms: number): Promise<void> {
+      if (rung) return;
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, ms);
+        wake = () => { clearTimeout(timer); resolve(); };
+      });
+    },
+    off() { off(); signal.removeEventListener('abort', stop); },
+  };
+}
+
 /**
  * Asks for the session's events until it ends or `signal` aborts. `ended` is
  * given the code of the reason, `null` without one, `'unreachable'` when the
  * daemon no longer answers.
  */
 export async function watchSession(
-  api: Api, callId: string, handlers: { delegation(id: string, request: string): void; ended(code: string | null): void },
+  api: Api, realtime: Realtime, callId: string, handlers: { delegation(id: string, request: string): void; ended(code: string | null): void },
   signal: AbortSignal, retryMs = RETRY_MS,
 ): Promise<void> {
   let after = 0;
   let failures = 0;
-  while (!signal.aborted) {
-    let body: Poll;
-    try {
-      const res = await api(`${call(callId)}/events?after=${after}`, { cache: 'no-store', signal });
-      const answer: unknown = await res.json();
-      // Gone for good: asking again would not bring it back.
-      if (res.status === 404 || res.status === 401 || res.status === 403) {
-        if (!signal.aborted) handlers.ended(codeOf(answer) || 'unreachable');
-        return;
+  const bell = createBell(realtime, callId, signal);
+  try {
+    while (!signal.aborted) {
+      let body: Poll;
+      bell.reset();
+      try {
+        const res = await api(`${call(callId)}/events?after=${after}`, { cache: 'no-store', signal });
+        const answer: unknown = await res.json();
+        // Gone for good: asking again would not bring it back.
+        if (res.status === 404 || res.status === 401 || res.status === 403) {
+          if (!signal.aborted) handlers.ended(codeOf(answer) || 'unreachable');
+          return;
+        }
+        if (!res.ok) throw new Error(String(res.status));
+        body = answer as Poll;
+      } catch {
+        if (signal.aborted) return;
+        failures += 1;
+        if (failures >= MAX_FAILURES) { handlers.ended('unreachable'); return; }
+        await bell.wait(retryMs);
+        continue;
       }
-      if (!res.ok) throw new Error(String(res.status));
-      body = answer as Poll;
-    } catch {
+      failures = 0;
       if (signal.aborted) return;
-      failures += 1;
-      if (failures >= MAX_FAILURES) { handlers.ended('unreachable'); return; }
-      await new Promise((resolve) => setTimeout(resolve, retryMs));
-      continue;
-    }
-    failures = 0;
-    if (signal.aborted) return;
-    for (const event of body.events ?? []) {
-      if (typeof event.seq === 'number') after = Math.max(after, event.seq);
-      if (event.type === 'delegation' && typeof event.id === 'string') {
-        handlers.delegation(event.id, typeof event.request === 'string' ? event.request : '');
+      for (const event of body.events ?? []) {
+        if (typeof event.seq === 'number') after = Math.max(after, event.seq);
+        if (event.type === 'delegation' && typeof event.id === 'string') {
+          handlers.delegation(event.id, typeof event.request === 'string' ? event.request : '');
+        }
       }
+      if (body.ended) { handlers.ended(body.ended.error ? codeOf(body.ended.error) : null); return; }
+      await bell.wait(BEAT_MS);
     }
-    if (body.ended) { handlers.ended(body.ended.error ? codeOf(body.ended.error) : null); return; }
+  } finally {
+    bell.off();
   }
 }
 

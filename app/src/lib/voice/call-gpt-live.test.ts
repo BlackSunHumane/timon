@@ -7,11 +7,12 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import { packageSources } from '../package-client-test-dom';
+import { fakeRealtime, type FakeRealtime } from './call-media.fixture';
 import { callRig, WHO } from './call-session.fixture';
 import type { VoiceEngine } from './contract';
 import { OPENING, READING, REQUEST, REQUESTED, WAITING } from './gpt-live-events.fixture';
 import { FakeLink, handOver, heard, spoke } from './gpt-live-link.fixture';
-import { callIsLive } from './lease';
+import { callIsLive, hangUpCall } from './lease';
 
 const READY = { state: 'ready', version: '0.179.0', required: '0.179.0', enabled: true, pace: 'normal' };
 const ROUTES = '/api/ui/plugins/gpt-live/';
@@ -19,12 +20,13 @@ const STARTED = { type: 'session.started' };
 
 async function mount(t: TestContext, opts: { status?: unknown; history?: unknown[]; accounts?: unknown[]; open?: (body: Record<string, unknown>) => Response | undefined } = {}) {
   const polls: Array<(response: Response) => void> = [];
+  const realtime = fakeRealtime();
   const page = await callRig(t, async () => {
     Object.defineProperty(globalThis, 'RTCPeerConnection', { value: FakeLink, configurable: true, writable: true });
     const { createEngine } = (await packageSources('gpt-live', ['client/engine', 'client/events', 'client/daemon']))['client/engine'] as unknown as {
-      createEngine(api: (path: string, init?: RequestInit) => Promise<Response>): VoiceEngine;
+      createEngine(api: (path: string, init?: RequestInit) => Promise<Response>, realtime: FakeRealtime): VoiceEngine;
     };
-    return createEngine((path, init) => fetch(`${ROUTES}${path}`, init));
+    return createEngine((path, init) => fetch(`${ROUTES}${path}`, init), realtime);
   }, {
     history: opts.history,
     answer: ({ url, method, body }) => {
@@ -46,8 +48,11 @@ async function mount(t: TestContext, opts: { status?: unknown; history?: unknown
     say: (...events: Event[]) => page.step(...events.map(receive)),
     /** Events received one by one while the display draws nothing. */
     burst: (...events: Event[]) => { for (const event of events) receive(event)(); },
-    /** What the engine's half of the daemon says at its next question. */
+    /** The reads of the call and of its engine the daemon has not answered. */
+    held: () => page.reading() + polls.length,
+    /** What the engine's half of the daemon has to say: the engine is told, and comes for it. */
     codex: async (body: unknown) => {
+      if (polls.length === 0) realtime.ring('call-1');
       await page.until(() => polls.length > 0, 'a poll of the engine');
       polls.shift()!(Response.json(body));
       await page.wait(5);
@@ -58,6 +63,28 @@ async function mount(t: TestContext, opts: { status?: unknown; history?: unknown
     written: () => page.posted('/voice-transcript').map((body) => [body.role, body.text, body.relay === true]),
   };
 }
+
+test('a silent call holds no connection of the browser, which has six for all the pages of Timon', async (t) => {
+  t.mock.method(console, 'info', () => {});
+  const voice = await mount(t);
+  await voice.live();
+  const nothing = { events: [], ended: null };
+  await voice.poll(nothing);
+  await voice.codex(nothing);
+  await voice.wait(50);
+  assert.equal(voice.held(), 0);
+
+  // Told of something new, it comes at once.
+  voice.realtime.ring('another-call');
+  await voice.wait(5);
+  assert.equal(voice.held(), 0, 'the word of another call is not its own');
+  voice.realtime.ring('call-1');
+  await voice.wait(5);
+  assert.equal(voice.held(), 1);
+  hangUpCall();
+  await voice.wait(5);
+  assert.equal(voice.realtime.heard(), 0);
+});
 
 test('a recorded exchange: one request, its answer said by the daemon and never twice', async (t) => {
   const info = t.mock.method(console, 'info', () => {});

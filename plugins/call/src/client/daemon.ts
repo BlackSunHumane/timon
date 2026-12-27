@@ -3,11 +3,13 @@
  * mission it talks to through the routes the chat uses. A lost answer is `null`,
  * never an exception.
  */
-import type { CallInterlocutor, EngineRef, PlaybackReport, VoiceUtterance } from '@timon/system';
+import type { CallInterlocutor, ClientContext, EngineRef, PlaybackReport, VoiceUtterance } from '@timon/system';
 import { turnText, type VoiceTurn } from './bridge.js';
 import type { WaitingCard } from './form-dialogue.js';
 import type { Question } from './form-reader.js';
 
+/** Between two reads when the daemon says nothing: the heartbeat of the call, and what a cut stream would miss. */
+const BEAT_MS = 5_000;
 /** After a failed poll. */
 const RETRY_MS = 1_000;
 /** Consecutive failed polls before the call is given up. */
@@ -191,29 +193,65 @@ export type CallEvent = { seq: number } & (
 );
 export type CallEnd = 'hung-up' | 'replaced' | 'expired' | 'stopped' | 'unreachable';
 
+/** `ctx.realtime`: the word of the daemon, on the stream every page of Timon already holds. */
+export type Realtime = Pick<ClientContext['realtime'], 'subscribe'>;
+
+/**
+ * When to read the events of a call again: the daemon said there are some, or
+ * `ms` went by. No request waits for them: a browser opens six connections to
+ * Timon for all its tabs, and with those of the call no other page opened.
+ */
+function createBell(realtime: Realtime, callId: string, signal: AbortSignal) {
+  let rung = false;
+  let wake = () => {};
+  const ring = () => { rung = true; wake(); };
+  const off = realtime.subscribe('changed', (payload) => { if ((payload as { callId?: unknown } | null)?.callId === callId) ring(); });
+  const stop = () => { off(); ring(); };
+  signal.addEventListener('abort', stop, { once: true });
+  return {
+    /** Before a read: what rings during it asks for another. */
+    reset() { rung = false; },
+    async wait(ms: number): Promise<void> {
+      if (rung) return;
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, ms);
+        wake = () => { clearTimeout(timer); resolve(); };
+      });
+    },
+    off() { off(); signal.removeEventListener('abort', stop); },
+  };
+}
+
 /** Asks what happened until the call ends or `signal` aborts. Also its heartbeat. */
 export async function watchCall(
-  callId: string, handlers: { event(event: CallEvent): void; ended(reason: CallEnd): void }, signal: AbortSignal, retryMs = RETRY_MS,
+  realtime: Realtime, callId: string, handlers: { event(event: CallEvent): void; ended(reason: CallEnd): void }, signal: AbortSignal, retryMs = RETRY_MS,
 ): Promise<void> {
   let after = 0;
   let failures = 0;
-  while (!signal.aborted) {
-    const res = await request(`${call(callId)}/events?after=${after}`, { cache: 'no-store', signal });
-    const body = res?.ok ? await bodyOf(res) as { events?: CallEvent[]; ended?: CallEnd | null } : null;
-    if (signal.aborted) return;
-    if (!body) {
-      // Gone for good: asking again would not bring it back. It ended while this page slept.
-      if (res && [401, 403, 404].includes(res.status)) { handlers.ended('expired'); return; }
-      failures += 1;
-      if (failures >= MAX_FAILURES) { handlers.ended('unreachable'); return; }
-      await new Promise((resolve) => { setTimeout(resolve, retryMs); });
-      continue;
+  const bell = createBell(realtime, callId, signal);
+  try {
+    while (!signal.aborted) {
+      bell.reset();
+      const res = await request(`${call(callId)}/events?after=${after}`, { cache: 'no-store', signal });
+      const body = res?.ok ? await bodyOf(res) as { events?: CallEvent[]; ended?: CallEnd | null } : null;
+      if (signal.aborted) return;
+      if (!body) {
+        // Gone for good: asking again would not bring it back. It ended while this page slept.
+        if (res && [401, 403, 404].includes(res.status)) { handlers.ended('expired'); return; }
+        failures += 1;
+        if (failures >= MAX_FAILURES) { handlers.ended('unreachable'); return; }
+        await bell.wait(retryMs);
+        continue;
+      }
+      failures = 0;
+      for (const event of body.events ?? []) {
+        after = Math.max(after, event.seq);
+        handlers.event(event);
+      }
+      if (body.ended) { handlers.ended(body.ended); return; }
+      await bell.wait(BEAT_MS);
     }
-    failures = 0;
-    for (const event of body.events ?? []) {
-      after = Math.max(after, event.seq);
-      handlers.event(event);
-    }
-    if (body.ended) { handlers.ended(body.ended); return; }
+  } finally {
+    bell.off();
   }
 }

@@ -12,7 +12,7 @@ import {
   chatCacheEpoch, forgetChatMission, getCachedChatMission, historyDeltaUrl, newestEventId, parseHistoryDelta, putCachedChatMission,
 } from '@/lib/chat-mission-cache';
 import { GOOGLE_CONTENT_FIELD, googleContentGone, holdsGoogleContent, readGoogleContentMark, type GoogleContentMark } from '@/lib/google-content';
-import { openChat } from '@/lib/chat-navigation';
+import { followAppLinks, openChat } from '@/lib/chat-navigation';
 import { textOfBlocksString } from '@/lib/tool-result-blocks';
 import { sharedGet } from '@/lib/shared-read';
 import { markConversationShown, useAfterConversation } from '@/lib/load-priority';
@@ -2161,6 +2161,8 @@ export function ChatClient({
     root.addEventListener('click', onClick);
     return () => root.removeEventListener('click', onClick);
   }, [agentId]);
+
+  useEffect(() => followAppLinks(() => scrollRef.current, router), [router]);
 
   // load agent details
   useEffect(() => {

@@ -11,7 +11,7 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => installPackageStyles(PLUGIN, css));
   registerDefaultOccupant(ctx, 'call.bubble', scopedToPackage(PLUGIN, CallBubble));
   ctx.effect(() => {
-    const { control, choiceChanged, dispose } = createCallControl();
+    const { control, choiceChanged, dispose } = createCallControl(ctx.realtime);
     const leave = registerCallControl(control);
     ctx.slots.register({ slot: 'settings.voice', key: PLUGIN }, scopedToPackage(PLUGIN, settingsOf(choiceChanged)));
     return () => { leave(); dispose(); };

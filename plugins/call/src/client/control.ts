@@ -3,6 +3,7 @@ import {
   callHost, consentRequest, currentAccount, hangUpCall, openSettingsFromAnywhere, toast,
   type CallControl, type CallControlEvent, type CallControlView, type CallInterlocutor, type CallTurn,
 } from '@timon/system';
+import type { Realtime } from './daemon.js';
 import { followEngine } from './engine.js';
 import { createSession, type Session } from './session.js';
 import { t } from './strings.js';
@@ -11,7 +12,7 @@ import { threadTurns } from './turns.js';
 
 const NONE: readonly CallTurn[] = [];
 
-export function createCallControl(): { control: CallControl; choiceChanged(): void; dispose(): void } {
+export function createCallControl(realtime: Realtime): { control: CallControl; choiceChanged(): void; dispose(): void } {
   const listeners = new Set<() => void>();
   const eventListeners = new Set<(event: CallControlEvent) => void>();
   let current: Session | null = null;
@@ -62,7 +63,7 @@ export function createCallControl(): { control: CallControl; choiceChanged(): vo
         turns = NONE;
         viewChanged();
       },
-    });
+    }, realtime);
     const take = () => { if (mine.state()) { current = mine; turnsChanged(); viewChanged(); } };
     // Another call goes on until the person agreed to end it.
     if (!current) take();

@@ -32,6 +32,8 @@ A complete engine reports [events](api-reference/type-aliases/VoiceEngineEvent.m
 
 A complete engine with a host half can use [ctx.voice](api-reference/type-aliases/VoiceHostApi.md). Check `ownsCall(req, callId)` on each route. Only a signed-in person who owns that engine's live call passes. Return true from `onAnswer`'s handler only when the engine handled the utterance. Timon waits for the result until the call ends, however long the reading. Return false, or throw, as soon as the engine cannot say it: the page then says it instead. Release call resources on `onCallEnded`.
 
+Never keep a request to Timon open while the call lasts. A browser opens at most six connections to Timon, shared by all its tabs, and with a few tabs open the next page would wait until the call ends. Answer your routes at once, and tell the page there is something to read with a [live update](realtime.md).
+
 ## Accounts
 
 A voice engine whose service runs on accounts can implement `accounts()`. It returns the [accounts](api-reference/type-aliases/VoiceAccount.md) the calling person may use, their usual one first: an ID that only the engine reads, the name to show, whether it can answer now and, if known, when it reopens. Never put an email address, a path or a token in either field. An engine without `accounts()` works as before and always receives `null`.
@@ -45,3 +47,25 @@ To refuse an account, report a fatal `error` event, then reject `start()`. With 
 The bubble can read recent turns and control the call. Use `levels()` for animation and the supplied commands for user actions. If the component throws during rendering, the product bubble takes over for the rest of the call. The call session lives outside the component, and the component stays mounted while the person goes from page to page. `docked` is true while the frame sits in the page of its conversation. A bubble that replaces the product's is docked only where the page leaves it the height of the `mini` size, and keeps its own frame elsewhere.
 
 Timon draws the call controls itself: the microphone state, the service from your manifest and a hang-up button. They form the bar at the top of the call window, or a small pill at the right end of the row above a docked bubble. The bubble cannot replace them. While the person is muted, the engine receives silence from both `stream` and `onPcm`. When they hang up, Timon cuts the microphone and the sound first, then aborts the engine's signal.
+
+## Sounds during a call
+
+Timon plays no notification sound while a call is connecting or on, and cuts the one that is playing when a call begins. If your plugin makes sounds, do the same with `callInProgress()` and `onCallStart()` from `@timon/ui`. They need no permission and cover every tab and window of the same browser:
+
+```js
+import { callInProgress, onCallStart } from '@timon/ui'
+
+async function ding() {
+  if (await callInProgress()) return
+  await chime.play()
+  // The call may have begun while the sound was starting.
+  if (await callInProgress()) chime.pause()
+}
+
+export function apply(ctx) {
+  // Returns the unsubscribe, which Timon calls when your plugin stops.
+  ctx.effect(() => onCallStart(() => chime.pause()))
+}
+```
+
+Drop the sound rather than keep it for later, or the end of the call would play them all at once. The answer goes back to `false` by itself when the call ends, fails or loses its tab. A sound the person asks for, such as a preview button, does not need the check.
