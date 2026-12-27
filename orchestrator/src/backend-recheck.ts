@@ -140,6 +140,8 @@ export function setUsageProbeForTest(fn: Probe | null): void {
   inflight.clear();
 }
 
+type Recheck = { welcomeRetry?: boolean; trials?: { key: string; reason: string }[] };
+
 /**
  * True when `backend` must NOT be spawned right now — the only question a
  * spawn path may ask about a sidelined backend.
@@ -162,16 +164,26 @@ export async function backendStillDry(
   const name = asBackendName(backend);
   if (!name) return false;
   const group = quotaGroupOf(name, model);
-  // A person's click tests an estimate once. Leave the registry and automatic
-  // trial timer alone, and respect both account and model reopening times.
-  if (opts.welcomeRetry) {
-    const account = dbApi.getBackendCooldown(name);
-    const reserve = group ? dbApi.getBackendGroupCooldown(name, group) : undefined;
+  const check: Recheck = { welcomeRetry: opts.welcomeRetry, trials: opts.claimTrial ? [] : undefined };
+  // The welcome checks both scopes: a model's reserve cannot overrule a
+  // provider restriction on the account. Keep automatic routing group-local.
+  if ((!group || opts.welcomeRetry) && await accountStillDry(name, check)) return true;
+  if (group && await groupStillDry(name, group, check)) return true;
+
+  // Claim only once both scopes allow the spawn. A refusal by one must not
+  // spend the other's trial, even when several callers shared a probe.
+  if (check.trials?.length) {
     const now = Date.now();
-    if (account && account.until > now && (account.kind !== 'rate_limit' || account.exact)) return true;
-    return !!reserve && reserve.until > now && reserve.exact === 1;
+    if (check.trials.some(({ key }) => now - (lastTrial.get(key) ?? 0) < RECHECK_INTERVAL_MS)) return true;
+    for (const { key, reason } of check.trials) {
+      lastTrial.set(key, now);
+      console.log(`[fallback] backend ${name} ${reason}, nothing to ask — this spawn is the test`);
+    }
   }
-  if (group) return groupStillDry(name, group, opts);
+  return false;
+}
+
+async function accountStillDry(name: BackendName, check: Recheck): Promise<boolean> {
   const row = dbApi.getBackendCooldown(name);
   if (!row) return false;
   const now = Date.now();
@@ -179,6 +191,9 @@ export async function backendStillDry(
     dbApi.clearBackendCooldown(name);
     return false;
   }
+  // A click can test an estimate without taking the automatic trial slot.
+  // All other failures keep their usual probe or trial after the interval.
+  if (check.welcomeRetry && row.kind === 'rate_limit' && !row.exact) return false;
   if (now - Math.max(row.noted_at, lastTrial.get(name) ?? 0) < RECHECK_INTERVAL_MS) return true;
 
   if (row.kind === 'rate_limit') {
@@ -204,22 +219,15 @@ export async function backendStillDry(
     }
   }
 
-  if (opts.claimTrial) {
-    // Spawns that waited on the same probe all reach here: the first one takes the trial.
-    if (Date.now() - (lastTrial.get(name) ?? 0) < RECHECK_INTERVAL_MS) return true;
-    lastTrial.set(name, Date.now());
-    console.log(`[fallback] backend ${name}: sidelined as ${row.kind}, nothing to ask — this spawn is the test`);
-  }
+  check.trials?.push({ key: name, reason: `sidelined as ${row.kind}` });
   return false;
 }
 
-/** The group twin of `backendStillDry`: a quota exclusion on ONE reserve of an
- *  account. Only the dry group is refused; the whole-account exclusions stay on
- *  the backend row, which `backendStillDry` still reads for a model with no group. */
+/** A group row only ever records a quota exclusion on one reserve. */
 async function groupStillDry(
   name: BackendName,
   group: string,
-  opts: { claimTrial: boolean },
+  check: Recheck,
 ): Promise<boolean> {
   const key = `${name}\u0000${group}`;
   const row = dbApi.getBackendGroupCooldown(name, group);
@@ -229,6 +237,7 @@ async function groupStillDry(
     dbApi.clearBackendGroupCooldown(name, group);
     return false;
   }
+  if (check.welcomeRetry && !row.exact) return false;
   if (now - Math.max(row.noted_at, lastTrial.get(key) ?? 0) < RECHECK_INTERVAL_MS) return true;
 
   const verdict = await probeOnce(name, group);
@@ -252,12 +261,7 @@ async function groupStillDry(
     return true;
   }
 
-  if (opts.claimTrial) {
-    // Spawns that waited on the same probe all reach here: the first one takes the trial.
-    if (Date.now() - (lastTrial.get(key) ?? 0) < RECHECK_INTERVAL_MS) return true;
-    lastTrial.set(key, Date.now());
-    console.log(`[fallback] backend ${name} group ${group}: sidelined, nothing to ask — this spawn is the test`);
-  }
+  check.trials?.push({ key, reason: `group ${group}: sidelined` });
   return false;
 }
 
