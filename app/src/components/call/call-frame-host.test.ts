@@ -170,6 +170,67 @@ test('a place that scrolls out of the window lets the frame go back to its own, 
   assert.deepEqual([page.seen.mounts, page.seen.unmounts], [1, 0]);
 });
 
+/** Where the page puts the anchor of its conversation, and how big. */
+function placeAnchor(page: Awaited<ReturnType<typeof mount>>, at: () => { left: number; top: number; width: number; height: number }) {
+  const measured = page.dom.window.HTMLElement.prototype.getBoundingClientRect;
+  page.dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
+    if (this.id !== 'anchor') return measured.call(this);
+    const { left, top, width, height } = at();
+    return { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON() {} };
+  };
+}
+
+test('an anchor pushed by what grows beside it takes the frame along, without a scroll nor a resize', async (t) => {
+  const page = await mount(t);
+  await page.resize(1200, 800);
+  await page.call();
+  let top = 600;
+  placeAnchor(page, () => ({ left: 40, top, width: 700, height: 36 }));
+  await page.go('/chat');
+  assert.equal(rect(page.strip().host!).top, 600);
+  await page.act(async () => { top = 520; await new Promise((r) => setTimeout(r, 60)); });
+  assert.equal(rect(page.strip().host!).top, 520);
+  assert.equal(page.seen.docked, true);
+});
+
+test('the place the chat offers fits a phone and a low window: the strip whole, and the page usable under the bubble', async (t) => {
+  const page = await mount(t);
+  await page.call();
+  let at = { left: 0, top: 0, width: 0, height: 36 };
+  placeAnchor(page, () => at);
+  await page.go('/chat');
+  for (const [width, height] of [[375, 667], [375, 330], [1200, 260]] as const) {
+    // Just above a composer of 110 px.
+    at = { left: 8, top: height - 110 - 36, width: Math.min(768, width - 16), height: 36 };
+    await page.resize(width, height);
+    assert.equal(page.seen.docked, true, `${width}x${height}`);
+    assert.deepEqual(rect(page.strip().host!), at);
+    const section = document.querySelector<HTMLElement>('[data-timon-call-frame]')!;
+    assert.equal(rect(section).height, 0);
+    assert.match(section.className, /pointer-events-none/);
+    assert.doesNotMatch(section.className, /overflow-hidden/);
+  }
+});
+
+test('another bubble than the product one, and what a call leaves to say, ask for more room than the strip', async (t) => {
+  const page = await mount(t);
+  await page.resize(1200, 800);
+  const lease = await page.call();
+  let height = 36;
+  placeAnchor(page, () => ({ left: 40, top: 400, width: 700, height }));
+  await page.go('/chat');
+  assert.equal(page.seen.docked, true);
+  let skinned = false;
+  await page.act(() => { page.register({ slot: 'call.bubble', pluginId: 'skin' }, () => { skinned = true; return null; }); });
+  assert.equal(skinned, true);
+  assert.notEqual(rect(page.strip().host!).top, 400, 'it floats rather than being given no height');
+  await page.act(async () => { height = 200; await new Promise((r) => setTimeout(r, 60)); });
+  assert.equal(rect(page.strip().host!).top, 400);
+  await page.act(() => { lease.release(); });
+  assert.notEqual(rect(page.strip().host!).top, 400);
+  assert.match(page.strip().root.textContent ?? '', /ended/i);
+});
+
 test('a plugin that sends the page elsewhere goes through the router during a call: a full load would hang up', async (t) => {
   const page = await mount(t);
   const { clientContext } = await import('@/lib/plugin-host/loader');

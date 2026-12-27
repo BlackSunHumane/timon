@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { createPortal } from 'react-dom';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { PluginBoundary } from '@/lib/plugin-host/plugin-boundary';
+import { clientPluginHolds } from '@/lib/plugin-host/plugin-permissions';
 import { useSlotEntries } from '@/lib/plugin-host/render';
 import { desktopBridge } from '@/lib/desktop';
 import { t } from '@/lib/i18n';
@@ -15,6 +16,7 @@ import {
   frameSize, isInside, keepInside, readPlace, shownSize, snap, storePlace, toPlace, toPoint, type Bounds, type Box, type Place, type Point,
 } from '@/lib/voice/frame-position';
 import { callConsentAsk, callFrame, hangUpCall, hearCall, mountCallStage, subscribeCall, type CallFrame } from '@/lib/voice/lease';
+import { cn } from '@/lib/utils';
 import { CallGuardStrip, GUARD_STRIP_H } from './call-guard-strip';
 import { VoiceConsentCard } from './voice-consent-card';
 
@@ -71,7 +73,7 @@ function useBounds(): Bounds {
  * one whole on screen. Scrolled away, it would take the strip and its hang-up
  * button along: the frame goes back to where the person keeps it.
  */
-function useDockBox(frame: CallFrame, bounds: Bounds): Box | null {
+function useDockBox(frame: CallFrame, bounds: Bounds, minHeight: number): Box | null {
   const { missionId, draftKey } = frame;
   const find = useCallback(() => callDock({ missionId, draftKey }), [missionId, draftKey]);
   const anchor = useSyncExternalStore(subscribeCallDock, find, () => null);
@@ -81,20 +83,19 @@ function useDockBox(frame: CallFrame, bounds: Bounds): Box | null {
     const measure = () => {
       const { left, top, width, height } = anchor.getBoundingClientRect();
       const at = { left, top, width, height };
-      const next = width > 0 && height >= GUARD_STRIP_H && isInside(at, bounds) ? at : null;
+      const next = width > 0 && height >= minHeight && isInside(at, bounds) ? at : null;
       setBox((before) => (same(before, next) ? before : next));
     };
     measure();
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
-    observer?.observe(anchor);
+    // A neighbour that grows (a tray, the text being typed) pushes the anchor
+    // without an event for it: it is looked at with every picture.
+    let picture = requestAnimationFrame(function look() { measure(); picture = requestAnimationFrame(look); });
     document.addEventListener('scroll', measure, true);
-    document.addEventListener('transitionend', measure, true);
     return () => {
-      observer?.disconnect();
+      cancelAnimationFrame(picture);
       document.removeEventListener('scroll', measure, true);
-      document.removeEventListener('transitionend', measure, true);
     };
-  }, [anchor, bounds]);
+  }, [anchor, bounds, minHeight]);
   return anchor ? box : null;
 }
 
@@ -128,14 +129,19 @@ function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
   const bounds = useBounds();
   const [place, setPlace] = useState<Place>(readPlace);
   const [dragged, setDragged] = useState<Point | null>(null);
-  const dockBox = useDockBox(frame, bounds);
   const bubbles = useSlotEntries(CALL_BUBBLE_SLOT);
+  // The product's bubble knows how to draw around a place as high as the strip
+  // alone; another one is given a frame of its own rather than none.
+  const replaced = bubbles.some((entry) => !entry.fallback && clientPluginHolds(entry.pluginId, 'call:bubble'));
+  // Over, the call only has something to say, which needs room: it leaves the page's place.
+  const dockBox = useDockBox(frame, bounds, !frame.live ? Infinity : replaced ? frameSize('mini', bounds, GUARD_STRIP_H).height : GUARD_STRIP_H);
   const { view, commands } = frame;
   const bare = !view || !commands || bubbles.length === 0;
   const size = shownSize(frame.size, bounds);
   const outer = frameSize(size, bounds, GUARD_STRIP_H, bare);
   const box: Box = dockBox ? { ...dockBox, height: bare ? GUARD_STRIP_H : dockBox.height } : { ...(dragged ?? toPoint(place, bounds, outer)), ...outer };
   const docked = dockBox !== null;
+  const stripOnly = docked && box.height <= GUARD_STRIP_H;
   useCoverBrowser(box);
 
   const settle = (point: Point) => {
@@ -197,7 +203,11 @@ function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
         <section
           aria-label={t('call.frame.label')}
           data-timon-call-frame={size}
-          className="fixed z-[45] overflow-hidden rounded-b-xl bg-popover text-popover-foreground shadow-elev-3"
+          className={cn(
+            'fixed z-[45]',
+            // Only the strip has a place of its own there: the bubble draws over the page and lets it work.
+            stripOnly ? 'pointer-events-none' : 'overflow-hidden rounded-b-xl bg-popover text-popover-foreground shadow-elev-3',
+          )}
           style={{ left: box.left, top: box.top + GUARD_STRIP_H, width: box.width, height: Math.max(0, box.height - GUARD_STRIP_H) }}
         >
           {/* The slot has its own boundaries; this one is for what is ours around them. */}
