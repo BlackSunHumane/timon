@@ -197,6 +197,12 @@ export type { ProjectSignalLineTone } from '@/components/project-signal/signal-l
 export type { ClientContext } from './loader';
 export type { WidgetProps } from '@/components/widget-host/widget-props';
 export { sseOn } from '@/lib/sse-stream';
+// A voice call: the microphone, the sound and the consent stay with the app, the package holds the conversation.
+export { callHost, type CallHost, type CallLease, type CallLeaseEnd } from '@/lib/voice/lease';
+export { CallOpenError } from '@/lib/voice/errors';
+export { useCallDock, type DockConversation } from '@/lib/voice/dock';
+export type { EngineRef } from '@/lib/voice/declaration';
+export type { BubbleSize, CallCommands, CallView, VoiceErrorCode } from '@/lib/voice/contract';
 
 // Loaded on demand: every page of the app loads this kit.
 /** A conversation, as the chat page shows it, inside a screen of the package. */

@@ -285,7 +285,7 @@ export function openCallDevice(opts: {
     if (reported) return;
     reported = true;
     const line = report('anomaly');
-    console.warn(`[gpt-live] playback: ${JSON.stringify(line)}`);
+    console.warn(`[voice] playback: ${JSON.stringify(line)}`);
     opts.send(line);
   };
 
@@ -397,12 +397,11 @@ export function openCallDevice(opts: {
 
 export type CallDevice = ReturnType<typeof openCallDevice>;
 
-/** Writes the report in the daemon's log; `keepalive` outlives a closing page. */
-export function sendPlaybackReport(report: PlaybackReport, fetcher: typeof fetch = fetch): void {
-  void fetcher('/api/ui/gpt-live/diagnostics', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(report),
-    keepalive: true,
-  }).catch(() => { /* the line is in the console too */ });
+/** The player of the voice, kept from one call to the next. */
+export function newVoicePlayer(): HTMLAudioElement {
+  const element = new Audio();
+  element.setAttribute?.('playsinline', '');
+  // Some phones only play an element that belongs to the page.
+  if (typeof HTMLElement !== 'undefined' && element instanceof HTMLElement) document.body.append(element);
+  return element;
 }
