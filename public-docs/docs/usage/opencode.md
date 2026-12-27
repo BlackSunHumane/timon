@@ -3,7 +3,7 @@ title: opencode
 sidebar_position: 11
 ---
 
-Timon can run agents on **opencode**, the open-source coding agent, including its free **Muse Spark 1.3** model, which needs no account. It drives the opencode CLI over the Agent Client Protocol; opencode keeps its own sign-in and provider keys, and Timon never sees or stores them.
+Timon can run agents on **opencode**, the open-source coding agent, including its free **DeepSeek V4.1 Flash** model, which needs no account. It drives the opencode CLI over the Agent Client Protocol; opencode keeps its own sign-in and provider keys, and Timon never sees or stores them.
 
 ## Set it up
 
@@ -27,15 +27,43 @@ If opencode does not appear, run `timon doctor`: it tells you whether the `openc
 
 ## Models
 
-The default model is **Muse Spark 1.3 (free)**, which opencode offers without an account. The list shown in the model picker comes from opencode itself, so it follows the providers you signed in to, and it is refreshed at most every 12 hours. Until the first answer, only the free model is listed.
+The default model is **DeepSeek V4.1 Flash (free)**, which opencode offers without an account. The list shown in the model picker comes from opencode itself, so it follows the providers you signed in to, and it is refreshed at most every 12 hours. Until the first answer, only the free model is listed.
 
 Opening that list starts opencode briefly, which leaves one empty session in opencode's own history. A model change applies from the next mission or conversation, not in the middle of one.
 
-If opencode does not take the model or thinking level a mission asks for, the mission still runs, and its thread says which model was asked, which one actually answers and why opencode refused it.
+If opencode does not take the model or thinking level a mission asks for, the mission still runs, and its thread says which model was asked, which one actually answers and why opencode refused it. A free model is the exception: see below.
+
+### Free models
+
+A mission on a free opencode model runs on **that model or not at all**. Left alone, opencode replaces a model it no longer offers with another free one, and some free models keep what they receive or train on it. When yours is withdrawn, the mission stops at its start, before anything is sent, and says so: choose another model for the agent, or connect another AI.
+
+The free quota is opencode's, shared by all your agents on this machine. When it is used up, the reply ends with a message that says so, instead of waiting for hours: wait for it to come back, or connect another AI in **Settings → AI models**.
+
+Models named `…-free` and Big Pickle always use the free rules. For other `opencode/…` models, Timon checks whether the mission has an OpenCode Zen key. A key granted to the agent through the vault counts. A key available only to the Timon service does not. Without a detectable key, Timon applies the free rules. With a key, your paid models keep their own settings.
 
 ## What agents can do
 
-**opencode decides its own tool permissions.** Timon shows no Allow / Deny card for it and cannot restrict what it does inside your project. opencode refuses, for example, a write outside the project folder on its own, without asking. The agent editor flags this with a "manages its own permissions" badge and greys out the permission mode, which opencode ignores; **Auto**, which hands each action to the CLI's own judge, is not offered, and an opencode agent set to Auto shows **Accept edits**. To change what opencode may do, edit the `permission` key of its `opencode.json` configuration file (see opencode's documentation on permissions). Choose opencode for an agent you are comfortable letting work with opencode's own rules.
+It depends on the model.
+
+### On a free model
+
+Timon sets the rules, because free models are often the first ones tried, on a machine nobody configured:
+
+- **Reads and writes in the agent's working folder** need no approval. In **Plan** and in the modes that ask before an edit, each write is submitted.
+- **Commands, web pages, skills and MCP tools** show an Allow / Deny card, except the Timon tools every agent may call without one. When nobody watches the mission (a task, a routine), they are refused at once. **Bypass** allows them without a card.
+- **Anything outside the working folder** is refused to the file and search tools: a path with `..`, an absolute path, a link that leads out, and the rest of the Git repository when the agent works in a subfolder. There is no card for it. An agent's extra folders are outside too, and so are the files that come with a skill.
+- **Files that make another program run something** are not editable: `.git`, `.opencode`, `opencode.json`. Neither patches nor sub-agents are available.
+- **Reading `.env` files** requires approval unless a stricter rule blocks the read. Timon blocks the built-in content search (`grep`) because it skips file permissions. The agent can find files by name with `glob` and open them individually with `read`. It must open the file directly, even when a link points to a file inside the working folder.
+
+Your own opencode rules, and the project's, still apply when they are stricter; none of them can loosen the above. Where your rules and the project's disagree on a detail, the refusal wins, so an exception may be lost. The rest of the project's opencode configuration (plugins, MCP servers, agents) is not loaded, nor are your own agents; of the instruction files, only the `AGENTS.md`, `CLAUDE.md` or `CONTEXT.md` of the working folder itself is read. If a project agent keeps its permissions in a Markdown file, Timon does not start the mission and names the file: move them to `opencode.json`.
+
+**What this does not protect.** These rules are checked by opencode and by a Timon plugin inside it; they are not a sandbox. **A command you allow runs with your account's rights**: it can read your files and use the network, wherever they are. Read it before you allow it, and do not use **Bypass** with a free model on a machine that holds anything sensitive. Timon's [mission isolation](mission-isolation.md) adds a limit of the operating system's on Linux and macOS: a command cannot write outside the folders of the mission, but it can still read most of your home folder. There is no such isolation on Windows. Whatever the agent reads is sent to the free model's provider: do not give it confidential files.
+
+The first free mission can take up to a minute to start if you have an opencode configuration of your own but never used a plugin with it: opencode then installs a package it needs, once.
+
+### On any other model
+
+**opencode decides its own tool permissions.** Timon shows no Allow / Deny card for it and cannot restrict what it does inside your project. opencode refuses, for example, a write outside the project folder on its own, without asking. The agent editor flags this, whatever the model, with a "manages its own permissions" badge and greys out the permission mode, which opencode ignores; **Auto**, which hands each action to the CLI's own judge, is not offered, and an opencode agent set to Auto shows **Accept edits**. To change what opencode may do, edit the `permission` key of its `opencode.json` configuration file (see opencode's documentation on permissions). Choose opencode for an agent you are comfortable letting work with opencode's own rules.
 
 Replies stream into the chat, tool calls appear with their results, and the model's reasoning shows as a collapsed **Reasoning** block. **Stop** in a chat ends the current turn and keeps the conversation; the next message continues in the same opencode session, including after Timon restarts. Timon's own tools (Kanban, questions, missions, memory) and the MCP servers configured for the agent, stdio or HTTP, reach opencode.
 
@@ -49,7 +77,7 @@ opencode's sign-in, configuration and sessions stay where your own opencode keep
 
 ## Limitations
 
-- **Permissions are opencode's.** No Allow / Deny cards, and the agent's permission mode does not narrow what opencode may do: set them in the `permission` key of `opencode.json`.
+- **Permissions are opencode's, except on a free model.** No Allow / Deny cards, and the agent's permission mode does not narrow what opencode may do: set them in the `permission` key of `opencode.json`.
 - **No live model switch.** A model change applies from the next session.
 - **No quota gauge.** Timon does not display your remaining usage with opencode's providers.
 - **Not yet tried on every setup.** Windows and macOS installs in particular have had little testing; report what you see.
