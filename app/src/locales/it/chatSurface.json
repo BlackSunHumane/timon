@@ -6,7 +6,6 @@
       "answer": "{agent} aspetta la tua risposta",
       "decide": "{agent} ha bisogno di una tua decisione",
       "left": "{count, plural, one {# domanda rimasta} other {# domande rimaste}}",
-      "more": "altre {count} in attesa",
       "fold": "Comprimi",
       "unfold": "Espandi",
       "asked": "{agent} ti ha fatto una domanda. Rispondi sopra il campo del messaggio.",

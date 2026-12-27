@@ -126,7 +126,7 @@ export async function settleQuestionForm(id: string, how: 'submit' | 'cancel'): 
       ? { behavior: 'allow', origin: 'ui_form_submit', updatedInput: { answers: buildAskAnswers(questions, picks, custom) } }
       : { behavior: 'deny', origin: 'ui_form_cancel', message: DENY_FORM_CANCELLED }),
     ...(late && form.missionId ? { mission_id: form.missionId } : {}),
-  });
+  }, form.missionId);
   if (settled.status === 'done' && how === 'submit') clearAskDraft(sessionDraftStorage(), form.missionId, questions);
   mark(settled.status === 'failed' ? 'open' : 'closed');
   return settled;

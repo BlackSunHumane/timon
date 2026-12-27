@@ -6,7 +6,6 @@
       "answer": "{agent} wacht op je antwoord",
       "decide": "{agent} heeft je beslissing nodig",
       "left": "{count, plural, one {nog # vraag} other {nog # vragen}}",
-      "more": "nog {count} in de wacht",
       "fold": "Inklappen",
       "unfold": "Uitklappen",
       "asked": "{agent} heeft je een vraag gesteld. Beantwoord die boven het berichtveld.",

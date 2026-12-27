@@ -186,29 +186,55 @@
     }
   }
 
-  /* The card the agent waits on, above the composer (`waiting-card-dock.tsx`).
-   * Its actions stay in view while its content scrolls, on its own surface.
-   * The thread keeps a few lines whatever the height left (a phone with its
-   * keyboard up), so the card gives way first; less once the person is inside it. */
+  /* The stack on the composer (`composer-stack.tsx`). A floor runs 1rem below
+   * the top of the next one, which is painted over it: past the largest corner
+   * of the scale (16px), so no rounded corner opens on the thread, and its
+   * missing foot never doubles the next outline. The last floor does the same
+   * under the composer's header tab. */
+  .composer-stack {
+    display: flex;
+    min-height: 0;
+    max-height: min(30rem, 55dvh);
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .composer-stack > .composer-tray {
+    position: relative;
+    flex-shrink: 0;
+    border-radius: theme('borderRadius.xl') theme('borderRadius.xl') 0 0;
+    background-color: hsl(var(--tray-fill, var(--background)));
+  }
+  .composer-stack > .composer-tray:not(:last-child),
+  [data-composer-stack='docked'] .composer-stack > .composer-tray {
+    border-bottom-width: 0;
+    padding-bottom: calc(var(--tray-foot, 0rem) + 1rem);
+  }
+  .composer-stack > .composer-tray:not(:last-child) { margin-bottom: -1rem; }
+  [data-composer-stack='docked']:has(.composer-tray) { margin-bottom: -1rem; }
+  [data-composer-stack='loose'] .composer-stack > .composer-tray:last-child { border-radius: theme('borderRadius.xl'); }
+  /* Opaque once a floor slips under it: it would show through otherwise. */
+  [data-composer-stack='docked']:has(.composer-tray) + [data-composer-dock] [data-composer-header] { background-color: hsl(var(--background)); }
+
+  /* An open form gives way before the other floors, down to its header, its
+   * actions and a few lines; its actions stay in view while it scrolls. A
+   * decision keeps its height and the whole stack scrolls instead: squeezed,
+   * the button that allows a command would show without the command. The
+   * thread keeps a few lines whatever the height left (a phone with its
+   * keyboard up), less once the person is inside the stack. */
+  .composer-stack > [data-waiting-dock='open'] { max-height: 22rem; }
+  .composer-stack > [data-waiting-dock='open'][data-waiting-kind='form'] { max-height: none; min-height: 11rem; flex-shrink: 1; }
   [data-waiting-body] [data-card-actions] {
     position: sticky;
     bottom: -0.75rem;
     z-index: 1;
     margin-bottom: -0.75rem;
     padding-block: 0.5rem 0.75rem;
-    background: hsl(var(--card));
+    background: hsl(var(--tray-fill, var(--card)));
   }
-  .dark [data-waiting-body] [data-card-actions] { background: hsl(var(--surface-2)); }
-  [data-chat-shell]:has(> [data-waiting-dock]) > [data-chat-thread] { min-height: min(7rem, 30%); }
-  [data-chat-shell]:has(> [data-waiting-dock]:focus-within) > [data-chat-thread] { min-height: min(3rem, 15%); }
-
-  /* The last strip above the composer docks onto its header tab
-   * (`composer-trays.tsx`): square bottom, no outline on the edge it shares. */
-  .composer-trays-docked > .composer-tray:last-child {
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-    border-bottom-width: 0;
-  }
+  [data-composer-stack]:has(.composer-tray) { min-height: 3.25rem; }
+  [data-chat-shell]:has(> [data-composer-stack] .composer-tray) > [data-chat-thread] { min-height: min(7rem, 30%); }
+  [data-chat-shell]:has(> [data-composer-stack]:focus-within) > [data-chat-thread] { min-height: min(3rem, 15%); }
 
   /* The bubble a reply's quote leads back to: a short glow of the accent,
    * which fades by itself (`reply-quote.tsx`). */

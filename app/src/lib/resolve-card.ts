@@ -33,7 +33,18 @@ export type CardResolution =
   | { status: 'gone' }
   | { status: 'failed'; error: string };
 
-export async function resolveCard(id: string, decision: CardDecision): Promise<CardResolution> {
+/**
+ * `missionId` gives an answer a second way in: a daemon that restarted no
+ * longer holds the card, which still shows as waiting here, but it finds it
+ * again through its mission and hands the answer over as a late one.
+ */
+export async function resolveCard(id: string, decision: CardDecision, missionId: string | null = null): Promise<CardResolution> {
+  const settled = await postDecision(id, decision);
+  if (settled.status !== 'gone' || !missionId || decision.mission_id || decision.behavior === 'paste') return settled;
+  return postDecision(id, { ...decision, mission_id: missionId });
+}
+
+async function postDecision(id: string, decision: CardDecision): Promise<CardResolution> {
   let response: Response;
   try {
     response = await fetch(`/api/ui/permissions/${encodeURIComponent(id)}/resolve`, {

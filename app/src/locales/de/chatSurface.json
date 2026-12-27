@@ -6,7 +6,6 @@
       "answer": "{agent} wartet auf Ihre Antwort",
       "decide": "{agent} braucht Ihre Entscheidung",
       "left": "{count, plural, one {noch # Frage} other {noch # Fragen}}",
-      "more": "{count} weitere warten",
       "fold": "Einklappen",
       "unfold": "Ausklappen",
       "asked": "{agent} hat Ihnen eine Frage gestellt. Antworten Sie über dem Nachrichtenfeld.",

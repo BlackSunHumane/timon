@@ -45,7 +45,7 @@ const TAIL = {
   },
 };
 
-/** `without`: a request the thread does not hold. The oldest waiting one is the card above the composer. */
+/** `without`: a request the thread does not hold. Those still waiting are in the stack above the composer. */
 async function chatDom(without?: string) {
   const tail = { ...TAIL, events: TAIL.events.filter((event) => event.payload.id !== without) };
   const { JSDOM } = await import('jsdom');

@@ -6,7 +6,6 @@
       "answer": "{agent} が回答を待っています",
       "decide": "{agent} があなたの判断を待っています",
       "left": "残り {count} 問",
-      "more": "ほかに {count} 件待機中",
       "fold": "折りたたむ",
       "unfold": "開く",
       "asked": "{agent} から質問があります。メッセージ欄の上で回答してください。",
