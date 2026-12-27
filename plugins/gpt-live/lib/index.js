@@ -164,6 +164,13 @@ function createCalls(deps) {
     if (call.conversation?.missionId !== conversation.missionId) call.heard = lastEvent(conversation.events());
     call.conversation = conversation;
   }
+  function join2(userId, callId2, conversation) {
+    const call = liveCall(userId, callId2);
+    if (deps.notes === false || call.conversation?.missionId === conversation.missionId) return;
+    call.conversation = conversation;
+    call.heard = 0;
+    if (conversation.events()?.some((event) => event.type === "result")) note(call, conversation);
+  }
   function owned(userId, callId2) {
     const call = calls.get(callId2);
     if (!call || call.userId !== userId) throw callNotFound();
@@ -282,7 +289,7 @@ function createCalls(deps) {
     clearInterval(sweep);
     for (const call of [...byUser.values()]) end(call, "stopped");
   }
-  return { start, expect, bring, turnEnded, poll, setHidden, stop, engineEnded, dispose };
+  return { start, join: join2, expect, bring, turnEnded, poll, setHidden, stop, engineEnded, dispose };
 }
 
 // src/codex/calls.ts

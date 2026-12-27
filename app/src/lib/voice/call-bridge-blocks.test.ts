@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
   REPLY_SILENCE_MS, VOICE_GAP_MS, appendFragment, closeIdle, emptyTranscript, flushAll, startRelay, takeDelegation,
   turnText, type Step, type VoiceSpeaker, type VoiceTurn,
-} from './bridge';
+} from '../../../../plugins/call/src/client/bridge';
 
 /** A call driven on its audio clock, which also serves as the local one. */
 function session() {

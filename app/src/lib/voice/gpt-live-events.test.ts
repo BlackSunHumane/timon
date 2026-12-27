@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 
-import { createDelegationGate, readChannelEvent } from './events';
+import { createDelegationGate, readChannelEvent } from '../../../../plugins/gpt-live/src/client/events';
 
 const read = (event: Record<string, unknown>) => readChannelEvent(JSON.stringify(event));
 

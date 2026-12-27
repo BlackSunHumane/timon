@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { appendFragment, emptyTranscript, flushAll, takeDelegation, turnText, type Step, type VoiceTurn } from './bridge';
-import { isNoiseOnly, withoutNoises } from './noises';
+import { appendFragment, emptyTranscript, flushAll, takeDelegation, turnText, type Step, type VoiceTurn } from '../../../../plugins/call/src/client/bridge';
+import { isNoiseOnly, withoutNoises } from '../../../../plugins/call/src/client/noises';
 
 /** A call driven on its audio clock. */
 function session() {

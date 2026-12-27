@@ -3590,38 +3590,16 @@
       "tasks": "Pending tasks"
     }
   },
-  "gptLiveSettings": {
-    "title": "GPT-Live conversation",
-    "description": "Talk with a mission out loud, with natural turn-taking and interruptions. OpenAI GPT-Live carries the voice; the mission's own agent still does the work and writes the answer in the chat.",
-    "enable": "Enable conversation mode",
-    "enableDescription": "Adds a conversation button next to the mic in the chat. Experimental: it runs on your ChatGPT sign-in in Codex, within the limits of your plan.",
-    "toggleFailed": "The setting could not be changed.",
-    "pace": "Speaking pace",
-    "paceCalm": "Calm",
-    "paceNormal": "Normal",
-    "paceFast": "Fast",
-    "codexChecking": "Checking Codex…",
-    "codexUnavailable": "The state of Codex could not be read.",
-    "codexCliMissing": "The Codex CLI is not installed on this computer.",
-    "codexCliOutdated": "Codex {version} is too old: update it to {required} or later.",
-    "codexNoAccount": "You have no Codex account to use.",
-    "codexSignedOut": "Codex is not signed in with ChatGPT.",
-    "codexReady": "Ready: your ChatGPT sign-in is used (Codex {version})."
-  },
-  "gptLive": {
-    "start": "Start a voice conversation (GPT-Live)",
+  "voiceCall": {
+    "start": "Start a voice conversation ({engine})",
     "stop": "End the voice conversation",
     "connecting": "Connecting the voice conversation…",
     "live": "Voice conversation in progress",
-    "errorMic": "Microphone access was denied.",
-    "errorGeneric": "The voice conversation could not start: {detail}",
-    "errorDropped": "The voice conversation was interrupted.",
-    "mediaTitle": "Timon voice conversation",
-    "silent": "The voice is not playing on this device.",
-    "hear": "Tap to hear the voice",
-    "voiceTag": "voice",
-    "voiceUserHint": "Spoken during a GPT-Live conversation (transcription)",
-    "voiceAgentHint": "Said aloud by GPT-Live"
+    "dictationStopped": "Dictation stopped: a voice call has the microphone.",
+    "dictationBlocked": "A voice call has the microphone. End it to dictate.",
+    "tag": "voice",
+    "userHint": "Spoken during a {engine} conversation (transcription)",
+    "agentHint": "Said aloud by {engine}"
   },
   "triggersPage": {
     "actions": {

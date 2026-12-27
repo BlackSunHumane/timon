@@ -3111,38 +3111,16 @@
       "tasks": "待处理任务"
     }
   },
-  "gptLiveSettings": {
-    "title": "GPT-Live 语音通话",
-    "description": "在任务会话中直接开口交流，自然轮流说话，也能随时打断。语音由 OpenAI GPT-Live 处理，具体工作仍由会话中的智能体执行，回复也会写入聊天。",
-    "enable": "启用语音通话模式",
-    "enableDescription": "在聊天的麦克风旁添加对话按钮。实验性功能：使用 Codex 中的 ChatGPT 登录，受订阅额度限制。",
-    "toggleFailed": "无法更改此设置。",
-    "pace": "语速",
-    "paceCalm": "舒缓",
-    "paceNormal": "正常",
-    "paceFast": "较快",
-    "codexChecking": "正在检查 Codex…",
-    "codexUnavailable": "无法读取 Codex 的状态。",
-    "codexCliMissing": "这台电脑上未安装 Codex CLI。",
-    "codexCliOutdated": "Codex {version} 版本过旧：请更新到 {required} 或更高版本。",
-    "codexNoAccount": "您没有可用的 Codex 账号。",
-    "codexSignedOut": "Codex 尚未使用 ChatGPT 登录。",
-    "codexReady": "已就绪：使用您的 ChatGPT 登录（Codex {version}）。"
-  },
-  "gptLive": {
-    "start": "开始语音通话（GPT-Live）",
+  "voiceCall": {
+    "start": "开始语音通话（{engine}）",
     "stop": "结束语音通话",
     "connecting": "正在连接语音通话…",
     "live": "语音通话中",
-    "errorMic": "麦克风访问权限被拒绝。",
-    "errorGeneric": "无法开始语音通话：{detail}",
-    "errorDropped": "语音通话已中断。",
-    "mediaTitle": "Timon 语音通话",
-    "silent": "此设备上没有播放语音。",
-    "hear": "轻触即可收听语音",
-    "voiceTag": "语音",
-    "voiceUserHint": "GPT-Live 通话中的发言（语音转写）",
-    "voiceAgentHint": "由 GPT-Live 朗读"
+    "dictationStopped": "听写已停止：语音通话正在使用麦克风。",
+    "dictationBlocked": "语音通话正在使用麦克风。请先结束通话再听写。",
+    "tag": "语音",
+    "userHint": "{engine} 通话中的发言（语音转写）",
+    "agentHint": "由 {engine} 朗读"
   },
   "triggersPage": {
     "actions": {

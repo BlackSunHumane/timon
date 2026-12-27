@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 import './i18n-test-locales';
 import { packageSources } from './package-client-test-dom';
-import { OPENING, REQUEST, REQUESTED, WAITING } from './gpt-live/codex-events.fixture';
+import { OPENING, REQUEST, REQUESTED, WAITING } from './voice/gpt-live-events.fixture';
 import { FakeLink, handOver, heard, spoke } from './voice/gpt-live-link.fixture';
 import type { VoiceEngine, VoiceEngineEvent, VoiceStartOptions } from './voice/contract';
 

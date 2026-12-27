@@ -23,7 +23,7 @@ export function followTurnEnds(voice: { turnEnded: (missionId: string) => void }
   timon.events.on(onEvent);
 }
 
-/** Both as the page has them (`app/src/lib/gpt-live/bridge.ts`, `spokenAnswer`). */
+/** Both as the page has them (`client/bridge.ts`, `spokenAnswer`). */
 const MAX_SPOKEN_CHARS = 1400;
 const CODE = ' (code shown in the chat) ';
 

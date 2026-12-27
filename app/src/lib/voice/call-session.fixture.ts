@@ -77,7 +77,8 @@ export function puppet(over: Partial<VoiceEngine> = {}) {
   };
 }
 
-export async function callRig(t: TestContext, engine: VoiceEngine, opts: {
+/** `make`: an engine whose code needs the browser installed first. */
+export async function callRig(t: TestContext, make: VoiceEngine | (() => Promise<VoiceEngine>), opts: {
   /** The daemon's answers that are not the ordinary ones. */
   answer?: (sent: Sent) => Answer;
   history?: unknown[];
@@ -107,6 +108,8 @@ export async function callRig(t: TestContext, engine: VoiceEngine, opts: {
   let frameId = 0;
   media.install('requestAnimationFrame', (paint: () => void) => { frames.set(frameId += 1, paint); return frameId; });
   media.install('cancelAnimationFrame', (id: number) => { frames.delete(id); });
+
+  const engine = typeof make === 'function' ? await make() : make;
 
   // ── The daemon ──
   const sent: Sent[] = [];

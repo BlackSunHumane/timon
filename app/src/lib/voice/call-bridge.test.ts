@@ -3,11 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  MAX_SPOKEN_CHARS, TURN_GAP_MS, VOICE_GAP_MS, appendFragment, closeIdle, emptyTranscript, flushAll, isSpeaking, spokenAnswer,
+  TURN_GAP_MS, VOICE_GAP_MS, appendFragment, closeIdle, emptyTranscript, flushAll, isSpeaking, reviseFragment,
   startRelay, takeDelegation, turnText, voiceContext, type Step, type VoiceSpeaker, type VoiceTranscript,
-} from './bridge';
-
-const plain = (html: string) => html.replace(/<[^>]+>/g, ' ');
+} from '../../../../plugins/call/src/client/bridge';
 
 /** Replays a script of fragments; returns the final state and every turn
  *  journaled on the way. */
@@ -106,16 +104,13 @@ test('the voice context keeps the newest turns under its budget', () => {
   assert.ok(context.endsWith(`29 ${'x'.repeat(300)}`));
 });
 
-test('the spoken answer drops code blocks and HTML', () => {
-  const text = spokenAnswer('<p>Voilà :</p><pre><code>npm test</code></pre><p>Tout passe.</p>', plain);
-  assert.equal(text, 'Voilà : (code shown in the chat) Tout passe.');
-});
-
-test('a long answer is cut on a sentence, under the append limit', () => {
-  const long = `<p>${'Une phrase assez longue pour remplir. '.repeat(80)}</p>`;
-  const text = spokenAnswer(long, plain);
-  assert.ok(text.length <= MAX_SPOKEN_CHARS + 40);
-  assert.match(text, /\. … \(the rest is in the chat\)$|\.… \(the rest is in the chat\)$/);
+test('words heard anew replace the last ones wherever their turn waits, never those of a request', () => {
+  const open = play([['user', 'Lance le', 0], ['user', ' bill', 100]]);
+  assert.equal(reviseFragment(open.state, 'user', ' bill', ' build').open.user?.text, 'Lance le build');
+  const answered = play([['user', 'Lance le bill', 0], ['voice', 'Je regarde ça, donne-moi un instant.', 1500]]);
+  assert.equal(reviseFragment(answered.state, 'user', 'bill', 'build').held[0]?.text, 'Lance le build');
+  const { state } = takeDelegation(open.state);
+  assert.equal(reviseFragment(state, 'user', ' bill', ' build'), state);
 });
 
 test('what GPT-Live says after an agent answer is handed to it is a relay, until the user speaks', () => {

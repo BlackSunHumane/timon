@@ -3045,38 +3045,16 @@
       "tasks": "待機中のタスク"
     }
   },
-  "gptLiveSettings": {
-    "title": "GPT-Live の会話",
-    "description": "自然なターン交代と割り込みで、ミッションと声で話せます。音声は OpenAI GPT-Live が担当し、作業と回答の記述はミッション自身のエージェントがチャットで行います。",
-    "enable": "会話モードを有効にする",
-    "enableDescription": "チャットのマイクの横に会話ボタンを追加します。試験的な機能です。Codex の ChatGPT サインインを使い、ご利用プランの上限内で動作します。",
-    "toggleFailed": "設定を変更できませんでした。",
-    "pace": "話す速さ",
-    "paceCalm": "ゆっくり",
-    "paceNormal": "標準",
-    "paceFast": "速い",
-    "codexChecking": "Codex を確認しています…",
-    "codexUnavailable": "Codex の状態を読み取れませんでした。",
-    "codexCliMissing": "このコンピューターに Codex CLI がインストールされていません。",
-    "codexCliOutdated": "Codex {version} は古すぎます。{required} 以降に更新してください。",
-    "codexNoAccount": "利用できる Codex アカウントがありません。",
-    "codexSignedOut": "Codex が ChatGPT でサインインしていません。",
-    "codexReady": "準備完了：ChatGPT のサインインを使用します（Codex {version}）。"
-  },
-  "gptLive": {
-    "start": "音声会話を開始 (GPT-Live)",
+  "voiceCall": {
+    "start": "音声会話を開始 ({engine})",
     "stop": "音声会話を終了",
     "connecting": "音声会話に接続中…",
     "live": "音声会話中",
-    "errorMic": "マイクへのアクセスが拒否されました。",
-    "errorGeneric": "音声会話を開始できませんでした: {detail}",
-    "errorDropped": "音声会話が中断されました。",
-    "mediaTitle": "Timon の音声会話",
-    "silent": "この端末では音声が再生されていません。",
-    "hear": "タップして音声を聞く",
-    "voiceTag": "音声",
-    "voiceUserHint": "GPT-Live の会話中に話した内容 (文字起こし)",
-    "voiceAgentHint": "GPT-Live が読み上げた内容"
+    "dictationStopped": "音声入力を停止しました: 音声通話がマイクを使用しています。",
+    "dictationBlocked": "音声通話がマイクを使用しています。音声入力するには通話を終了してください。",
+    "tag": "音声",
+    "userHint": "{engine} の会話中に話した内容 (文字起こし)",
+    "agentHint": "{engine} が読み上げた内容"
   },
   "triggersPage": {
     "actions": {

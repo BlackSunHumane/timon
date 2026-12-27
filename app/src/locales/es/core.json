@@ -3045,38 +3045,16 @@
       "tasks": "Tareas pendientes"
     }
   },
-  "gptLiveSettings": {
-    "title": "Conversación GPT-Live",
-    "description": "Habla en voz alta con una misión, con turnos de palabra e interrupciones naturales. OpenAI GPT-Live pone la voz; el propio agente de la misión sigue haciendo el trabajo y escribe la respuesta en el chat.",
-    "enable": "Activar el modo conversación",
-    "enableDescription": "Añade un botón de conversación junto al micrófono en el chat. Experimental: usa tu sesión de ChatGPT en Codex, dentro de los límites de tu plan.",
-    "toggleFailed": "No se pudo cambiar el ajuste.",
-    "pace": "Ritmo de la voz",
-    "paceCalm": "Pausado",
-    "paceNormal": "Normal",
-    "paceFast": "Rápido",
-    "codexChecking": "Comprobando Codex…",
-    "codexUnavailable": "No se ha podido leer el estado de Codex.",
-    "codexCliMissing": "La CLI de Codex no está instalada en este equipo.",
-    "codexCliOutdated": "Codex {version} es demasiado antiguo: actualízalo a {required} o posterior.",
-    "codexNoAccount": "No tienes ninguna cuenta de Codex que usar.",
-    "codexSignedOut": "Codex no ha iniciado sesión con ChatGPT.",
-    "codexReady": "Listo: se usa tu sesión de ChatGPT (Codex {version})."
-  },
-  "gptLive": {
-    "start": "Iniciar una conversación por voz (GPT-Live)",
+  "voiceCall": {
+    "start": "Iniciar una conversación por voz ({engine})",
     "stop": "Terminar la conversación por voz",
     "connecting": "Conectando la conversación por voz…",
     "live": "Conversación por voz en curso",
-    "errorMic": "Se denegó el acceso al micrófono.",
-    "errorGeneric": "No se pudo iniciar la conversación por voz: {detail}",
-    "errorDropped": "La conversación por voz se interrumpió.",
-    "mediaTitle": "Conversación por voz de Timon",
-    "silent": "La voz no suena en este dispositivo.",
-    "hear": "Toca para oír la voz",
-    "voiceTag": "voz",
-    "voiceUserHint": "Dicho durante una conversación GPT-Live (transcripción)",
-    "voiceAgentHint": "Dicho en voz alta por GPT-Live"
+    "dictationStopped": "Dictado detenido: una llamada de voz usa el micrófono.",
+    "dictationBlocked": "Una llamada de voz usa el micrófono. Termínala para dictar.",
+    "tag": "voz",
+    "userHint": "Dicho durante una conversación {engine} (transcripción)",
+    "agentHint": "Dicho en voz alta por {engine}"
   },
   "triggersPage": {
     "actions": {

@@ -3045,38 +3045,16 @@
       "tasks": "대기 중인 작업"
     }
   },
-  "gptLiveSettings": {
-    "title": "GPT-Live 대화",
-    "description": "자연스러운 순서 교대와 끼어들기로 미션과 소리 내어 대화합니다. 음성은 OpenAI GPT-Live가 맡고, 작업과 답변 작성은 여전히 미션 자체 에이전트가 채팅에서 합니다.",
-    "enable": "대화 모드 사용",
-    "enableDescription": "채팅의 마이크 옆에 대화 버튼을 추가합니다. 실험 기능: Codex의 ChatGPT 로그인을 사용하며 요금제 한도 내에서 작동합니다.",
-    "toggleFailed": "설정을 변경할 수 없습니다.",
-    "pace": "말하기 속도",
-    "paceCalm": "차분하게",
-    "paceNormal": "보통",
-    "paceFast": "빠르게",
-    "codexChecking": "Codex 확인 중…",
-    "codexUnavailable": "Codex 상태를 읽을 수 없습니다.",
-    "codexCliMissing": "이 컴퓨터에 Codex CLI가 설치되어 있지 않습니다.",
-    "codexCliOutdated": "Codex {version} 버전은 너무 오래되었습니다. {required} 이상으로 업데이트하세요.",
-    "codexNoAccount": "사용할 수 있는 Codex 계정이 없습니다.",
-    "codexSignedOut": "Codex가 ChatGPT로 로그인되어 있지 않습니다.",
-    "codexReady": "준비 완료: ChatGPT 로그인을 사용합니다(Codex {version})."
-  },
-  "gptLive": {
-    "start": "음성 대화 시작 (GPT-Live)",
+  "voiceCall": {
+    "start": "음성 대화 시작 ({engine})",
     "stop": "음성 대화 종료",
     "connecting": "음성 대화 연결 중…",
     "live": "음성 대화 진행 중",
-    "errorMic": "마이크 접근이 거부되었습니다.",
-    "errorGeneric": "음성 대화를 시작할 수 없습니다: {detail}",
-    "errorDropped": "음성 대화가 중단되었습니다.",
-    "mediaTitle": "Timon 음성 대화",
-    "silent": "이 기기에서 음성이 재생되지 않습니다.",
-    "hear": "탭하여 음성 듣기",
-    "voiceTag": "음성",
-    "voiceUserHint": "GPT-Live 대화 중 말한 내용 (전사)",
-    "voiceAgentHint": "GPT-Live가 소리 내어 말한 내용"
+    "dictationStopped": "받아쓰기가 중지되었습니다. 음성 통화가 마이크를 사용 중입니다.",
+    "dictationBlocked": "음성 통화가 마이크를 사용 중입니다. 받아쓰기를 하려면 통화를 종료하세요.",
+    "tag": "음성",
+    "userHint": "{engine} 대화 중 말한 내용 (전사)",
+    "agentHint": "{engine}가 소리 내어 말한 내용"
   },
   "triggersPage": {
     "actions": {
