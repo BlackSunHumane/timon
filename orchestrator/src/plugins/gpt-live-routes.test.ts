@@ -199,7 +199,7 @@ test('the engine speaks for a call of the call package, for its owner alone and 
   assert.deepEqual([started.status, started.json], [201, { sdp: 'v=0 answer to v=0 offer' }]);
   const opening = readFileSync(join(dir, 'log.jsonl'), 'utf8').split('\n').find((line) => line.includes('"thread/realtime/start"'));
   assert.match(opening ?? '', /Speaking pace: fast/);
-  assert.match(opening ?? '', /a voice provided by OpenAI through Codex/);
+  assert.match(opening ?? '', /You are the agent of the user's current conversation/);
   assert.deepEqual((await byAda('GET', `${url}/events?after=0`)).json, { events: [], ended: null });
   assert.equal((await byAda('GET', `${url}/events?after=-1`)).status, 400);
 

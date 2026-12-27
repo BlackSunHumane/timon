@@ -37,18 +37,19 @@ test('the pace setting words the prompt the next call opens with, answers read o
     assert.ok(prompt.startsWith(DEFAULT_INSTRUCTIONS));
     assert.ok(prompt.includes(words), pace);
     assert.equal(prompt.match(/Speaking pace:/g)?.length, 1);
-    assert.match(prompt, /including when you read out or sum up the backend agent's answers/);
+    assert.match(prompt, /including when you read out or sum up the backend's answers/);
     assert.ok(prompt.endsWith('Speak French.'));
   }
   assert.equal(setSetting('TIMON_GPT_LIVE_PACE', 'warp').ok, false);
 });
 
-test('the voice presents itself as the voice of the mission\'s agent, and says what it is when asked', () => {
-  assert.match(DEFAULT_INSTRUCTIONS, /voice of Timon for the agent of the user's current mission/);
-  assert.match(DEFAULT_INSTRUCTIONS, /Never call yourself ChatGPT/);
-  assert.match(DEFAULT_INSTRUCTIONS, /Do not offer to do the work yourself/);
+test('the voice is the agent of the conversation, by its name, and claims no work of its own', () => {
+  assert.match(DEFAULT_INSTRUCTIONS, /^You are the agent of the user's current conversation/);
+  assert.match(DEFAULT_INSTRUCTIONS, /Never call yourself ChatGPT, GPT-Live or Codex/);
+  assert.match(DEFAULT_INSTRUCTIONS, /never claim to be a person/);
+  assert.match(DEFAULT_INSTRUCTIONS, /Never claim an action the backend did not report/);
   assert.match(DEFAULT_INSTRUCTIONS, /What they do not say, you do not know/);
-  assert.match(voicePrompt(), /you are a voice provided by OpenAI through Codex\./);
+  assert.doesNotMatch(voicePrompt(), /OpenAI/);
 });
 
 test('the voice prompt forbids claiming work it did not delegate, and expects unrequested results', () => {
