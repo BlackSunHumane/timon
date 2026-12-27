@@ -54,7 +54,7 @@ import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { Context } from '@deepseek-ai/cordis';
 import { bus } from '../bus.js';
-import { dbApi, withoutAsker, type DbViewer } from '../db.js';
+import { dbApi, withoutAsker, type DbViewer, type MissionRow } from '../db.js';
 import { daemonAudioEngine } from './manifest.js';
 import { voiceFor } from './voice-facade.js';
 import { getHost } from '../host/index.js';
@@ -527,8 +527,8 @@ export type PluginHost = {
   };
   missions: {
     spawn(input: PluginMissionInput & { channel: string; ownerUserId?: string | null; parentMissionId?: string }): Promise<string>;
-    get(id: string, viewer: DbViewer | null): unknown;
-    list(opts: { limit?: number; agents?: string[]; status?: string }, viewer: DbViewer | null): unknown[];
+    get(id: string, viewer: DbViewer | null, transcript: boolean): unknown;
+    list(opts: { limit?: number; agents?: string[]; status?: string }, viewer: DbViewer | null, transcript: boolean): unknown[];
   };
   kanban: {
     create(input: PluginTaskInput, scope: TaskCallerScope): unknown;
@@ -1697,11 +1697,11 @@ export function createPluginContext(
       },
       async get(missionId: string): Promise<unknown> {
         assert('missions:read');
-        return host.missions.get(missionId, currentPluginViewer(id));
+        return host.missions.get(missionId, currentPluginViewer(id), can('missions:transcript'));
       },
       async list(opts = {}): Promise<unknown[]> {
         assert('missions:read');
-        return host.missions.list(opts, currentPluginViewer(id));
+        return host.missions.list(opts, currentPluginViewer(id), can('missions:transcript'));
       },
       async send(missionId: string, text: string) { return missionControl('missions:control').send(missionId, text); },
       async kill(missionId: string) { return missionControl('missions:control').kill(missionId); },
@@ -2479,6 +2479,16 @@ function daemonOutbox(): PluginOutboxHost {
   });
 }
 
+/** The agent's explanation is private both before the return and in the retained outcome. */
+function pluginMissionRow(row: MissionRow, transcript: boolean) {
+  const visible = withoutAsker(row);
+  if (!transcript) {
+    visible.outcome_summary = null;
+    visible.last_outcome_summary = null;
+  }
+  return visible;
+}
+
 /**
  * Real bindings. Heavy modules (`agent.js`, `notifications.js`) are imported
  * on demand: a plugin that never spawns a mission should not pull the
@@ -2544,11 +2554,12 @@ export function daemonHost(ctx: Context): PluginHost {
         }
         return missionId;
       },
-      get: (missionId, viewer) => {
+      get: (missionId, viewer, transcript) => {
         const row = scopedDb(viewer).getMission(missionId);
-        return row && withoutAsker(row);
+        return row && pluginMissionRow(row, transcript);
       },
-      list: (opts, viewer) => scopedDb(viewer).listMissions(opts.limit ?? 50, opts.agents, opts.status).map(withoutAsker),
+      list: (opts, viewer, transcript) => scopedDb(viewer).listMissions(opts.limit ?? 50, opts.agents, opts.status)
+        .map((row) => pluginMissionRow(row, transcript)),
     },
     kanban: {
       create: (input, scope) => tasksFor(scope).create(input),

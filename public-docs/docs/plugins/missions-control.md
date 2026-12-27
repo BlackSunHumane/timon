@@ -36,7 +36,9 @@ const mission = await ctx.missions.get(missionId);     // undefined outside your
 const running = await ctx.missions.list({ status: 'running', agents: ['acme.coder'], limit: 20 });
 ```
 
-`list` returns the most recent missions first, 50 by default. `agents` keeps only the missions of those agents (an empty list returns nothing), `status` only one status (`running`, `completed`, `failed`, `terminated`…). Both return the mission as Timon stores it, typed `unknown` in the SDK: read the fields you use (`id`, `agent_name`, `status`, `title`, `started_at`, `ended_at`…) defensively. Unlike `ctx.traces.get`, they also carry the mission's prompt (`mission`) and its `summary` under `missions:read` alone: never show them to another account.
+`list` returns the most recent missions first, 50 by default. `agents` keeps only the missions of those agents (an empty list returns nothing), `status` only one status (`running`, `completed`, `failed`, `terminated`…). The SDK types each mission as `unknown`. Read the fields you use (`id`, `agent_name`, `status`, `title`, `started_at`, `ended_at`…) defensively.
+
+Both `get` and `list` include the prompt (`mission`) and the mission's `summary` with `missions:read` alone. Never show them to another account. The agent's explanation of its outcome requires `missions:transcript`. Without it, both `outcome_summary` and `last_outcome_summary` are `null`, even after the mission has sent its report. Neither method reveals who asked for the work.
 
 ## Following a piece of work
 
