@@ -31,6 +31,12 @@ export type PluginClientInfo = {
    * places a module had before it became a package.
    */
   system?: true;
+  /**
+   * The release vouches for the files being served (`builtin.ts`). Not
+   * `PluginPublic.builtin`, which also marks a shipped package whose files were
+   * altered and that runs on another ground.
+   */
+  shipped?: true;
 };
 
 export type PluginPublic = {
@@ -213,7 +219,7 @@ export function toPublicPlugin(
       : null,
     mascot: manifest?.mascot ? copyMascot(manifest.mascot) : null,
     client: bundle
-      ? { url: bundle.url, rev: bundle.rev, digest: bundle.digest, slots: [...(status.manifest?.client?.slots ?? [])], permissions: [...(status.manifest?.permissions ?? [])], ...(manifest?.system ? { system: true as const } : {}) }
+      ? { url: bundle.url, rev: bundle.rev, digest: bundle.digest, slots: [...(status.manifest?.client?.slots ?? [])], permissions: [...(status.manifest?.permissions ?? [])], ...(manifest?.system ? { system: true as const } : {}), ...(bundle.builtin ? { shipped: true as const } : {}) }
       : null,
   };
 }
