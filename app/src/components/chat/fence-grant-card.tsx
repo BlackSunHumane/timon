@@ -134,7 +134,7 @@ export function FenceGrantCard(): ReactElement | null {
             </Button>
             {forProject && (
               <Button
-                type="button" size="sm" variant="outline" className="h-7 gap-1.5" disabled={busy}
+                type="button" size="sm" variant="flat" className="h-7 gap-1.5" disabled={busy}
                 onClick={() => void forProject.allowProject()} data-decision="allow-project"
                 title={t('fenceGrant.allowProjectTitle', { project: forProject.project })}
               >
@@ -142,7 +142,7 @@ export function FenceGrantCard(): ReactElement | null {
                 {t('fenceGrant.allowProject')}
               </Button>
             )}
-            <Button type="button" size="sm" variant="outline" className="h-7 gap-1.5 text-muted-foreground" disabled={busy} onClick={() => void refuse()} data-decision="refuse">
+            <Button type="button" size="sm" variant="flat" className="h-7 gap-1.5 text-muted-foreground" disabled={busy} onClick={() => void refuse()} data-decision="refuse">
               <X className="size-3" />
               {t('fenceGrant.refuse')}
             </Button>

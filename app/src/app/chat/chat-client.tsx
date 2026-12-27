@@ -8425,7 +8425,7 @@ function PermissionCard({
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="flat"
                     disabled={recovering || busy}
                     onClick={() => void recoverPayload()}
                     className="h-7 gap-1.5"
@@ -8434,7 +8434,7 @@ function PermissionCard({
                   </Button>
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="flat"
                     disabled={busy}
                     onClick={() =>
                       resolve('deny', {
@@ -8453,7 +8453,7 @@ function PermissionCard({
                   )}
                 </div>
               ) : (
-                <span className="w-fit rounded border border-muted-foreground/30 bg-muted/50 px-2 py-0.5 tabular-nums text-[10.5px] text-muted-foreground">
+                <span className="w-fit rounded bg-muted/50 px-2 py-0.5 tabular-nums text-[10.5px] text-muted-foreground">
                   {i18n(`chatSurface.permissionState.${effectiveState}`)}
                 </span>
               )}
@@ -8511,14 +8511,14 @@ function PermissionCard({
               {request.intent && <div className="mt-1 text-muted-foreground">{request.intent}</div>}
               {request.rawName && (
                 // code-font: the tool id, as allow rules and logs name it
-                <code className="mt-1.5 inline-block break-all rounded border border-border bg-muted/40 px-2 py-1 font-mono text-[11.5px]">
+                <code className="mt-1.5 inline-block break-all rounded bg-foreground/[0.06] px-2 py-1 font-mono text-[11.5px]">
                   {request.rawName}
                 </code>
               )}
               {perm.cross_project && <CrossProjectNotice targets={perm.cross_project} />}
               {inputPreview && inputPreview !== '{}' && (
                 // code-font: the call input, JSON
-                <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded border border-border bg-muted/30 p-2 font-mono text-[11px] leading-relaxed text-foreground/85">
+                <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded bg-foreground/[0.06] p-2 font-mono text-[11px] leading-relaxed text-foreground/85">
                   {inputPreview}
                 </pre>
               )}
@@ -8543,7 +8543,7 @@ function PermissionCard({
                       <Button
                         key={scope}
                         size="sm"
-                        variant="outline"
+                        variant="flat"
                         disabled={busy}
                         onClick={() => resolve('allow', { origin: 'ui_card_allow', scope })}
                         title={perm.motif ? i18n('chatPage.allowCovers', { motif: perm.motif }) : undefined}
@@ -8559,7 +8559,7 @@ function PermissionCard({
                     {offersPaste && !lateAnswer && (
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant="flat"
                         disabled={busy}
                         onClick={() => void paste()}
                         className="h-7 gap-1.5"
@@ -8569,12 +8569,12 @@ function PermissionCard({
                     )}
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="flat"
                       disabled={busy}
                       onClick={() =>
                         resolve('deny', { origin: 'ui_card_deny', message: DENY_USER_DENIED })
                       }
-                      className="h-7 gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      className="h-7 gap-1.5 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
                     >
                       {i18n('chatPage.permDeny')}
                     </Button>
@@ -8582,12 +8582,12 @@ function PermissionCard({
                 ) : (
                   <span
                     className={cn(
-                      'rounded border px-2 py-0.5 text-[10.5px]',
+                      'rounded px-2 py-0.5 text-[10.5px]',
                       effectiveState === 'allowed' || effectiveState === 'pasted'
-                        ? 'border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]'
+                        ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]'
                         : effectiveState === 'expired' || effectiveState === 'set_aside'
-                          ? 'border-muted-foreground/30 bg-muted/50 text-muted-foreground'
-                          : 'border-destructive/30 bg-destructive/10 text-destructive',
+                          ? 'bg-muted/50 text-muted-foreground'
+                          : 'bg-destructive/10 text-destructive',
                     )}
                   >
                     {effectiveState === 'pasted' ? i18n('terminal.request.state.paste') : i18n(`chatSurface.permissionState.${effectiveState}`)}
@@ -8641,12 +8641,7 @@ const RunningToolBar = memo(function RunningToolBar({
     // the original `bg-muted/40` let the page content show through and looked
     // off in practice.
       <div
-        className={cn(composerTrayClass(), 'flex min-w-0 flex-col gap-0.5 px-3 py-1')}
-        style={{
-          backgroundImage:
-            'linear-gradient(hsl(var(--warning) / 0.14), hsl(var(--warning) / 0.14))',
-          borderColor: 'hsl(var(--warning) / 0.4)',
-        }}
+        className={cn(composerTrayClass(), 'flex min-w-0 flex-col gap-0.5 px-3 py-1 [--tray-strength:1.5] [--tray-tone:var(--warning)]')}
       >
         {tools.map((t) => {
           const elapsed = t.startedAt ? Math.max(0, Math.floor((now - t.startedAt) / 1000)) : null;

@@ -16,6 +16,9 @@ export function useDockedCard(): boolean {
   return useContext(DockedCardContext);
 }
 
+/** The fill of a field in a card: a veil, no outline (as in `ask-user-form.tsx`). */
+export const CARD_FIELD = 'border-0 bg-field-ink/[0.06] dark:bg-foreground/[0.08]';
+
 /** The box of a card: its frame in the thread, none in the stack. */
 export function cardFrameClass(docked: boolean, frame: string): string {
   return docked

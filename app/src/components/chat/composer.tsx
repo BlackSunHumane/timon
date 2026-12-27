@@ -1178,11 +1178,9 @@ function ComposerHeader({
           : cn(
               // As wide as the card, and 1rem under it: past the card's rounded
               // corners, which would open on the thread otherwise. The tint is
-              // an image, so the stack can put an opaque colour behind it.
+              // an image, so the stack can put an opaque colour behind it. Never
+              // outlined: `showInputBorder` is the field's own border.
               '-mb-4 rounded-t-xl bg-[linear-gradient(hsl(var(--foreground)/0.05),hsl(var(--foreground)/0.05))] px-3 pb-[1.375rem] pt-1.5 text-[11.5px]',
-              // Outlined with the card, a shade softer than its edge. Its foot
-              // hides under the card, so the two outlines never double.
-              appearance.showInputBorder ? 'border border-border/60' : 'border border-transparent',
             ),
       )}>
         <div className="flex min-w-0 items-center gap-1.5">

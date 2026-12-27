@@ -188,9 +188,12 @@
 
   /* The stack on the composer (`composer-stack.tsx`). A floor runs 1rem below
    * the top of the next one, which is painted over it: past the largest corner
-   * of the scale (16px), so no rounded corner opens on the thread, and its
-   * missing foot never doubles the next outline. The last floor does the same
-   * under the composer's header tab. */
+   * of the scale (16px), so no rounded corner opens on the thread. The last
+   * floor does the same under the composer's header tab. No floor has an
+   * outline: its fill alone tells it from the next, a veil of `--tray-tone`
+   * over an opaque base. The veil alternates from the foot of the stack, so two
+   * neighbours never match, nor does the last one match the tab (5%).
+   * `--tray-strength` scales it for a tone that shows less. */
   .composer-stack {
     display: flex;
     min-height: 0;
@@ -203,11 +206,13 @@
     position: relative;
     flex-shrink: 0;
     border-radius: theme('borderRadius.xl') theme('borderRadius.xl') 0 0;
+    --tray-paint: hsl(var(--tray-tone, var(--foreground)) / calc(var(--tray-veil, 0.05) * var(--tray-strength, 1)));
     background-color: hsl(var(--tray-fill, var(--background)));
+    background-image: linear-gradient(var(--tray-paint), var(--tray-paint));
   }
+  .composer-stack > .composer-tray:nth-last-child(odd) { --tray-veil: 0.09; }
   .composer-stack > .composer-tray:not(:last-child),
   [data-composer-stack='docked'] .composer-stack > .composer-tray {
-    border-bottom-width: 0;
     padding-bottom: calc(var(--tray-foot, 0rem) + 1rem);
   }
   .composer-stack > .composer-tray:not(:last-child) { margin-bottom: -1rem; }
@@ -230,7 +235,8 @@
     z-index: 1;
     margin-bottom: -0.75rem;
     padding-block: 0.5rem 0.75rem;
-    background: hsl(var(--tray-fill, var(--card)));
+    /* The floor's own two layers: opaque, and no seam with the card around. */
+    background: linear-gradient(var(--tray-paint, transparent), var(--tray-paint, transparent)) hsl(var(--tray-fill, var(--card)));
   }
   [data-composer-stack]:has(.composer-tray) { min-height: 3.25rem; }
   [data-chat-shell]:has(> [data-composer-stack] .composer-tray) > [data-chat-thread] { min-height: min(7rem, 30%); }

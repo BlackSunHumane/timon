@@ -58,11 +58,7 @@ export function QueuedTurnsPanel({
     <section
       aria-label={i18n('queuedTurns.title', { count: turns.length })}
       data-queued-turns=""
-      className={cn(
-        composerTrayClass(),
-        // An image over the floor's own opaque background.
-        'bg-[linear-gradient(hsl(var(--muted)/0.3),hsl(var(--muted)/0.3))] px-2 py-1.5',
-      )}
+      className={cn(composerTrayClass(), 'px-2 py-1.5')}
     >
       <div className="flex items-center justify-between gap-2 px-1 pb-1">
         <h3 className="text-xs font-medium text-muted-foreground">

@@ -40,7 +40,7 @@ export function WaitingCardDock({ card, oldest, agent, highlighted = false, chil
   /** The first one waiting: open unless the person folded it. */
   oldest: boolean;
   agent: string;
-  /** A link led here: a short ring, as on a card of the thread. */
+  /** A link led here: a stronger tint for a moment. */
   highlighted?: boolean;
   children: ReactNode;
 }) {
@@ -69,8 +69,8 @@ export function WaitingCardDock({ card, oldest, agent, highlighted = false, chil
       aria-label={heading}
       className={cn(
         composerTrayClass(),
-        'flex flex-col border-[hsl(var(--warning)/0.45)] [--tray-fill:var(--card)] [--tray-foot:0rem] dark:[--tray-fill:var(--surface-2)]',
-        highlighted && 'ring-2 ring-inset ring-[hsl(var(--warning))]',
+        'flex flex-col [--tray-fill:var(--card)] [--tray-foot:0rem] [--tray-tone:var(--warning)] dark:[--tray-fill:var(--surface-2)]',
+        highlighted ? '[--tray-strength:3.5]' : '[--tray-strength:1.5]',
       )}
     >
       <button

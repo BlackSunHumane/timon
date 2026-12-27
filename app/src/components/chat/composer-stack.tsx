@@ -40,7 +40,11 @@ export function ComposerStack({ compact, wide, children }: { compact: boolean; w
   );
 }
 
-/** The class of one floor of `ComposerStack`; its foot's padding is `--tray-foot`. */
+/**
+ * The class of one floor of `ComposerStack`; its foot's padding is
+ * `--tray-foot`. Never an outline: globals.css tells the floors apart by their
+ * fill, which a floor tints with `--tray-tone`.
+ */
 export function composerTrayClass(): string {
-  return 'composer-tray border [--tray-foot:0.25rem]';
+  return 'composer-tray [--tray-foot:0.25rem]';
 }
