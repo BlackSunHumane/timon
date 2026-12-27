@@ -475,7 +475,7 @@ function Disclaimer({ consents, surface }: { consents: InstallConsentsValue; sur
     <div
       className={cn(
         'flex gap-2.5 rounded-2xl px-4 py-3.5 text-[13px] leading-relaxed',
-        calm ? surface : 'bg-amber-500/10 text-amber-900 dark:text-amber-200',
+        calm ? surface : 'bg-warning/10 text-warning',
       )}
       data-testid="install-disclaimer"
       data-signer={signer}

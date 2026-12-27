@@ -67,7 +67,7 @@ test('the product card: trust badge, Install button, update badge, and no pictur
   assert.match(installed, />Installed</);
 });
 
-test('a revoked plugin reads in red, a withdrawn or incompatible one in amber, none offered', () => {
+test('a revoked plugin reads in red, a withdrawn or incompatible one as a warning, none offered', () => {
   resetSlotsForTests();
   setLocale('en');
   const revoked = renderToStaticMarkup(createElement(MarketplaceCardHost, { value: cardValue(REVOKED) }));
@@ -75,7 +75,7 @@ test('a revoked plugin reads in red, a withdrawn or incompatible one in amber, n
   assert.match(revoked, /Revoked by Timon: it cannot be installed\./);
   assert.doesNotMatch(revoked, /aria-label="Install/);
   const yanked = renderToStaticMarkup(createElement(MarketplaceCardHost, { value: cardValue(YANKED) }));
-  assert.match(yanked, /bg-amber-500\/10/);
+  assert.match(yanked, /bg-warning\/10 text-warning/);
   assert.match(yanked, /Withdrawn by its publisher\./);
   const tooNew = renderToStaticMarkup(createElement(MarketplaceCardHost, { value: cardValue(TOO_NEW) }));
   assert.match(tooNew, /Requires a Timon newer than 0\.1\.16\./);

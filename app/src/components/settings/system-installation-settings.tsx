@@ -487,7 +487,7 @@ function Hint({ children }: { children: ReactNode }): ReactElement {
 
 function Warning({ children }: { children: ReactNode }): ReactElement {
   return (
-    <span className="mt-1 flex items-start gap-1.5 text-[12px] leading-snug text-amber-700 dark:text-amber-400">
+    <span className="mt-1 flex items-start gap-1.5 text-[12px] leading-snug text-warning">
       <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
       <span>{children}</span>
     </span>

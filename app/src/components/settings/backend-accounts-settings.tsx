@@ -46,8 +46,8 @@ type Panel = { id: string; kind: 'login' | 'rename' | 'grants' };
 const STATUS_TONE: Record<AccountStatus, string> = {
   connected: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
   notConnected: 'bg-muted text-muted-foreground',
-  reauth: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-  cooldown: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  reauth: 'bg-warning/10 text-warning',
+  cooldown: 'bg-warning/10 text-warning',
 };
 
 export function AccountStatusChip({ account }: { account: BackendAccount }): ReactElement {
