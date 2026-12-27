@@ -449,7 +449,7 @@ test('the call of another conversation draws nothing here and leaves the button 
     assert.doesNotMatch(document.body.textContent ?? '', /Indigo and Mousse sleep/);
     assert.equal(document.querySelector('[data-voice-keep]')!.getAttribute('aria-pressed'), 'false');
     assert.ok(!document.querySelector('[data-call-dock]'), 'no place offered to it');
-    assert.equal(document.querySelector('[data-composer-dock]')!.getAttribute('data-voice-call'), null);
+    assert.ok(!document.querySelector('[data-composer-dock]')!.hasAttribute('data-voice-call'));
   } finally {
     await chat.close();
   }

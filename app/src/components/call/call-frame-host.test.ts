@@ -111,7 +111,7 @@ test('nothing is painted without a call, and the consent card comes before the m
   assert.equal(page.media.streams.length, 0);
   assert.equal(page.strip().host, null);
   await page.act(() => { document.activeElement!.dispatchEvent(new page.dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
-  assert.equal(document.querySelector('[role="dialog"]'), null);
+  assert.ok(!document.querySelector('[role="dialog"]'));
   assert.equal(page.media.streams.length, 0);
   assert.equal(page.lease.callHost.current(), null);
 });
@@ -129,7 +129,7 @@ test('the bubble is mounted once whatever page is on screen, and takes the place
   assert.equal(page.seen.docked, true);
   const { left, top, width: wide } = rect(page.strip().host!);
   assert.deepEqual([left, top, wide], [40, 60, 500]);
-  assert.equal(page.strip().root.querySelector('.grip'), null);
+  assert.ok(!page.strip().root.querySelector('.grip'));
   await page.go('/settings');
   assert.equal(page.seen.docked, false);
   await page.go('/agents');
@@ -266,7 +266,7 @@ test('a bubble that crashes gives way to the product one, and one with nothing l
   await page.act(() => { page.strip().root.querySelector<HTMLButtonElement>('[data-action="end"]')!.click(); });
   assert.equal(page.media.streams[0]!.tracks[0]!.readyState, 'ended');
   assert.equal(page.strip().host, null);
-  assert.equal(document.querySelector('[data-timon-call-frame]'), null);
+  assert.ok(!document.querySelector('[data-timon-call-frame]'));
 });
 
 test('the frame moves by keyboard and pointer, stays on screen when the window shrinks, and comes back where it was', async (t) => {
