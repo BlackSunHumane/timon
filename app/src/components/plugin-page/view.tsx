@@ -2,7 +2,7 @@
 
 /**
  * THE page of a plugin, whether the catalog lists it, this machine has it, or
- * both: header with its one main action and its switch, warnings, then tabs
+ * both: header with its one main action and its menu, warnings, then tabs
  * held in the address. `page` is the catalog's half (`useMarketplacePage`),
  * `null` for a plugin the catalog does not know; this machine's half comes
  * from the area and `PluginViewContext`. Without either, the parts that need
@@ -11,7 +11,6 @@
 import { useContext, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
 import { VoiceDestinationLines } from '@/components/dictation/voice-destination-lines';
 import type { MarketplacePageValue } from '@/components/marketplace/marketplace-context';
 import { CatalogPermissionLines, CatalogTrustBadge } from '@/components/plugin-install-catalog';
@@ -21,7 +20,7 @@ import { useOptionalPluginsArea, type PluginsArea } from '@/components/plugins-a
 import { AreaBackLine } from '@/components/plugins-area/area-nav';
 import { PluginBrings } from '@/components/plugins-area/brings';
 import { PluginCover } from '@/components/plugins-area/cover';
-import { HeadingBar, TileOnCover } from '@/components/plugins-area/cover-heading';
+import { HeadingActions, HeadingBar, HeadingTitle, TileOnCover } from '@/components/plugins-area/cover-heading';
 import { PluginTile, RowList } from '@/components/plugins-area/pieces';
 import { AREA_COLUMN, SCREEN_TOP, TOUCH_TARGET } from '@/components/plugins-area/column';
 import { pluginCoverSource } from '@/components/plugins-area/plugin-banner';
@@ -30,7 +29,6 @@ import { ProGate, ProUpgradeActions, useProStanding } from '@/components/plugins
 import { ProBadge } from '@/components/plugins-area/pro-badge';
 import { replaceAddress } from '@/components/plugins-area/screen-parts';
 import { DirectoryAction, EnableSwitch, ViewRow } from '@/components/plugins-area/view-row';
-import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatBytes, formatDate } from '@/lib/intl';
 import { t } from '@/lib/i18n';
@@ -45,7 +43,8 @@ import { useTeamAgents } from '@/lib/team-packs';
 import { cn } from '@/lib/utils';
 import { PluginMediaContext, PluginViewContext } from './context';
 import { Gallery } from './gallery';
-import { pageModel, primaryAction, type PageModel } from './model';
+import { Actions, StandingWord, type ActionsProps } from './header-actions';
+import { pageModel, type PageModel } from './model';
 import { Fact, Identifiers, Island, Note, OutLink } from './parts';
 import { PermissionsTab } from './permissions-tab';
 import { pluginPlaces } from './places';
@@ -116,51 +115,8 @@ function Warnings({ model, page, view, unread }: {
   );
 }
 
-function Actions({ model, page, view, area }: {
-  model: PageModel;
-  page: MarketplacePageValue | null;
-  view: PluginView | null;
-  area: PluginsArea | null;
-}): ReactElement {
-  const canManage = page ? page.canManage : area?.canInstall === true;
-  const action = primaryAction(model, page, canManage);
-  const reading = page ? page.busy === 'install' || page.busy === 'update' : area?.staging === model.id;
-  return (
-    <div className="flex shrink-0 flex-col items-end gap-1.5 max-[680px]:items-start">
-      <div className="flex flex-wrap items-center gap-4">
-        {action === 'open' && model.route && (
-          <Button asChild size="lg">
-            <Link href={model.route} data-testid="page-open">{t('pluginsPlugin.open', { name: model.name })}</Link>
-          </Button>
-        )}
-        {(action === 'install' || action === 'update') && (
-          <Button
-            type="button"
-            size="lg"
-            disabled={reading}
-            onClick={action === 'install' ? page?.install : page?.update ? page.updateNow : () => area?.update(model.id)}
-            data-testid={action === 'update' ? 'page-update' : 'page-install'}
-          >
-            {reading && <Loader2 className="animate-spin" aria-hidden />}
-            {action === 'update' && model.update ? t('pluginsPage.discover.updateTo', { version: model.update.version }) : t('pluginsPage.discover.install')}
-          </Button>
-        )}
-        {area && view?.installed && (
-          <span className="flex items-center gap-2 text-[13px] text-muted-foreground" data-testid="page-switch">
-            {!view.card.locked && t(view.card.enabled ? 'pluginsPlugin.active' : 'pluginsArea.pieces.disabled')}
-            <EnableSwitch view={view} />
-          </span>
-        )}
-      </div>
-      {model.update?.asksMore && (
-        <span className="text-[12px] text-amber-700 dark:text-amber-400">{t('pluginsPage.discover.updateAsksMore')}</span>
-      )}
-    </div>
-  );
-}
-
 /** A Pro plugin not installed here: without a licence, the offers and the key stand where Install would. */
-function ProActions(props: Parameters<typeof Actions>[0]): ReactElement | null {
+function ProActions(props: ActionsProps): ReactElement | null {
   const standing = useProStanding();
   if (standing.licensed === null) return null;
   return standing.licensed ? <Actions {...props} /> : <ProUpgradeActions standing={standing} />;
@@ -170,8 +126,8 @@ function PageGate({ view }: { view: PluginView | null }): ReactElement | null {
   return <ProGate standing={useProStanding()} refused={view?.installed?.reason === 'skipped:unlicensed'} />;
 }
 
-/** The head of the page of a plugin: `meta` under its name, `actions` where its one main action stands. */
-export function PageHeader({ model, meta, actions }: { model: PageModel; meta: ReactNode; actions: ReactNode }): ReactElement {
+/** The head of the page of a plugin: `badge` beside its name, `meta` under it, `actions` where its one main action stands. */
+export function PageHeader({ model, badge, meta, actions }: { model: PageModel; badge?: ReactNode; meta: ReactNode; actions: ReactNode }): ReactElement {
   return (
     <div>
       <PluginCover source={pluginCoverSource(model)} />
@@ -179,24 +135,26 @@ export function PageHeader({ model, meta, actions }: { model: PageModel; meta: R
         <TileOnCover>
           <PluginTile value={{ id: model.id, name: model.name, category: model.category, brand: model.brand, iconUrl: model.iconUrl, imageUrl: model.imageUrl, size: 'lg' }} />
         </TileOnCover>
-        {/* The basis sends the actions to the next line before the name has to fold. */}
-        <div className="min-w-0 flex-1 basis-[200px] pt-11">
+        <HeadingTitle>
           <h1 className="m-0 flex flex-wrap items-center gap-3 text-[30px] font-semibold leading-tight -tracking-[0.018em] max-[680px]:text-[24px]">
             {model.name}
             {model.pro && <ProBadge />}
+            {badge}
           </h1>
           <p className="m-0 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-muted-foreground">{meta}</p>
-        </div>
-        <div className="pt-11 max-[680px]:w-full max-[680px]:pt-0">{actions}</div>
+        </HeadingTitle>
+        <HeadingActions>{actions}</HeadingActions>
       </HeadingBar>
     </div>
   );
 }
 
-function Header({ model, page, view, area }: Parameters<typeof Actions>[0]): ReactElement {
+function Header(props: ActionsProps): ReactElement {
+  const { model, view } = props;
   return (
     <PageHeader
       model={model}
+      badge={<StandingWord view={view} />}
       meta={(
         <>
           {model.publisher && (model.publisherHref
@@ -206,9 +164,7 @@ function Header({ model, page, view, area }: Parameters<typeof Actions>[0]): Rea
           {model.installs !== null && <span className="tabular-nums">{t('pluginsArea.pieces.installs', { count: model.installs })}</span>}
         </>
       )}
-      actions={model.pro && !model.present
-        ? <ProActions model={model} page={page} view={view} area={area} />
-        : <Actions model={model} page={page} view={view} area={area} />}
+      actions={model.pro && !model.present ? <ProActions {...props} /> : <Actions {...props} />}
     />
   );
 }
@@ -321,6 +277,7 @@ export function AuthorText({ html, testId }: { html: string; testId: string }): 
   return (
     <div
       data-testid={testId}
+      // The card takes the column, its lines stay short enough to read.
       className="chat-bubble rounded-xl bg-card px-6 py-5 text-[13.5px] [&>:is(p,ul,ol,blockquote)]:max-w-[88ch] [&_a]:break-words [&_pre]:max-w-full [&_pre]:overflow-x-auto"
       dangerouslySetInnerHTML={{ __html: html }}
     />
@@ -400,7 +357,7 @@ export function PluginPageView({ page }: { page: MarketplacePageValue | null }):
 
       {known && (
         <div className="mt-4 flex flex-col gap-5">
-          <Header model={model} page={local} view={view} area={area} />
+          <Header model={model} page={local} view={view} area={area} onSettings={() => setTab('settings')} />
           {model.description && <p className="m-0 max-w-[62ch] text-[16.5px] leading-normal">{model.description}</p>}
           {view?.bundled && model.kinds.length === 1 && model.kinds[0] === 'behavior' && !model.description && (
             <p className="m-0 text-[14px] text-muted-foreground">{t('pluginsPage.backendHint')}</p>
