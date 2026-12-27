@@ -3,7 +3,7 @@
  * what the person allowed it, and the engine's own settings, which its package
  * paints.
  */
-import { createElement, useEffect, useRef, useState, type ReactElement } from 'react';
+import { createElement, useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import {
   callEngines, chooseAccount, chooseEngine, chosenAccount, chosenEngine, consentRequest, currentAccount, onAccountChange,
   subscribeCallConsent, subscribeCallEngines, type AccountChoice, type VoiceAccount,
@@ -18,16 +18,28 @@ const AUTO = 'auto';
 const PICKED = 'account:';
 const idOf = (ref: { pluginId: string; engineId: string }): string => `${ref.pluginId}/${ref.engineId}`;
 
-/** What the person can expect of the account they picked, in one line. */
-function accountLine(choice: AccountChoice | null, chosen: VoiceAccount | undefined): string {
-  if (!choice) return t('accountAutoHint');
-  if (!chosen) return t('accountGone', { account: choice.label });
-  if (chosen.usable) return t('accountChosenHint');
-  return chosen.reopensAt ? t('accountUntil', { when: whenText(chosen.reopensAt) }) : t('accountUnavailable');
+function RowLabel({ label, status }: { label: string; status?: string }): ReactElement {
+  return (
+    <div className="min-w-0">
+      <p className="text-[13px] font-medium leading-snug">{label}</p>
+      {status && <p role="status" title={status} className="mt-0.5 truncate text-[12px] leading-snug text-muted-foreground">{status}</p>}
+    </div>
+  );
+}
+
+/** Only exceptions need a visible status. Keep the fallback rules on the picker. */
+function accountInfo(choice: AccountChoice | null, chosen: VoiceAccount | undefined): { status?: string; hint: string } {
+  if (!choice) return { hint: t('accountAutoHint') };
+  if (!chosen) return { status: t('accountMissing'), hint: t('accountGone', { account: choice.label }) };
+  if (chosen.usable) return { hint: t('accountChosenHint') };
+  if (!chosen.reopensAt) return { status: t('accountOffline'), hint: t('accountUnavailable') };
+  const when = whenText(chosen.reopensAt);
+  return { status: t('accountLimited', { when }), hint: t('accountUntil', { when }) };
 }
 
 /** Which of the person's accounts an engine runs on. Nothing for an engine that offers no choice. */
 function AccountRow({ user, engine }: { user: string; engine: ReturnType<typeof callEngines>[number] }): ReactElement | null {
+  const hintId = useId();
   const [accounts, setAccounts] = useState<readonly VoiceAccount[]>([]);
   const [, repaint] = useState(0);
   const latest = useRef(engine);
@@ -45,6 +57,7 @@ function AccountRow({ user, engine }: { user: string; engine: ReturnType<typeof 
 
   const choice = chosenAccount(user, engine);
   const chosen = accounts.find((account) => account.id === choice?.id);
+  const { status, hint } = accountInfo(choice, chosen);
   const choose = (value: string) => {
     const picked = accounts.find((account) => PICKED + account.id === value);
     if (value !== AUTO && !picked) return;
@@ -52,13 +65,13 @@ function AccountRow({ user, engine }: { user: string; engine: ReturnType<typeof 
     repaint((n) => n + 1);
   };
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="min-w-0 flex-1 basis-56">
-        <p className="text-[13px] font-medium leading-snug">{t('account')}</p>
-        <p role="status" className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{accountLine(choice, chosen)}</p>
-      </div>
+    <div className="flex items-center justify-between gap-3">
+      <RowLabel label={t('account')} status={status} />
+      <span id={hintId} hidden>{hint}</span>
       <Select value={choice ? PICKED + choice.id : AUTO} onValueChange={choose}>
-        <SelectTrigger className="h-7 w-56 max-w-full text-[12px]" aria-label={t('account')}><SelectValue /></SelectTrigger>
+        <SelectTrigger className="h-7 w-40 max-w-[60%] shrink-0 text-[12px]" aria-label={t('account')} aria-describedby={hintId} title={hint}>
+          <SelectValue />
+        </SelectTrigger>
         <SelectContent>
           <SelectItem value={AUTO}>{t('engineAuto')}</SelectItem>
           {accounts.map((account) => <SelectItem key={account.id} value={PICKED + account.id}>{account.label}</SelectItem>)}
@@ -93,19 +106,21 @@ export function settingsOf(choiceChanged: () => void): () => ReactElement | null
     };
 
     return (
-      <section className="mt-8 max-w-2xl">
+      <section className="max-w-2xl">
         <h3 className="text-[13px] font-semibold tracking-[-0.01em]">{t('settingsTitle')}</h3>
-        <div className="mt-2 space-y-5 rounded-lg bg-card p-4 shadow-elev-1">
-          {engines.length === 0 && <p role="status" className="text-[13px] leading-snug text-muted-foreground">{t('noEngine')}</p>}
-          {(engines.length > 1 || choice) && (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[13px] font-medium leading-snug">{t('engine')}</p>
+        <div className="mt-2 space-y-4 rounded-lg bg-card p-4 shadow-elev-1">
+          {engines.length === 0 && !gone && <p role="status" className="text-[13px] leading-snug text-muted-foreground">{t('noEngine')}</p>}
+          {(engines.length > 1 || gone) && (
+            <div className="flex items-center justify-between gap-3">
+              <RowLabel label={t('engine')} status={gone ? t('engineGone', { engine: gone.label }) : undefined} />
               <Select value={choice ? idOf(choice) : AUTO} onValueChange={choose}>
-                <SelectTrigger className="h-7 w-56 max-w-full text-[12px]" aria-label={t('engine')}><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-7 w-40 max-w-[60%] shrink-0 text-[12px]" aria-label={t('engine')}>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={AUTO}>{t('engineAuto')}</SelectItem>
                   {engines.map((engine) => <SelectItem key={idOf(engine)} value={idOf(engine)}>{engine.label}</SelectItem>)}
-                  {gone && <SelectItem value={idOf(gone)} disabled>{t('engineGone', { engine: gone.label })}</SelectItem>}
+                  {gone && <SelectItem value={idOf(gone)} disabled>{gone.label}</SelectItem>}
                 </SelectContent>
               </Select>
             </div>
@@ -118,10 +133,11 @@ export function settingsOf(choiceChanged: () => void): () => ReactElement | null
                 <SlotKeyed name="voice.engine" entryKey={engine.engineId} />
                 <AccountRow key={user} user={user} engine={engine} />
                 {consent && consent.decision !== 'ask' && (
-                  <div className="flex items-center justify-between gap-6">
-                    <p role="status" className="min-w-0 text-[13px] leading-snug">
-                      {t(consent.decision === 'refused' ? 'consentRefused' : 'consentGranted', { engine: engine.label })}
-                    </p>
+                  <div className="flex items-center justify-between gap-3">
+                    <RowLabel
+                      label={t('consent')}
+                      status={t(consent.decision === 'refused' ? 'consentRefused' : 'consentGranted', { engine: engine.label })}
+                    />
                     <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 text-[12px]" onClick={() => { consent.decide(null); }}>
                       {t('consentAgain')}
                     </Button>

@@ -2,7 +2,7 @@
 import { installPackageStyles, registerCallControl, registerDefaultOccupant, scopedToPackage } from "@timon/system";
 
 // timon:styles
-var styles_default = ":where([data-timon-in-call]) .pointer-events-none, :where([data-timon-in-call]).pointer-events-none {\npointer-events: none\n}\n:where([data-timon-in-call]) .visible, :where([data-timon-in-call]).visible {\nvisibility: visible\n}\n:where([data-timon-in-call]) .static, :where([data-timon-in-call]).static {\nposition: static\n}\n:where([data-timon-in-call]) .fixed, :where([data-timon-in-call]).fixed {\nposition: fixed\n}\n:where([data-timon-in-call]) .absolute, :where([data-timon-in-call]).absolute {\nposition: absolute\n}\n:where([data-timon-in-call]) .-inset-\\[28\\%\\], :where([data-timon-in-call]).-inset-\\[28\\%\\] {\ninset: -28%\n}\n:where([data-timon-in-call]) .inset-0, :where([data-timon-in-call]).inset-0 {\ninset: 0px\n}\n:where([data-timon-in-call]) .mt-0\\.5, :where([data-timon-in-call]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-call]) .mt-2, :where([data-timon-in-call]).mt-2 {\nmargin-top: 0.5rem\n}\n:where([data-timon-in-call]) .mt-8, :where([data-timon-in-call]).mt-8 {\nmargin-top: 2rem\n}\n:where([data-timon-in-call]) .\\!block, :where([data-timon-in-call]).\\!block {\ndisplay: block !important\n}\n:where([data-timon-in-call]) .block, :where([data-timon-in-call]).block {\ndisplay: block\n}\n:where([data-timon-in-call]) .flex, :where([data-timon-in-call]).flex {\ndisplay: flex\n}\n:where([data-timon-in-call]) .table, :where([data-timon-in-call]).table {\ndisplay: table\n}\n:where([data-timon-in-call]) .hidden, :where([data-timon-in-call]).hidden {\ndisplay: none\n}\n:where([data-timon-in-call]) .h-7, :where([data-timon-in-call]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-call]) .w-56, :where([data-timon-in-call]).w-56 {\nwidth: 14rem\n}\n:where([data-timon-in-call]) .min-w-0, :where([data-timon-in-call]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-call]) .max-w-2xl, :where([data-timon-in-call]).max-w-2xl {\nmax-width: 42rem\n}\n:where([data-timon-in-call]) .max-w-full, :where([data-timon-in-call]).max-w-full {\nmax-width: 100%\n}\n:where([data-timon-in-call]) .flex-1, :where([data-timon-in-call]).flex-1 {\nflex: 1 1 0%\n}\n:where([data-timon-in-call]) .shrink-0, :where([data-timon-in-call]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-call]) .grow, :where([data-timon-in-call]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-call]) .basis-56, :where([data-timon-in-call]).basis-56 {\nflex-basis: 14rem\n}\n:where([data-timon-in-call]) .flex-wrap, :where([data-timon-in-call]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-call]) .items-center, :where([data-timon-in-call]).items-center {\nalign-items: center\n}\n:where([data-timon-in-call]) .justify-between, :where([data-timon-in-call]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-call]) .gap-3, :where([data-timon-in-call]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-call]) .gap-6, :where([data-timon-in-call]).gap-6 {\ngap: 1.5rem\n}\n:where([data-timon-in-call]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) :is(.space-y-5 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-5 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1.25rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) .rounded-lg, :where([data-timon-in-call]).rounded-lg {\nborder-radius: var(--radius)\n}\n:where([data-timon-in-call]) .bg-card, :where([data-timon-in-call]).bg-card {\nbackground-color: hsl(var(--card))\n}\n:where([data-timon-in-call]) .p-4, :where([data-timon-in-call]).p-4 {\npadding: 1rem\n}\n:where([data-timon-in-call]) .text-\\[12px\\], :where([data-timon-in-call]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-call]) .text-\\[13px\\], :where([data-timon-in-call]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-call]) .font-medium, :where([data-timon-in-call]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-call]) .font-semibold, :where([data-timon-in-call]).font-semibold {\nfont-weight: 600\n}\n:where([data-timon-in-call]) .leading-snug, :where([data-timon-in-call]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-call]) .tracking-\\[-0\\.01em\\], :where([data-timon-in-call]).tracking-\\[-0\\.01em\\] {\nletter-spacing: -0.01em\n}\n:where([data-timon-in-call]) .text-muted-foreground, :where([data-timon-in-call]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-call]) .shadow-elev-1, :where([data-timon-in-call]).shadow-elev-1 {\n--tw-shadow: var(--shadow-1);\n--tw-shadow-colored: var(--shadow-1);\nbox-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)\n}\n:where([data-timon-in-call]) .outline, :where([data-timon-in-call]).outline {\noutline-style: solid\n}\n:where([data-timon-in-call]) .ring, :where([data-timon-in-call]).ring {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-call]) .filter, :where([data-timon-in-call]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n:where([data-timon-in-call]) .transition, :where([data-timon-in-call]).transition {\ntransition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-call]) .paused, :where([data-timon-in-call]).paused {\nanimation-play-state: paused\n}";
+var styles_default = ":where([data-timon-in-call]) .pointer-events-none, :where([data-timon-in-call]).pointer-events-none {\npointer-events: none\n}\n:where([data-timon-in-call]) .visible, :where([data-timon-in-call]).visible {\nvisibility: visible\n}\n:where([data-timon-in-call]) .static, :where([data-timon-in-call]).static {\nposition: static\n}\n:where([data-timon-in-call]) .fixed, :where([data-timon-in-call]).fixed {\nposition: fixed\n}\n:where([data-timon-in-call]) .absolute, :where([data-timon-in-call]).absolute {\nposition: absolute\n}\n:where([data-timon-in-call]) .-inset-\\[28\\%\\], :where([data-timon-in-call]).-inset-\\[28\\%\\] {\ninset: -28%\n}\n:where([data-timon-in-call]) .inset-0, :where([data-timon-in-call]).inset-0 {\ninset: 0px\n}\n:where([data-timon-in-call]) .mt-0\\.5, :where([data-timon-in-call]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-call]) .mt-2, :where([data-timon-in-call]).mt-2 {\nmargin-top: 0.5rem\n}\n:where([data-timon-in-call]) .\\!block, :where([data-timon-in-call]).\\!block {\ndisplay: block !important\n}\n:where([data-timon-in-call]) .block, :where([data-timon-in-call]).block {\ndisplay: block\n}\n:where([data-timon-in-call]) .flex, :where([data-timon-in-call]).flex {\ndisplay: flex\n}\n:where([data-timon-in-call]) .table, :where([data-timon-in-call]).table {\ndisplay: table\n}\n:where([data-timon-in-call]) .hidden, :where([data-timon-in-call]).hidden {\ndisplay: none\n}\n:where([data-timon-in-call]) .h-7, :where([data-timon-in-call]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-call]) .w-40, :where([data-timon-in-call]).w-40 {\nwidth: 10rem\n}\n:where([data-timon-in-call]) .min-w-0, :where([data-timon-in-call]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-call]) .max-w-2xl, :where([data-timon-in-call]).max-w-2xl {\nmax-width: 42rem\n}\n:where([data-timon-in-call]) .max-w-\\[60\\%\\], :where([data-timon-in-call]).max-w-\\[60\\%\\] {\nmax-width: 60%\n}\n:where([data-timon-in-call]) .shrink-0, :where([data-timon-in-call]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-call]) .grow, :where([data-timon-in-call]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-call]) .items-center, :where([data-timon-in-call]).items-center {\nalign-items: center\n}\n:where([data-timon-in-call]) .justify-between, :where([data-timon-in-call]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-call]) .gap-3, :where([data-timon-in-call]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-call]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) .truncate, :where([data-timon-in-call]).truncate {\noverflow: hidden;\ntext-overflow: ellipsis;\nwhite-space: nowrap\n}\n:where([data-timon-in-call]) .rounded-lg, :where([data-timon-in-call]).rounded-lg {\nborder-radius: var(--radius)\n}\n:where([data-timon-in-call]) .bg-card, :where([data-timon-in-call]).bg-card {\nbackground-color: hsl(var(--card))\n}\n:where([data-timon-in-call]) .p-4, :where([data-timon-in-call]).p-4 {\npadding: 1rem\n}\n:where([data-timon-in-call]) .text-\\[12px\\], :where([data-timon-in-call]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-call]) .text-\\[13px\\], :where([data-timon-in-call]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-call]) .font-medium, :where([data-timon-in-call]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-call]) .font-semibold, :where([data-timon-in-call]).font-semibold {\nfont-weight: 600\n}\n:where([data-timon-in-call]) .leading-snug, :where([data-timon-in-call]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-call]) .tracking-\\[-0\\.01em\\], :where([data-timon-in-call]).tracking-\\[-0\\.01em\\] {\nletter-spacing: -0.01em\n}\n:where([data-timon-in-call]) .text-muted-foreground, :where([data-timon-in-call]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-call]) .shadow-elev-1, :where([data-timon-in-call]).shadow-elev-1 {\n--tw-shadow: var(--shadow-1);\n--tw-shadow-colored: var(--shadow-1);\nbox-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)\n}\n:where([data-timon-in-call]) .outline, :where([data-timon-in-call]).outline {\noutline-style: solid\n}\n:where([data-timon-in-call]) .ring, :where([data-timon-in-call]).ring {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-call]) .filter, :where([data-timon-in-call]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n:where([data-timon-in-call]) .transition, :where([data-timon-in-call]).transition {\ntransition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-call]) .paused, :where([data-timon-in-call]).paused {\nanimation-play-state: paused\n}";
 
 // src/client/bubble.tsx
 import { createElement } from "react";
@@ -1579,7 +1579,11 @@ var de_default = {
   engine: "Sprach-Engine",
   engineAuto: "Automatisch",
   engineGone: "{engine} (nicht mehr installiert)",
+  consent: "Berechtigung",
   account: "Konto",
+  accountMissing: "Konto nicht gefunden · Automatische Auswahl",
+  accountOffline: "Derzeit nicht verfügbar",
+  accountLimited: "Limit erreicht bis {when}",
   accountAutoHint: "Dein übliches Konto. Hat es sein Limit erreicht, übernimmt das nächste.",
   accountChosenHint: "Hat es sein Limit erreicht, übernimmt ein anderes deiner Konten.",
   accountUntil: "Limit erreicht bis {when}. Bis dahin übernimmt ein anderes deiner Konten.",
@@ -1697,7 +1701,11 @@ var en_default = {
   engine: "Voice engine",
   engineAuto: "Automatic",
   engineGone: "{engine} (no longer installed)",
+  consent: "Permission",
   account: "Account",
+  accountMissing: "Unavailable · Automatic selection",
+  accountOffline: "Temporarily unavailable",
+  accountLimited: "Limit reached until {when}",
   accountAutoHint: "Your usual account. If it has reached its limit, the next one takes over.",
   accountChosenHint: "If it has reached its limit, another of your accounts takes over.",
   accountUntil: "Limit reached until {when}. Another of your accounts takes over until then.",
@@ -1815,7 +1823,11 @@ var es_default = {
   engine: "Motor de voz",
   engineAuto: "Automático",
   engineGone: "{engine} (ya no está instalado)",
+  consent: "Permiso",
   account: "Cuenta",
+  accountMissing: "Cuenta no encontrada · Selección automática",
+  accountOffline: "No disponible por ahora",
+  accountLimited: "Límite alcanzado hasta {when}",
   accountAutoHint: "Tu cuenta habitual. Si ha alcanzado su límite, la siguiente toma el relevo.",
   accountChosenHint: "Si ha alcanzado su límite, otra de tus cuentas toma el relevo.",
   accountUntil: "Límite alcanzado hasta: {when}. Mientras tanto, otra de tus cuentas toma el relevo.",
@@ -1933,7 +1945,11 @@ var fr_default = {
   engine: "Moteur vocal",
   engineAuto: "Automatique",
   engineGone: "{engine} (n’est plus installé)",
+  consent: "Autorisation",
   account: "Compte",
+  accountMissing: "Compte introuvable · Choix automatique",
+  accountOffline: "Temporairement indisponible",
+  accountLimited: "Limite atteinte jusqu’à {when}",
   accountAutoHint: "Votre compte habituel. S’il a atteint sa limite, le suivant prend le relais.",
   accountChosenHint: "S’il a atteint sa limite, un autre de vos comptes prend le relais.",
   accountUntil: "Limite atteinte jusqu’à : {when}. Un autre de vos comptes prend le relais d’ici là.",
@@ -2051,7 +2067,11 @@ var it_default = {
   engine: "Motore vocale",
   engineAuto: "Automatico",
   engineGone: "{engine} (non più installato)",
+  consent: "Autorizzazione",
   account: "Account",
+  accountMissing: "Account non trovato · Scelta automatica",
+  accountOffline: "Al momento non disponibile",
+  accountLimited: "Limite raggiunto fino a {when}",
   accountAutoHint: "Il tuo account abituale. Se ha raggiunto il limite, subentra il successivo.",
   accountChosenHint: "Se ha raggiunto il limite, subentra un altro dei tuoi account.",
   accountUntil: "Limite raggiunto fino a: {when}. Nel frattempo subentra un altro dei tuoi account.",
@@ -2168,7 +2188,11 @@ var ja_default = {
   settingsTitle: "音声通話",
   engine: "音声エンジン",
   engineAuto: "自動",
+  consent: "許可",
   account: "アカウント",
+  accountMissing: "アカウントが見つからないため自動選択",
+  accountOffline: "現在利用できません",
+  accountLimited: "{when} まで上限に達しています",
   accountAutoHint: "いつものアカウントを使います。上限に達している場合は、次のアカウントに切り替わります。",
   accountChosenHint: "上限に達している場合は、ご自身の別のアカウントに切り替わります。",
   accountUntil: "{when} まで上限に達しています。それまでは別のアカウントに切り替わります。",
@@ -2286,7 +2310,11 @@ var ko_default = {
   settingsTitle: "음성 통화",
   engine: "음성 엔진",
   engineAuto: "자동",
+  consent: "권한",
   account: "계정",
+  accountMissing: "계정을 찾을 수 없어 자동 선택",
+  accountOffline: "일시적으로 사용 불가",
+  accountLimited: "{when}까지 한도 도달",
   accountAutoHint: "평소 사용하는 계정입니다. 한도에 도달하면 다음 계정으로 전환됩니다.",
   accountChosenHint: "한도에 도달하면 내 다른 계정으로 전환됩니다.",
   accountUntil: "{when}까지 한도에 도달한 상태입니다. 그때까지 내 다른 계정으로 전환됩니다.",
@@ -2404,7 +2432,11 @@ var nl_default = {
   settingsTitle: "Spraakoproepen",
   engine: "Spraakengine",
   engineAuto: "Automatisch",
+  consent: "Toestemming",
   account: "Account",
+  accountMissing: "Account niet gevonden · Automatische keuze",
+  accountOffline: "Tijdelijk niet beschikbaar",
+  accountLimited: "Limiet bereikt tot {when}",
   accountAutoHint: "Je gebruikelijke account. Als de limiet daarvan is bereikt, neemt het volgende het over.",
   accountChosenHint: "Als de limiet daarvan is bereikt, neemt een ander account van jou het over.",
   accountUntil: "Limiet bereikt tot {when}. Tot dan neemt een ander account van jou het over.",
@@ -2522,7 +2554,11 @@ var pl_default = {
   settingsTitle: "Rozmowy głosowe",
   engine: "Silnik głosowy",
   engineAuto: "Automatycznie",
+  consent: "Zgoda",
   account: "Konto",
+  accountMissing: "Brak konta · Wybór automatyczny",
+  accountOffline: "Tymczasowo niedostępne",
+  accountLimited: "Limit osiągnięty do {when}",
   accountAutoHint: "Twoje zwykłe konto. Jeśli osiągnęło limit, używane jest następne.",
   accountChosenHint: "Jeśli osiągnęło limit, używane jest inne z Twoich kont.",
   accountUntil: "Limit osiągnięty do: {when}. Do tego czasu używane jest inne z Twoich kont.",
@@ -2640,7 +2676,11 @@ var pt_BR_default = {
   settingsTitle: "Chamadas de voz",
   engine: "Motor de voz",
   engineAuto: "Automático",
+  consent: "Permissão",
   account: "Conta",
+  accountMissing: "Conta não encontrada · Seleção automática",
+  accountOffline: "Indisponível no momento",
+  accountLimited: "Limite atingido até {when}",
   accountAutoHint: "Sua conta habitual. Se ela atingiu o limite, a próxima assume.",
   accountChosenHint: "Se ela atingiu o limite, outra das suas contas assume.",
   accountUntil: "Limite atingido até: {when}. Enquanto isso, outra das suas contas assume.",
@@ -2758,7 +2798,11 @@ var zh_CN_default = {
   settingsTitle: "语音通话",
   engine: "语音引擎",
   engineAuto: "自动",
+  consent: "授权",
   account: "账号",
+  accountMissing: "找不到账号，已改为自动选择",
+  accountOffline: "暂时不可用",
+  accountLimited: "已达上限，{when} 恢复",
   accountAutoHint: "使用你常用的账号。如果它已达到上限，则改用下一个账号。",
   accountChosenHint: "如果它已达到上限，则改用你的另一个账号。",
   accountUntil: "已达到上限，{when} 恢复。在此之前改用你的另一个账号。",
@@ -4045,7 +4089,7 @@ function followCallsElsewhere(realtime, begin = beginCallQuiet, liveForMs = LIVE
 }
 
 // src/client/settings.tsx
-import { createElement as createElement2, useEffect, useRef, useState } from "react";
+import { createElement as createElement2, useEffect, useId, useRef, useState } from "react";
 import {
   callEngines as callEngines3,
   chooseAccount as chooseAccount2,
@@ -4062,13 +4106,19 @@ import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, 
 var AUTO = "auto";
 var PICKED = "account:";
 var idOf = (ref) => `${ref.pluginId}/${ref.engineId}`;
-function accountLine(choice, chosen) {
-  if (!choice) return t("accountAutoHint");
-  if (!chosen) return t("accountGone", { account: choice.label });
-  if (chosen.usable) return t("accountChosenHint");
-  return chosen.reopensAt ? t("accountUntil", { when: whenText(chosen.reopensAt) }) : t("accountUnavailable");
+function RowLabel({ label, status }) {
+  return /* @__PURE__ */ createElement2("div", { className: "min-w-0" }, /* @__PURE__ */ createElement2("p", { className: "text-[13px] font-medium leading-snug" }, label), status && /* @__PURE__ */ createElement2("p", { role: "status", title: status, className: "mt-0.5 truncate text-[12px] leading-snug text-muted-foreground" }, status));
+}
+function accountInfo(choice, chosen) {
+  if (!choice) return { hint: t("accountAutoHint") };
+  if (!chosen) return { status: t("accountMissing"), hint: t("accountGone", { account: choice.label }) };
+  if (chosen.usable) return { hint: t("accountChosenHint") };
+  if (!chosen.reopensAt) return { status: t("accountOffline"), hint: t("accountUnavailable") };
+  const when = whenText(chosen.reopensAt);
+  return { status: t("accountLimited", { when }), hint: t("accountUntil", { when }) };
 }
 function AccountRow({ user, engine }) {
+  const hintId = useId();
   const [accounts, setAccounts] = useState([]);
   const [, repaint] = useState(0);
   const latest = useRef(engine);
@@ -4091,13 +4141,14 @@ function AccountRow({ user, engine }) {
   if (accounts.length < 2) return null;
   const choice = chosenAccount2(user, engine);
   const chosen = accounts.find((account) => account.id === choice?.id);
+  const { status, hint } = accountInfo(choice, chosen);
   const choose = (value) => {
     const picked = accounts.find((account) => PICKED + account.id === value);
     if (value !== AUTO && !picked) return;
     chooseAccount2(user, engine, picked ? { id: picked.id, label: picked.label } : null);
     repaint((n) => n + 1);
   };
-  return /* @__PURE__ */ createElement2("div", { className: "flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ createElement2("div", { className: "min-w-0 flex-1 basis-56" }, /* @__PURE__ */ createElement2("p", { className: "text-[13px] font-medium leading-snug" }, t("account")), /* @__PURE__ */ createElement2("p", { role: "status", className: "mt-0.5 text-[12px] leading-snug text-muted-foreground" }, accountLine(choice, chosen))), /* @__PURE__ */ createElement2(Select, { value: choice ? PICKED + choice.id : AUTO, onValueChange: choose }, /* @__PURE__ */ createElement2(SelectTrigger, { className: "h-7 w-56 max-w-full text-[12px]", "aria-label": t("account") }, /* @__PURE__ */ createElement2(SelectValue, null)), /* @__PURE__ */ createElement2(SelectContent, null, /* @__PURE__ */ createElement2(SelectItem, { value: AUTO }, t("engineAuto")), accounts.map((account) => /* @__PURE__ */ createElement2(SelectItem, { key: account.id, value: PICKED + account.id }, account.label)), choice && !chosen && /* @__PURE__ */ createElement2(SelectItem, { value: PICKED + choice.id, disabled: true }, choice.label))));
+  return /* @__PURE__ */ createElement2("div", { className: "flex items-center justify-between gap-3" }, /* @__PURE__ */ createElement2(RowLabel, { label: t("account"), status }), /* @__PURE__ */ createElement2("span", { id: hintId, hidden: true }, hint), /* @__PURE__ */ createElement2(Select, { value: choice ? PICKED + choice.id : AUTO, onValueChange: choose }, /* @__PURE__ */ createElement2(SelectTrigger, { className: "h-7 w-40 max-w-[60%] shrink-0 text-[12px]", "aria-label": t("account"), "aria-describedby": hintId, title: hint }, /* @__PURE__ */ createElement2(SelectValue, null)), /* @__PURE__ */ createElement2(SelectContent, null, /* @__PURE__ */ createElement2(SelectItem, { value: AUTO }, t("engineAuto")), accounts.map((account) => /* @__PURE__ */ createElement2(SelectItem, { key: account.id, value: PICKED + account.id }, account.label)), choice && !chosen && /* @__PURE__ */ createElement2(SelectItem, { value: PICKED + choice.id, disabled: true }, choice.label))));
 }
 function settingsOf(choiceChanged) {
   return function CallSettings() {
@@ -4121,9 +4172,15 @@ function settingsOf(choiceChanged) {
       repaint((n) => n + 1);
       choiceChanged();
     };
-    return /* @__PURE__ */ createElement2("section", { className: "mt-8 max-w-2xl" }, /* @__PURE__ */ createElement2("h3", { className: "text-[13px] font-semibold tracking-[-0.01em]" }, t("settingsTitle")), /* @__PURE__ */ createElement2("div", { className: "mt-2 space-y-5 rounded-lg bg-card p-4 shadow-elev-1" }, engines.length === 0 && /* @__PURE__ */ createElement2("p", { role: "status", className: "text-[13px] leading-snug text-muted-foreground" }, t("noEngine")), (engines.length > 1 || choice) && /* @__PURE__ */ createElement2("div", { className: "flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ createElement2("p", { className: "text-[13px] font-medium leading-snug" }, t("engine")), /* @__PURE__ */ createElement2(Select, { value: choice ? idOf(choice) : AUTO, onValueChange: choose }, /* @__PURE__ */ createElement2(SelectTrigger, { className: "h-7 w-56 max-w-full text-[12px]", "aria-label": t("engine") }, /* @__PURE__ */ createElement2(SelectValue, null)), /* @__PURE__ */ createElement2(SelectContent, null, /* @__PURE__ */ createElement2(SelectItem, { value: AUTO }, t("engineAuto")), engines.map((engine) => /* @__PURE__ */ createElement2(SelectItem, { key: idOf(engine), value: idOf(engine) }, engine.label)), gone && /* @__PURE__ */ createElement2(SelectItem, { value: idOf(gone), disabled: true }, t("engineGone", { engine: gone.label }))))), engines.map((engine) => {
+    return /* @__PURE__ */ createElement2("section", { className: "max-w-2xl" }, /* @__PURE__ */ createElement2("h3", { className: "text-[13px] font-semibold tracking-[-0.01em]" }, t("settingsTitle")), /* @__PURE__ */ createElement2("div", { className: "mt-2 space-y-4 rounded-lg bg-card p-4 shadow-elev-1" }, engines.length === 0 && !gone && /* @__PURE__ */ createElement2("p", { role: "status", className: "text-[13px] leading-snug text-muted-foreground" }, t("noEngine")), (engines.length > 1 || gone) && /* @__PURE__ */ createElement2("div", { className: "flex items-center justify-between gap-3" }, /* @__PURE__ */ createElement2(RowLabel, { label: t("engine"), status: gone ? t("engineGone", { engine: gone.label }) : void 0 }), /* @__PURE__ */ createElement2(Select, { value: choice ? idOf(choice) : AUTO, onValueChange: choose }, /* @__PURE__ */ createElement2(SelectTrigger, { className: "h-7 w-40 max-w-[60%] shrink-0 text-[12px]", "aria-label": t("engine") }, /* @__PURE__ */ createElement2(SelectValue, null)), /* @__PURE__ */ createElement2(SelectContent, null, /* @__PURE__ */ createElement2(SelectItem, { value: AUTO }, t("engineAuto")), engines.map((engine) => /* @__PURE__ */ createElement2(SelectItem, { key: idOf(engine), value: idOf(engine) }, engine.label)), gone && /* @__PURE__ */ createElement2(SelectItem, { value: idOf(gone), disabled: true }, gone.label)))), engines.map((engine) => {
       const consent = consentRequest2(user, "voice", engine);
-      return /* @__PURE__ */ createElement2("div", { key: idOf(engine), className: "space-y-4" }, engines.length > 1 && /* @__PURE__ */ createElement2("h4", { className: "text-[12px] font-medium text-muted-foreground" }, engine.label), /* @__PURE__ */ createElement2(SlotKeyed, { name: "voice.engine", entryKey: engine.engineId }), /* @__PURE__ */ createElement2(AccountRow, { key: user, user, engine }), consent && consent.decision !== "ask" && /* @__PURE__ */ createElement2("div", { className: "flex items-center justify-between gap-6" }, /* @__PURE__ */ createElement2("p", { role: "status", className: "min-w-0 text-[13px] leading-snug" }, t(consent.decision === "refused" ? "consentRefused" : "consentGranted", { engine: engine.label })), /* @__PURE__ */ createElement2(Button, { type: "button", variant: "outline", size: "sm", className: "h-7 shrink-0 text-[12px]", onClick: () => {
+      return /* @__PURE__ */ createElement2("div", { key: idOf(engine), className: "space-y-4" }, engines.length > 1 && /* @__PURE__ */ createElement2("h4", { className: "text-[12px] font-medium text-muted-foreground" }, engine.label), /* @__PURE__ */ createElement2(SlotKeyed, { name: "voice.engine", entryKey: engine.engineId }), /* @__PURE__ */ createElement2(AccountRow, { key: user, user, engine }), consent && consent.decision !== "ask" && /* @__PURE__ */ createElement2("div", { className: "flex items-center justify-between gap-3" }, /* @__PURE__ */ createElement2(
+        RowLabel,
+        {
+          label: t("consent"),
+          status: t(consent.decision === "refused" ? "consentRefused" : "consentGranted", { engine: engine.label })
+        }
+      ), /* @__PURE__ */ createElement2(Button, { type: "button", variant: "outline", size: "sm", className: "h-7 shrink-0 text-[12px]", onClick: () => {
         consent.decide(null);
       } }, t("consentAgain"))));
     })));
