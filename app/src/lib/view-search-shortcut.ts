@@ -1,11 +1,12 @@
 'use client';
 
 /**
- * The search keys of the Agents page: F3, Ctrl/Cmd+F and Ctrl/Cmd+K (and `/`
- * from the page) put the cursor in the search of the view on screen — the
- * project search on the Projects view, the agent search on the canvas.
+ * The search keys of a page with a search of its own: F3, Ctrl/Cmd+F and
+ * Ctrl/Cmd+K (and `/` from the page) put the cursor in the search of the view
+ * on screen — the project search on the Projects view, the agent search on the
+ * canvas, the one field of the marketplace.
  *
- * They replace the browser's own find, so they are taken only on this page:
+ * They replace the browser's own find, so they are taken only on that page:
  * from inside it, or with nothing focused. Never from another field (a key
  * typed there belongs to it), nor under an open dialog. Each view registers
  * its handler while it is mounted, and only the view on screen is: there is
@@ -45,11 +46,14 @@ const OPEN_DIALOG = '[role="dialog"][aria-modal="true"], [role="dialog"][data-st
  * (its `[data-agents-page]`, else `anchor` itself). `field` is the view's own
  * search field, if it has one: the key pressed there selects it again rather
  * than letting the browser's find open. `enabled: false` registers nothing.
+ * `outside`: every key, `/` included, is also taken outside the page (the menu
+ * that led to it keeps the focus), another island excepted: its keys are its own.
  */
-export function useViewSearchShortcut({ anchor, field, enabled = true, onSearch }: {
+export function useViewSearchShortcut({ anchor, field, enabled = true, outside = false, onSearch }: {
   anchor: RefObject<HTMLElement | null>;
   field?: RefObject<HTMLElement | null>;
   enabled?: boolean;
+  outside?: boolean;
   onSearch: () => void;
 }): void {
   // Read at the key, not at registration: a new closure each render must not re-register.
@@ -67,12 +71,14 @@ export function useViewSearchShortcut({ anchor, field, enabled = true, onSearch 
       if (isEditable(target) && !own) return;
       const page = anchor.current?.closest('[data-agents-page]') ?? anchor.current;
       const onPage = target instanceof Node && !!page?.contains(target);
-      if (!onPage && !(kind === 'find' && target === document.body)) return;
+      const island = target instanceof Element ? target.closest('[data-island]') : null;
+      const around = outside && (!island || island.contains(page ?? null));
+      if (!onPage && !around && !(kind === 'find' && target === document.body)) return;
       if (document.querySelector(OPEN_DIALOG)) return;
       event.preventDefault();
       latest.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [enabled, anchor, field]);
+  }, [enabled, outside, anchor, field]);
 }

@@ -2,7 +2,8 @@
  * The search keys of the Agents page (the maintainer, 03/12/2026): F3, Ctrl/Cmd+F
  * and Ctrl/Cmd+K put the cursor in the search of the view on screen, in place
  * of the browser's find, on this page only; one handler answers, the mounted
- * view's, and none survives its view.
+ * view's, and none survives its view. The marketplace takes the same keys, from
+ * the menu around it too.
  */
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
@@ -126,6 +127,34 @@ test('on the page, each key puts the cursor in the view\'s search, its text sele
   assert.equal(press(document.body, 'f', { ctrlKey: true }), false, 'the view gone, its listener is gone: the browser finds again');
   assert.equal(press(document.body, 'F3'), false);
   assert.equal(calls.count, 8);
+});
+
+test('`outside`: the keys pressed on the menu around the page count too, not those of another island nor of a field', async (t) => {
+  const w = await mount(t);
+  const { useViewSearchShortcut } = await import('./view-search-shortcut');
+  const calls = { count: 0 };
+  function View() {
+    const anchor = w.React.useRef<HTMLDivElement>(null);
+    useViewSearchShortcut({ anchor, outside: true, onSearch: () => { calls.count += 1; } });
+    return w.React.createElement('div', { ref: anchor });
+  }
+  await w.render(w.React.createElement(View));
+  const menu = document.getElementById('outside');
+  assert.ok(menu);
+  assert.equal(press(menu, 'k', { ctrlKey: true }), true);
+  assert.equal(press(menu, '/'), true);
+  assert.equal(press(document.body, '/'), true, 'nothing focused');
+  assert.equal(calls.count, 3);
+
+  const island = document.createElement('div');
+  island.setAttribute('data-island', 'other');
+  const button = document.createElement('button');
+  island.append(button);
+  const field = document.createElement('input');
+  document.body.append(island, field);
+  assert.equal(press(button, 'f', { ctrlKey: true }), false, 'another island keeps its keys');
+  assert.equal(press(field, 'f', { ctrlKey: true }), false, 'a field keeps its keys');
+  assert.equal(calls.count, 3);
 });
 
 test('one handler at a time: on the Projects view the agent search yields, on the canvas it opens', async (t) => {

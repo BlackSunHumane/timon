@@ -3,10 +3,12 @@
 /**
  * The area's search, the only one of the area: typing leads to the results of
  * what is on screen, or narrows the list on screen where it stands (results,
- * a category, the installed lists, the modules, a skill origin). `/` puts the
- * cursor in it. It stands in the sidebar, and in the narrow screen's head.
+ * a category, the installed lists, the modules, a skill origin). `/`, F3,
+ * Ctrl/Cmd+F and Ctrl/Cmd+K put the cursor in it. It stands at the right of the
+ * content's head, which stays up from a view to another so the cursor does too,
+ * and in the narrow screen's head.
  */
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Search, X } from 'lucide-react';
 import { t } from '@/lib/i18n';
@@ -14,30 +16,21 @@ import {
   browseHref, browseState, connectedHref, connectorsLocation, CONNECTORS_HOME, installedHref, listHref, modulesHref,
   PLUGINS_HOME, pluginsLocation, readFilters, SKILLS_HOME, skillsLocation, skillsOriginHref, spaceOfPath, spaceSearchHref,
 } from '@/lib/plugins-routes';
+import { detectTerminalPlatform } from '@/lib/terminal-keys';
 import { cn } from '@/lib/utils';
+import { useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS } from '@/lib/view-search-shortcut';
 import { usePluginsArea } from './area-data';
 import { useSpaceRights } from './browse';
 import { replaceAddress } from './screen-parts';
 import { useAreaSources } from './sources';
 
-function typing(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
-}
-
-/** `/` pressed outside a field and a dialog. */
-export function useSlashKey(run: () => void): void {
-  const latest = useRef(run);
-  latest.current = run;
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return;
-      if (document.querySelector('[role="dialog"]')) return;
-      event.preventDefault();
-      latest.current();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
+/** The shortcut the field shows; `null` on the server and while hydrating, which cannot know the machine. */
+function useShortcutHint(): string | null {
+  return useSyncExternalStore(
+    () => () => {},
+    () => (detectTerminalPlatform() === 'mac' ? '⌘K' : 'Ctrl F'),
+    () => null,
+  );
 }
 
 /** A list of its own that the words filter where it stands, its field saying so. */
@@ -93,7 +86,9 @@ export function AreaSearch({ band = false }: {
   // With one space only, "everywhere" would promise what is not there.
   const everywhere = offered.length > 1;
   const [text, setText] = useState(current);
+  const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const hint = useShortcutHint();
   // The results' address was asked for and is not shown yet: the next keys replace it.
   const leaving = useRef(false);
 
@@ -103,7 +98,12 @@ export function AreaSearch({ band = false }: {
     if (document.activeElement !== input.current) setText(current);
   }, [current, listed]);
 
-  useSlashKey(() => input.current?.focus());
+  useViewSearchShortcut({
+    anchor: box,
+    field: input,
+    outside: true,
+    onSearch: () => { input.current?.focus(); input.current?.select(); },
+  });
 
   /** Where these words are listed, within what is on screen. */
   const hrefOf = (value: string): string => {
@@ -153,7 +153,7 @@ export function AreaSearch({ band = false }: {
     : t(everywhere ? 'pluginsArea.sidebar.searchEverywhereLabel' : `pluginsArea.sidebar.searchLabels.${space}`);
 
   return (
-    <div className="relative min-w-0">
+    <div ref={box} className="relative min-w-0">
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
       <input
         ref={input}
@@ -163,12 +163,22 @@ export function AreaSearch({ band = false }: {
         onChange={(event) => search(event.target.value)}
         placeholder={placeholder}
         aria-label={label}
-        aria-keyshortcuts="/"
+        aria-keyshortcuts={VIEW_SEARCH_KEYSHORTCUTS}
         className={cn(
-          'w-full border border-transparent pl-9 pr-9 outline-none placeholder:text-muted-foreground focus:border-ring/60 [@media_(pointer:coarse)]:text-[16px] [&::-webkit-search-cancel-button]:hidden',
-          band ? 'h-11 rounded-[15px] bg-card text-[14px]' : 'h-[38px] rounded-[11px] bg-field text-[13.5px]',
+          'w-full text-ellipsis border border-transparent pl-9 outline-none placeholder:text-muted-foreground focus:border-ring/60 [@media_(pointer:coarse)]:text-[16px] [&::-webkit-search-cancel-button]:hidden',
+          // The room of the shortcut is kept with or without it: nothing moves when it shows.
+          band ? 'h-11 rounded-[15px] bg-card pr-9 text-[14px]'
+            : 'h-9 rounded-full bg-card pr-[60px] text-[13.5px] [.light_&]:shadow-[0_1px_2px_hsl(20_25%_30%/0.05),0_8px_24px_-16px_hsl(20_30%_30%/0.22)]',
         )}
       />
+      {!band && !text && hint && (
+        <kbd
+          aria-hidden
+          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-muted px-1.5 font-sans text-[11px] leading-5 text-muted-foreground [@media_(pointer:coarse)]:hidden"
+        >
+          {hint}
+        </kbd>
+      )}
       {text && (
         <button
           type="button"
