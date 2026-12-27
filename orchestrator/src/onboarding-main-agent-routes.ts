@@ -110,7 +110,8 @@ export function registerSetupChatRoutes(app: Router): void {
       // The AI is not connected, not installed, or refused: the UI names it and
       // the reason. The message of the CLI stays in the log.
       console.warn(`[setup-chat] could not start: ${(error as Error).message}`);
-      const failure = error instanceof SetupChatFailed ? { ai: error.ai, reason: error.reason, cli: error.cli } : undefined;
+      const failure = error instanceof SetupChatFailed
+        ? { ai: error.ai, reason: error.reason, cli: error.cli, ...(error.resetsAt ? { resets_at: error.resetsAt } : {}) } : undefined;
       res.status(503).json({ error: 'chat_unavailable', failure });
     }
   });

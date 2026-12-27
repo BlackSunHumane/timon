@@ -19,7 +19,7 @@ import {
   respawnWithResume, sendToAgent, spawnAgent, type KillOrigin,
 } from './agent.js';
 import { isAuthFailureEvent } from './backend-breaker.js';
-import { interruptionForCooldown } from './backend-fallback.js';
+import { exactReopening, interruptionForCooldown } from './backend-fallback.js';
 import { backendBinaryAvailable, checkBackendBinaries } from './backends/binary-check.js';
 import { catalogBackend } from './backends/catalog.js';
 import { defaultBackendName } from './backends/index.js';
@@ -169,6 +169,7 @@ function runsOnChosenAi(mission: MissionRow, agent: string): boolean {
 }
 
 type StartedChat = { missionId: string; agent: string; resumed: boolean };
+type SetupChatInput = { ownerUserId: string; locale: string; retry?: boolean };
 
 /** One start at a time per account: the page and a second tab asking together get the same conversation. */
 const starting = new Map<string, { backend: string; started: Promise<StartedChat> }>();
@@ -185,7 +186,7 @@ const starting = new Map<string, { backend: string; started: Promise<StartedChat
  * AI that met its limit to go on.
  */
 export async function startSetupChat(
-  input: { ownerUserId: string; locale: string; retry?: boolean },
+  input: SetupChatInput,
   opts: { firstTurnMs?: number } = {},
 ): Promise<StartedChat> {
   for (;;) {
@@ -216,7 +217,7 @@ export async function startSetupChat(
 /** The new welcome, once no earlier one of this account is left: two would both greet, and both write the agent's character. */
 async function replaceSetupChat(
   agent: string,
-  input: { ownerUserId: string; locale: string },
+  input: SetupChatInput,
   opts: { firstTurnMs?: number },
 ): Promise<StartedChat> {
   for (const mission of dbApi.listRunningMissions()) {
@@ -243,7 +244,7 @@ async function retryCutWelcome(mission: MissionRow): Promise<void> {
   if (!cutByLimit(mission) || retrying.has(mission.id)) return;
   retrying.add(mission.id);
   const origin: UserEventOrigin = { kind: 'system', from: 'orchestrator', mission_id: mission.id };
-  const turn = { replayContext: true };
+  const turn = { replayContext: true, welcomeRetry: true };
   try {
     const { text, presentation } = RETRY_TURN;
     const sent = await sendToAgent(mission.id, text, undefined, origin, presentation, undefined, turn);
@@ -257,7 +258,7 @@ async function retryCutWelcome(mission: MissionRow): Promise<void> {
 
 async function spawnSetupChat(
   agent: string,
-  input: { ownerUserId: string; locale: string },
+  input: SetupChatInput,
   opts: { firstTurnMs?: number },
 ): Promise<{ missionId: string; agent: string; resumed: boolean }> {
   // The agent's own backend first, then every other CLI found on this machine:
@@ -286,6 +287,7 @@ async function spawnSetupChat(
     try {
       await spawnAgent(agent, turn.text, { channel: SETUP_CHANNEL }, {
         missionId,
+        welcomeRetry: input.retry && index === 0,
         presentation: turn.presentation,
         // Owner BEFORE the child starts: its API token is issued from this row.
         ownerUserId: input.ownerUserId,
@@ -296,7 +298,7 @@ async function spawnSetupChat(
       first.cancel();
       const limited = error instanceof BackendExhaustedError && interruptionForCooldown(error.backend) !== 'backend_unavailable';
       const { message } = error as Error;
-      failure = new SetupChatFailed(backend, limited ? 'limit' : MODEL_WITHDRAWN.test(message) ? 'model' : failureOf(backend, config.model), message);
+      failure = new SetupChatFailed(backend, limited ? 'limit' : MODEL_WITHDRAWN.test(message) ? 'model' : failureOf(backend, config.model), message, config.model);
       continue;
     }
     // Still thinking at the deadline is not a failure: the wizard keeps its loader up.
@@ -304,10 +306,10 @@ async function spawnSetupChat(
       noteWelcome(missionId);
       return { missionId, agent, resumed: false };
     }
-    failure = new SetupChatFailed(backend, first.reason() ?? failureOf(backend, config.model), 'its first turn failed');
+    failure = new SetupChatFailed(backend, first.reason() ?? failureOf(backend, config.model), 'its first turn failed', config.model);
     console.warn(`[setup-chat] ${failure.message}`);
     // To its end: a retry clicked at once would otherwise find it dying and resume it.
-    await killAgentAndWait(missionId, { source: 'setup: first turn failed', detail: backend });
+    await killAgentAndWait(missionId, { source: 'setup: first turn failed', detail: backend, failed: true });
   }
   throw failure ?? new Error('no backend answered the setup conversation');
 }
@@ -320,9 +322,11 @@ export class SetupChatFailed extends Error {
   readonly ai: string;
   /** The program it runs on, the name of its card (`/api/host/provider-clis`). Absent when no provider of this install claims it. */
   readonly cli: string | undefined;
-  constructor(backend: string, readonly reason: SetupChatFailureReason, detail: string) {
+  readonly resetsAt: number | null;
+  constructor(backend: string, readonly reason: SetupChatFailureReason, detail: string, model?: string) {
     super(`${backend} did not answer the setup conversation (${reason}): ${detail}`);
     this.name = 'SetupChatFailed';
+    this.resetsAt = reason === 'limit' ? exactReopening(backend, model) : null;
     this.ai = catalogBackend(backend)?.label ?? backend;
     this.cli = checkBackendBinaries().find((binary) => binary.backends.includes(backend))?.cmd;
   }

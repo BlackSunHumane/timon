@@ -225,6 +225,39 @@ async function cutWelcome(t: TestContext): Promise<string> {
 }
 const retries = (id: string) => dbApi.listEvents(id).filter((e) => e.type === 'user' && e.payload.includes('asks you to try again'));
 const asked = (id: string) => retries(id).length;
+
+test('a first-turn 429 permits one explicit trial, without opening the backend to other launches', async (t) => {
+  await fresh(t, 'witness', LIMIT);
+  noteMainAgentAiChoice(AGENT);
+  await assert.rejects(start(), SetupChatFailed);
+  const latest = dbApi.listActiveMissions(0).filter((m) => m.source_channel === SETUP_CHANNEL)
+    .sort((a, b) => b.started_at - a.started_at)[0];
+  assert.equal(latest?.status, 'failed', 'stopping a refused greeting is not a successful finish');
+  await assert.rejects(start(), SetupChatFailed);
+  assert.equal(ran().length, 1, 'a reload is not a click');
+  await assert.rejects(retry(), SetupChatFailed);
+  assert.equal(ran().length, 2, 'one more call even if still limited');
+  await assert.rejects(spawnAgent(AGENT, 'automatic', undefined, { ownerUserId: admin.id }), /turn refused before spawn/);
+  firstTurn.set('welcome-launch', OK);
+  await retry();
+  assert.deepEqual(ran(), Array(3).fill('welcome-launch'));
+});
+
+test('the first-turn card carries the announced time and an early click respects it', async (t) => {
+  await fresh(t, 'witness', OK);
+  noteMainAgentAiChoice(AGENT);
+  const resetsAt = Date.now() + 60_000;
+  noteBackendRateLimit('welcome-launch', { kind: 'rate_limit', window: 'five_hour', resetsAt, source: 'event', pending: false });
+  await assert.rejects(retry(), { reason: 'limit', resetsAt });
+  assert.deepEqual(ran(), []);
+});
+
+test('a retry on a live conversation with an estimated limit sends just one turn', async (t) => {
+  const id = await cutWelcome(t);
+  await Promise.all([retry(), retry()]);
+  assert.equal(asked(id), 1);
+  await until(() => limitOf(id) === null && dbApi.missionTurnEnded(id), 'the next reply');
+});
 /** The retry is written for the agent, in English: the thread folds it whole, under a title it translates. */
 function assertFolded(id: string): void {
   for (const event of retries(id)) {
@@ -268,7 +301,6 @@ test('the process freed while the limit lasted, the same conversation is still t
   assert.ok(limitOf(missionId), 'a reload still reads the limit');
   assert.deepEqual(await start(), { missionId, agent: AGENT, resumed: true });
   assert.equal(isRunning(missionId), false, 'coming back starts nothing');
-  clearBackendCooldown('welcome-launch');
   assert.deepEqual(await retry(), { missionId, agent: AGENT, resumed: true });
   await until(() => isRunning(missionId) && limitOf(missionId) === null, 'the welcome resumed');
   assert.equal(asked(missionId), 1);

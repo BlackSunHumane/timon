@@ -156,12 +156,21 @@ export function setUsageProbeForTest(fn: Probe | null): void {
  */
 export async function backendStillDry(
   backend: string | null | undefined,
-  opts: { claimTrial: boolean },
+  opts: { claimTrial: boolean; welcomeRetry?: boolean },
   model?: string | null,
 ): Promise<boolean> {
   const name = asBackendName(backend);
   if (!name) return false;
   const group = quotaGroupOf(name, model);
+  // A person's click tests an estimate once. Leave the registry and automatic
+  // trial timer alone, and respect both account and model reopening times.
+  if (opts.welcomeRetry) {
+    const account = dbApi.getBackendCooldown(name);
+    const reserve = group ? dbApi.getBackendGroupCooldown(name, group) : undefined;
+    const now = Date.now();
+    if (account && account.until > now && (account.kind !== 'rate_limit' || account.exact)) return true;
+    return !!reserve && reserve.until > now && reserve.exact === 1;
+  }
   if (group) return groupStillDry(name, group, opts);
   const row = dbApi.getBackendCooldown(name);
   if (!row) return false;

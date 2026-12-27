@@ -49,7 +49,9 @@ After that first result the rest of Timon opens, and your main agent stays in th
 
 Timon never replaces the AI you chose with another one. If it does not answer, the TIMs page says which AI failed, and why when Timon knows it: not signed in, usage limit reached, model no longer offered, service not responding, or program not found. **Try again** starts the same AI on the same model. **Choose another AI** opens the **Choose your AI** screen again, and its **Continue** brings you back to the welcome with the AI you picked there: your agent keeps its name, its look and its instructions. On that screen, the AI that failed says so and is not selected for you, and **Start for free** is offered even when another AI is connected.
 
-If the AI reaches its usage limit in the middle of the welcome, a card says so, with the time it is available again when the provider gives one. **Choose another AI** starts the welcome over with the AI you pick, and your agent keeps its name, its look and its instructions. **Try again**, or coming back without changing the AI, goes on in the same conversation.
+If the AI reaches its usage limit, even before its first reply, the card shows when you can try again if the provider gave a time. Timon may wait until then. Otherwise, **Try again** makes one new attempt immediately. Choosing **Start for free** again also makes one attempt. If the limit still applies, the card comes back. Automatic work keeps its usual waiting period.
+
+If the welcome was already underway, trying the same AI again continues that conversation. Simply returning to the page does not retry a blocked turn. Picking a different AI starts the welcome over and keeps your agent’s name, look and instructions.
 
 Only if you chose no AI (**Continue without AI**) does Timon try the other AI tools installed on this computer by itself.
 

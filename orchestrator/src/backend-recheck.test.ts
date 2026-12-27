@@ -148,6 +148,27 @@ test('a mixed account: the dry group is refused, the full group keeps serving, a
   }
 });
 
+test('a welcome click only tests estimated quotas, leaving automatic work paused', async () => {
+  const click = { claimTrial: true, welcomeRetry: true };
+  const until = Date.now() + HOUR;
+  rememberQuotaGroups('codex', { windows: {}, extra: null, modelGroups: { witness: 'group' } });
+  try {
+    dbApi.setBackendGroupCooldown('codex', 'group', until, null, false);
+    assert.equal(await backendStillDry('codex', click, 'witness'), false);
+    assert.equal(await backendStillDry('codex', { claimTrial: true }, 'witness'), true);
+    dbApi.setBackendGroupCooldown('codex', 'group', until, null, true);
+    assert.equal(await backendStillDry('codex', click, 'witness'), true);
+    for (const kind of ['exhausted', 'unavailable'] as const) {
+      dbApi.setBackendCooldown('codex', until, null, false, kind);
+      assert.equal(await backendStillDry('codex', click), true);
+    }
+  } finally {
+    forgetQuotaGroups();
+    dbApi.clearBackendGroupCooldown('codex', 'group');
+    dbApi.clearBackendCooldown('codex');
+  }
+});
+
 test('no exclusion recorded: nothing is asked', async () => {
   dbApi.clearBackendCooldown('codex');
   const probe = countingProbe({ state: 'open' });
