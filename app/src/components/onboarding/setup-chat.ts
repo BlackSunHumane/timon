@@ -71,6 +71,12 @@ export function chooseAnotherAi(go: (href: string) => void = (href) => window.lo
   go(AI_STEP_FROM_WELCOME);
 }
 
+/**
+ * The browser's own `fetch` throws "Illegal invocation" when called as the method of a ref: a page
+ * painted before `AuthRedirect` wrapped it never reached the daemon, and showed the wrong screen.
+ */
+const browserFetch: Fetcher = (input, init) => fetch(input, init);
+
 export type ChatStepStage =
   | { kind: 'loading' }
   | { kind: 'starting' }
@@ -121,7 +127,7 @@ export function useSetupChat(opts: {
    */
   shown?: boolean;
 } = {}): SetupChat {
-  const fetcher = opts.fetcher ?? fetch;
+  const fetcher = opts.fetcher ?? browserFetch;
   const leaveRef = useRef<(why: SetupLeave) => void>(opts.leave ?? releaseApp);
   const statusFailure = useRef(opts.statusFailure ?? 'unavailable');
   const shown = opts.shown ?? true;

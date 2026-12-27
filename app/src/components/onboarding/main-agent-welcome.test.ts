@@ -109,7 +109,7 @@ type Rendered = {
   chosen: string[];
 };
 
-async function renderWelcome(state: DaemonState, run: (r: Rendered) => Promise<void>, opts: { mounts?: number } = {}): Promise<void> {
+async function renderWelcome(state: DaemonState, run: (r: Rendered) => Promise<void>, opts: { mounts?: number; browserFetch?: boolean } = {}): Promise<void> {
   await withDom(async (_dom, React) => {
     const { createRoot } = await import('react-dom/client');
     const { MainAgentWelcomeView } = await import('./main-agent-welcome');
@@ -117,7 +117,11 @@ async function renderWelcome(state: DaemonState, run: (r: Rendered) => Promise<v
     const chosen: string[] = [];
     const fake = daemon(state);
     const savedFetch = globalThis.fetch;
-    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => fake.fetcher(String(input), init)) as typeof fetch;
+    // Like a browser's: refuses to be called as the method of anything but the window.
+    globalThis.fetch = function (this: unknown, input: RequestInfo | URL, init?: RequestInit) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+      return fake.fetcher(String(input), init);
+    } as typeof fetch;
     let latest: WelcomeConversationProps | null = null;
     const Conversation: ComponentType<WelcomeConversationProps> = (props) => {
       latest = props;
@@ -128,7 +132,7 @@ async function renderWelcome(state: DaemonState, run: (r: Rendered) => Promise<v
     let released = 0;
     let closed = 0;
     function Harness(): ReturnType<typeof React.createElement> {
-      const chat = useSetupChat({ fetcher: fake.fetcher, leave: () => { released += 1; } });
+      const chat = useSetupChat({ ...(opts.browserFetch ? {} : { fetcher: fake.fetcher }), leave: () => { released += 1; } });
       return React.createElement(MainAgentWelcomeView, {
         Conversation, chat,
         onMission: (_agent: string, id: string) => { missions.push(id); },
@@ -203,6 +207,13 @@ test('a reload finds the conversation already open instead of starting another',
     assert.equal(starts(calls), 1, 'started on the first visit only');
     assert.equal(props()?.missionId, 'mission-1');
   }, { mounts: 2 });
+});
+
+test('the welcome reaches the daemon through the browser\'s own fetch', async () => {
+  await renderWelcome({ named: true, status: 'pending', chat: 'ok' }, async ({ calls, props }) => {
+    assert.equal(starts(calls), 1);
+    assert.equal(props()?.missionId, 'mission-1');
+  }, { browserFetch: true });
 });
 
 test('an agent not named yet goes back to the agent step, without starting a conversation', async () => {
