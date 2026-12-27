@@ -54,3 +54,25 @@ ctx.slots.register({ slot: 'call.bubble', bubble: { frame: 'none' } }, Ring);
 - `none` is what the product bubble uses. The component fills a square with a round figure and nothing around it. The person drags it, resizes it with the wheel or two fingers, and points at it to see the controls. Draw at any size and keep to the disc: Timon takes the pointer there and lets clicks in the corners reach the page. Once the call is over, the component is unmounted and Timon says why it ended.
 
 Timon draws the call controls itself, above dialogs: the microphone state and a hang-up button, with the service from your manifest. Docked, they are a small pill at the right end of the row above the bubble. In a window, they are its bar. With `none`, a small microphone mark stays on the edge of the disc, and the name, the mute button, the way back to the conversation and the hang-up button appear beside it on hover, focus or tap. They stay in view when the sound is blocked, on a problem, once the call is over, and while a dialog covers the bubble. The bubble cannot replace them. While the person is muted, the engine receives silence from both `stream` and `onPcm`. When they hang up, Timon cuts the microphone and the sound first, then aborts the engine's signal.
+
+## Sounds during a call
+
+Timon plays no notification sound while a call is connecting or on, and cuts the one that is playing when a call begins. If your plugin makes sounds, do the same with `callInProgress()` and `onCallStart()` from `@timon/ui`. They need no permission and cover every tab and window of the same browser:
+
+```js
+import { callInProgress, onCallStart } from '@timon/ui'
+
+async function ding() {
+  if (await callInProgress()) return
+  await chime.play()
+  // The call may have begun while the sound was starting.
+  if (await callInProgress()) chime.pause()
+}
+
+export function apply(ctx) {
+  // Returns the unsubscribe, which Timon calls when your plugin stops.
+  ctx.effect(() => onCallStart(() => chime.pause()))
+}
+```
+
+Drop the sound rather than keep it for later, or the end of the call would play them all at once. The answer goes back to `false` by itself when the call ends, fails or loses its tab. A sound the person asks for, such as a preview button, does not need the check.

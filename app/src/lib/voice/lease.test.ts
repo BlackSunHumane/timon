@@ -10,11 +10,13 @@ import { decideEngineConsent, engineConsent } from '../dictation/consent';
 import { recordDictationDeclarations } from '../dictation/destination';
 import { grantClientPermissions } from '../plugin-host/plugin-permissions';
 import { declareSlot, register, resetSlotsForTests } from '../plugin-host/slots';
+import { fakeBrowserLocks } from './browser-locks.fixture';
 import { fakeMedia, FakeStream, type FakeTrack } from './call-media.fixture';
 import { consentRequest } from './consent';
 import type { CallCommands, CallView, VoiceEngine, VoiceStartOptions } from './contract';
 import { recordCallDeclarations } from './destination';
 import { callConsentAsk, callEars, callFrame, callHost, callIsLive, hangUpCall, mountCallStage, subscribeCall, type CallLease } from './lease';
+import { callInProgress, CALL_QUIET_LOCK } from './quiet';
 
 const ref = { pluginId: 'acme', engineId: 'acme-voice' };
 const commands: CallCommands = { hangUp() {}, setMuted() {}, interrupt() {}, restart() {}, openConversation() {} };
@@ -322,7 +324,8 @@ test('one call per browser: another window asks, then takes it over', async (t) 
   // One holder; `steal` rejects the request of the one before, as a browser does.
   let evict: (() => void) | null = () => {};
   const asked: LockOptions[] = [];
-  media.locks = { request: (_name: string, options: LockOptions, run: (lock: unknown) => unknown) => {
+  media.locks = { request: (name: string, options: LockOptions, run: (lock: unknown) => unknown) => {
+    if (name === CALL_QUIET_LOCK) return Promise.resolve(run({}));
     asked.push(options);
     if (evict && !options.steal) return Promise.resolve(run(null));
     evict?.();
@@ -339,6 +342,75 @@ test('one call per browser: another window asks, then takes it over', async (t) 
   await flush();
   assert.equal(reason, 'replaced');
   assert.equal(track().readyState, 'ended');
+});
+
+test('the whole browser keeps quiet from the yes to the end of the call, however it ends', async (t) => {
+  let ready: (state: { state: 'ready' } | { state: 'needs-setup' }) => void = () => {};
+  const { media, track } = setup(t, { availability: () => new Promise((resolve) => { ready = resolve; }) });
+  const browser = fakeBrowserLocks();
+  const mine = browser.open();
+  const { locks: elsewhere } = browser.open();
+  media.locks = mine.locks;
+  // What another tab reads, then this one.
+  const quiet = async () => {
+    const { held } = await elsewhere.query();
+    const there = held!.some((lock) => lock.name === CALL_QUIET_LOCK);
+    assert.equal(await callInProgress(), there);
+    return there;
+  };
+  const connecting = async () => {
+    const opening = callHost.open({ engine: ref });
+    callConsentAsk()?.answer('granted');
+    await flush();
+    assert.equal(await quiet(), true, 'while the call is connecting');
+    return opening;
+  };
+  const connected = async () => {
+    const opening = connecting();
+    await flush();
+    await flush();
+    ready({ state: 'ready' });
+    const lease = await opening;
+    assert.ok(lease);
+    return lease;
+  };
+
+  const asked = callHost.open({ engine: ref });
+  await flush();
+  assert.equal(await quiet(), false, 'a card left open is not a call yet');
+  callConsentAsk()!.answer(null);
+  await asked;
+
+  const lease = await connected();
+  assert.equal(await quiet(), true);
+  lease.setMuted(true);
+  assert.equal(await quiet(), true, 'a muted microphone is still a call');
+  hangUpCall();
+  await flush();
+  assert.equal(await quiet(), false);
+
+  await connected();
+  track().unplug();
+  await flush();
+  assert.equal(await quiet(), false, 'the microphone was lost');
+
+  const unready = connecting().catch((error: { code?: string }) => error.code);
+  await flush();
+  await flush();
+  ready({ state: 'needs-setup' });
+  assert.equal(await unready, 'needs-setup');
+  await flush();
+  assert.equal(await quiet(), false, 'the engine was not ready');
+
+  media.ask = () => Promise.reject(new Error('refused'));
+  await assert.rejects(connected());
+  await flush();
+  assert.equal(await quiet(), false, 'no microphone');
+
+  media.ask = () => Promise.resolve(new FakeStream());
+  await connected();
+  mine.crash();
+  assert.equal((await elsewhere.query()).held!.length, 0, 'the tab of the call is gone, and its silence with it');
 });
 
 test('a call made of parts asks for all of them at once, and its no does not stop dictation', async (t) => {
