@@ -29,6 +29,18 @@ causal trace (`missions:read`). `ctx.missions.rename` sets a title by hand
 
 ***
 
+### mission\_outcome
+
+> **mission\_outcome**: [`PluginMissionOutcomeEvent`](PluginMissionOutcomeEvent.md)
+
+***
+
+### mission\_quiet
+
+> **mission\_quiet**: [`PluginMissionQuietEvent`](PluginMissionQuietEvent.md)
+
+***
+
 ### mission\_started
 
 > **mission\_started**: [`PluginMissionStartedEvent`](PluginMissionStartedEvent.md)

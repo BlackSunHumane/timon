@@ -19,7 +19,7 @@
 
 ### speak()
 
-> **speak**(`text`): `Promise`\<`"interrupted"` \| `"done"`\>
+> **speak**(`text`): `Promise`\<`"done"` \| `"interrupted"`\>
 
 One sentence or more, spoken in order. Resolves when heard.
 
@@ -31,7 +31,7 @@ One sentence or more, spoken in order. Resolves when heard.
 
 #### Returns
 
-`Promise`\<`"interrupted"` \| `"done"`\>
+`Promise`\<`"done"` \| `"interrupted"`\>
 
 ***
 
