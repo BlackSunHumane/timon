@@ -11,13 +11,13 @@ import type { EventRow } from '../db.js';
 
 process.env.TIMON_HOME = mkdtempSync(join(tmpdir(), 'timon-voice-answer-'));
 
-const { followTurnEnds, spokenMarkdown, turnAnswer } = await import('../../../plugins/gpt-live/src/codex/answer.js');
+const { followTurnEnds, spokenMarkdown, turnAnswer } = await import('../../../plugins/call/src/answer.js');
 const { bus } = await import('../bus.js');
-const { useTimon } = await import('../../../plugins/gpt-live/src/timon.js');
+const { useTimon } = await import('../../../plugins/call/src/timon.js');
 const { systemApi } = await import('../../tests/helpers/system-api.js');
 const { Context } = await import('@deepseek-ai/cordis');
 const ctx = new Context();
-useTimon(await systemApi('gpt-live', ctx));
+useTimon(await systemApi('call', ctx));
 
 test('markdown is said as it reads on screen', () => {
   assert.equal(spokenMarkdown('## Done\n\n**Two** files changed, see [the diff](https://example.com/d_1).\n\n- `user_id` is *now* typed\n- ~~nothing~~ else'),

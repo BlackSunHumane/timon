@@ -321,7 +321,9 @@ const PACKAGES: Package[] = [
 const allShipped = resolveBuiltins({ release: null });
 
 const manifestOf = (builtin: { dir: string }) => (JSON.parse(readFileSync(join(builtin.dir, 'package.json'), 'utf8')) as { timon: { id: string; requires?: Record<string, string> } }).timon;
-const requiredPackages = (builtin: { dir: string }) => Object.keys(manifestOf(builtin).requires ?? {}).filter((name) => name in PACKAGED_MODULES);
+/** The shipped packages this one requires, by plugin id, whether it names them so or as the module they were. */
+const requiredPackages = (builtin: { dir: string }) => Object.keys(manifestOf(builtin).requires ?? {})
+  .map((name) => PACKAGED_MODULES[name] ?? name).filter((id) => allShipped.some((b) => manifestOf(b).id === id));
 
 /** An install on disk: its config and its plugins folder survive each `boot`. */
 function home(t: TestContext) {
@@ -415,7 +417,7 @@ for (const { module, route, seed, offByDefault } of PACKAGES) {
   const builtin = allShipped.find((b) => manifestOf(b).id === id)!;
   // Alone, but for the packages it requires: the others register process-wide things a second boot would trip on.
   const needs = requiredPackages(builtin);
-  const shipped = [builtin, ...allShipped.filter((b) => needs.includes(formerModuleId(manifestOf(b).id) ?? ''))];
+  const shipped = [builtin, ...allShipped.filter((b) => needs.includes(manifestOf(b).id))];
 
   test(`${id}: removed, absent after a restart, back from the shipped copy with its data`, async (t) => {
     const install = home(t);
@@ -505,7 +507,7 @@ for (const { module, route, seed, offByDefault } of PACKAGES) {
     setLicenseState({ ...fixed, modules: ['@timon/missions'] });
     install.write(on);
     assert.equal((await daemon.record(id))?.reason, 'skipped:unlicensed');
-    setLicenseState({ ...fixed, modules: [module, ...needs] });
+    setLicenseState({ ...fixed, modules: [module, ...needs.flatMap((need) => formerModuleId(need) ?? [])] });
     const included = await daemon.record(id);
     assert.equal(included?.state, 'active', included?.error ?? '');
 

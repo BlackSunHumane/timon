@@ -23,6 +23,7 @@
     "author": "Timon",
     "icon": "icon.svg",
     "permissions": [],
+    "requires": { "call": "0.1.0" },
     "system": ["backends", "events", "host", "http", "identity", "kit", "missions", "settings"],
     "license": {
       "required": false

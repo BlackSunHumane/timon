@@ -151,6 +151,10 @@
       "source": "../plugins/vault"
     },
     {
+      "pkg": "@timon-ai/plugin-call",
+      "source": "../plugins/call"
+    },
+    {
       "pkg": "@timon-ai/plugin-gpt-live",
       "source": "../plugins/gpt-live"
     },

@@ -14,7 +14,8 @@
  *
  * Experimental and off by default (`TIMON_GPT_LIVE_ENABLED`).
  */
-import { followTurnEnds } from './codex/answer.js';
+import { followTurnEnds } from '../../call/src/answer.js';
+import { useTimon as lendToCall } from '../../call/src/timon.js';
 import { createCodexVoice, hostCodexLauncher } from './codex/calls.js';
 import { codexAuthFile } from './codex/home.js';
 import { registerCodexRoutes } from './codex/routes.js';
@@ -23,6 +24,7 @@ import { useTimon, type Timon } from './timon.js';
 
 export function apply(ctx: { timon: Timon; effect(run: () => () => void): unknown }): void {
   useTimon(ctx.timon);
+  lendToCall(ctx.timon);
   const router = ctx.timon.http.router();
   registerRoutes(router);
   const voice = createCodexVoice({

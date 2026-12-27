@@ -1,14 +1,10 @@
-// src/timon.ts
+// ../call/src/timon.ts
 var timon;
-function schema(build) {
-  let built = null;
-  return () => (built ??= { value: build(timon.kit.z) }).value;
-}
 function useTimon(api) {
   timon = api;
 }
 
-// src/codex/answer.ts
+// ../call/src/answer.ts
 function followTurnEnds(voice) {
   const onEvent = (event) => {
     if (event.kind !== "turn_complete" || event.outcome === "cancelled") return;
@@ -82,6 +78,16 @@ function turnAnswer(events, request, since) {
 // src/codex/calls.ts
 import { randomUUID as randomUUID2 } from "node:crypto";
 
+// src/timon.ts
+var timon2;
+function schema(build) {
+  let built = null;
+  return () => (built ??= { value: build(timon2.kit.z) }).value;
+}
+function useTimon2(api) {
+  timon2 = api;
+}
+
 // src/codex/app-server.ts
 var Message = schema((z) => z.object({
   id: z.union([z.number(), z.string()]).optional(),
@@ -152,8 +158,8 @@ var AppServer = class {
     this.closing = true;
     this.failPending();
     this.child.stdin?.end();
-    timon.host.stopProcessGroup(this.child, "SIGTERM");
-    this.killTimer = setTimeout(() => timon.host.stopProcessGroup(this.child, "SIGKILL"), KILL_AFTER_MS);
+    timon2.host.stopProcessGroup(this.child, "SIGTERM");
+    this.killTimer = setTimeout(() => timon2.host.stopProcessGroup(this.child, "SIGKILL"), KILL_AFTER_MS);
     this.killTimer.unref();
   }
   write(message) {
@@ -215,7 +221,7 @@ var AppServer = class {
 };
 
 // src/codex/errors.ts
-var apiError = (...args) => timon.kit.apiError(...args);
+var apiError = (...args) => timon2.kit.apiError(...args);
 var VoiceError = class extends Error {
   constructor(status, body) {
     super(body.error);
@@ -305,7 +311,7 @@ var AuthJson = schema((z) => z.object({
   last_refresh: z.string().nullable().optional()
 }).passthrough());
 function codexAuthFile(userId) {
-  const dir = timon.backends.signInFolder("codex", userId) ?? resolve(process.env.CODEX_AUTH_DIR || join(homedir(), ".codex"));
+  const dir = timon2.backends.signInFolder("codex", userId) ?? resolve(process.env.CODEX_AUTH_DIR || join(homedir(), ".codex"));
   return join(dir, AUTH_FILE);
 }
 function readAuth(path) {
@@ -351,7 +357,7 @@ var CONFIG_TOML = [
   ""
 ].join("\n");
 function createVoiceHome(root, authFile) {
-  const { ensurePrivateDir } = timon.host;
+  const { ensurePrivateDir } = timon2.host;
   ensurePrivateDir(root);
   const dir = ensurePrivateDir(join(root, randomUUID()));
   const work = join(dir, "work");
@@ -512,7 +518,7 @@ var DEFAULT_LIMITS = {
 var MAX_EXPECTED = 20;
 var EXPECTED_SLACK_MS = 5e3;
 function voiceEnv(source = process.env) {
-  const env = timon.host.systemEnv(source);
+  const env = timon2.host.systemEnv(source);
   for (const key of Object.keys(env)) if (/^(TIMON|OPENAI|ANTHROPIC|CODEX)_/i.test(key)) delete env[key];
   return env;
 }
@@ -520,14 +526,14 @@ function hostCodexLauncher() {
   return {
     async version() {
       try {
-        const answer = await timon.host.getHost().execAsync("codex", ["--version"], { env: voiceEnv(), timeout: 5e3 });
+        const answer = await timon2.host.getHost().execAsync("codex", ["--version"], { env: voiceEnv(), timeout: 5e3 });
         return answer.code === 0 ? answer.stdout : null;
       } catch {
         return null;
       }
     },
     // A group of its own on POSIX, so ending a call ends what the CLI started.
-    spawn: (args, options) => timon.host.getHost().spawn("codex", args, {
+    spawn: (args, options) => timon2.host.getHost().spawn("codex", args, {
       ...options,
       stdio: ["pipe", "pipe", "pipe"],
       detached: process.platform !== "win32"
@@ -582,7 +588,7 @@ function createCodexVoice(deps) {
     try {
       authFile = deps.authFile(userId);
     } catch (error) {
-      if (error instanceof timon.backends.BackendAccountError) return { state: "no_account" };
+      if (error instanceof timon2.backends.BackendAccountError) return { state: "no_account" };
       throw error;
     }
     return isChatGptSignIn(authFile) ? { state: "ready", version } : { state: "signed_out" };
@@ -884,7 +890,6 @@ function createCodexVoice(deps) {
 // src/routes.ts
 var GPT_LIVE_SETTING = "TIMON_GPT_LIVE_ENABLED";
 var GPT_LIVE_PACE_SETTING = "TIMON_GPT_LIVE_PACE";
-var VOICE_TRANSCRIPT_EVENT = "voice_transcript";
 var DEFAULT_INSTRUCTIONS = `You are the voice of Timon for the agent of the user's current mission. You speak for that agent; you are not it. Speak warmly and naturally, clearly and concisely.
 The real work is done by a backend agent that runs in the user's current conversation, with the user's files, projects and memory.
 Answer in the language the user speaks.
@@ -933,7 +938,7 @@ var PACE_INSTRUCTIONS = {
 };
 var PACE_HOLDS = "Hold this pace for everything you say, all the way through, including when you read out or sum up the backend agent's answers.";
 function voicePace() {
-  const value = timon.settings.settingStr(GPT_LIVE_PACE_SETTING);
+  const value = timon2.settings.settingStr(GPT_LIVE_PACE_SETTING);
   return value === "calm" || value === "fast" ? value : "normal";
 }
 function voicePrompt(extra) {
@@ -958,20 +963,6 @@ var SessionBody = schema((z) => z.object({
   /** Latest text messages of the chat, oldest first, so the voice picks up
    *  the thread instead of starting blank. */
   history: z.array(HistoryMessage()).max(MAX_HISTORY_MESSAGES).optional()
-}));
-var TimelineMs = schema((z) => z.number().int().min(0).max(24 * 36e5));
-var VoiceTranscriptBody = schema((z) => z.object({
-  /** `voice` is what GPT-Live actually said aloud (its output transcript). */
-  role: z.enum(["user", "voice"]),
-  text: z.string().trim().min(1).max(4e3),
-  startMs: TimelineMs().optional(),
-  endMs: TimelineMs().optional(),
-  /** Browser-minted id of the bubble already on screen, so the echo coming
-   *  back through the stream does not paint it a second time. */
-  clientId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
-  /** GPT-Live reading out an answer the agent already wrote in the thread:
-   *  kept for the record, hidden from the thread so it is not shown twice. */
-  relay: z.boolean().optional()
 }));
 var AudioRoute = schema((z) => z.enum(["default", "speakerphone", "earpiece", "wired", "bluetooth", "usb", "other"]));
 var SphereReport = schema((z) => z.object({
@@ -1024,9 +1015,9 @@ var PlaybackReport = schema((z) => z.object({
 }).strict());
 var REPORTS_PER_MINUTE = 10;
 function registerRoutes(router) {
-  const { apiError: apiError2 } = timon.kit;
-  const { settingBool } = timon.settings;
-  const { forbidden, isPersonAuth, rejectIfDenied, requireAuth, viewerFromRequest } = timon.identity;
+  const { apiError: apiError2 } = timon2.kit;
+  const { settingBool } = timon2.settings;
+  const { forbidden, isPersonAuth, rejectIfDenied, requireAuth } = timon2.identity;
   router.get("/api/gpt-live/status", (req, res) => {
     if (!requireAuth(req, res)) return;
     res.json({ enabled: settingBool(GPT_LIVE_SETTING), pace: voicePace() });
@@ -1052,35 +1043,6 @@ function registerRoutes(router) {
     if (window.count <= REPORTS_PER_MINUTE) console.info(`[gpt-live] playback: ${JSON.stringify(parsed.data)}`);
     res.status(204).end();
   });
-  router.post("/api/missions/:id/voice-transcript", (req, res) => {
-    if (!requireAuth(req, res)) return;
-    if (rejectIfDenied(req, res, "missions:spawn")) return;
-    const mission = timon.missions.get(viewerFromRequest(req), req.params.id);
-    if (!mission) {
-      res.status(404).json(apiError2("mission_not_found", "mission not found"));
-      return;
-    }
-    const parsed = VoiceTranscriptBody().safeParse(req.body ?? {});
-    if (!parsed.success) {
-      res.status(400).json(apiError2("gpt_live_transcript_invalid", "a role and a non-empty text (4000 characters max) are required"));
-      return;
-    }
-    if (!settingBool(GPT_LIVE_SETTING)) {
-      res.status(409).json(apiError2("gpt_live_disabled", "GPT-Live is disabled"));
-      return;
-    }
-    const { role, text, startMs, endMs, clientId, relay } = parsed.data;
-    const payload2 = {
-      type: VOICE_TRANSCRIPT_EVENT,
-      role,
-      text,
-      start_ms: startMs ?? null,
-      end_ms: endMs ?? null,
-      client_id: clientId ?? null,
-      ...relay && role === "voice" ? { relay: true } : {}
-    };
-    res.status(201).json(timon.missions.record(mission.id, VOICE_TRANSCRIPT_EVENT, payload2));
-  });
 }
 
 // src/codex/routes.ts
@@ -1101,7 +1063,7 @@ var DelegationBody = schema((z) => z.object({
 }).strict());
 var VisibilityBody = schema((z) => z.object({ hidden: z.boolean() }).strict());
 function caller(req, res) {
-  const { forbidden, isPersonAuth, rejectIfDenied, requireAuth } = timon.identity;
+  const { forbidden, isPersonAuth, rejectIfDenied, requireAuth } = timon2.identity;
   if (!requireAuth(req, res)) return null;
   if (!isPersonAuth(req.auth) || !req.auth.user) {
     forbidden(req, res, { kind: "account_required", reason: "a voice call is for a signed-in person" });
@@ -1125,7 +1087,7 @@ function callId(req, res) {
   return null;
 }
 function registerCodexRoutes(router, voice) {
-  const { apiError: apiError2 } = timon.kit;
+  const { apiError: apiError2 } = timon2.kit;
   router.get("/api/gpt-live/codex/status", async (req, res) => {
     const userId = caller(req, res);
     if (!userId) return;
@@ -1143,7 +1105,7 @@ function registerCodexRoutes(router, voice) {
       res.status(400).json(apiError2("gpt_live_session_invalid", "an SDP offer is required, with at most 40 history messages"));
       return;
     }
-    if (!timon.settings.settingBool(GPT_LIVE_SETTING)) {
+    if (!timon2.settings.settingBool(GPT_LIVE_SETTING)) {
       res.status(409).json(apiError2("gpt_live_disabled", "GPT-Live is disabled"));
       return;
     }
@@ -1198,8 +1160,8 @@ function registerCodexRoutes(router, voice) {
       return;
     }
     const { delegationId, missionId, request, fallback } = parsed.data;
-    const viewer = timon.identity.viewerFromRequest(req);
-    if (!timon.missions.get(viewer, missionId)) {
+    const viewer = timon2.identity.viewerFromRequest(req);
+    if (!timon2.missions.get(viewer, missionId)) {
       res.status(404).json(apiError2("mission_not_found", "mission not found"));
       return;
     }
@@ -1209,7 +1171,7 @@ function registerCodexRoutes(router, voice) {
         fallback,
         // Asked again at delivery: access may be withdrawn during a call.
         read: (since) => {
-          const events = timon.missions.events(viewer, missionId);
+          const events = timon2.missions.events(viewer, missionId);
           return events && turnAnswer(events, request, since);
         }
       });
@@ -1251,6 +1213,7 @@ function registerCodexRoutes(router, voice) {
 
 // src/index.ts
 function apply(ctx) {
+  useTimon2(ctx.timon);
   useTimon(ctx.timon);
   const router = ctx.timon.http.router();
   registerRoutes(router);

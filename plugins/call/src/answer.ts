@@ -3,7 +3,7 @@
  * frozen by its phone cannot hand it over, so the daemon reads it from the
  * mission itself, the same words the page would have sent.
  */
-import { timon, type Timon } from '../timon.js';
+import { timon, type Timon } from './timon.js';
 
 type BusEvent = Parameters<Parameters<Timon['events']['on']>[0]>[0];
 type EventRow = NonNullable<ReturnType<Timon['missions']['events']>>[number];
