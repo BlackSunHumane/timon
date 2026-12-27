@@ -1,0 +1,48 @@
+{
+  "settingsTitle": "Appels vocaux",
+  "engine": "Moteur vocal",
+  "engineAuto": "Automatique",
+  "engineGone": "{engine} (n’est plus installé)",
+  "noEngine": "Aucun moteur vocal n’est installé.",
+  "refused": "Vous n’avez pas autorisé {engine} dans vos appels.",
+  "openSettings": "Réglages de la voix",
+  "consentRefused": "{engine} n’est pas autorisé dans vos appels",
+  "consentGranted": "{engine} est autorisé dans vos appels",
+  "consentAgain": "Redemander",
+  "mute": "Couper le micro",
+  "unmute": "Rouvrir le micro",
+  "openConversation": "Ouvrir la conversation",
+  "restart": "Rappeler",
+  "phase": {
+    "connecting": "Connexion…",
+    "reconnecting": "Reconnexion…",
+    "ended": "Appel terminé"
+  },
+  "activity": {
+    "listening": "À l’écoute",
+    "hearing": "Vous entend",
+    "working": "Au travail",
+    "speaking": "Parle"
+  },
+  "didNotCatch": "Je n’ai pas compris. Pouvez-vous répéter ?",
+  "noWrittenAnswer": "L'agent a terminé sans réponse écrite.",
+  "stillLoading": "La conversation est encore en cours de chargement. Réessayez dans un instant.",
+  "notLoaded": "La conversation n’a pas pu être chargée : rien n’a été envoyé.",
+  "tooMany": "Trop de demandes attendent déjà. Réessayez quand l’une d’elles sera terminée.",
+  "requestFailed": "La demande n’a pas pu être envoyée.",
+  "notOpened": "L’appel n’a pas pu démarrer.",
+  "microphoneLost": "Le micro a été débranché.",
+  "endedLimit": "L’appel a atteint sa durée maximale.",
+  "dropped": "L’appel a été interrompu.",
+  "replaced": "L’appel a été repris par une autre fenêtre ou un autre appareil.",
+  "problem": {
+    "unavailable": "Le moteur vocal n’est pas disponible.",
+    "needs-setup": "Le moteur vocal n’est pas encore configuré.",
+    "busy": "Un autre appel est déjà en train de démarrer.",
+    "denied": "L’accès au micro a été refusé.",
+    "quota": "La limite d’utilisation du service vocal est atteinte.",
+    "network": "Le service vocal est injoignable.",
+    "crashed": "Le moteur vocal a cessé de fonctionner.",
+    "unsupported": "Le moteur vocal ne fonctionne pas avec cette version."
+  }
+}

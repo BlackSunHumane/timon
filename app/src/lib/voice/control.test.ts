@@ -35,7 +35,7 @@ test('no package, no button; one that leaves takes its call and its listeners al
   const leaveFirst = registerCallControl(first.control);
   assert.equal(callControlView().engine, 'Acme');
   first.set({ engine: 'Acme', call: { state: 'live', missionId: null, draftKey: 'd' } });
-  first.tell({ type: 'sent', missionId: 'm' });
+  first.tell({ type: 'sent', missionId: 'm', draftKey: 'd' });
   assert.deepEqual([changes, heard], [2, ['sent']]);
 
   const second = fake('Other');

@@ -191,7 +191,7 @@ export { onAccountChange as onAccountAnnounced } from '@/lib/account-change';
 export const PRODUCT_NAME: string = BRAND.displayName;
 export { machineScopedStorage } from '@/lib/machines/machine-storage';
 export { mdToSafeHtml } from '@/lib/markdown';
-export { useSettingsNavigation } from '@/lib/settings-navigation';
+export { openSettingsFromAnywhere, useSettingsNavigation } from '@/lib/settings-navigation';
 export type { ProjectSignalProblem } from '@/components/project-signal/project-signal';
 export type { ProjectSignalLineTone } from '@/components/project-signal/signal-line';
 export type { ClientContext } from './loader';
@@ -199,7 +199,7 @@ export type { WidgetProps } from '@/components/widget-host/widget-props';
 export { sseOn } from '@/lib/sse-stream';
 // A voice call: the microphone, the sound and the consent stay with the app, the package holds the conversation.
 export { CallSphere } from '@/components/call/call-sphere';
-export { callHost, type CallHost, type CallLease, type CallLeaseEnd } from '@/lib/voice/lease';
+export { callHost, hangUpCall, type CallHost, type CallLease, type CallLeaseEnd } from '@/lib/voice/lease';
 export { chooseEngine, chosenEngine } from '@/lib/voice/choice';
 export { consentRequest, subscribeCallConsent } from '@/lib/voice/consent';
 export { callEngines, subscribeCallEngines } from '@/lib/voice/engines';

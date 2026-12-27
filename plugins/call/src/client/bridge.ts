@@ -1,36 +1,30 @@
 /**
- * Pure half of the GPT-Live bridge: the spoken exchange grouped into turns,
- * which of those turns become a delegated request, and how the agent's answer
- * is cut down to what GPT-Live accepts.
+ * The spoken exchange grouped into turns, and which of those turns become a
+ * request to the agent. Pure.
  *
- * GPT-Live streams two transcripts — the user's words and what it actually
+ * An engine gives two transcripts — the user's words and what it actually
  * says — as fragments stamped on the audio timeline. Both may talk at once, and
  * the user pauses at will: see `appendFragment` for where a turn ends.
  *
- * A delegation often carries only the end of what was asked: the request is
- * rebuilt with the user's words heard since the previous delegation. Those
- * words are therefore HELD, not journaled, until we know their fate — a
- * delegated turn becomes the mission's user message, and journaling it too
- * would show it twice. A held turn is journaled once GPT-Live has answered it
- * itself.
+ * A request often carries only the end of what was asked: it is rebuilt with
+ * the user's words heard since the previous one. Those words are therefore
+ * HELD, not journaled, until we know their fate — a delegated turn becomes the
+ * mission's user message, and journaling it too would show it twice. A held
+ * turn is journaled once the voice has answered it itself.
  */
 
-import { closesNoise, isNoiseOnly, withoutNoises } from './noises';
-
-/** GPT-Live accepts at most 500 tokens per append. ~3 characters a token in
- *  French keeps a margin; the full answer stays in the chat anyway. */
-export const MAX_SPOKEN_CHARS = 1400;
+import { closesNoise, isNoiseOnly, withoutNoises } from './noises.js';
 
 /** A pause in the audio short enough to be the same sentence. */
 export const TURN_GAP_MS = 1200;
 
-/** Silence after which GPT-Live's own turn is over. Its transcript arrives at
+/** Silence after which the voice's own turn is over. Its transcript arrives at
  *  the pace of the audio, and the synthesis pauses well past `TURN_GAP_MS` on
  *  an identifier read out character by character: one answer then split into
  *  two bubbles. */
 export const VOICE_GAP_MS = 6000;
 
-/** GPT-Live is audibly talking: its turn is open AND a fragment came recently.
+/** The voice is audibly talking: its turn is open AND a fragment came recently.
  *  An open voice turn alone is not enough, it outlives the speech by
  *  `VOICE_GAP_MS`. */
 export function isSpeaking(state: VoiceTranscript, now: number): boolean {
@@ -42,7 +36,7 @@ export function isSpeaking(state: VoiceTranscript, now: number): boolean {
 export const MAX_CONTEXT_TURNS = 12;
 export const MAX_CONTEXT_CHARS = 4000;
 
-/** `voice` is GPT-Live itself: its output transcript, what the user heard. */
+/** `voice` is the engine itself: its output transcript, what the user heard. */
 export type VoiceSpeaker = 'user' | 'voice';
 
 export type VoiceTurn = {
@@ -54,7 +48,7 @@ export type VoiceTurn = {
   endMs: number | null;
   /** Local clock of the last fragment, for the silence rule. */
   lastAt: number;
-  /** GPT-Live reading out an answer the agent already wrote in the thread:
+  /** The voice reading out an answer the agent already wrote in the thread:
    *  the chat shows the written one only. */
   relay?: boolean;
   /** Said by the voice over the user's sentence: not on screen, so that it
@@ -74,10 +68,10 @@ export type VoiceTranscript = {
   aside: VoiceTurn[];
   /** Journaled turns since the last delegation: the agent never heard them. */
   recent: VoiceTurn[];
-  /** Request of the previous delegation, reused when GPT-Live delegates
+  /** Request of the previous delegation, reused when the engine delegates
    *  twice on one utterance (a correction, a follow-up). */
   lastRequest: string;
-  /** An agent answer was handed to GPT-Live and the user has not spoken
+  /** An agent answer was handed to the voice and the user has not spoken
    *  since: whatever it says now is that answer read aloud. */
   relaying: boolean;
   /** Audio time at which the user was last heard. */
@@ -268,7 +262,21 @@ export function appendFragment(
   return appendToBlock(from, speaker, said, now, newId);
 }
 
-/** An agent answer was just handed to GPT-Live. What it was saying before
+/** The words `before` of a turn were heard anew as `after`: an engine may correct
+ *  itself. Nothing changes once they are part of a request, or written. */
+export function reviseFragment(state: VoiceTranscript, speaker: VoiceSpeaker, before: string, after: string): VoiceTranscript {
+  const revised = (turn: VoiceTurn): VoiceTurn => ({ ...turn, text: turn.text.slice(0, turn.text.length - before.length) + after });
+  const has = (turn: VoiceTurn | null): turn is VoiceTurn => !!turn && turn.speaker === speaker && turn.text.endsWith(before);
+  const open = state.open[speaker];
+  if (has(open)) return withTurn(state, speaker, revised(open));
+  for (const list of ['held', 'aside'] as const) {
+    const last = [...state[list]].reverse().find(has);
+    if (last) return { ...state, [list]: state[list].map((turn) => (turn === last ? revised(turn) : turn)) };
+  }
+  return state;
+}
+
+/** An agent answer was just handed to the voice. What it was saying before
  *  closes now, so the reading starts a turn of its own. */
 export function startRelay(state: VoiceTranscript): Step {
   const step = close(state, 'voice');
@@ -425,20 +433,4 @@ export function journalAnchored(state: VoiceTranscript): Step {
     },
     journal: [...done, ...open].filter((turn) => !!turnText(turn)),
   };
-}
-
-/** Whether words transcribed late are already part of the request sent. */
-export function alreadyAsked(state: VoiceTranscript, delta: string): boolean {
-  return letters(state.lastRequest).includes(letters(withoutNoises(delta)));
-}
-
-/** Agent bubbles are HTML; GPT-Live wants plain prose, without code blocks it
- *  would read aloud character by character. */
-export function spokenAnswer(html: string, plain: (html: string) => string): string {
-  const withoutCode = html.replace(/<pre[\s\S]*?<\/pre>/gi, ' (code shown in the chat) ');
-  const text = plain(withoutCode).replace(/\s+/g, ' ').trim();
-  if (text.length <= MAX_SPOKEN_CHARS) return text;
-  const cut = text.slice(0, MAX_SPOKEN_CHARS);
-  const sentence = cut.lastIndexOf('. ');
-  return `${sentence > MAX_SPOKEN_CHARS / 2 ? cut.slice(0, sentence + 1) : cut}… (the rest is in the chat)`;
 }

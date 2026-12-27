@@ -1,0 +1,48 @@
+{
+  "settingsTitle": "Chiamate vocali",
+  "engine": "Motore vocale",
+  "engineAuto": "Automatico",
+  "engineGone": "{engine} (non più installato)",
+  "noEngine": "Nessun motore vocale installato.",
+  "refused": "Non hai consentito {engine} nelle tue chiamate.",
+  "openSettings": "Impostazioni vocali",
+  "consentRefused": "{engine} non è consentito nelle tue chiamate",
+  "consentGranted": "{engine} è consentito nelle tue chiamate",
+  "consentAgain": "Chiedi di nuovo",
+  "mute": "Disattiva il microfono",
+  "unmute": "Riattiva il microfono",
+  "openConversation": "Apri la conversazione",
+  "restart": "Richiama",
+  "phase": {
+    "connecting": "Connessione…",
+    "reconnecting": "Riconnessione…",
+    "ended": "Chiamata terminata"
+  },
+  "activity": {
+    "listening": "In ascolto",
+    "hearing": "Ti sente",
+    "working": "Al lavoro",
+    "speaking": "Sta parlando"
+  },
+  "didNotCatch": "Non ho capito. Puoi ripetere?",
+  "noWrittenAnswer": "L’agente ha terminato senza una risposta scritta.",
+  "stillLoading": "La conversazione è ancora in caricamento. Riprova tra un momento.",
+  "notLoaded": "Non è stato possibile caricare la conversazione: non è stato inviato nulla.",
+  "tooMany": "Ci sono già troppe richieste in attesa. Riprova quando una sarà conclusa.",
+  "requestFailed": "Non è stato possibile inviare la richiesta.",
+  "notOpened": "Non è stato possibile avviare la chiamata.",
+  "microphoneLost": "Il microfono è stato scollegato.",
+  "endedLimit": "La chiamata ha raggiunto la durata massima.",
+  "dropped": "La chiamata è stata interrotta.",
+  "replaced": "La chiamata è stata presa da un’altra finestra o da un altro dispositivo.",
+  "problem": {
+    "unavailable": "Il motore vocale non è disponibile.",
+    "needs-setup": "Il motore vocale non è ancora configurato.",
+    "busy": "Un’altra chiamata si sta già avviando.",
+    "denied": "L’accesso al microfono è stato negato.",
+    "quota": "È stato raggiunto il limite d’uso del servizio vocale.",
+    "network": "Il servizio vocale non è raggiungibile.",
+    "crashed": "Il motore vocale ha smesso di funzionare.",
+    "unsupported": "Il motore vocale non funziona con questa versione."
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "settingsTitle": "语音通话",
+  "engine": "语音引擎",
+  "engineAuto": "自动",
+  "engineGone": "{engine}(已不再安装)",
+  "noEngine": "未安装语音引擎。",
+  "refused": "你没有允许在通话中使用 {engine}。",
+  "openSettings": "语音设置",
+  "consentRefused": "通话中不允许使用 {engine}",
+  "consentGranted": "通话中允许使用 {engine}",
+  "consentAgain": "重新询问",
+  "mute": "将麦克风静音",
+  "unmute": "重新打开麦克风",
+  "openConversation": "打开对话",
+  "restart": "重新通话",
+  "phase": {
+    "connecting": "正在连接…",
+    "reconnecting": "正在重新连接…",
+    "ended": "通话已结束"
+  },
+  "activity": {
+    "listening": "正在聆听",
+    "hearing": "正在听你说",
+    "working": "正在处理",
+    "speaking": "正在说话"
+  },
+  "didNotCatch": "我没听清,可以再说一遍吗?",
+  "noWrittenAnswer": "智能体已完成,但没有书面回复。",
+  "stillLoading": "对话仍在加载,请稍后再试。",
+  "notLoaded": "无法加载对话,因此没有发送任何内容。",
+  "tooMany": "等待中的请求过多,请等其中一个完成后再试。",
+  "requestFailed": "无法发送请求。",
+  "notOpened": "无法开始通话。",
+  "microphoneLost": "麦克风已断开。",
+  "endedLimit": "通话已达到最长时长。",
+  "dropped": "通话已中断。",
+  "replaced": "通话已被另一个窗口或设备接管。",
+  "problem": {
+    "unavailable": "语音引擎不可用。",
+    "needs-setup": "语音引擎尚未设置。",
+    "busy": "另一个通话正在开始。",
+    "denied": "麦克风访问被拒绝。",
+    "quota": "已达到语音服务的使用上限。",
+    "network": "无法连接语音服务。",
+    "crashed": "语音引擎已停止工作。",
+    "unsupported": "语音引擎不支持此版本。"
+  }
+}
