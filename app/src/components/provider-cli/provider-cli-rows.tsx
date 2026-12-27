@@ -14,7 +14,7 @@
  * instead: "Sign in" opens the page-and-code dialog, no terminal. The rest of
  * its configuration (long-lived token, reconnecting) lives on its own page.
  */
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ExternalLink, KeyRound, Loader2, LogIn, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CommandToRun } from '@/components/command-to-run';
@@ -104,29 +104,33 @@ export function ProviderCliRows(): ReactElement | null {
   }, [backends, jobs, chained, signIn]);
 
   if (!host) return null;
-  if (host.unavailable) return <p className="text-center text-sm text-muted-foreground">{t('providerClis.unavailable')}</p>;
+  if (host.unavailable) return (
+    <Button type="button" variant="ghost" onClick={() => void host.refresh()} disabled={host.busy}>
+      {t('providerClis.unavailable')} {t('providerClis.retry')}
+    </Button>
+  );
+  const row = (cli: ProviderCli, action?: ReactNode, primary = false) => (
+    <OnboardingProviderRow
+      key={cli.name} cli={cli} actionOverride={action} primary={primary}
+      job={host.jobs[cli.name] ?? null}
+      chained={chained.has(cli.name)}
+      unfound={unfound.has(cli.name)}
+      outcome={outcomes[cli.name] ?? null}
+      onInstall={() => void installThenSignIn(cli.name)}
+      onSignIn={() => signIn(cli.name)}
+    />
+  );
   return (
     <div className="flex w-full min-h-0 flex-col items-center gap-2">
       <div className="w-full min-h-0 overflow-y-auto rounded-2xl bg-card p-1.5 text-left shadow-elev-2" data-provider-rows>
         {host.backends
-          ? host.backends.map((cli) => (
-            <OnboardingProviderRow
-              key={cli.name}
-              cli={cli}
-              job={host.jobs[cli.name] ?? null}
-              chained={chained.has(cli.name)}
-              unfound={unfound.has(cli.name)}
-              outcome={outcomes[cli.name] ?? null}
-              onInstall={() => void installThenSignIn(cli.name)}
-              onSignIn={() => signIn(cli.name)}
-            />
-          ))
+          ? host.renderRows ? host.renderRows(row) : host.backends.map((cli) => row(cli))
           : Array.from({ length: SEARCH_ROWS }, (_, i) => <SearchRow key={i} />)}
       </div>
       {host.backends && (
         <Button type="button" size="sm" variant="ghost" className="h-7 gap-1.5 text-xs text-muted-foreground" disabled={host.busy || host.disabled} onClick={() => void host.refresh()}>
           <RefreshCw className={cn('size-3.5', host.busy && 'animate-spin')} aria-hidden />
-          {t('providerClis.retry')}
+          {t('chatPage.refresh')}
         </Button>
       )}
     </div>
@@ -152,7 +156,9 @@ function SearchRow(): ReactElement {
   );
 }
 
-function OnboardingProviderRow({ cli, job, chained, unfound, outcome, onInstall, onSignIn }: {
+function OnboardingProviderRow({ cli, job, chained, unfound, outcome, onInstall, onSignIn, actionOverride, primary }: {
+  actionOverride?: ReactNode;
+  primary: boolean;
   cli: ProviderCli;
   job: InstallJob | null;
   /** Its sign-in starts once the install ends. */
@@ -184,7 +190,7 @@ function OnboardingProviderRow({ cli, job, chained, unfound, outcome, onInstall,
   } else if (signingIn && cli.host?.tokenOnly === true) {
     // A macOS service outside the session reads no sign-in: the long-lived token alone runs it.
     action = (
-      <Button type="button" size="sm" variant="secondary" className="gap-1.5" disabled={blocked}
+      <Button type="button" size="sm" variant={primary ? 'default' : 'secondary'} className="gap-1.5" disabled={blocked}
         onClick={() => setDialog('token')} data-host-sign-in-offer="token">
         <KeyRound className="size-3.5" aria-hidden />{t('hostSignIn.token.createAction')}
       </Button>
@@ -193,7 +199,7 @@ function OnboardingProviderRow({ cli, job, chained, unfound, outcome, onInstall,
     // Signed in in the app when Timon can keep the sign-in; else the terminal's command.
     const inApp = cli.host?.browser === true;
     action = (
-      <Button type="button" size="sm" variant="secondary" className="gap-1.5" disabled={blocked}
+      <Button type="button" size="sm" variant={primary ? 'default' : 'secondary'} className="gap-1.5" disabled={blocked}
         onClick={inApp ? () => setDialog('login') : onSignIn} data-host-sign-in-offer={inApp ? 'login' : undefined}>
         <LogIn className="size-3.5" aria-hidden />{t('providerClis.signIn')}
       </Button>
@@ -214,7 +220,7 @@ function OnboardingProviderRow({ cli, job, chained, unfound, outcome, onInstall,
 
   return (
     <section aria-label={cli.label} data-state={running ? 'installing' : state} className="rounded-xl transition-colors hover:bg-muted/50">
-      <ProviderRow provider={onboardingProvider(cli)} mode="onboarding" action={action} />
+      <ProviderRow provider={onboardingProvider(cli)} mode="onboarding" action={actionOverride ?? action} />
       {cli.unsupportedVersion && (
         <p className="pb-2 pl-[52px] pr-2 text-xs text-amber-700 dark:text-amber-300">{t('providerClis.unsupportedVersion', { name: cli.label, version: cli.version ?? '' })}</p>
       )}

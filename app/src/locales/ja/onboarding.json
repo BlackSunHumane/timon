@@ -40,23 +40,29 @@
       "opening": "次の画面を開いています…"
     },
     "llm": {
-      "title": "LLMを\n選んでください。",
-      "subtitle": "Timonはすでにお持ちのAIサブスクリプションで動きます。トークン単位の請求は一切ありません。",
-      "plan": {
-        "title": "AIサブスクリプションを使う",
-        "detailAny": "すでに契約しているAIツール",
-        "hint": "TimonはこのマシンにすでにあるAIツールを探しました。",
-        "ready": "{names} で準備完了。",
-        "none": "続行するには、少なくとも1つのAIを接続してください。",
-        "anyway": "このまま続行"
-      },
-      "local": {
-        "title": "ローカルモデルを使う",
-        "detail": "Ollama。サブスクリプション不要、データはマシンの外に出ません",
-        "hint": "エージェントはこのコンピューター上のモデルで動きます。",
-        "ollama": "オープンモデル（Llama、Qwen、Mistral…）をローカルで実行します。",
-        "connect": "Ollamaが起動したら、{settingsPath} でプロバイダーとして追加してください。"
-      }
+      "title": "AI を選択",
+      "subtitle": "エージェントにどの AI を使いますか？",
+      "choose": "{name} を選択",
+      "selected": "選択中",
+      "select": "選択",
+      "localReady": "ローカルモデル · {model}",
+      "runner": "インストール済み · {name} が必要です",
+      "noModel": "インストール済み · Ollama を起動し、モデルをダウンロードしてください",
+      "local": "このコンピューターでモデルを実行",
+      "less": "閉じる",
+      "more": "もっと見る",
+      "free": "無料で始める",
+      "unproven": "サインイン済みの場合: {name} を使う",
+      "notice": "アカウントなしで DeepSeek を使うため、Timon は外部ツール OpenCode がなければインストールし、メッセージを外部プロバイダーに送信します。",
+      "offline": "AI が利用可能になるまでエージェントは応答できません。",
+      "skip": "AI なしで続ける",
+      "installing": "OpenCode をインストール中…",
+      "checking": "DeepSeek の利用可否を確認中…",
+      "saving": "選択を保存中…",
+      "failed": "OpenCode を設定できませんでした。接続を確認して再試行してください。",
+      "withdrawn": "無料の DeepSeek は利用できません。再試行するか別の AI を選択してください。",
+      "unverified": "無料の DeepSeek が利用可能か確認できませんでした。このまま続けられます。利用できない場合は、何も送信せずにエージェントがお知らせします。",
+      "saveFailed": "選択を保存できませんでした。再試行してください。"
     },
     "agent": {
       "title": "何を任せますか？",

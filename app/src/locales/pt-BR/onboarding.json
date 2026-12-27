@@ -40,23 +40,29 @@
       "opening": "Abrindo a próxima tela…"
     },
     "llm": {
-      "title": "Escolha\nseu LLM.",
-      "subtitle": "O Timon funciona com as assinaturas de IA que você já tem. Nunca uma cobrança por token.",
-      "plan": {
-        "title": "Usar minha assinatura de IA",
-        "detailAny": "As ferramentas de IA que você já paga",
-        "hint": "O Timon procurou as ferramentas de IA que já estão nesta máquina.",
-        "ready": "Pronto com {names}.",
-        "none": "Conecte pelo menos uma IA para continuar.",
-        "anyway": "Continuar mesmo assim"
-      },
-      "local": {
-        "title": "Usar modelos locais",
-        "detail": "Ollama, sem assinatura, nada sai da sua máquina",
-        "hint": "Seus agentes rodam nos próprios modelos deste computador.",
-        "ollama": "Roda modelos abertos (Llama, Qwen, Mistral…) localmente.",
-        "connect": "Quando o Ollama estiver rodando, adicione-o como provedor em {settingsPath}."
-      }
+      "title": "Escolha sua IA",
+      "subtitle": "Qual IA seu agente deve usar?",
+      "choose": "Escolher {name}",
+      "selected": "Selecionada",
+      "select": "Escolher",
+      "localReady": "Modelo local · {model}",
+      "runner": "Instalado · Requer {name}",
+      "noModel": "Instalado · Inicie o Ollama e baixe um modelo",
+      "local": "Execute modelos neste computador",
+      "less": "Ver menos",
+      "more": "Ver mais",
+      "free": "Começar grátis",
+      "unproven": "Já entrou na conta? Usar {name}",
+      "notice": "O Timon instala o OpenCode, uma ferramenta de terceiros, se ele não estiver presente, e envia suas mensagens a um provedor externo para usar o DeepSeek sem conta.",
+      "offline": "Seu agente não responderá até que uma IA esteja disponível.",
+      "skip": "Continuar sem IA",
+      "installing": "Instalando o OpenCode…",
+      "checking": "Verificando a disponibilidade do DeepSeek…",
+      "saving": "Salvando sua escolha…",
+      "failed": "Não foi possível configurar o OpenCode. Verifique a conexão e tente novamente.",
+      "withdrawn": "O DeepSeek gratuito não está disponível. Tente novamente ou escolha outra IA.",
+      "unverified": "Não foi possível confirmar se o DeepSeek gratuito está disponível. Você pode continuar: se não estiver, seu agente avisará antes de enviar qualquer coisa.",
+      "saveFailed": "Não foi possível salvar sua escolha. Tente novamente."
     },
     "agent": {
       "title": "O que ele vai fazer?",

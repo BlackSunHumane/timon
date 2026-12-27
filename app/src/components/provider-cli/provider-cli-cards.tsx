@@ -43,6 +43,7 @@ import { ProviderCliRows } from './provider-cli-rows';
 const POLL_MS = 1000;
 
 type HostProps = {
+  renderRows?: ProviderCliCardsValue['renderRows'];
   mode: ProviderCliCardsMode;
   disabled?: boolean;
   /** Every list the daemon answers, for the surface around (the onboarding's "Continue"); `null` when it refused or could not be reached. */
@@ -54,7 +55,7 @@ type HostProps = {
  * occupant — the product's cards while no plugin took the slot, or on a page
  * the bundled halves do not reach.
  */
-export function ProviderCliCards({ mode, disabled = false, onBackends }: HostProps): ReactElement {
+export function ProviderCliCards({ mode, disabled = false, onBackends, renderRows }: HostProps): ReactElement {
   const [list, setList] = useState<ProviderCliList | null>(null);
   const [jobs, setJobs] = useState<Record<string, InstallJob>>({});
   const [unavailable, setUnavailable] = useState(false);
@@ -130,6 +131,7 @@ export function ProviderCliCards({ mode, disabled = false, onBackends }: HostPro
   }, [load]);
 
   const value: ProviderCliCardsValue = {
+    renderRows,
     mode,
     backends: list?.backends ?? null,
     unavailable,

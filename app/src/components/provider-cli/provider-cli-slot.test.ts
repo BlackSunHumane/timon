@@ -277,7 +277,7 @@ test('onboarding: one click installs, then starts the sign-in by itself, without
 
     // Signed in: the row says so, and offers nothing more.
     server.list = [cli('claude', { label: 'Claude', path, signedIn: true })];
-    const retry = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Try again');
+    const retry = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Refresh');
     await m.click(retry);
     await m.until(() => row()?.querySelector('[data-provider-status]')?.getAttribute('data-provider-status') === 'connected', 'connected');
     assert.equal(buttons().length, 0);
@@ -335,7 +335,7 @@ test('onboarding: an install that succeeded but left no program to find gives th
 
     // The program shows up on a later read: the reason goes, the sign-in is the next gesture.
     server.list = [cli('claude', { label: 'Claude', path: 'C:\\Users\\ann\\.local\\bin\\claude.exe', signedIn: false })];
-    const retry = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Try again');
+    const retry = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Refresh');
     await m.click(retry);
     await m.until(() => row()?.querySelector('button')?.textContent === 'Sign in', 'sign in offered');
     assert.doesNotMatch(row()?.textContent ?? '', /cannot find the program/);

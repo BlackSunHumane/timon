@@ -7,6 +7,8 @@ Timon can run agents on **opencode**, the open-source coding agent, including it
 
 ## Set it up
 
+On a new installation, **Start for free** on the **Choose your AI** screen does all of this for you: it installs opencode if it is missing and sets your main agent on the free model. To set it up yourself:
+
 1. Install the CLI:
 
    ```bash

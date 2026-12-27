@@ -40,23 +40,29 @@
       "opening": "Der nächste Bildschirm wird geöffnet…"
     },
     "llm": {
-      "title": "Wähle\ndein LLM.",
-      "subtitle": "Timon nutzt die KI-Abos, die du bereits hast. Nie eine Rechnung pro Token.",
-      "plan": {
-        "title": "Mein KI-Abo nutzen",
-        "detailAny": "Die KI-Tools, für die du schon bezahlst",
-        "hint": "Timon hat nach KI-Tools gesucht, die schon auf diesem Rechner sind.",
-        "ready": "Bereit mit {names}.",
-        "none": "Verbinde mindestens eine KI, um fortzufahren.",
-        "anyway": "Trotzdem fortfahren"
-      },
-      "local": {
-        "title": "Lokale Modelle nutzen",
-        "detail": "Ollama, kein Abo, nichts verlässt deinen Rechner",
-        "hint": "Deine Agenten laufen mit den Modellen dieses Computers.",
-        "ollama": "Führt offene Modelle (Llama, Qwen, Mistral…) lokal aus.",
-        "connect": "Sobald Ollama läuft, füge es unter {settingsPath} als Anbieter hinzu."
-      }
+      "title": "KI auswählen",
+      "subtitle": "Welche KI soll dein Agent verwenden?",
+      "choose": "{name} auswählen",
+      "selected": "Ausgewählt",
+      "select": "Auswählen",
+      "localReady": "Lokales Modell · {model}",
+      "runner": "Installiert · Benötigt {name}",
+      "noModel": "Installiert · Starte Ollama und lade ein Modell herunter",
+      "local": "Modelle auf diesem Computer ausführen",
+      "less": "Weniger anzeigen",
+      "more": "Mehr anzeigen",
+      "free": "Kostenlos starten",
+      "unproven": "Schon angemeldet? {name} verwenden",
+      "notice": "Timon installiert bei Bedarf die Drittsoftware OpenCode und sendet deine Nachrichten für DeepSeek ohne Konto an einen externen Anbieter.",
+      "offline": "Dein Agent antwortet erst, wenn eine KI verfügbar ist.",
+      "skip": "Ohne KI fortfahren",
+      "installing": "OpenCode wird installiert…",
+      "checking": "Verfügbarkeit von DeepSeek wird geprüft…",
+      "saving": "Auswahl wird gespeichert…",
+      "failed": "OpenCode konnte nicht eingerichtet werden. Prüfe deine Verbindung und versuche es erneut.",
+      "withdrawn": "Das kostenlose DeepSeek ist nicht verfügbar. Versuche es erneut oder wähle eine andere KI.",
+      "unverified": "Es ließ sich nicht bestätigen, dass das kostenlose DeepSeek verfügbar ist. Du kannst fortfahren: Falls nicht, sagt es dein Agent, bevor etwas gesendet wird.",
+      "saveFailed": "Auswahl konnte nicht gespeichert werden. Versuche es erneut."
     },
     "agent": {
       "title": "Was soll dein Agent tun?",
