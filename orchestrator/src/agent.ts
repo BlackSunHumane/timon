@@ -45,7 +45,7 @@ import { markGoogleToolResults, noteGoogleToolUses } from './google-content.js';
 import { dropAgentMemory, holdAgentMemory, restoreAgentMemory } from './agent-memory-trash.js';
 import { listProjects, readRoles, writeRoles, readProjectMemory } from './projects.js';
 import { buildGlobalDigest } from './global-digest.js';
-import { enqueueMissionReturn, recordTurnInput } from './mission-return.js';
+import { enqueueMissionReturn, isDelegatedJob, recordTurnInput } from './mission-return.js';
 import { isChromeOrigin } from './chrome-extension/origin.js';
 import { nameDelegatedMission } from './mission-title-delegated.js';
 import { builtInBrowserOn } from './browser-mcp.js';
@@ -868,6 +868,8 @@ type PreambleContext = {
   latitude?: ModeLatitude;
   /** The agent the preamble is built for, when it has a display name: the user calls it by that name, tools by its identifier. */
   named?: { name: string; displayName: string };
+  /** Another agent delegated the mission, and it has the tool to report the outcome (`mission_report`). */
+  delegated?: boolean;
 };
 
 /**
@@ -1295,7 +1297,8 @@ otherwise list \`${timonPath('agents')}\`.
 }
 
 function timonPreambleTail(ctx: PreambleContext): string {
-  return (ctx.timonMcp ? timonAskingTheUser(ctx.unguarded) : timonAskingInText(ctx.unguarded)) + `## Scheduling
+  return (ctx.timonMcp ? timonAskingTheUser(ctx.unguarded) : timonAskingInText(ctx.unguarded))
+    + (ctx.delegated ? DELEGATED_JOB : '') + `## Scheduling
 
 Before any \`scheduled_at\`, \`CronCreate\`, \`ScheduleWakeup\` or time wording ("in 2h", "at 11pm"), run
 \`date\` (or your OS's equivalent): the runtime context gives the date, never the time, and a timestamp
@@ -1340,6 +1343,13 @@ lists, run the checks, commit locally.
 
 `;
 }
+
+/** Only for a mission another agent delegated: no other one has an outcome to report. */
+const DELEGATED_JOB = `**Another agent delegated this job to you.** When the job is over, and not at each turn, call \`mission_report\`
+once (\`done\`, \`blocked\` or \`needs_decision\`) with a summary of a few lines: that agent reads the summary, and
+opens your final message only if it needs the details.
+
+`;
 
 /** The no-guard mode (decided 30/11/2026): Timon asks nothing more than a free shell
  *  would. A rule the user wrote in their own instructions is theirs and still holds. */
@@ -1399,7 +1409,7 @@ ${hostOsBullet()}
 ${NATIVE_EDITS_BULLET}${ctx.timonMcp ? commandsBullet(latitude) : ''}
 ## Acting and asking the user
 
-${asking}`;
+${asking}${ctx.delegated ? DELEGATED_JOB : ''}`;
 }
 
 /**
@@ -1863,6 +1873,8 @@ export type PromptLaunch = {
   readOnly?: boolean;
   /** How much of Timon's preamble the launch asked for (`preamble-mode.ts`); absent is `full`. */
   preamble?: PreambleMode | null;
+  /** Another agent delegated it and waits for its outcome (`isDelegatedJob`). */
+  delegated?: boolean;
 };
 
 /**
@@ -1946,6 +1958,8 @@ export function buildPromptSegments(
       unguarded,
       latitude: modeLatitude(mode, backend.permissionModel),
       ...(shownAs ? { named: { name: agentName, displayName: shownAs } } : {}),
+      // A read-only mission is handed no Timon tool of its own.
+      delegated: launch.delegated === true && !readOnly && backendCapabilities(backend.name).timonMcp,
     };
     push('preamble', preambleMode === 'minimal' ? timonPreambleMinimal(preambleContext) : timonPreamble(memoryOn, preambleContext));
     push('backend', backendContextBlock(backend, model, mode, vault));
@@ -3141,6 +3155,7 @@ async function spawnTurn(args: {
   const systemPrompt = buildEffectivePrompt(agentName, cfg, backend, message, forcedSkills, {
     readOnly: Boolean(readOnlyMission),
     preamble: storedPreambleMode(missionRow?.preamble),
+    delegated: !!missionRow && isDelegatedJob(missionRow),
   });
 
   // Resolve memory dir based on scope. Create it if needed.

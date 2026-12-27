@@ -65,6 +65,16 @@ function owesByJob(m: MissionRow): boolean {
     && !m.task_id && !m.workflow_node_id && !isPluginOwner(m.owner_user_id);
 }
 
+/** Is the mission a job whose outcome its agent can report? Asked at launch, when the
+ *  lineage columns may still be empty: some launchers fill them once the mission runs. */
+export function isDelegatedJob(m: MissionRow): boolean {
+  if (m.source_channel !== 'agent') return false;
+  let meta: { parent_agent?: unknown; task_id?: unknown } = {};
+  try { meta = (JSON.parse(m.source_meta ?? '{}') as typeof meta | null) ?? {}; } catch { /* no lineage to read */ }
+  const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
+  return owesByJob({ ...m, parent_agent: m.parent_agent ?? text(meta.parent_agent), task_id: m.task_id ?? text(meta.task_id) });
+}
+
 /** An input nobody typed was stored: does it owe the pilot a return? The opener
  *  of the turn decides, unless the pilot itself wrote the input. `resumed`: Timon
  *  moved the job to another provider after it broke down, so it goes on. */

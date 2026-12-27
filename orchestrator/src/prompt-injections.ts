@@ -290,6 +290,8 @@ export type MissionOverrides = {
   source_meta?: string | null;
   /** The preamble the mission was launched with (`preamble-mode.ts`): the view shows what it was sent. */
   preamble?: string | null;
+  /** Another agent delegated the mission (`isDelegatedJob`): the preamble says how to report. */
+  delegated?: boolean;
 };
 
 /**
@@ -315,7 +317,7 @@ export function buildInjections(
   let backend: ReturnType<typeof getBackend>;
   try { backend = getBackend(cfg.backend); } catch { backend = getBackend(undefined); }
   const segments = buildPromptSegments(agent, cfg, backend, missionText, parseExtraSkills(mission?.extra_skills), {}, {
-    readOnly, preamble: storedPreambleMode(mission?.preamble),
+    readOnly, preamble: storedPreambleMode(mission?.preamble), delegated: mission?.delegated,
   });
   const drafts = [...segments.flatMap((s) => draftsFor(agent, s)), ...projectFileDrafts(cfg.cwd)];
   const blocks = drafts.map((d, i): InjectionBlock => {
