@@ -2,7 +2,7 @@
 
 import type { ComponentType } from 'react';
 import type { IslandParams } from '@/lib/island-tree';
-import { CALL_BUBBLE_SLOT, VOICE_ENGINE_SLOT, SPEECH_ENGINE_SLOT, readEngine, type VoiceEngine, type SpeechEngine } from '../voice/contract';
+import { CALL_BUBBLE_SLOT, VOICE_ENGINE_SLOT, SPEECH_ENGINE_SLOT, readEngine, type CallBubbleOptions, type VoiceEngine, type SpeechEngine } from '../voice/contract';
 import { callDestination } from '../voice/destination';
 import { DICTATION_ENGINE_SLOT, dictationEngineProblem, type DictationEngine } from '@/lib/dictation/contract';
 import { DICTATION_ENGINE_PERMISSION, clientPluginHolds } from './plugin-permissions';
@@ -314,6 +314,8 @@ export type SlotEntry = {
   dictation?: DictationEngine;
   voice?: VoiceEngine;
   speech?: SpeechEngine;
+  /** See `RegisterOptions.bubble`. */
+  bubble?: CallBubbleOptions;
   /** The part of a `mascot.parts` entry, checked; see `RegisterOptions.mascotPart`. */
   mascotPart?: MascotPart;
   /** See `RegisterOptions.official`. */
@@ -387,6 +389,8 @@ export type RegisterOptions = {
   dictation?: DictationEngine;
   voice?: VoiceEngine;
   speech?: SpeechEngine;
+  /** Read for `call.bubble` only: whether the occupant wants a window of its own (API 40). */
+  bubble?: CallBubbleOptions;
   /**
    * A part of a mascot pack (client API 15): a skull, a fur, eyes or an
    * accessory, as data. Read for `mascot.parts` only, where it is mandatory
@@ -494,7 +498,9 @@ function callRegistration(options: RegisterOptions, slot: Slot): RegisterOptions
   if (options.slot === CALL_BUBBLE_SLOT) {
     if (!clientPluginHolds(options.pluginId, 'call:bubble')) throw new Error('Missing call:bubble permission');
     if (options.fallback && !options.official) throw new Error('Only the product supplies the default bubble');
-  }
+    const frame = options.bubble?.frame;
+    if (frame !== undefined && frame !== 'window' && frame !== 'none') throw new Error('Unknown call bubble frame');
+  } else if (options.bubble !== undefined) throw new Error('Unexpected call bubble options');
   for (const kind of ['voice', 'speech'] as const) {
     if (options[kind] !== undefined && options.slot !== kind + '.engine') throw new Error('Unexpected ' + kind + ' engine');
   }
@@ -549,7 +555,7 @@ export function register(options: RegisterOptions, Component: ComponentType = NO
   }
 
   slot.entries.set(entryKey, {
-    voice: options.voice, speech: options.speech,
+    voice: options.voice, speech: options.speech, bubble: options.bubble,
     id, pluginId: options.pluginId, key: options.key, section: options.section, Component,
     widget: options.widget, island: options.island, view: options.view, page: options.page, dictation: options.dictation, mascotPart: options.mascotPart, official: options.official, fallback: options.fallback,
     order: options.order ?? Number.POSITIVE_INFINITY, seq: sequence,

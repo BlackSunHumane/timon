@@ -162,7 +162,18 @@ export type SpeechEngine = {
 
 export type CallPhase = 'connecting' | 'live' | 'reconnecting' | 'ended';
 export type CallActivity = 'listening' | 'hearing' | 'working' | 'speaking';
-export type BubbleSize = 'mini' | 'normal' | 'large';
+
+/** What a `call.bubble` registration says of itself. */
+export type CallBubbleOptions = {
+  /**
+   * `window` (default): outside the call's conversation, Timon gives the
+   * component a small window with its own bar on top.
+   * `none`: the component draws a round figure alone, in a square Timon moves
+   * and resizes. The pointer, the name and the buttons are Timon's, and the
+   * component is not mounted once the call is over.
+   */
+  readonly frame?: 'window' | 'none';
+};
 
 export type CallView = {
   readonly phase: CallPhase;
@@ -187,13 +198,11 @@ export type CallCommands = {
   /** Starts again after `ended`, same interlocutor. Needs a click. */
   restart(): void;
   openConversation(): void;
-  requestSize(size: BubbleSize): void;
 };
 
 export type CallBubbleContext = {
   readonly call: CallView;
   readonly commands: CallCommands;
-  readonly size: BubbleSize;
   /** In the chat page of the call's own conversation. */
   readonly docked: boolean;
   /** 0 to 1, read in an animation frame: never React state. */

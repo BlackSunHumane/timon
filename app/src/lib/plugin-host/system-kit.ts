@@ -210,7 +210,7 @@ export { CallOpenError } from '@/lib/voice/errors';
 export { useCallDock, type DockConversation } from '@/lib/voice/dock';
 export type { EngineRef } from '@/lib/voice/declaration';
 export type {
-  BubbleSize, CallActivity, CallCommands, CallView, VoiceAccount, VoiceEngine, VoiceEngineEvent, VoiceEngineSession, VoiceErrorCode, VoiceStartOptions, VoiceUtterance,
+  CallActivity, CallCommands, CallView, VoiceAccount, VoiceEngine, VoiceEngineEvent, VoiceEngineSession, VoiceErrorCode, VoiceStartOptions, VoiceUtterance,
 } from '@/lib/voice/contract';
 
 // Loaded on demand: every page of the app loads this kit.
@@ -360,9 +360,11 @@ export function pipelineRefusal(option: PlanPipelineOption): string | null {
 }
 
 /** Fills a slot of one occupant by default: any plugin that takes the slot is painted instead, whichever came first. */
-export function registerDefaultOccupant(ctx: ClientContext, slot: string, Component: ComponentType): void {
+export function registerDefaultOccupant(
+  ctx: ClientContext, slot: string, Component: ComponentType, own: Pick<Parameters<ClientContext['slots']['register']>[0], 'bubble'> = {},
+): void {
   // `fallback` is the product's word, absent from the options a plugin is offered.
-  const options: Parameters<ClientContext['slots']['register']>[0] & { fallback: true } = { slot, fallback: true };
+  const options: Parameters<ClientContext['slots']['register']>[0] & { fallback: true } = { ...own, slot, fallback: true };
   ctx.slots.register(options, Component);
 }
 

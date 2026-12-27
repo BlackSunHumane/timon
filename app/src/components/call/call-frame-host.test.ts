@@ -6,11 +6,11 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeMedia } from '@/lib/voice/call-media.fixture';
-import type { CallCommands, CallView } from '@/lib/voice/contract';
+import type { CallBubbleOptions, CallCommands, CallView } from '@/lib/voice/contract';
 
 const flush = () => new Promise((r) => setTimeout(r, 5));
 const ref = { pluginId: 'acme', engineId: 'acme-voice' };
-const commands: CallCommands = { hangUp() {}, setMuted() {}, interrupt() {}, restart() {}, openConversation() {}, requestSize() {} };
+const commands: CallCommands = { hangUp() {}, setMuted() {}, interrupt() {}, restart() {}, openConversation() {} };
 const view: CallView = {
   phase: 'live', activity: 'listening', muted: false, startedAt: 0, interlocutor: { agent: 'a', label: 'A', missionId: 'm1' },
   engine: { id: 'acme-voice', label: 'Acme', account: null }, turns: [], pendingRequests: 0, problem: null,
@@ -51,14 +51,13 @@ async function mount(t: TestContext) {
     id: 'acme-voice', label: 'Acme', languages: { codes: [], mode: 'auto' }, capabilities: { bargeIn: true, verbatim: true },
     availability: async () => ({ state: 'ready' }), start: async () => ({ say: async () => 'said', interrupt() {}, stop() {} }),
   } });
-  const seen = { mounts: 0, unmounts: 0, paints: 0, docked: false, size: '', broken: false };
+  const seen = { mounts: 0, unmounts: 0, paints: 0, docked: false, broken: false };
   const h = React.createElement;
   const Product = () => {
     const bubble = useCallBubble();
     if (seen.broken) throw new Error('product');
     seen.paints += 1;
     seen.docked = bubble.docked;
-    seen.size = bubble.size;
     React.useEffect(() => { seen.mounts += 1; return () => { seen.unmounts += 1; }; }, []);
     return h('p', { id: 'product' }, bubble.call.phase);
   };
@@ -157,7 +156,7 @@ test('a place that scrolls out of the window lets the frame go back to its own, 
     await scrollTo(away);
     assert.equal(page.seen.docked, false);
     assert.deepEqual(rect(page.strip().host!), own);
-    assert.ok(page.strip().root.querySelector('.grip'), 'it can be moved again');
+    assert.ok(page.strip().root.querySelector('.controls'), 'it is the sphere again');
     await scrollTo(60);
     assert.equal(page.seen.docked, true);
     assert.equal(rect(page.strip().host!).top, 60);
@@ -253,7 +252,7 @@ test('a plugin that sends the page elsewhere goes through the router during a ca
   assert.deepEqual(asked, ['/agents?a=1#b']);
 });
 
-test('a bubble that crashes gives way to the product one, and one with nothing left keeps the strip; the call goes on', async (t) => {
+test('a bubble that crashes gives way to the product one, and one with nothing left keeps a sphere to hang up from; the call goes on', async (t) => {
   const page = await mount(t);
   t.mock.method(console, 'error', () => {});
   page.register({ slot: 'call.bubble', pluginId: 'skin' }, () => { throw new Error('skin'); });
@@ -262,15 +261,15 @@ test('a bubble that crashes gives way to the product one, and one with nothing l
   // The state of the microphone is the core's, whatever the plugin publishes.
   await page.act(() => { lease.setMuted(true); });
   assert.match(page.strip().root.textContent ?? '', /Microphone muted/);
-  assert.match(page.strip().root.textContent ?? '', /api\.acme\.com/);
   // The account comes after the service, which it can neither replace nor hide.
   await page.act(() => { lease.publish({ ...view, engine: { ...view.engine, account: 'Work' } }, commands); });
-  assert.equal(page.strip().root.querySelector('.service')?.textContent, 'api.acme.com · Work');
+  assert.equal(page.strip().root.querySelector('.mic')?.getAttribute('title'), 'Microphone muted · api.acme.com · Work');
   assert.throws(() => lease.publish({ ...view, interlocutor: null as never }, commands));
   page.seen.broken = true;
   await page.act(() => { lease.publish({ ...view, activity: 'speaking' }, commands); });
   assert.equal(document.getElementById('product'), null);
-  assert.ok(page.strip().host);
+  assert.match(document.querySelector('[data-timon-call-frame] > button')!.className, /radial-gradient/);
+  assert.equal(page.strip().root.querySelector<HTMLElement>('.controls')!.dataset.shown, '');
   assert.equal(page.lease.callHost.current(), lease);
   await page.act(() => { page.strip().root.querySelector<HTMLButtonElement>('[data-action="end"]')!.click(); });
   assert.equal(page.media.streams[0]!.tracks[0]!.readyState, 'ended');
@@ -278,49 +277,217 @@ test('a bubble that crashes gives way to the product one, and one with nothing l
   assert.ok(!document.querySelector('[data-timon-call-frame]'));
 });
 
-test('the frame moves by keyboard and pointer, stays on screen when the window shrinks, and comes back where it was', async (t) => {
+/** A page whose call is on screen as a sphere: its geometry, its parts, and the gestures a person makes on it. */
+async function floating(t: TestContext) {
   const page = await mount(t);
   await page.resize(1200, 800);
-  await page.call();
-  const host = () => rect(page.strip().host!);
-  const start = host();
-  const under = rect(document.querySelector<HTMLElement>('[data-timon-call-frame]')!);
-  assert.deepEqual([under.left, under.top, under.width], [start.left, start.top, start.width], 'the bar lies on the window, not above it');
+  const lease = await page.call();
+  const stage = () => document.querySelector<HTMLElement>('[data-timon-call-frame]')!;
+  const grab = () => stage().querySelector<HTMLButtonElement>(':scope > button')!;
+  const controls = () => page.strip().root.querySelector<HTMLElement>('.controls')!;
+  const fire = (node: EventTarget, type: string, more: Record<string, unknown> = {}) => {
+    const { clientX, clientY, detail, ...rest } = more;
+    const event = new page.dom.window.MouseEvent(type, { bubbles: true, composed: true, cancelable: true, button: 0, clientX: clientX as number, clientY: clientY as number, detail: detail as number });
+    Object.assign(event, { pointerId: 1, isPrimary: true, pointerType: 'mouse', ...rest });
+    node.dispatchEvent(event);
+    return event;
+  };
+  const wheel = (node: EventTarget, deltaY: number, more: WheelEventInit = {}) => {
+    const event = new page.dom.window.WheelEvent('wheel', { bubbles: true, composed: true, cancelable: true, deltaY, ...more });
+    node.dispatchEvent(event);
+    return event;
+  };
+  const key = (name: string, more: KeyboardEventInit = {}) =>
+    page.act(() => { grab().dispatchEvent(new page.dom.window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...more })); });
+  /** Past the end of a wheel gesture. */
+  const settled = () => page.act(() => new Promise((r) => setTimeout(r, 700)));
+  return { ...page, lease, hangUp: page.lease.hangUpCall, stage, grab, controls, fire, wheel, key, settled, host: () => rect(page.strip().host!) };
+}
+const centre = (box: ReturnType<typeof rect>) => [box.left + box.width / 2, box.top + box.height / 2].map(Math.round);
+
+test('away from its conversation the call is the sphere alone, with nothing but the mark of the microphone', async (t) => {
+  const page = await floating(t);
+  assert.equal(page.stage().dataset.timonCallFrame, 'sphere');
+  assert.deepEqual(rect(page.stage()), page.host());
+  assert.equal(page.host().width, 192);
+  assert.match(page.stage().className, /pointer-events-none/, 'the corners belong to the page');
+  assert.match(page.grab().className, /pointer-events-auto.*rounded-full/);
+  assert.equal(page.controls().dataset.shown, undefined);
+  const mark = () => page.strip().root.querySelector<HTMLElement>('.mic')!;
+  assert.equal(mark().dataset.state, 'open');
+  assert.equal(mark().title, 'Microphone on · api.acme.com');
+  await page.act(() => { page.lease.setMuted(true); });
+  assert.equal(mark().dataset.state, 'muted');
+});
+
+test('the pointer, the focus or a finger brings the controls, which leave after a while', async (t) => {
+  const page = await floating(t);
+  const shown = () => page.controls().dataset.shown === '';
+  const group = page.controls().parentElement!;
+  await page.act(() => { page.fire(page.grab(), 'pointerover'); });
+  assert.equal(shown(), true);
+  assert.match(page.controls().textContent!, /^A/, 'who it is with');
+  // On the way from the sphere to them.
+  await page.act(() => { page.fire(page.grab(), 'pointerout'); });
+  assert.equal(shown(), true);
+  await page.act(() => { page.fire(group, 'pointerover'); });
+  await page.settled();
+  assert.equal(shown(), true);
+  await page.act(() => { page.fire(group, 'pointerout'); });
+  await page.settled();
+  assert.equal(shown(), false);
+
+  await page.act(() => { page.grab().focus(); });
+  assert.equal(shown(), true);
+  await page.act(() => { page.grab().blur(); });
+  await page.settled();
+  assert.equal(shown(), false);
+
+  const tap = (node: EventTarget) => page.act(() => {
+    for (const type of ['pointerover', 'pointerdown', 'pointerup', 'pointerout']) page.fire(node, type, { pointerType: 'touch', clientX: 5, clientY: 5 });
+    page.fire(node, 'click', { detail: 1 });
+  });
+  await tap(page.grab());
+  assert.equal(shown(), true);
+  await tap(page.grab());
+  assert.equal(shown(), false);
+  await tap(page.strip().root.querySelector('.mic')!);
+  assert.equal(shown(), true, 'the mark brings them too, whatever lies over the sphere');
+  await tap(document.body);
+  assert.equal(shown(), false);
+});
+
+test('what needs the person keeps the controls on screen: a problem, a dialog over the sphere, a call that ended', async (t) => {
+  const page = await floating(t);
+  const shown = () => page.controls().dataset.shown === '';
+  await page.act(() => { page.lease.publish({ ...view, problem: { code: 'network', message: 'No network' } as never }, commands); });
+  assert.equal(shown(), true);
+  assert.equal(page.controls().querySelector('[role="alert"]')!.textContent, 'No network');
+  await page.act(() => { page.lease.publish(view, commands); });
+  assert.equal(shown(), false);
+
+  const dialog = document.createElement('div');
+  let over: () => Element = page.grab;
+  Object.assign(document, { elementFromPoint: () => over() });
+  await page.act(() => { page.hangUp(); });
+  const lease = await page.call();
+  assert.equal(shown(), false);
+  over = () => dialog;
+  await page.act(async () => { document.body.append(dialog); await new Promise((r) => setTimeout(r, 40)); });
+  assert.equal(shown(), true);
+  over = page.grab;
+  await page.act(async () => { dialog.remove(); await new Promise((r) => setTimeout(r, 40)); });
+  assert.equal(shown(), false);
+
+  await page.act(() => { lease.release(); });
+  assert.equal(shown(), true);
+  assert.ok(!document.querySelector('[data-timon-call-frame]'), 'there is no sphere left to move');
+  assert.deepEqual(Array.from(page.controls().querySelectorAll('button'), (node) => node.dataset.action), ['restart', 'open', 'end']);
+  assert.match(page.controls().textContent!, /ended/i);
+});
+
+test('a drag follows the pointer and stays in the window; a press that goes nowhere is a click', async (t) => {
+  const page = await floating(t);
+  const start = page.host();
   assert.equal(start.left + start.width, 1200 - 8);
+  const paints = page.seen.paints;
+  const press = (type: string, clientX: number, clientY: number) => page.act(() => { page.fire(page.grab(), type, { clientX, clientY }); });
+  const [x, y] = [start.left + 60, start.top + 60];
+  await press('pointerdown', x, y);
+  await press('pointermove', x + 3, y);
+  assert.deepEqual(page.host(), start);
+  await press('pointerup', x + 3, y);
+  assert.equal(localStorage.getItem('timon.calls.frame'), null);
+
+  await press('pointerdown', x, y);
+  await press('pointermove', x - 500, y - 100);
+  assert.deepEqual([page.host().left, page.host().top].map(Math.round), [start.left - 500, start.top - 100]);
+  assert.match(page.stage().style.transform, /^translate\(.+\) scale\(1\)$/, 'moved, not laid out again');
+  await press('pointermove', -4000, y);
+  assert.equal(page.host().left, 8);
+  await press('pointermove', x - 700, y);
+  await press('pointerup', x - 700, y);
+  assert.equal(Math.round(page.host().left), start.left - 700, 'it stays where it was let go');
+  assert.equal(page.stage().style.transform, '');
+  assert.deepEqual(rect(page.stage()), page.host());
+  assert.deepEqual([page.seen.paints, page.seen.mounts], [paints, 1], 'the sphere is never painted again for it');
+
+  await page.resize(700, 420);
+  const shrunk = page.host();
+  assert.ok(shrunk.left >= 8 && shrunk.left + shrunk.width <= 692 && shrunk.top >= 8 && shrunk.top + shrunk.height <= 412);
+  await page.resize(1200, 800);
+  assert.ok(Math.abs(page.host().left - (start.left - 700)) < 0.01);
+});
+
+test('the wheel over the sphere resizes it around its centre, between its bounds, and leaves the page still', async (t) => {
+  const page = await floating(t);
+  await page.key('ArrowLeft', { shiftKey: true });
+  for (let i = 0; i < 6; i += 1) { await page.key('ArrowLeft', { shiftKey: true }); await page.key('ArrowUp', { shiftKey: true }); }
+  const start = page.host();
+  const paints = page.seen.paints;
+  await page.act(() => { assert.equal(page.wheel(page.grab(), -200).defaultPrevented, true); });
+  await page.settled();
+  const grown = page.host();
+  assert.ok(grown.width > start.width * 1.2, String(grown.width));
+  assert.deepEqual(centre(grown), centre(start));
+  assert.deepEqual(rect(page.stage()), grown);
+  // A pinch on a trackpad, over the mark or the controls as well.
+  await page.act(() => { assert.equal(page.wheel(page.controls(), 10, { ctrlKey: true }).defaultPrevented, true); });
+  await page.settled();
+  assert.ok(page.host().width < grown.width);
+  for (const [turn, most] of [[-240, 560], [240, 64]] as const) {
+    await page.act(() => { for (let i = 0; i < 30; i += 1) page.wheel(page.grab(), turn); });
+    await page.settled();
+    assert.equal(page.host().width, most);
+  }
+  assert.equal(page.wheel(document.body, 100).defaultPrevented, false, 'the page scrolls again');
+  assert.equal(page.seen.paints, paints);
+  await page.key('+');
+  await page.settled();
+  const kept = page.host();
+  assert.ok(kept.width > 64);
+  await page.act(() => { page.hangUp(); });
+  await page.call();
+  assert.ok(Math.abs(page.host().width - kept.width) < 1 && Math.abs(page.host().left - kept.left) < 1, 'the next call is where the last one was left');
+});
+
+test('two fingers resize it, even with the second one beside it', async (t) => {
+  const page = await floating(t);
+  const start = page.host();
+  const [x, y] = centre(start) as [number, number];
+  const finger = (node: EventTarget, type: string, pointerId: number, clientX: number, clientY: number) =>
+    page.act(() => { page.fire(node, type, { pointerType: 'touch', pointerId, isPrimary: pointerId === 1, clientX, clientY }); });
+  await finger(page.grab(), 'pointerdown', 1, x, y);
+  await finger(document.body, 'pointerdown', 2, x - 100, y);
+  await finger(document.body, 'pointermove', 2, x - 200, y);
+  assert.equal(Math.round(page.host().width), start.width * 2);
+  await finger(document.body, 'pointerup', 2, x - 200, y);
+  await finger(page.grab(), 'pointerup', 1, x, y);
+  assert.equal(JSON.parse(localStorage.getItem('timon.calls.frame')!).size, start.width * 2);
+  assert.equal(page.seen.mounts, 1);
+});
+
+test('a plugin that takes the bubble keeps a window with the bar of the core, or draws bare as the product does', async (t) => {
+  const page = await floating(t);
+  const skins: Array<() => void> = [];
+  const wear = (bubble?: CallBubbleOptions) => page.act(() => {
+    for (const off of skins.splice(0)) off();
+    skins.push(page.register({ slot: 'call.bubble', pluginId: 'skin', bubble }, () => page.React.createElement('p', { id: 'skin' })) as unknown as () => void);
+  });
+  await wear();
+  assert.equal(page.stage().dataset.timonCallFrame, 'window');
+  assert.equal(page.stage().style.paddingTop, '36px');
+  const start = page.host();
+  assert.deepEqual([rect(page.stage()).left, rect(page.stage()).top, rect(page.stage()).width], [start.left, start.top, start.width], 'the bar lies on the window');
+  assert.match(page.strip().root.textContent!, /api\.acme\.com/);
   const grip = page.strip().root.querySelector<HTMLButtonElement>('.grip')!;
   await page.act(() => { grip.dispatchEvent(new page.dom.window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, composed: true })); });
-  assert.equal(host().left, start.left - 16);
-  await page.resize(700, 420);
-  const shrunk = host();
-  const frame = rect(document.querySelector<HTMLElement>('[data-timon-call-frame]')!);
-  assert.ok(shrunk.left >= 8 && shrunk.left + shrunk.width <= 700 - 8);
-  assert.ok(shrunk.top >= 8 && frame.top + frame.height <= 420 - 8);
-  await page.resize(1200, 800);
-  assert.ok(Math.abs(host().left - (start.left - 16)) < 0.01);
-
-  const strip = page.strip().root.querySelector<HTMLElement>('.strip')!;
-  const pointer = (type: string, x: number, y: number) => page.act(() => {
-    const event = new page.dom.window.MouseEvent(type, { bubbles: true, composed: true, clientX: x, clientY: y, button: 0 });
-    Object.assign(event, { pointerId: 1, isPrimary: true });
-    strip.dispatchEvent(event);
-  });
-  const from = host();
-  const paints = page.seen.paints;
-  await pointer('pointerdown', from.left + 60, from.top + 10);
-  await pointer('pointermove', 90, 300);
-  assert.equal(host().left, 30);
-  await pointer('pointermove', -400, 300);
-  assert.equal(host().left, 8);
-  await pointer('pointermove', 80, 300);
-  await pointer('pointerup', 80, 300);
-  assert.equal(host().left, 8, 'let go near the edge, it goes to it');
-  assert.equal(page.seen.paints, paints, 'moving the frame does not paint the bubble again');
-  assert.equal(page.seen.mounts, 1);
-
-  await page.act(() => { page.lease.callFrame()!.commands!.requestSize('mini'); });
-  assert.equal(page.seen.size, 'mini');
-  assert.equal(host().left, 8);
-  await page.act(() => { page.lease.hangUpCall(); });
-  await page.call();
-  assert.equal(host().left, 8, 'the next call starts where the last one was left');
+  assert.equal(page.host().left, start.left - 16);
+  const bar = page.strip().root.querySelector<HTMLElement>('.strip')!;
+  await page.act(() => { page.fire(bar, 'pointerdown', { clientX: 900, clientY: 600 }); page.fire(bar, 'pointermove', { clientX: 800, clientY: 600 }); page.fire(bar, 'pointerup', { clientX: 800, clientY: 600 }); });
+  assert.equal(page.host().left, start.left - 116);
+  await wear({ frame: 'none' });
+  assert.equal(page.stage().dataset.timonCallFrame, 'sphere');
+  assert.ok(page.stage().querySelector('#skin'));
+  assert.ok(page.strip().root.querySelector('.mic'));
 });

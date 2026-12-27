@@ -1,7 +1,7 @@
 import { currentAccount, onAccountSwitch } from '../account-change';
 import type { PlaybackReport } from './call-device';
 import { callConsentItems, subscribeCallConsent, type CallConsentItem } from './consent';
-import type { BubbleSize, CallCommands, CallView, VoiceEngine, VoiceMicrophone, VoiceOutput } from './contract';
+import type { CallCommands, CallView, VoiceEngine, VoiceMicrophone, VoiceOutput } from './contract';
 import type { EngineRef } from './declaration';
 import { admitEngine, subscribeCallEngines } from './engines';
 import { CallOpenError } from './errors';
@@ -59,7 +59,6 @@ export type CallFrame = {
   readonly commands: CallCommands | null;
   readonly missionId: string | null;
   readonly draftKey: string | null;
-  readonly size: BubbleSize | null;
   levels(): { person: number; voice: number };
 };
 
@@ -80,8 +79,6 @@ let stage: CallStage | null = null;
 export type CallEars = { readonly person: AnalyserNode; readonly voice: AnalyserNode };
 type Held = { readonly lease: CallLease; readonly ears: CallEars; end(reason: CallLeaseEnd): void; hear(): void };
 let live: Held | null = null;
-/** A frame the person sized keeps its size in the next call of the page. */
-let size: BubbleSize | null = null;
 let frame: CallFrame | null = null;
 let ask: CallConsentAsk | null = null;
 let opening: AbortController | null = null;
@@ -231,7 +228,6 @@ function hold(parts: {
     interrupt: () => { if (!over) output.face.flush(); safely(() => commands.interrupt()); },
     restart: () => safely(() => commands.restart()),
     openConversation: () => safely(() => commands.openConversation()),
-    requestSize: (next) => { if (frame?.id === id) { size = next; setFrame({ ...frame, size }); } },
   });
 
   const lease: CallLease = Object.freeze({
@@ -265,7 +261,6 @@ function hold(parts: {
 
   setFrame({
     id, live: true, muted: false, silent: false, service: parts.service, view: null, commands: null, missionId: null, draftKey: null,
-    size,
     levels: () => ({ person: microphone.level(), voice: output.level() }),
   });
   const leave = () => end('released');
