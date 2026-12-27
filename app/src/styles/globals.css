@@ -186,29 +186,61 @@
     }
   }
 
-  /* The card the agent waits on, above the composer (`waiting-card-dock.tsx`).
-   * Its actions stay in view while its content scrolls, on its own surface.
-   * The thread keeps a few lines whatever the height left (a phone with its
-   * keyboard up), so the card gives way first; less once the person is inside it. */
+  /* The stack on the composer (`composer-stack.tsx`). A floor runs 1rem below
+   * the top of the next one, which is painted over it: past the largest corner
+   * of the scale (16px), so no rounded corner opens on the thread. The last
+   * floor does the same under the composer's header tab. No floor has an
+   * outline: its fill alone tells it from the next, a veil of `--tray-tone`
+   * over an opaque base. The veil alternates from the foot of the stack, so two
+   * neighbours never match, nor does the last one match the tab (5%).
+   * `--tray-strength` scales it for a tone that shows less. */
+  .composer-stack {
+    display: flex;
+    min-height: 0;
+    max-height: min(30rem, 55dvh);
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .composer-stack > .composer-tray {
+    position: relative;
+    flex-shrink: 0;
+    border-radius: theme('borderRadius.xl') theme('borderRadius.xl') 0 0;
+    --tray-paint: hsl(var(--tray-tone, var(--foreground)) / calc(var(--tray-veil, 0.05) * var(--tray-strength, 1)));
+    background-color: hsl(var(--tray-fill, var(--background)));
+    background-image: linear-gradient(var(--tray-paint), var(--tray-paint));
+  }
+  .composer-stack > .composer-tray:nth-last-child(odd) { --tray-veil: 0.09; }
+  .composer-stack > .composer-tray:not(:last-child),
+  [data-composer-stack='docked'] .composer-stack > .composer-tray {
+    padding-bottom: calc(var(--tray-foot, 0rem) + 1rem);
+  }
+  .composer-stack > .composer-tray:not(:last-child) { margin-bottom: -1rem; }
+  [data-composer-stack='docked']:has(.composer-tray) { margin-bottom: -1rem; }
+  [data-composer-stack='loose'] .composer-stack > .composer-tray:last-child { border-radius: theme('borderRadius.xl'); }
+  /* Opaque once a floor slips under it: it would show through otherwise. */
+  [data-composer-stack='docked']:has(.composer-tray) + [data-composer-dock] [data-composer-header] { background-color: hsl(var(--background)); }
+
+  /* An open form gives way before the other floors, down to its header, its
+   * actions and a few lines; its actions stay in view while it scrolls. A
+   * decision keeps its height and the whole stack scrolls instead: squeezed,
+   * the button that allows a command would show without the command. The
+   * thread keeps a few lines whatever the height left (a phone with its
+   * keyboard up), less once the person is inside the stack. */
+  .composer-stack > [data-waiting-dock='open'] { max-height: 22rem; }
+  .composer-stack > [data-waiting-dock='open'][data-waiting-kind='form'] { max-height: none; min-height: 11rem; flex-shrink: 1; }
   [data-waiting-body] [data-card-actions] {
     position: sticky;
     bottom: -0.75rem;
     z-index: 1;
     margin-bottom: -0.75rem;
     padding-block: 0.5rem 0.75rem;
-    background: hsl(var(--card));
+    /* The floor's own two layers: opaque, and no seam with the card around. */
+    background: linear-gradient(var(--tray-paint, transparent), var(--tray-paint, transparent)) hsl(var(--tray-fill, var(--card)));
   }
-  .dark [data-waiting-body] [data-card-actions] { background: hsl(var(--surface-2)); }
-  [data-chat-shell]:has(> [data-waiting-dock]) > [data-chat-thread] { min-height: min(7rem, 30%); }
-  [data-chat-shell]:has(> [data-waiting-dock]:focus-within) > [data-chat-thread] { min-height: min(3rem, 15%); }
-
-  /* The last strip above the composer docks onto its header tab
-   * (`composer-trays.tsx`): square bottom, no outline on the edge it shares. */
-  .composer-trays-docked > .composer-tray:last-child {
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-    border-bottom-width: 0;
-  }
+  [data-composer-stack]:has(.composer-tray) { min-height: 3.25rem; }
+  [data-chat-shell]:has(> [data-composer-stack] .composer-tray) > [data-chat-thread] { min-height: min(7rem, 30%); }
+  [data-chat-shell]:has(> [data-composer-stack]:focus-within) > [data-chat-thread] { min-height: min(3rem, 15%); }
 
   /* The bubble a reply's quote leads back to: a short glow of the accent,
    * which fades by itself (`reply-quote.tsx`). */
@@ -1372,6 +1404,9 @@ html[data-timon-frame^='drawn'] .timon-window-band-centred {
 .timon-bento-card[data-tone='accent'] h2 { font-size: 32px; letter-spacing: -0.02em; }
 .timon-bento-card[data-tone='accent'] .timon-bento-text p { max-width: 36ch; font-size: 15.5px; opacity: 1; }
 
+.timon-bento-logo { display: block; width: auto; max-width: 100%; height: 28px; }
+.timon-bento-card[data-tone='accent'] .timon-bento-logo { height: 42px; }
+
 .timon-bento-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
 /* One link a card, stretched over it; the Install button stands above. */
 .timon-bento-link { color: inherit; outline: none; }
@@ -1414,41 +1449,6 @@ html[data-timon-frame^='drawn'] .timon-window-band-centred {
 
 .timon-bento-card [data-bento-art] { pointer-events: none; }
 
-.timon-bento-mail {
-  display: grid;
-  min-height: 210px;
-  flex: 1;
-  grid-template-columns: 178px minmax(0, 1fr);
-  margin: 24px -1px -1px 30px;
-  overflow: hidden;
-  border-radius: 16px 0 0 0;
-  background: hsl(var(--card));
-  color: hsl(var(--card-foreground));
-  box-shadow: 0 24px 60px -18px oklch(0.25 0.09 30 / 0.6);
-}
-.timon-bento-folders { display: flex; flex-direction: column; gap: 2px; padding: 12px 8px; background: hsl(var(--muted)); font-size: 12.5px; }
-.timon-bento-folders span { display: flex; align-items: center; gap: 8px; overflow: hidden; border-radius: 9px; padding: 6px 9px; color: hsl(var(--muted-foreground)); white-space: nowrap; }
-.timon-bento-folders span[data-on] { background: hsl(var(--card)); color: hsl(var(--foreground)); font-weight: 560; }
-.timon-bento-folders i { width: 8px; height: 8px; flex: none; border-radius: 3px; background: oklch(0.66 0.13 var(--dot-h)); }
-.timon-bento-messages { display: flex; min-width: 0; flex-direction: column; gap: 2px; padding: 10px; font-size: 12.5px; }
-.timon-bento-messages > div { display: flex; min-width: 0; align-items: center; gap: 10px; border-radius: 11px; padding: 8px 9px; }
-.timon-bento-messages > div[data-hot] { background: hsl(var(--primary) / 0.1); }
-.timon-bento-messages b { display: block; font-weight: 600; }
-.timon-bento-messages small { display: block; overflow: hidden; color: hsl(var(--muted-foreground)); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.timon-bento-messages em { border-radius: 6px; padding: 1px 7px; background: oklch(0.9 0.05 55); color: oklch(0.38 0.1 45); font-size: 11px; font-style: normal; font-weight: 600; white-space: nowrap; }
-.timon-bento-avatar {
-  display: grid;
-  width: 26px;
-  height: 26px;
-  flex: none;
-  place-items: center;
-  border-radius: 50%;
-  background: oklch(0.82 0.09 var(--av-h));
-  color: oklch(0.32 0.08 var(--av-h));
-  font-size: 11px;
-  font-weight: 650;
-}
-
 .timon-bento-shot {
   position: relative;
   min-height: 110px;
@@ -1459,9 +1459,10 @@ html[data-timon-frame^='drawn'] .timon-window-band-centred {
   box-shadow: 0 18px 40px -16px oklch(0.2 0.05 285 / 0.55);
 }
 .timon-bento-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: left top; }
-.timon-bento-shot img[data-mode='light'] { display: none; }
-:root.light .timon-bento-shot img[data-mode='light'] { display: block; }
-:root.light .timon-bento-shot img[data-mode='dark'] { display: none; }
+.timon-bento-card[data-tone='accent'] .timon-bento-shot { min-height: 210px; margin: 24px 0 0 30px; border-radius: 16px 0 0 0; box-shadow: 0 24px 60px -18px oklch(0.25 0.09 30 / 0.6); }
+.timon-bento-card img[data-mode='light'] { display: none; }
+:root.light .timon-bento-card img[data-mode='light'] { display: block; }
+:root.light .timon-bento-card img[data-mode='dark'] { display: none; }
 
 .timon-bento-mosaic { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); justify-items: center; gap: 9px; margin-top: auto; padding: 16px 24px 22px; }
 .timon-bento-providers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: center; gap: 6px; margin-top: auto; padding: 16px 24px 24px; }
@@ -1500,10 +1501,8 @@ html[data-timon-frame^='drawn'] .timon-window-band-centred {
 :root.light .timon-bento-mark { background: oklch(1 0 0 / 0.6); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .timon-bento-mail,
   .timon-bento-shot,
   .timon-bento-sheets > span { transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  .timon-bento-card:has(.timon-bento-link):hover .timon-bento-mail { transform: translate(-5px, -5px); }
   .timon-bento-card:has(.timon-bento-link):hover .timon-bento-shot { transform: translate(-4px, -4px); }
   .timon-bento-card:hover .timon-bento-sheets > span:nth-child(1) { transform: translateY(-7px); }
   .timon-bento-card:hover .timon-bento-sheets > span:nth-child(2) { transform: translateY(-3px); }
@@ -1520,6 +1519,7 @@ html[data-timon-frame^='drawn'] .timon-window-band-centred {
   .timon-bento-mosaic { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @container timon-bento-card (max-width: 460px) {
-  .timon-bento-mail { grid-template-columns: minmax(0, 1fr); margin-left: 16px; }
-  .timon-bento-folders { display: none; }
+  .timon-bento-card[data-tone='accent'] .timon-bento-logo { height: 36px; }
+  /* The whole window would be unreadable at this width: the message list, at a size one can read. */
+  .timon-bento-card[data-bento='timon-mail'] .timon-bento-shot img { inset: 0 auto auto -140px; width: 896px; max-width: none; height: auto; }
 }

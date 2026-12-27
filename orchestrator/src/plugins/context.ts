@@ -1231,6 +1231,7 @@ export function createPluginContext(
     if (!host.integrations) throw new Error('Integration host unavailable');
     return integrationSession ??= host.integrations.open(id, [...granted], {
       listens: spec.manifest.listens ?? [], implements: spec.manifest.implements ?? [], label: spec.manifest.label, trusted: vouched,
+      apiVersion: spec.manifest.apiVersion,
     });
   };
   const integration = (permission: PluginPermission): PluginIntegrationSession => {
@@ -1398,6 +1399,9 @@ export function createPluginContext(
       async list() { return integration('connections:read').listConnections(integrationOwner()); },
       async receipts(connectionId, options) { return integration('connections:read').connectionReceipts(integrationOwner(), connectionId, options); },
       async update(connectionId, patch) { return integration('connections:write').updateConnection(integrationOwner(), connectionId, patch); },
+      async status(connectionId) { return integration('connections:read').connectionStatus(integrationOwner(), connectionId); },
+      async access(connectionId) { return integration('connections:read').connectionAccess(integrationOwner(), connectionId); },
+      async remove(connectionId) { integration('connections:write').removeConnection(integrationOwner(), connectionId); },
       async inboundPath(connectionId) {
         const connection = integration('connections:read').getConnection(integrationOwner(), connectionId);
         if (!connection) throw new Error('Connection not found');

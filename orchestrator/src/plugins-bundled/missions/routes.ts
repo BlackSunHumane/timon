@@ -464,7 +464,7 @@ function stopActor(auth: RequestAuth, viewer: DbViewer): string {
  * for a request, the owner check of the plugin facade).
  */
 export async function showMissionMedia(
-  mission: MissionRow, rawBody: unknown, opts: { explain?: boolean } = {},
+  mission: MissionRow, rawBody: unknown, opts: { byAgent?: boolean } = {},
 ): Promise<{ status: number; body: unknown }> {
   const parsed = MediaRequestSchema.safeParse(rawBody);
   if (!parsed.success) {
@@ -478,7 +478,15 @@ export async function showMissionMedia(
     ...providerMediaRoots(mission.id),
   ].filter((root): root is string => typeof root === 'string' && root.length > 0);
   try {
-    const block = await addMissionMedia(mission.id, parsed.data, { roots, explain: opts.explain === true });
+    // Bind the agent's request before a download can outlive its turn.
+    // A person or a plugin showing something in the chat never publishes it.
+    const [turn] = opts.byAgent && mission.source_channel?.startsWith('plugin:')
+      ? dbApi.scanMissionEvents(mission.id, {
+        columns: 'id', where: "type='user' AND json_valid(payload) AND json_extract(payload,'$.origin.kind')='channel'",
+        order: 'DESC', limit: 1,
+      }) as { id: number }[] : [];
+    const media = await addMissionMedia(mission.id, parsed.data, { roots, explain: opts.byAgent === true });
+    const block = turn ? { ...media, agentTurn: turn.id } : media;
     const row = dbApi.insertEvent(mission.id, 'media', block);
     bus.publish({ kind: 'event', missionId: mission.id, type: 'media', timestamp: row.timestamp, payload: block });
     return { status: 201, body: { block } };
@@ -1572,8 +1580,8 @@ export function registerRoutes(
       return;
     }
     // Only the mission's own agent learns why a path was refused (TODO #1160).
-    const explain = req.auth?.kind === 'api-token' && req.auth.missionId === mission.id;
-    const reply = await showMissionMedia(mission, req.body, { explain });
+    const byAgent = req.auth?.kind === 'api-token' && req.auth.missionId === mission.id;
+    const reply = await showMissionMedia(mission, req.body, { byAgent });
     res.status(reply.status).json(reply.body);
   });
 

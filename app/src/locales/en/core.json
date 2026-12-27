@@ -1018,6 +1018,11 @@
     "countFailed": "{count} failed",
     "countRetrying": "{count} retrying",
     "countQueued": "{count} waiting",
+    "listener": {
+      "connecting": "Connecting",
+      "online": "Online",
+      "error": "Not connected"
+    },
     "disabled": "Disabled",
     "handledBy": "Handled by {agent}",
     "ownedBy": "Belongs to {name}",
@@ -1883,6 +1888,7 @@
     "originMissionReturn": "mission return",
     "originDispatcher": "task brief",
     "originFork": "fork",
+    "originChannel": "messaging",
     "originSystem": "system",
     "handover": {
       "titleRecovery": "Native session unavailable",

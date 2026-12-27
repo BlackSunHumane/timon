@@ -89,10 +89,16 @@ async function tailwindConfig() {
   return module.exports.default ?? module.exports;
 }
 
-/** The packages whose sources this one compiles into itself (`'../../<name>/src/…'`): their classes are its own too. */
+/**
+ * The packages whose sources this one compiles into itself: their classes are its own too. Another
+ * plugin (`'../../<name>/src/…'`) or a shared package (`'../../../packages/<name>/src/…'`).
+ */
 function borrowed(dir) {
   const sources = readdirSync(join(dir, 'src')).filter((name) => /\.tsx?$/.test(name)).map((name) => readFileSync(join(dir, 'src', name), 'utf8'));
-  return [...new Set(sources.flatMap((text) => [...text.matchAll(/'\.\.\/\.\.\/([\w-]+)\/src\//g)].map((match) => join(dir, '..', match[1]))))].sort();
+  return [...new Set(sources.flatMap((text) => [
+    ...[...text.matchAll(/'\.\.\/\.\.\/([\w-]+)\/src\//g)].map((match) => join(dir, '..', match[1])),
+    ...[...text.matchAll(/'(?:\.\.\/)+packages\/([\w-]+)\/src\//g)].map((match) => join(ROOT, 'packages', match[1])),
+  ]))].sort();
 }
 
 export async function packageStyles(dir, id) {

@@ -1,5 +1,5 @@
 {
-  "apiVersion": 40,
+  "apiVersion": 42,
   "clientContext": {
     "api": {
       "type": "function",
@@ -912,6 +912,10 @@
       "onCallStart": {
         "type": "export",
         "since": 40
+      },
+      "useMessagingConnections": {
+        "type": "export",
+        "since": 41
       }
     },
     "api.js": {

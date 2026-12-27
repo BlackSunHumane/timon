@@ -240,10 +240,10 @@ export function AskUserForm({
             </Button>
             <Button
               size="sm"
-              variant="outline"
+              variant="flat"
               disabled={busy}
               onClick={onCancel}
-              className="h-7 gap-1.5 border-transparent bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
+              className="h-7 gap-1.5 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
             >
               {t('common.cancel')}
             </Button>

@@ -13,8 +13,9 @@ import { messageOrigin, type MessageOrigin } from './message-origin.js';
 import type { Source } from './db.js';
 import type { PromptPresentation } from './prompt-presentation.js';
 
-/** `chrome`: typed by the person in the Chrome extension's side panel (`chrome-extension/`). */
-export type UserEventOriginKind = MessageOrigin | 'dispatcher' | 'fork' | 'system' | 'workflow' | 'chrome';
+/** `chrome`: typed by the person in the Chrome extension's side panel (`chrome-extension/`).
+ *  `channel`: received through a messaging connection (`plugins/integration-runtime.ts`). */
+export type UserEventOriginKind = MessageOrigin | 'dispatcher' | 'fork' | 'system' | 'workflow' | 'chrome' | 'channel';
 
 export type UserEventOrigin = {
   kind: UserEventOriginKind;
@@ -31,6 +32,8 @@ export type UserEventOrigin = {
   turn_retry?: number;
   /** `chrome` turns: the browser window whose side panel the person typed in (the agent's tabs open there). */
   window_id?: number;
+  /** `channel` turns: the receipt of the message, which tells a turn already sent from one to send. */
+  receipt_id?: string;
 };
 
 /** Daemon pseudo-sender used when a digest mixes several senders. */

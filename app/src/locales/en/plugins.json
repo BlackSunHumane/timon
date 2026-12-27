@@ -241,6 +241,10 @@
         "label": "Docker",
         "description": "Per-project container status and start/stop. Needs a container engine."
       },
+      "discord": {
+        "label": "Discord",
+        "description": "Talk to an agent in Discord direct messages, channels and threads, with your own bot or the Timon app."
+      },
       "video-factory": {
         "label": "Video factory",
         "description": "Renders videos from a still and a prompt."
@@ -273,9 +277,17 @@
         "label": "Host terminal",
         "description": "Opens a terminal or the file manager on this machine."
       },
+      "slack": {
+        "label": "Slack",
+        "description": "Talk to an agent in direct messages and channel threads with your own Slack app or the Timon app."
+      },
       "telegram": {
         "label": "Telegram",
-        "description": "Talk to an agent from Telegram."
+        "description": "Talk to an agent in private chats, groups and topics, with your own bot or the Timon app."
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Talk to an agent from WhatsApp, through Timon's relay."
       },
       "resources-guard": {
         "label": "Resource guard",

@@ -324,9 +324,28 @@ import type { Capability } from '../host/types.js';
  * `contracts:define`, `contracts:implement` (sensitive, signed plugins only)
  * and `contracts:call:users` (sensitive): a manifest using any of them must
  * declare 39.
+ *
+ * 40 — call engines, speech synthesis and a replaceable call bubble
+ * (`kind: voice`, `kind: speech`, `ctx.voice`).
+ *
+ * 41 — messaging with no public route. A transport may `listen` on an outgoing
+ * connection instead of `receive`-ing HTTP requests, hand over a message with
+ * its sender, place, conversation and attachments, follow the life of a reply
+ * (`onAccepted`, `onProgress`, `onFinished`), carry the agent's questions
+ * (`onQuestion`, under `questions:answer`) and write on the agent's behalf in
+ * the places the owner opened (`places`, `post`). And `status`, `access` and
+ * `remove` of `ctx.connections`. Additive and not gated: a transport written
+ * for contract 3 runs as before, one with no `receive` is refused by an older
+ * daemon when it registers.
+ *
+ * 42 — HTML cards over messaging. A transport that declares `cards` gets the
+ * cards an agent shows with `ui_render` while it answers one of its messages,
+ * one `send` step each, and hands a tap back through `sink.cardAction`. A tap
+ * reaches the agent as data from a third party: it answers no question and no
+ * permission. Additive and not gated: without `cards` nothing changes, and an
+ * older daemon ignores it.
  */
-// API 40 adds call engines, speech synthesis and a replaceable call bubble.
-export const PLUGIN_API_VERSION = 40;
+export const PLUGIN_API_VERSION = 42;
 
 /** First contract that knows `license.features` and `ctx.license.entitled`. */
 export const LICENSE_FEATURES_API_VERSION = 32;

@@ -33,6 +33,7 @@ import { nameNavPage } from '@/lib/nav-labels';
 import { unavailableText, type PlanPipelineOption } from '@/lib/series-plan-pipelines';
 import { requestNavigation } from '@/lib/navigate-proposals';
 import { connectorCategoriesInOrder, connectorDomainKey } from '@/lib/plugin-browse';
+import { connectorsCategoryHref } from '@/lib/plugins-routes';
 import { useCapabilities } from '@/lib/capabilities';
 import { BRAND } from '@/lib/brand';
 import { fileViewer } from '@/lib/file-viewer';
@@ -123,7 +124,7 @@ export type { PoleRecord } from '@/app/agents/agents-client';
 export { useAgentsContentClass } from '@/app/agents/agents-widget-rails';
 export { dropConfirmText, dropDoneText } from '@/app/agents/drop-confirm';
 export { setProjectPole } from '@/app/agents/hierarchy-actions';
-export { useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS } from '@/app/agents/view-search-shortcut';
+export { useViewSearchShortcut, VIEW_SEARCH_KEYSHORTCUTS } from '@/lib/view-search-shortcut';
 export { deleteWorkspaceAfterConfirm } from '@/app/agents/workspace-directory';
 export { WorkspaceMenuSlot } from '@/app/agents/workspace-menu';
 export { AGENTS_STRUCTURE_CHANGED_EVENT } from '@/lib/agents-actions';
@@ -322,9 +323,9 @@ export function openChat(agent: string, missionId: string): void {
 /** Official connectors as cards of the Connectors space. Loaded on demand: every page of the app loads this kit. */
 export const ConnectorCards = dynamic(() => import('@/components/plugins-area/connectors/connector-cards').then((m) => m.ConnectorCards), { ssr: false });
 
-/** The categories of the official connectors, named and ordered as the Connectors space's column does. */
-export function connectorCategories(): { id: AppCardCategory; label: string }[] {
-  return connectorCategoriesInOrder().map((id) => ({ id, label: t(connectorDomainKey(id)) }));
+/** The categories of the official connectors, named and ordered as the Connectors space's column does, each with its own view. */
+export function connectorCategories(): { id: AppCardCategory; label: string; href: string }[] {
+  return connectorCategoriesInOrder().map((id) => ({ id, label: t(connectorDomainKey(id)), href: connectorsCategoryHref(id) }));
 }
 
 /** Runs when a server is added, changed or removed, and while a consent runs elsewhere. Returns the way out. */

@@ -40,7 +40,7 @@ export function settingsOf(api: Api): () => ReactElement {
 
     const known = status !== 'loading' && status !== null ? status : null;
     const line = known ? statusLine(known) : t(status === 'loading' ? 'codexChecking' : 'codexUnavailable');
-    const tone = !known ? 'text-muted-foreground' : known.state === 'ready' ? 'text-emerald-600' : 'text-amber-600';
+    const tone = !known ? 'text-muted-foreground' : known.state === 'ready' ? 'text-emerald-600' : 'text-warning';
     return (
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-6">

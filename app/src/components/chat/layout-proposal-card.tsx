@@ -32,6 +32,7 @@ import {
 } from '@/lib/layout-proposals';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { cardFrameClass, useDockedCard } from './docked-card';
 import { PROPOSAL_KINDS } from './layout-proposal-kinds';
 import { usePackagedProposalKind } from './packaged-proposal-kinds';
 
@@ -59,6 +60,7 @@ export function LayoutProposalCard({
 }): ReactElement {
   const [fresh, setFresh] = useState<LayoutProposalView | null>(null);
   const [busy, setBusy] = useState(false);
+  const docked = useDockedCard();
   const shown = freshest(proposal, fresh);
   const pending = shown.status === 'pending';
   const packaged = usePackagedProposalKind(shown.kind);
@@ -142,28 +144,30 @@ export function LayoutProposalCard({
   return (
     <div
       // Same columns as the bubbles above and below, avatar gutter included.
-      className="grid grid-cols-1 items-start gap-3 scroll-mt-24 sm:grid-cols-[34px_minmax(0,1fr)_34px]"
+      className={docked ? 'min-w-0' : 'grid grid-cols-1 items-start gap-3 scroll-mt-24 sm:grid-cols-[34px_minmax(0,1fr)_34px]'}
       // The deep-link of a notification looks for this attribute, as for a permission card.
       data-perm-id={shown.id}
       data-layout-proposal={shown.status}
     >
-      {avatar ?? <span aria-hidden />}
+      {!docked && (avatar ?? <span aria-hidden />)}
       <div className="flex w-full min-w-0 max-w-full flex-col gap-1.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground/70 [overflow-wrap:anywhere]">
-          <span className="text-[11.5px] font-medium text-foreground">{shown.agent}</span>
-          <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] lowercase text-primary">
-            {t(kind?.labels?.badge ?? 'layoutProposal.badge')}
-          </span>
-          <span className="text-[10.5px] tabular-nums text-muted-foreground/60">{time}</span>
-        </div>
+        {!docked && (
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-[11px] text-muted-foreground/70 [overflow-wrap:anywhere]">
+            <span className="text-[11.5px] font-medium text-foreground">{shown.agent}</span>
+            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] lowercase text-primary">
+              {t(kind?.labels?.badge ?? 'layoutProposal.badge')}
+            </span>
+            <span className="text-[10.5px] tabular-nums text-muted-foreground/60">{time}</span>
+          </div>
+        )}
         <div
           className={cn(
-            'flex flex-col gap-2.5 rounded-xl rounded-tl-sm border bg-card px-3.5 py-3 text-[13px] shadow-elev-1 transition-[border-color,box-shadow] duration-200 dark:bg-surface-2',
-            pending
+            'flex flex-col gap-2.5',
+            cardFrameClass(docked, pending
               ? 'border-primary/40'
               : shown.status === 'dismissed'
                 ? 'border-border'
-                : 'border-[hsl(var(--success)/0.5)]',
+                : 'border-[hsl(var(--success)/0.5)]'),
             highlighted && 'ring-2 ring-primary shadow-[0_0_28px_hsl(var(--primary)/0.45)]',
           )}
         >
@@ -176,12 +180,12 @@ export function LayoutProposalCard({
             ? <Preview payload={shown.payload} titleOf={titleOf} />
             : <p className="text-[12.5px] text-muted-foreground">{t('layoutProposal.unknownKind')}</p>}
           {pending ? (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2" data-card-actions>
               {choices ? choices.map((option, index) => (
                 <Button
                   key={option.choice}
                   size="sm"
-                  variant={index === 0 ? 'default' : 'outline'}
+                  variant={index === 0 ? 'default' : 'flat'}
                   className="h-7 gap-1.5"
                   disabled={busy || !kind || !owner}
                   onClick={() => void decide('applied', option.choice)}
@@ -206,7 +210,7 @@ export function LayoutProposalCard({
               {kind?.secondary && (
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="flat"
                   className="h-7 gap-1.5"
                   disabled={busy}
                   onClick={() => kind.secondary!.run(shown.payload, requestNavigation)}
@@ -218,7 +222,7 @@ export function LayoutProposalCard({
               {shown.kind === NAVIGATE_PROPOSAL_KIND && (
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="flat"
                   className="h-7 gap-1.5"
                   disabled={busy || !kind || !owner}
                   onClick={() => void guide()}
@@ -229,7 +233,7 @@ export function LayoutProposalCard({
               )}
               <Button
                 size="sm"
-                variant="outline"
+                variant="flat"
                 className="h-7 gap-1.5"
                 disabled={busy}
                 onClick={() => void decide('dismissed')}

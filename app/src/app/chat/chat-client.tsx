@@ -66,7 +66,8 @@ import { AskUserForm } from '@/components/chat/ask-user-form';
 import { useNoAccountConnectorsToggle } from '@/components/chat/use-no-account-connectors-toggle';
 import type { AccountConnectorsState } from '@/lib/account-connectors';
 import { PermissionCountdown } from '@/components/chat/permission-countdown';
-import { AskedLine, foldWaitingCard, useWaitingCardFold, WaitingCardDock, type WaitingCard } from '@/components/chat/waiting-card-dock';
+import { AskedLine, WaitingCardDock, type WaitingCard } from '@/components/chat/waiting-card-dock';
+import { cardRequestId, showWaitingCard, waitingCards as waitingCardsOf } from '@/lib/waiting-cards';
 import {
   changeQuestionForm, closeQuestionForm, DENY_FORM_CANCELLED, reopenQuestionForm, settleQuestionForm, useQuestionForm,
 } from '@/lib/question-forms';
@@ -325,7 +326,7 @@ import {
   subagentEventType,
   type SubagentRun,
 } from '@/lib/subagent-runs';
-import { ComposerTrays, composerTrayClass } from '@/components/chat/composer-trays';
+import { ComposerStack, composerTrayClass } from '@/components/chat/composer-stack';
 import { JumpToLatest } from '@/components/chat/jump-to-latest';
 import { useDelegations } from '@/hooks/use-delegations';
 import { copyToClipboard } from '@/lib/clipboard';
@@ -491,6 +492,7 @@ const ORIGIN_KIND_KEYS: Record<string, string> = {
   mission_return: 'chatPage.originMissionReturn',
   dispatcher: 'chatPage.originDispatcher',
   fork: 'chatPage.originFork',
+  channel: 'chatPage.originChannel',
   system: 'chatPage.originSystem',
 };
 
@@ -3556,10 +3558,10 @@ export function ChatClient({
     let raf2 = 0;
     raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => {
-        // A card that waits is above the composer: shown there, or behind an older one.
-        foldWaitingCard(activeMissionId.current ?? 'fresh', false);
-        const el = document.querySelector<HTMLElement>(`[data-perm-id="${CSS.escape(target)}"]`)
-          ?? document.querySelector<HTMLElement>(`[data-asked-id="${CSS.escape(target)}"]`);
+        // A card that waits is in the stack above the composer.
+        const waiting = document.querySelector<HTMLElement>(`[data-waiting-card="${CSS.escape(target)}"]`);
+        if (waiting) showWaitingCard(target);
+        const el = waiting ?? document.querySelector<HTMLElement>(`[data-perm-id="${CSS.escape(target)}"]`);
         if (!el) return;
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         setHighlightedPermId(target);
@@ -3674,24 +3676,22 @@ export function ChatClient({
   // composer's queue when the agent is mid-turn. Documents themselves are not
   // counted: a pending one is precisely what may be shown in full screen.
   const awaitingUser = useMemo(() => messages.some(isPendingCard), [messages]);
-  // The cards that hold the turn, oldest first: the first one waits above the composer.
-  const waitingCards = useMemo(() => messages.filter((m) => m.perm?.state === 'pending'), [messages]);
-  const waitingCard = waitingCards[0] ?? null;
-  const waitingFoldKey = currentMissionId ?? 'fresh';
-  const waitingFolded = useWaitingCardFold(waitingFoldKey);
+  // Every card left to decide, oldest first: they are stacked above the composer.
+  const waitingCards = useMemo(() => waitingCardsOf(messages), [messages]);
+  const waitingIds = useMemo(() => new Set(waitingCards.map((m) => m.id)), [waitingCards]);
   /** A form holds the turn: what the person sends now sets it aside and goes through (`form-delivery.ts`). */
   const formWaits = useRef(false);
   const drainingQueue = useRef(false);
-  formWaits.current = waitingCards.some((m) => isFormTool(m.perm!.tool_name));
-  // Folded for the turn that asked, not for the next question of the conversation.
-  const wasThinking = useRef(false);
-  useEffect(() => {
-    if (wasThinking.current && !thinking) foldWaitingCard(waitingFoldKey, false);
-    wasThinking.current = thinking;
-  }, [thinking, waitingFoldKey]);
-  const dropGhostCard = useCallback((requestId: string) => {
-    setMessages((all) => all.map((m) => (m.perm?.request_id === requestId ? { ...m, perm: { ...m.perm, state: 'expired' } } : m)));
+  formWaits.current = waitingCards.some((m) => m.perm?.state === 'pending' && isFormTool(m.perm.tool_name));
+  const settleWaitingCard = useCallback((requestId: string, state: PermissionState) => {
+    setMessages((all) => all.map((m) => (m.perm?.request_id === requestId ? { ...m, perm: { ...m.perm, state } } : m)));
   }, []);
+  /** The daemon no longer held the card: the answer opens a new turn, which a closed stream would not show. */
+  const onLateAnswer = useCallback((requestId: string, state: PermissionState) => {
+    settleWaitingCard(requestId, state);
+    const mid = activeMissionId.current;
+    if (mid && streamIsClosed(activeStream.current)) openStreamLatest.current(mid);
+  }, [settleWaitingCard]);
   // The latest `openStream`: the callback below lives across renders.
   const openStreamLatest = useRef(openStream);
   openStreamLatest.current = openStream;
@@ -6835,14 +6835,14 @@ export function ChatClient({
               )}
               {messages.slice(threadStart).filter((m) => !(setup && m.id === firstUserId) && !(readOnly && isOwnerOnlyCard(m))).map((m) => (
                 // It waits above the composer: here, only the fact that it was asked.
-                m.perm?.state === 'pending' ? (
+                waitingIds.has(m.id) ? (
                   <AskedLine
                     key={m.id}
-                    id={m.perm.request_id}
+                    id={cardRequestId(m)!}
                     agent={agentShown}
-                    form={isFormTool(m.perm.tool_name)}
+                    form={m.perm !== undefined && isFormTool(m.perm.tool_name)}
                     title={waitingCardOf(m, currentMissionId, agentShown).title}
-                    onShow={() => foldWaitingCard(waitingFoldKey, false)}
+                    onShow={() => showWaitingCard(cardRequestId(m)!, shellRef.current ?? document)}
                   />
                 ) : <Message
                   key={m.id}
@@ -6851,7 +6851,7 @@ export function ChatClient({
                   agentName={agent.name}
                   accent={accentColor}
                   highlighted={Boolean(
-                    highlightedPermId && (m.perm?.request_id ?? m.cmd?.id ?? m.proposal?.id ?? m.secretRequest?.id ?? m.secretOpening?.id ?? m.fenceGrant?.id ?? m.elicitation?.id) === highlightedPermId,
+                    highlightedPermId && (cardRequestId(m) ?? m.secretOpening?.id) === highlightedPermId,
                   )}
                   terminalScope={terminalScope}
                   iconUrl={avatarIconUrl}
@@ -6912,42 +6912,43 @@ export function ChatClient({
 
           {llmProgress && <LlmSwitchProgressBar progress={llmProgress} compact={dense} />}
 
-          {/* The oldest card the agent waits on, wherever the reader is in the
-              thread. Above the strips, which dock on the composer's own tab. */}
-          {waitingCard && !readOnly && (
-            <WaitingCardDock
-              key={waitingCard.id}
-              card={waitingCardOf(waitingCard, currentMissionId, agentShown)}
-              waiting={waitingCards.length - 1}
-              agent={agentShown}
-              folded={waitingFolded}
-              onFold={(fold) => foldWaitingCard(waitingFoldKey, fold)}
-              highlighted={highlightedPermId !== null && highlightedPermId === waitingCard.perm!.request_id}
-              compact={dense}
-              wide={larg}
-            >
-              <PermissionCard
-                docked
-                msg={waitingCard}
-                missionId={currentMissionId}
-                agentName={agent.name}
-                accent={accentColor}
-                iconFallback={avatarFallback}
-                roleKey={agentRole}
-                terminalScope={terminalScope}
-                hideToolNoise={setup}
-                onGone={dropGhostCard}
-              />
-            </WaitingCardDock>
-          )}
-
-          {/* What is running, docked on the composer's tab: the tool in
-              flight, then what the pilot still waits for (the same hook as
-              the rail's card). */}
-          <ComposerTrays compact={dense} wide={larg}>
+          {/* One stack on the composer. First every card the agent waits on,
+              wherever the reader is in the thread; then what is running: the
+              queue, the tool in flight, and what the pilot still waits for
+              (the same hook as the rail's card). */}
+          <ComposerStack compact={dense} wide={larg}>
+            {!readOnly && waitingCards.map((m, i) => (
+              <WaitingCardDock
+                key={m.id}
+                card={waitingCardOf(m, currentMissionId, agentShown)}
+                oldest={i === 0}
+                agent={agentShown}
+                highlighted={highlightedPermId !== null && highlightedPermId === cardRequestId(m)}
+              >
+                {m.perm ? (
+                  <PermissionCard
+                    docked
+                    msg={m}
+                    missionId={currentMissionId}
+                    agentName={agent.name}
+                    accent={accentColor}
+                    iconFallback={avatarFallback}
+                    roleKey={agentRole}
+                    terminalScope={terminalScope}
+                    hideToolNoise={setup}
+                    onGone={(id) => settleWaitingCard(id, 'expired')}
+                    onLateAnswer={onLateAnswer}
+                  />
+                ) : m.cmd ? <CommandRequestCard request={m.cmd} time={m.t} />
+                  : m.proposal ? <LayoutProposalCard proposal={m.proposal} time={m.t} />
+                    : m.secretRequest ? <ChatSecretRequestSlot request={m.secretRequest} />
+                      : m.fenceGrant ? <ChatFenceGrantSlot grant={m.fenceGrant} />
+                        : m.elicitation ? <ChatElicitationSlot request={m.elicitation} />
+                          : null}
+              </WaitingCardDock>
+            ))}
             <QueuedTurnsPanel
               turns={queuedView}
-              compact={dense}
               onEdit={(id, txt) => setQueue(editText(queuedTurns.current, id, txt))}
               onRemove={(id) => setQueue(removeQueued(queuedTurns.current, id))}
               onMoveUp={(id) => setQueue(moveUp(queuedTurns.current, id))}
@@ -6955,10 +6956,10 @@ export function ChatClient({
               onSendNow={(id) => void sendQueuedNow(id)}
               onClear={() => setQueue(clearQueued())}
             />
-            <RunningToolBar tools={inlineRunning || setup ? [] : barTools} compact={dense} />
-            <SubagentRunsBar runs={subagentRuns} compact={dense} />
-            <DelegationsBar delegations={delegations} compact={dense} />
-          </ComposerTrays>
+            <RunningToolBar tools={inlineRunning || setup ? [] : barTools} />
+            <SubagentRunsBar runs={subagentRuns} />
+            <DelegationsBar delegations={delegations} />
+          </ComposerStack>
 
           {/* The input, its satellites and the limits banner now live in
               `components/chat/composer.tsx`. What the page used to pass it
@@ -8093,9 +8094,24 @@ const DENY_USER_DENIED =
 /** The card of the agent's own forms (`question`, `kanban_plan`), as opposed to a tool that asks permission. */
 const isFormTool = (tool: string): boolean => tool === 'ask_user' || tool === 'AskUserQuestion';
 
+/** What the line of a folded card says, for the cards that are not a permission. */
+function decisionTitle(msg: Msg, agent: string): string {
+  if (msg.cmd) return msg.cmd.command;
+  // Its own title belongs to the kind's renderer, loaded with the card.
+  if (msg.proposal?.note) return msg.proposal.note;
+  if (msg.secretRequest) return i18n('secretRequest.title', { agent: msg.secretRequest.agent, name: msg.secretRequest.name });
+  if (msg.fenceGrant) {
+    const { agent: asker, folder } = msg.fenceGrant;
+    return i18n('fenceGrant.question', { agent: asker, mode: folder.mode, folder: folder.display });
+  }
+  if (msg.elicitation) return msg.elicitation.message || i18n('elicitation.title', { server: msg.elicitation.serverName });
+  return i18n('chatSurface.waitingCard.decide', { agent });
+}
+
 /** What the waiting area says of a card, folded: the question, the plan, the command. */
 function waitingCardOf(msg: Msg, missionId: string | null, agent: string): WaitingCard {
-  const perm = msg.perm!;
+  const perm = msg.perm;
+  if (!perm) return { id: cardRequestId(msg) ?? msg.id, missionId, title: decisionTitle(msg, agent), questions: [], form: false };
   const input = perm.input as AskUserInput | undefined;
   const questions = input?.questions;
   const title = isFormTool(perm.tool_name)
@@ -8107,6 +8123,7 @@ function waitingCardOf(msg: Msg, missionId: string | null, agent: string): Waiti
     title: title || i18n('chatSurface.waitingCard.answer', { agent }),
     questions: isFormTool(perm.tool_name) && !input?.form && Array.isArray(questions) ? questions : [],
     form: isFormTool(perm.tool_name),
+    late: perm.state === 'late',
     ...(perm.expires_at === undefined ? {} : { expiresAt: perm.expires_at }),
   };
 }
@@ -8132,6 +8149,7 @@ function PermissionCard({
   hideToolNoise = false,
   docked = false,
   onGone,
+  onLateAnswer,
 }: {
   msg: Msg;
   /** Mission carrying the card — used to re-request the payload from the
@@ -8142,6 +8160,8 @@ function PermissionCard({
   docked?: boolean;
   /** The daemon no longer knows the card: it is a ghost, not a waiting one. */
   onGone?: (requestId: string) => void;
+  /** The daemon took the answer for a card its call no longer waited on. */
+  onLateAnswer?: (requestId: string, state: PermissionState) => void;
   /** The terminal "Paste into a terminal" types the command in. */
   terminalScope?: TerminalScope | null;
   agentName: string;
@@ -8250,14 +8270,14 @@ function PermissionCard({
         updatedInput: opts.updatedInput,
         scope: behavior === 'allow' ? opts.scope : undefined,
         ...(lateAnswer && missionId ? { mission_id: missionId } : {}),
-      }));
+      }, missionId), behavior === 'allow' ? 'allowed' : 'denied');
     } finally {
       setBusy(false);
     }
   }
 
   /** Says what became of a decision; true when the daemon took it. */
-  function said(outcome: CardResolution): boolean {
+  function said(outcome: CardResolution, state: PermissionState): boolean {
     if (outcome.status === 'gone') {
       // Permission map is in-memory only — an orchestrator restart wipes
       // pending requests, and the underlying subprocess died with it.
@@ -8274,8 +8294,9 @@ function PermissionCard({
     }
     // The orchestrator will emit a permission_resolved event over SSE
     // which flips state in our store. No optimistic update needed.
-    if (lateAnswer) {
+    if (lateAnswer || outcome.delivery) {
       toast.info(i18n(outcome.delivery === 'notified' ? 'chatSurface.lateAnswerNotified' : 'chatSurface.lateAnswerSent'));
+      onLateAnswer?.(perm.request_id, state);
     }
     return true;
   }
@@ -8299,7 +8320,7 @@ function PermissionCard({
 
   async function settleForm(how: 'submit' | 'cancel') {
     const outcome = await settleQuestionForm(perm.request_id, how);
-    if (outcome.status !== 'busy' && outcome.status !== 'incomplete') said(outcome);
+    if (outcome.status !== 'busy' && outcome.status !== 'incomplete') said(outcome, how === 'submit' ? 'allowed' : 'denied');
   }
 
   /**
@@ -8365,6 +8386,9 @@ function PermissionCard({
             </span>
           )}
         </div>}
+        {docked && lateAnswer && (
+          <p className="text-[11.5px] text-muted-foreground">{i18n('chatSurface.lateAnswerHint')}</p>
+        )}
         <div
           className={docked ? 'min-w-0 text-[13px]' : cn(
             'rounded-xl rounded-tl-sm border px-3.5 py-3 text-[13px] transition-[background-color,border-color,box-shadow] duration-200',
@@ -8401,7 +8425,7 @@ function PermissionCard({
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="flat"
                     disabled={recovering || busy}
                     onClick={() => void recoverPayload()}
                     className="h-7 gap-1.5"
@@ -8410,7 +8434,7 @@ function PermissionCard({
                   </Button>
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="flat"
                     disabled={busy}
                     onClick={() =>
                       resolve('deny', {
@@ -8429,7 +8453,7 @@ function PermissionCard({
                   )}
                 </div>
               ) : (
-                <span className="w-fit rounded border border-muted-foreground/30 bg-muted/50 px-2 py-0.5 tabular-nums text-[10.5px] text-muted-foreground">
+                <span className="w-fit rounded bg-muted/50 px-2 py-0.5 tabular-nums text-[10.5px] text-muted-foreground">
                   {i18n(`chatSurface.permissionState.${effectiveState}`)}
                 </span>
               )}
@@ -8487,14 +8511,14 @@ function PermissionCard({
               {request.intent && <div className="mt-1 text-muted-foreground">{request.intent}</div>}
               {request.rawName && (
                 // code-font: the tool id, as allow rules and logs name it
-                <code className="mt-1.5 inline-block break-all rounded border border-border bg-muted/40 px-2 py-1 font-mono text-[11.5px]">
+                <code className="mt-1.5 inline-block break-all rounded bg-foreground/[0.06] px-2 py-1 font-mono text-[11.5px]">
                   {request.rawName}
                 </code>
               )}
               {perm.cross_project && <CrossProjectNotice targets={perm.cross_project} />}
               {inputPreview && inputPreview !== '{}' && (
                 // code-font: the call input, JSON
-                <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded border border-border bg-muted/30 p-2 font-mono text-[11px] leading-relaxed text-foreground/85">
+                <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded bg-foreground/[0.06] p-2 font-mono text-[11px] leading-relaxed text-foreground/85">
                   {inputPreview}
                 </pre>
               )}
@@ -8519,7 +8543,7 @@ function PermissionCard({
                       <Button
                         key={scope}
                         size="sm"
-                        variant="outline"
+                        variant="flat"
                         disabled={busy}
                         onClick={() => resolve('allow', { origin: 'ui_card_allow', scope })}
                         title={perm.motif ? i18n('chatPage.allowCovers', { motif: perm.motif }) : undefined}
@@ -8535,7 +8559,7 @@ function PermissionCard({
                     {offersPaste && !lateAnswer && (
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant="flat"
                         disabled={busy}
                         onClick={() => void paste()}
                         className="h-7 gap-1.5"
@@ -8545,12 +8569,12 @@ function PermissionCard({
                     )}
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="flat"
                       disabled={busy}
                       onClick={() =>
                         resolve('deny', { origin: 'ui_card_deny', message: DENY_USER_DENIED })
                       }
-                      className="h-7 gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      className="h-7 gap-1.5 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
                     >
                       {i18n('chatPage.permDeny')}
                     </Button>
@@ -8558,12 +8582,12 @@ function PermissionCard({
                 ) : (
                   <span
                     className={cn(
-                      'rounded border px-2 py-0.5 text-[10.5px]',
+                      'rounded px-2 py-0.5 text-[10.5px]',
                       effectiveState === 'allowed' || effectiveState === 'pasted'
-                        ? 'border-[hsl(var(--success)/0.3)] bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]'
+                        ? 'bg-[hsl(var(--success)/0.08)] text-[hsl(var(--success))]'
                         : effectiveState === 'expired' || effectiveState === 'set_aside'
-                          ? 'border-muted-foreground/30 bg-muted/50 text-muted-foreground'
-                          : 'border-destructive/30 bg-destructive/10 text-destructive',
+                          ? 'bg-muted/50 text-muted-foreground'
+                          : 'bg-destructive/10 text-destructive',
                     )}
                   >
                     {effectiveState === 'pasted' ? i18n('terminal.request.state.paste') : i18n(`chatSurface.permissionState.${effectiveState}`)}
@@ -8596,10 +8620,8 @@ function PermissionCard({
  */
 const RunningToolBar = memo(function RunningToolBar({
   tools,
-  compact = false,
 }: {
   tools: ToolUse[];
-  compact?: boolean;
 }) {
   // Local timer. Only runs when there's something to display: without
   // this guard, a re-render every second would run permanently on an
@@ -8615,17 +8637,11 @@ const RunningToolBar = memo(function RunningToolBar({
   if (!active) return null;
 
   return (
-    // A strip of `ComposerTrays`: no wider than the composer's tab, docked on
-    // it. OPAQUE background + warning tint — the original `bg-muted/40` let
-    // the page content show through and looked off in practice.
+    // A floor of `ComposerStack`, whose background is OPAQUE, + warning tint —
+    // the original `bg-muted/40` let the page content show through and looked
+    // off in practice.
       <div
-        className={cn(composerTrayClass(compact), 'flex min-w-0 flex-col gap-0.5 px-3 py-1')}
-        style={{
-          backgroundColor: 'hsl(var(--background))',
-          backgroundImage:
-            'linear-gradient(hsl(var(--warning) / 0.14), hsl(var(--warning) / 0.14))',
-          borderColor: 'hsl(var(--warning) / 0.4)',
-        }}
+        className={cn(composerTrayClass(), 'flex min-w-0 flex-col gap-0.5 px-3 py-1 [--tray-strength:1.5] [--tray-tone:var(--warning)]')}
       >
         {tools.map((t) => {
           const elapsed = t.startedAt ? Math.max(0, Math.floor((now - t.startedAt) / 1000)) : null;
@@ -8814,8 +8830,8 @@ function DeclencheurPanneau({ cible, label, ouvert, onClick, children }: {
   onClick: () => void;
   children: React.ReactNode;
 }) {
-  // A faint chip fill, like the composer's controls: bare icons floating
-  // over the thread's last line looked stray rather than like buttons.
+  // At an end of the composer's tab, bare like the tab's own icons. Larger,
+  // for a thumb; the negative margin keeps the tab's height.
   return (
     <button
       type="button"
@@ -8824,7 +8840,7 @@ function DeclencheurPanneau({ cible, label, ouvert, onClick, children }: {
       aria-expanded={ouvert}
       aria-controls={cible}
       onClick={onClick}
-      className="grid size-7 shrink-0 place-items-center rounded-md bg-foreground/[0.05] text-muted-foreground/70 transition-colors hover:bg-foreground/[0.08] hover:text-foreground"
+      className="-my-0.5 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground"
     >
       {children}
     </button>

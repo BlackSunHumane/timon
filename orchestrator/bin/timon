@@ -1366,6 +1366,11 @@ Timon documentation (the pages of the installed version, read offline, no daemon
   timon docs read [<route>] [--heading TEXT]  a page as Markdown, or one section of it; without a
                                              route, the list of every page (same as docs_read)
 
+Messaging connections:
+  timon connection places                    direct chats and groups your account opened to agents
+  timon connection post <connection> --place ID <text…> | --input-file F | --input-stdin
+                                             sends a message there (same as connection_post)
+
 Resources (anti-saturation guard for the machine):
   timon export [--out F] [--with-archive]    portable archive of ~/.timon (secrets excluded)
   timon import F [--to DIR] [--force] [--no-projects]
@@ -5521,6 +5526,27 @@ async function cmdSetup(argv) {
   process.exit(64);
 }
 
+/** `timon connection places|post` — the MCP tools `connection_places` / `connection_post`. */
+async function cmdConnection(argv) {
+  const [sub, id] = argv;
+  if (sub === 'places') {
+    process.stdout.write(JSON.stringify(await http('GET', '/api/integrations/post-places'), null, 2) + '\n');
+    return;
+  }
+  if (sub === 'post' && id) {
+    const rest = argv.slice(1);
+    const place = takeFlag(rest, 'place');
+    const text = await takeTextInput(rest, 'connection post');
+    if (place && text) {
+      const j = await http('POST', `/api/integrations/connections/${encodeURIComponent(id)}/post`, { place, text });
+      process.stdout.write(JSON.stringify(j, null, 2) + '\n');
+      return;
+    }
+  }
+  process.stderr.write('usage: timon connection places\n       timon connection post <connection> --place ID <text…> | --input-file PATH | --input-stdin\n');
+  process.exit(64);
+}
+
 /** `timon backup enable|status` — the routine lives in the daemon (03:30 tick). */
 async function cmdBackup(argv) {
   const [sub, ...rest] = argv;
@@ -7638,6 +7664,9 @@ async function main() {
         break;
       case 'docs':
         await cmdDocs(rest);
+        break;
+      case 'connection':
+        await cmdConnection(rest);
         break;
       case 'backup':
         await cmdBackup(rest);

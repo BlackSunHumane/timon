@@ -971,6 +971,11 @@
     "countFailed": "nieudane: {count}",
     "countRetrying": "ponawiane: {count}",
     "countQueued": "oczekujące: {count}",
+    "listener": {
+      "connecting": "Łączenie",
+      "online": "Online",
+      "error": "Brak połączenia"
+    },
     "disabled": "Wyłączona",
     "handledBy": "Obsługuje: {agent}",
     "ownedBy": "Należy do: {name}",
@@ -1727,6 +1732,7 @@
     "originMissionReturn": "powrót misji",
     "originDispatcher": "instrukcja zadania",
     "originFork": "rozwidlenie",
+    "originChannel": "komunikator",
     "originSystem": "system",
     "handover": {
       "titleRecovery": "Natywna sesja niedostępna",

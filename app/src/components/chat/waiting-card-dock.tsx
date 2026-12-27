@@ -1,42 +1,25 @@
 'use client';
 
 /**
- * The card the agent waits on, right above the composer: a question, a plan, a
- * permission. It holds the turn, so it stays under the person's hand wherever
- * they are in the thread; its place in the thread only says it was asked, until
- * it is answered there (`AskedLine`). One live copy, oldest first.
+ * A card the agent waits on, as one floor of the stack above the composer: a
+ * question, a plan, a permission, a command. All of them are there, oldest
+ * first, wherever the person is in the thread; their place in the thread only
+ * says they were asked, until they are answered (`AskedLine`).
  *
- * It never takes the screen: a bounded height with its own scroll, the actions
- * of the card kept in view (`data-card-actions`, globals.css), and one line when
- * folded. Folding hides it, it decides nothing.
+ * Each card has one header line and folds to it on its own. Folding hides the
+ * card, it decides nothing. The actions of an open one stay in view while its
+ * content scrolls (`data-card-actions`, globals.css).
  */
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { composerTrayClass } from '@/components/chat/composer-stack';
+import { DockedCardProvider } from '@/components/chat/docked-card';
 import { PermissionCountdown } from '@/components/chat/permission-countdown';
 import { askQuestionAnswered, type AskUserQuestion } from '@/lib/ask-user-answers';
 import { t } from '@/lib/i18n';
 import { useQuestionForm } from '@/lib/question-forms';
+import { foldWaitingCard, useWaitingCardFold } from '@/lib/waiting-cards';
 import { cn } from '@/lib/utils';
-
-/** Conversations whose waiting area is folded. Outside the component: a chat
- *  left and opened again during the same turn finds it as it was. */
-const folded = new Set<string>();
-const foldListeners = new Set<() => void>();
-
-export function foldWaitingCard(conversation: string, fold: boolean): void {
-  if (folded.has(conversation) === fold) return;
-  if (fold) folded.add(conversation);
-  else folded.delete(conversation);
-  for (const listener of [...foldListeners]) listener();
-}
-
-export function useWaitingCardFold(conversation: string): boolean {
-  return useSyncExternalStore(
-    (changed) => { foldListeners.add(changed); return () => { foldListeners.delete(changed); }; },
-    () => folded.has(conversation),
-    () => false,
-  );
-}
 
 export type WaitingCard = {
   id: string;
@@ -47,75 +30,72 @@ export type WaitingCard = {
   questions: readonly AskUserQuestion[];
   /** A form to fill, as opposed to a decision (Allow / Deny). */
   form: boolean;
+  /** Its delay ran out: it still takes an answer, given to the agent as a message. */
+  late?: boolean;
   expiresAt?: number;
 };
 
-export function WaitingCardDock({
-  card, waiting, agent, folded: isFolded, onFold, highlighted = false, compact, wide, children,
-}: {
+export function WaitingCardDock({ card, oldest, agent, highlighted = false, children }: {
   card: WaitingCard;
-  /** Cards that wait behind this one. */
-  waiting: number;
+  /** The first one waiting: open unless the person folded it. */
+  oldest: boolean;
   agent: string;
-  folded: boolean;
-  onFold: (fold: boolean) => void;
-  /** A link led here: a short ring, as on a card of the thread. */
+  /** A link led here: a stronger tint for a moment. */
   highlighted?: boolean;
-  compact: boolean;
-  wide: boolean;
   children: ReactNode;
 }) {
+  const folded = useWaitingCardFold(card.id, oldest);
+  const floor = useRef<HTMLElement>(null);
   // Only the forms have a live state to count; the source is the card's own.
   const live = useQuestionForm(card.questions.length > 0
-    ? { id: card.id, missionId: card.missionId, questions: card.questions }
+    ? { id: card.id, missionId: card.missionId, questions: card.questions, late: card.late }
     : null);
   const left = live
     ? live.questions.filter((q) => !askQuestionAnswered(q, { ...live.picks }, { ...live.custom })).length
     : 0;
   const shown = live?.questions[live.tab]?.question ?? card.title;
   const heading = t(card.form ? 'chatSurface.waitingCard.answer' : 'chatSurface.waitingCard.decide', { agent });
+  const toggle = () => {
+    foldWaitingCard(card.id, !folded);
+    // Opened at the foot of a stack that scrolls, it would unfold out of view.
+    if (folded) requestAnimationFrame(() => floor.current?.scrollIntoView({ block: 'nearest' }));
+  };
   return (
     <section
-      data-waiting-dock={isFolded ? 'folded' : 'open'}
+      ref={floor}
+      data-waiting-card={card.id}
+      data-waiting-dock={folded ? 'folded' : 'open'}
+      data-waiting-kind={card.form ? 'form' : 'decision'}
       aria-label={heading}
-      className={cn('relative z-10 flex min-h-[2.75rem] shrink flex-col', compact ? 'px-2 pt-1.5' : 'px-[var(--chat-pad,0.375rem)] pt-2')}
+      className={cn(
+        composerTrayClass(),
+        'flex flex-col [--tray-fill:var(--card)] [--tray-foot:0rem] [--tray-tone:var(--warning)] dark:[--tray-fill:var(--surface-2)]',
+        highlighted ? '[--tray-strength:3.5]' : '[--tray-strength:1.5]',
+      )}
     >
-      <div className={cn('flex min-h-0 w-full flex-col', !compact && !wide && 'mx-auto max-w-[calc(var(--chat-col,780px)+48px)]')}>
-        <div
-          className={cn(
-            'flex min-h-0 flex-col rounded-xl border border-[hsl(var(--warning)/0.45)] bg-card shadow-elev-1 dark:bg-surface-2',
-            !isFolded && 'max-h-[min(26rem,50dvh)]',
-            // The message field's own margin on a phone, where the thread has none.
-            !compact && 'max-sm:mx-2',
-            highlighted && 'ring-2 ring-[hsl(var(--warning))]',
+      <button
+        type="button"
+        aria-expanded={!folded}
+        title={t(folded ? 'chatSurface.waitingCard.unfold' : 'chatSurface.waitingCard.fold')}
+        onClick={toggle}
+        className="flex min-h-9 w-full shrink-0 items-center gap-2 rounded-t-xl px-3.5 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50"
+      >
+        <span data-waiting-title className="min-w-0 flex-1 truncate text-[12.5px] font-medium">{folded ? shown : heading}</span>
+        <span className="flex shrink-0 items-center gap-2 text-[11px] tabular-nums text-muted-foreground">
+          {!card.late && card.expiresAt !== undefined && <PermissionCountdown expiresAt={card.expiresAt} />}
+          {left > 0 && live && live.questions.length > 1 && (
+            <span data-waiting-left>{t('chatSurface.waitingCard.left', { count: left })}</span>
           )}
-        >
-          <button
-            type="button"
-            aria-expanded={!isFolded}
-            title={t(isFolded ? 'chatSurface.waitingCard.unfold' : 'chatSurface.waitingCard.fold')}
-            onClick={() => onFold(!isFolded)}
-            className="flex min-h-9 w-full shrink-0 items-center gap-2 rounded-xl px-3.5 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-          >
-            <span data-waiting-title className="min-w-0 flex-1 truncate text-[12.5px] font-medium">{isFolded ? shown : heading}</span>
-            <span className="flex shrink-0 items-center gap-2 text-[11px] tabular-nums text-muted-foreground">
-              {card.expiresAt !== undefined && <PermissionCountdown expiresAt={card.expiresAt} />}
-              {left > 0 && live && live.questions.length > 1 && (
-                <span data-waiting-left>{t('chatSurface.waitingCard.left', { count: left })}</span>
-              )}
-              {waiting > 0 && <span data-waiting-more>{t('chatSurface.waitingCard.more', { count: waiting })}</span>}
-            </span>
-            <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-muted-foreground', isFolded && 'rotate-180')} />
-          </button>
-          {/* Kept mounted while folded: a plan being filled in has its state in the card. */}
-          <div
-            hidden={isFolded}
-            data-waiting-body
-            className="min-h-0 overflow-y-auto overscroll-contain px-3.5 pb-3 scrollbar-hover"
-          >
-            {children}
-          </div>
-        </div>
+        </span>
+        <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-muted-foreground', folded && 'rotate-180')} />
+      </button>
+      {/* Kept mounted while folded: a plan being filled in has its state in the card. */}
+      <div
+        hidden={folded}
+        data-waiting-body
+        className="min-h-0 overflow-y-auto overscroll-contain px-3.5 pb-3 scrollbar-hover"
+      >
+        <DockedCardProvider value>{children}</DockedCardProvider>
       </div>
     </section>
   );

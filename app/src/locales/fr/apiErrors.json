@@ -276,6 +276,8 @@
     "landing_target_dirty": "La branche cible est ouverte avec des modifications non commitées ou des fichiers non suivis : commitez-les, mettez-les de côté ou retirez-les, puis relancez l'atterrissage.",
     "landing_move_failed": "La branche cible n'a pas pu avancer : {detail}",
     "connection_account_required": "Une connexion appartient à un compte : connectez-vous en tant qu'utilisateur.",
+    "messaging_connection_refused": "La demande sur cette connexion a été refusée : {detail}",
+    "messaging_connection_failed": "La demande sur cette connexion a échoué.",
     "person_required": "Seule une personne connectée peut faire cela.",
     "marketplace_not_found": "Ce plugin ou cet éditeur n'est pas dans le catalogue.",
     "marketplace_offline": "Le catalogue de plugins est hors ligne, et cette page n'a jamais été chargée sur cette machine.",

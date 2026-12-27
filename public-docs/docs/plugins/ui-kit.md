@@ -61,6 +61,7 @@ Timon serves these modules to the browser; nothing installs them. To type-check 
 | `useSkillHolders` | The `skills.holders` occupant's host: `skill`, `agents`, each with `held`, `note`, `adds`, `lacks`, `control` and `controlId` (API 38; see [Slots](slots.md#special-surfaces)) |
 | `useConnectorAccess` | The `connectors.access` occupant's host: `mode`, `offersAll`, `setMode`, `listed`, `groups`, `disabled`, `check` (API 38; see [Slots](slots.md#special-surfaces)) |
 | `useSkillRecipients` | The `skills.recipients` occupant's host: `open`, `toggle`, `count`, `groups`, `scopes`, `locked`, `add`, `change`, `remove` (API 38; see [Slots](slots.md#special-surfaces)) |
+| `useMessagingConnections` | The signed-in person's messaging connections, for a transport's settings: `connections` (each with its state, owner, places, people, requests), `loading`, `failed`, `refresh`, `startClaim`, `forgetOwner`, `decide`, `availablePlaces`, `setPlace`, `removePlace` (API 41; see [Listening to a messaging service](integrations.md#listening-to-a-messaging-service-api-41)) |
 | `useItemTile` | The `items.tile` occupant's host: `kind`, `id`, `name`, `logo`, `hue`, `size` (API 38; see [Slots](slots.md#special-surfaces)) |
 | `useItemRow` | The `items.row` occupant's host: `item`, `tile`, `meta`, `highlight`, `href`, `open`, `action` (API 38; see [Slots](slots.md#special-surfaces)) |
 | `useItemPage` | The `items.page` occupant's host: `item`, `cover`, `tile`, `back`, `action`, `tabs`, `tab`, `selectTab`, `body`, `aside` (API 38; see [Slots](slots.md#special-surfaces)) |

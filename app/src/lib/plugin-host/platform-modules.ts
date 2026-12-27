@@ -115,7 +115,8 @@ export const PLATFORM_MODULE_SOURCES: Record<string, string> = {
     + 'usePluginTile=u.usePluginTile,usePluginRow=u.usePluginRow,usePluginInstallButton=u.usePluginInstallButton,usePluginEmptyState=u.usePluginEmptyState,usePluginBento=u.usePluginBento,usePluginCover=u.usePluginCover,usePluginTypes=u.usePluginTypes,usePluginPro=u.usePluginPro,'
     + 'useItemTile=u.useItemTile,useItemRow=u.useItemRow,useItemPage=u.useItemPage,'
     + 'useSkillRecipients=u.useSkillRecipients,useSkillHolders=u.useSkillHolders,'
-    + 'useConnectorAccess=u.useConnectorAccess;',
+    + 'useConnectorAccess=u.useConnectorAccess,'
+    + 'useMessagingConnections=u.useMessagingConnections;',
   'api.js': 'export const api=globalThis.__TIMON_PLATFORM__.api;',
   'theme.js': 'export const theme=globalThis.__TIMON_PLATFORM__.theme;',
   'navigate.js': 'export const navigate=globalThis.__TIMON_PLATFORM__.navigate;',

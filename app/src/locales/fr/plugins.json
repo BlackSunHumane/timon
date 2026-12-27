@@ -241,6 +241,10 @@
         "label": "Docker",
         "description": "L'état des conteneurs par projet, et leur marche/arrêt. Demande un moteur de conteneurs."
       },
+      "discord": {
+        "label": "Discord",
+        "description": "Parlez à un agent en message privé, dans un salon ou un fil Discord, avec votre propre bot ou l’application Timon."
+      },
       "video-factory": {
         "label": "Usine vidéo",
         "description": "Rend une vidéo à partir d'une image et d'un prompt."
@@ -273,9 +277,17 @@
         "label": "Terminal hôte",
         "description": "Ouvre un terminal ou le gestionnaire de fichiers de cette machine."
       },
+      "slack": {
+        "label": "Slack",
+        "description": "Parlez à un agent en message privé ou dans un fil avec votre application Slack ou celle de Timon."
+      },
       "telegram": {
         "label": "Telegram",
-        "description": "Parlez à un agent depuis Telegram."
+        "description": "Parlez à un agent en message privé, dans un groupe ou un sujet, avec votre propre bot ou l’application Timon."
+      },
+      "whatsapp": {
+        "label": "WhatsApp",
+        "description": "Parlez à un agent depuis WhatsApp, par le relais de Timon."
       },
       "resources-guard": {
         "label": "Garde-fous ressources",

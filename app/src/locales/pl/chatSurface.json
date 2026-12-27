@@ -6,7 +6,6 @@
       "answer": "{agent} czeka na Twoją odpowiedź",
       "decide": "{agent} potrzebuje Twojej decyzji",
       "left": "{count, plural, one {zostało # pytanie} few {zostały # pytania} many {zostało # pytań} other {zostało # pytania}}",
-      "more": "jeszcze {count} w kolejce",
       "fold": "Zwiń",
       "unfold": "Rozwiń",
       "asked": "{agent} zadaje Ci pytanie. Odpowiedz nad polem wiadomości.",

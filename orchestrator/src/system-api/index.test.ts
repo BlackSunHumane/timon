@@ -249,8 +249,9 @@ const SURFACE: Record<string, string[]> = {
   ],
   voice: ['answer', 'begin', 'end', 'onPage'],
   workers: [
-    'MAX_RESTARTS', 'RESTART_WINDOW_MS', 'appDirOf', 'appEntryArgs', 'appEntryRunnable', 'botSecretEnv', 'channelsDir', 'config',
-    'daemonMessage', 'home', 'nodeRuntime', 'supervise',
+    'MAX_RESTARTS', 'RESTART_WINDOW_MS', 'appDirOf', 'appEntryArgs', 'appEntryRunnable', 'botSecretEnv', 'channelChats', 'channelCursor',
+    'channelImported', 'channelsDir', 'config',
+    'daemonMessage', 'home', 'importChannel', 'nodeRuntime', 'supervise',
   ],
   workflows: [
     'SCRIPT_NODE_AGENT_REFUSAL', 'abortPluginExecutors', 'acceptWorkflowProposal', 'answerWorkflowHuman', 'armWorkflowTriggers',

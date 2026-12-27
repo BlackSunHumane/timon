@@ -123,7 +123,23 @@ const CASES: Array<[string, Record<string, unknown>, string, Record<string, unkn
   ['islands_arrangement_save', { name: 'Code', view: '/kanban', replace: true }, 'POST /api/islands/arrangements', { name: 'Code', view: '/kanban', replace: true }],
   ['islands_arrangement_save', { name: 'Split', layout: { root: { tabs: [{ type: 'host:route' }] } } }, 'POST /api/islands/arrangements', { name: 'Split', layout: { root: { tabs: [{ type: 'host:route' }] } } }],
   ['ui_routes', {}, 'GET /api/navigate/routes'],
+  ['connection_places', {}, 'GET /api/integrations/post-places'],
+  ['connection_post', { connection: 'c 1', place: 'C/1', text: 'hi' }, 'POST /api/integrations/connections/c%201/post', { place: 'C/1', text: 'hi' }],
 ];
+
+test('connection: the CLI takes the same routes as the MCP tools', async () => {
+  await withDaemon(async (base, seen) => {
+    assert.equal((await cli(base, ['connection', 'places'])).code, 0);
+    assert.equal((await cli(base, ['connection', 'post', 'c1', '--place', 'C/1', 'two', 'words'])).code, 0);
+    assert.equal((await cli(base, ['connection', 'post', 'c1', '--place', 'C/1', '--input-stdin'], {}, 'line one\nline two\n')).code, 0);
+    assert.deepEqual(seen.map(({ method, url }) => `${method} ${url}`), [
+      'GET /api/integrations/post-places', 'POST /api/integrations/connections/c1/post', 'POST /api/integrations/connections/c1/post',
+    ]);
+    assert.deepEqual(seen.slice(1).map(({ body }) => body), [{ place: 'C/1', text: 'two words' }, { place: 'C/1', text: 'line one\nline two' }]);
+    assert.equal((await cli(base, ['connection', 'post', 'c1', 'no place'])).code, 64);
+    assert.equal(seen.length, 3);
+  });
+});
 
 test('setup: the main agent\'s tools and `timon setup` take the same routes, and only inside a mission', async () => {
   await withDaemon(async (base, seen) => {
