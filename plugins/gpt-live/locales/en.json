@@ -10,7 +10,7 @@
   "codexCliMissing": "The Codex CLI is not installed on this computer.",
   "codexCliOutdated": "Codex {version} is too old: update it to {required} or later.",
   "codexNoAccount": "You have no Codex account to use.",
-  "hostAccount": "This computer's sign-in",
+  "hostAccount": "Codex on this computer",
   "codexSignedOut": "Codex is not signed in with ChatGPT.",
   "codexReady": "Ready: your ChatGPT sign-in is used (Codex {version}).",
   "disabled": "GPT-Live is turned off in the settings."

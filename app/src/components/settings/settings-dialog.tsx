@@ -604,7 +604,7 @@ function TabContent({
             {grafts}
             <section className="max-w-2xl space-y-2" aria-labelledby="dictation-title">
               <h3 id="dictation-title" className="text-[13px] font-semibold tracking-[-0.01em]">{t('voiceSettings.title')}</h3>
-              <div className="flex flex-col gap-4 rounded-lg bg-card p-4 shadow-elev-1">
+              <div className="flex flex-col gap-4 rounded-xl bg-panel p-4">
                 <DictationEnginesSettings />
                 <VoiceDictationSettings />
               </div>
