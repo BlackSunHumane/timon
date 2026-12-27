@@ -122,12 +122,12 @@ export function OnboardingShell({
     });
   }, [shows]);
 
-  const goTo = useCallback((step: OnboardingStepId, direction: 1 | -1 = 1): void => {
+  const goTo = useCallback((step: OnboardingStepId, direction: 1 | -1 = 1, href = stepHref(step)): void => {
     if (step === current.current) return;
     current.current = step;
     shows(step);
     // The address follows the step, so a reload reopens it; Next keeps its own history state.
-    window.history.replaceState(window.history.state, '', stepHref(step));
+    window.history.replaceState(window.history.state, '', href);
     transition(() => {
       backHandler.current = null;
       setAt({ step, direction });
@@ -166,6 +166,11 @@ export function OnboardingShell({
   /** A step that leads elsewhere by itself (the welcome to the account or the sign-in) is done with. */
   const goForward = useCallback((id: OnboardingStepId): void => {
     if (id === current.current) return;
+    // Signing back in interrupts creation. Do not count the agent as completed.
+    if (current.current === 'agent' && id === 'signin') {
+      goTo(id, 1, `${stepHref(id)}&from=agent`);
+      return;
+    }
     left('completed');
     goTo(id, 1);
   }, [goTo, left]);

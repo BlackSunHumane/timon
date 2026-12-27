@@ -69,6 +69,7 @@ export async function createMainAgent(name: string, patch: AgentConfigPatch, fet
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ name }),
     });
+    if (res.status === 401) return { ok: false, error: 'sessionExpired', stage: 'name' };
     const body = await res.json().catch(() => ({})) as { name?: unknown; error?: unknown };
     if (!res.ok || typeof body.name !== 'string') {
       const code = typeof body.error === 'string' && NAME_ERRORS.has(body.error) ? body.error : 'failed';
@@ -84,6 +85,7 @@ export async function createMainAgent(name: string, patch: AgentConfigPatch, fet
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(patch),
     });
+    if (res.status === 401) return { ok: false, error: 'sessionExpired', stage: 'config' };
     if (!res.ok) return { ok: false, error: 'configFailed', stage: 'config' };
   } catch {
     return { ok: false, error: 'configFailed', stage: 'config' };
