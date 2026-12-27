@@ -149,6 +149,10 @@ type Call = {
   delegated: Set<string>;
   unknown: Set<string>;
   startedAt: number;
+  /** When the last delegation came, for the log. */
+  delegatedAt: number | null;
+  /** The session told an error and did not close: it may still be there, or not. */
+  doubtful: boolean;
   answer: { resolve: (sdp: string) => void; reject: (error: Error) => void } | null;
   /** Resolves when the process is gone and its folder removed. */
   done: Promise<void>;
@@ -156,14 +160,25 @@ type Call = {
 
 const FAILURES = { usage_limit: usageLimit, refused, incompatible, failed } as const;
 
+/** What the service said, for the log: first line only, and never one that carries an SDP. */
+function quoted(message: string): string {
+  const said = message.split('\n')[0]!.slice(0, 200);
+  return said && !said.includes('v=0') ? `: ${said}` : '';
+}
+
 function toVoiceError(error: unknown): VoiceError {
   if (error instanceof VoiceError) return error;
   const message = error instanceof Error ? error.message : '';
   const kind = classifyFailure(message, error instanceof RpcError ? error.rpcCode : null);
-  // First line only, and never one that carries an SDP.
-  const said = message.split('\n')[0]!.slice(0, 200);
-  console.warn(`[gpt-live] codex call failed (${kind})${said && !said.includes('v=0') ? `: ${said}` : ''}`);
+  console.warn(`[gpt-live] codex call failed (${kind})${quoted(message)}`);
   return FAILURES[kind]();
+}
+
+/** Something nobody asked for happened to a call in progress: the page cannot say what, this line does. */
+function logTrouble(call: Call, what: string): void {
+  const now = Date.now();
+  const since = call.delegatedAt === null ? '' : `, ${now - call.delegatedAt} ms after a request`;
+  console.warn(`[gpt-live] ${Math.round((now - call.startedAt) / 1_000)} s into a call${since}: ${what}`);
 }
 
 export type CodexVoiceDeps = {
@@ -275,6 +290,7 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
       case 'delegation': {
         if (call.delegated.has(notice.id)) return;
         call.delegated.add(notice.id);
+        call.delegatedAt = Date.now();
         call.events.push({ seq: call.events.length + 1, type: 'delegation', id: notice.id, request: notice.request });
         deps.changed(call.userId, call.id);
         return;
@@ -288,7 +304,15 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
           return;
         }
         const kind = classifyFailure(said);
-        end(call, kind === 'failed' && notice.kind === 'closed' ? stopped() : FAILURES[kind]());
+        logTrouble(call, `the session ${notice.kind === 'failed' ? 'told an error' : 'closed'} (${kind})${quoted(said)}`);
+        // Codex tells an error and the end of the session apart. After an error
+        // it can name no cause for, the voice may well go on: `closed`, the end
+        // of the process or an answer it does not take says when it did not.
+        if (kind === 'failed' && notice.kind === 'failed') {
+          call.doubtful = true;
+          return;
+        }
+        end(call, kind === 'failed' ? stopped() : FAILURES[kind]());
       }
     }
   }
@@ -321,7 +345,10 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
       deps.launcher.spawn(APP_SERVER_ARGS, { cwd: call.home.work, env: { ...voiceEnv(), CODEX_HOME: call.home.dir } }),
       {
         notification: (method, params) => onNotification(call, method, params),
-        exit: () => end(call, stopped()),
+        exit: () => {
+          if (call.live && !call.ended) logTrouble(call, 'the codex process stopped');
+          end(call, stopped());
+        },
       },
     );
     call.server = server;
@@ -383,7 +410,7 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     if (previous) end(previous, null);
     const call: Call = {
       id: callId, userId, account: null, server: null, home: null, threadId: null, live: false, ended: null, events: [], delegated: new Set(),
-      unknown: new Set(), startedAt: 0, answer: null, done: Promise.resolve(),
+      unknown: new Set(), startedAt: 0, delegatedAt: null, doubtful: false, answer: null, done: Promise.resolve(),
     };
     // Taken before the first await, so two starts cannot both keep a process.
     calls.set(call.id, call);
@@ -421,8 +448,12 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     if (call.ended || !call.server || !call.threadId) throw callNotFound();
     try {
       await call.server.request('thread/realtime/appendSpeech', { threadId: call.threadId, text }, limits.rpcMs);
+      call.doubtful = false;
     } catch (error) {
-      throw toVoiceError(error);
+      const failure = toVoiceError(error);
+      // It told an error, and now takes nothing: it is over, without having said so.
+      if (call.doubtful) end(call, failure);
+      throw failure;
     }
   }
 
