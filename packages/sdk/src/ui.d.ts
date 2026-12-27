@@ -2899,12 +2899,12 @@ declare module '@timon/ui' {
   };
   /** The value of `connectors.access` (client API 38); `null` outside the slot. */
   export function useConnectorAccess(): ConnectorAccessValue | null;
-  /** A place of a messaging service (client API 40). */
+  /** A place of a messaging service (client API 41). */
   export type MessagingPlace = { id: string; name?: string; kind: 'direct' | 'group' };
   /** `members`: only the people allowed there, or anyone who can write there. `post`: an agent may write there on its own. */
   export type MessagingOpenPlace = MessagingPlace & { members: 'listed' | 'everyone'; post: boolean };
   export type MessagingPerson = { id: string; name: string | null; place: MessagingPlace; at: number };
-  /** One connection of a transport, as its owner sets it up (client API 40). */
+  /** One connection of a transport, as its owner sets it up (client API 41). */
   export type MessagingConnection = {
     id: string;
     pluginId: string;
@@ -2926,7 +2926,7 @@ declare module '@timon/ui' {
   };
   /**
    * The messaging connections of the signed-in person, for your plugin's
-   * settings (client API 40): read every few seconds, `pluginId` keeps those of
+   * settings (client API 41): read every few seconds, `pluginId` keeps those of
    * one plugin. A refused gesture rejects with an `Error` already worded.
    */
   export function useMessagingConnections(pluginId?: string): {

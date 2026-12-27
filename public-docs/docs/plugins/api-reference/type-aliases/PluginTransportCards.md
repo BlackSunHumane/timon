@@ -5,7 +5,7 @@
 
 > **PluginTransportCards** = `object`
 
-The HTML cards a transport can send (API 41), with the limits of its platform.
+The HTML cards a transport can send (API 42), with the limits of its platform.
 Timon keeps a card over one of them and tells the person its title instead.
 What the transport adds to a page comes out of these numbers: declare less.
 

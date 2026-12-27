@@ -13,7 +13,7 @@
   },
   "timon": {
     "id": "discord",
-    "apiVersion": 40,
+    "apiVersion": 41,
     "categories": ["communication"],
     "kind": ["behavior"],
     "label": "Discord",

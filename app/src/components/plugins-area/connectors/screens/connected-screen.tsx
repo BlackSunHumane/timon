@@ -56,12 +56,12 @@ function ClaudeBlock({ count, forced, children }: {
   const [unfolded, setUnfolded] = useState(false);
   const open = forced || unfolded;
   return (
-    <section aria-labelledby="connectors-claude" className="mt-9" data-connectors-block="claude">
-      <h2 id="connectors-claude" className={HEADING}>
+    <section aria-labelledby="connectors-elsewhere" className="mt-9" data-connectors-block="elsewhere">
+      <h2 id="connectors-elsewhere" className={HEADING}>
         <button
           type="button"
           aria-expanded={open}
-          aria-controls="connectors-claude-list"
+          aria-controls="connectors-elsewhere-list"
           disabled={forced}
           onClick={() => setUnfolded((value) => !value)}
           className="-mx-2 flex max-w-full items-center gap-2 rounded-xl px-2 py-1 text-left font-semibold enabled:hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -71,7 +71,7 @@ function ClaudeBlock({ count, forced, children }: {
         </button>
       </h2>
       <p className="m-0 mt-0.5 max-w-[70ch] text-[13.5px] text-muted-foreground">{t('connectorsSpace.mine.claudeHint')}</p>
-      <div id="connectors-claude-list" hidden={!open} className="mt-3 space-y-3">{open && children}</div>
+      <div id="connectors-elsewhere-list" hidden={!open} className="mt-3 space-y-3">{open && children}</div>
     </section>
   );
 }

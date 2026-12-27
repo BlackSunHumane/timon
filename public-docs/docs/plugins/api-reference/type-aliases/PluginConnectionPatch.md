@@ -31,7 +31,7 @@ Integration contracts and facades, available from apiVersion 3.
 
 > `optional` **idleMinutes?**: `number`
 
-API 40. 0 to 43200 (30 days).
+API 41. 0 to 43200 (30 days).
 
 ***
 

@@ -5,7 +5,7 @@
 
 > **PluginTransportPost** = `object`
 
-A message an agent sends on its own (API 40). `text` is Markdown, already masked.
+A message an agent sends on its own (API 41). `text` is Markdown, already masked.
 
 ## Properties
 

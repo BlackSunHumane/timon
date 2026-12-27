@@ -13,7 +13,7 @@ Integration contracts and facades, available from apiVersion 3.
 
 > `optional` **attachments?**: readonly `object`[]
 
-API 40. After the text is complete, one separate send per file, with
+API 41. After the text is complete, one separate send per file, with
 empty text, its own key and a null checkpoint. The host reads the copy
 shown by the agent. No path or source URL is supplied.
 
@@ -23,7 +23,7 @@ shown by the agent. No path or source URL is supplied.
 
 > `optional` **card?**: [`PluginReplyCard`](PluginReplyCard.md)
 
-API 41, only for a transport that declares `cards`. After the text and the
+API 42, only for a transport that declares `cards`. After the text and the
 files, one separate send per card, with empty text, its own key and a null
 checkpoint. `done: false` or a throw: the card is not sent again, and the
 person gets its title in a short note.
