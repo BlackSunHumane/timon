@@ -12,7 +12,7 @@ import { CallBubbleSlot } from '@/lib/voice/bubble';
 import { CALL_BUBBLE_SLOT, type CallBubbleContext } from '@/lib/voice/contract';
 import { callDock, subscribeCallDock } from '@/lib/voice/dock';
 import {
-  frameSize, keepInside, readPlace, shownSize, snap, storePlace, toPlace, toPoint, type Bounds, type Box, type Place, type Point,
+  frameSize, isInside, keepInside, readPlace, shownSize, snap, storePlace, toPlace, toPoint, type Bounds, type Box, type Place, type Point,
 } from '@/lib/voice/frame-position';
 import { callConsentAsk, callFrame, hangUpCall, hearCall, mountCallStage, subscribeCall, type CallFrame } from '@/lib/voice/lease';
 import { CallGuardStrip, GUARD_STRIP_H } from './call-guard-strip';
@@ -66,7 +66,11 @@ function useBounds(): Bounds {
   return bounds;
 }
 
-/** The rectangle of the page's own place for this call; `null` when no page on screen has one. */
+/**
+ * The rectangle of the page's own place for this call; `null` when no page has
+ * one whole on screen. Scrolled away, it would take the strip and its hang-up
+ * button along: the frame goes back to where the person keeps it.
+ */
 function useDockBox(frame: CallFrame, bounds: Bounds): Box | null {
   const { missionId, draftKey } = frame;
   const find = useCallback(() => callDock({ missionId, draftKey }), [missionId, draftKey]);
@@ -76,7 +80,8 @@ function useDockBox(frame: CallFrame, bounds: Bounds): Box | null {
     if (!anchor) { setBox(null); return; }
     const measure = () => {
       const { left, top, width, height } = anchor.getBoundingClientRect();
-      const next = width > 0 && height >= GUARD_STRIP_H ? { left, top, width, height } : null;
+      const at = { left, top, width, height };
+      const next = width > 0 && height >= GUARD_STRIP_H && isInside(at, bounds) ? at : null;
       setBox((before) => (same(before, next) ? before : next));
     };
     measure();

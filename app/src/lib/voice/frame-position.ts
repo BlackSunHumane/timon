@@ -71,6 +71,12 @@ export function keepInside(point: Point, bounds: Bounds, size: { width: number; 
   return toPoint(toPlace(point, bounds, size, { x: 0, y: 0 }), bounds, size);
 }
 
+/** Whole on screen. A pixel of slack: a page's own rectangles fall on fractions. */
+export function isInside(box: Box, bounds: Bounds): boolean {
+  return box.left >= bounds.left - 1 && box.top >= bounds.top - 1
+    && box.left + box.width <= bounds.left + bounds.width + 1 && box.top + box.height <= bounds.top + bounds.height + 1;
+}
+
 /** Against the edges it was let go near. */
 export function snap(point: Point, bounds: Bounds, size: { width: number; height: number }): Point {
   const room = free(bounds, size);

@@ -139,6 +139,37 @@ test('the bubble is mounted once whatever page is on screen, and takes the place
   assert.equal(stream!.tracks[0]!.readyState, 'live');
 });
 
+test('a place that scrolls out of the window lets the frame go back to its own, whole on screen, without mounting the bubble again', async (t) => {
+  const page = await mount(t);
+  await page.resize(1200, 800);
+  await page.call();
+  const own = rect(page.strip().host!);
+  let top = 60;
+  const measured = page.dom.window.HTMLElement.prototype.getBoundingClientRect;
+  page.dom.window.HTMLElement.prototype.getBoundingClientRect = function () {
+    return this.id === 'anchor' ? { left: 40, top, width: 500, height: 300, right: 540, bottom: top + 300, x: 40, y: top, toJSON() {} } : measured.call(this);
+  };
+  await page.go('/chat');
+  assert.equal(page.seen.docked, true);
+  const scrollTo = (next: number) => page.act(() => { top = next; document.dispatchEvent(new page.dom.window.Event('scroll')); });
+  // Gone above, then only its foot under the window: hanging up stays in reach.
+  for (const away of [-500, 600]) {
+    await scrollTo(away);
+    assert.equal(page.seen.docked, false);
+    assert.deepEqual(rect(page.strip().host!), own);
+    assert.ok(page.strip().root.querySelector('.grip'), 'it can be moved again');
+    await scrollTo(60);
+    assert.equal(page.seen.docked, true);
+    assert.equal(rect(page.strip().host!).top, 60);
+  }
+  // The window shrinks over it, without a scroll.
+  await page.resize(1200, 300);
+  assert.equal(page.seen.docked, false);
+  const strip = rect(page.strip().host!);
+  assert.ok(strip.top >= 8 && strip.top + strip.height <= 300);
+  assert.deepEqual([page.seen.mounts, page.seen.unmounts], [1, 0]);
+});
+
 test('a plugin that sends the page elsewhere goes through the router during a call: a full load would hang up', async (t) => {
   const page = await mount(t);
   const { clientContext } = await import('@/lib/plugin-host/loader');

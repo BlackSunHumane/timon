@@ -1,7 +1,7 @@
 /** The call frame stays on screen, against the edge it was put on, whatever the window becomes. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { frameSize, keepInside, shownSize, snap, toPlace, toPoint, type Bounds } from './frame-position';
+import { frameSize, isInside, keepInside, shownSize, snap, toPlace, toPoint, type Bounds } from './frame-position';
 
 const wide: Bounds = { left: 0, top: 0, width: 1200, height: 800 };
 const STRIP = 36;
@@ -31,6 +31,14 @@ test('no size is larger than the window, and a phone gets the small one or the f
   assert.deepEqual(frameSize('large', keyboard, STRIP), { width: 344, height: 164 });
   assert.ok(inside(toPoint({ x: 1, y: 1 }, keyboard, frameSize('large', keyboard, STRIP)), frameSize('large', keyboard, STRIP), keyboard));
   assert.equal(frameSize('normal', wide, STRIP, true).height, STRIP);
+});
+
+test('a place of the page counts only when it is whole on screen, to a pixel', () => {
+  const bounds: Bounds = { left: 40, top: 48, width: 660, height: 300 };
+  const box = { left: 40, top: 48, width: 660, height: 300 };
+  assert.equal(isInside(box, bounds), true);
+  assert.equal(isInside({ ...box, top: 47.4 }, bounds), true);
+  for (const out of [{ top: 40 }, { left: 30 }, { width: 670 }, { height: 310 }]) assert.equal(isInside({ ...box, ...out }, bounds), false);
 });
 
 test('let go near an edge it goes to it; dragged out it comes back; without room the old share is kept', () => {
