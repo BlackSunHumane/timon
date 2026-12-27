@@ -24,6 +24,7 @@ const { registerCodexRoutes } = await import('../../../plugins/gpt-live/src/code
 const { createCodexVoice } = await import('../../../plugins/gpt-live/src/codex/calls.js');
 const { codexAuthFile } = await import('../../../plugins/gpt-live/src/codex/home.js');
 const { invalidateSettingsCache, resolve, retiredSettingsInUse, setSetting } = await import('../settings.js');
+const { issueMissionApiToken } = await import('../users/api-tokens.js');
 const { SESSION_COOKIE } = await import('../users/session.js');
 const { dbApi } = await import('../db.js');
 const { hashPassword } = await import('../users/password.js');
@@ -138,10 +139,14 @@ const ROUTES: Array<[string, string, unknown?]> = [
   ['DELETE', `/api/plugins/gpt-live/calls/${ID}`],
 ];
 
-test('an anonymous caller, the daemon token and a user without the right are refused everywhere', async () => {
+test('an anonymous caller, the daemon token, an agent and a user without the right are refused everywhere', async () => {
+  // An agent of someone who may call: it is not that person.
+  dbApi.createMission('ada-agent-mission', 'demo.agent', 'voice', undefined, ada.id);
+  const agent = issueMissionApiToken('ada-agent-mission');
   for (const [method, path, body] of ROUTES) {
     assert.equal((await call(method, path, { body })).status, 401, `${method} ${path}`);
     assert.equal((await call(method, path, { body, bearer: TOKEN })).status, 403, `${method} ${path}`);
+    assert.equal((await call(method, path, { body, bearer: agent })).status, 403, `${method} ${path}`);
     assert.equal((await call(method, path, { body, cookie: mute.cookie })).status, 403, `${method} ${path}`);
   }
   assert.equal(spawned, 0);
