@@ -5082,6 +5082,15 @@ export function killAgent(missionId: string, origin: KillOrigin): 'killed' | 'cl
   return 'killed';
 }
 
+/** `killAgent`, then the end of its process: for a caller about to start the
+ *  conversation that replaces it. `false` when the process outlived even SIGKILL. */
+export async function killAgentAndWait(missionId: string, origin: KillOrigin): Promise<boolean> {
+  const live = running.get(missionId);
+  killAgent(missionId, origin);
+  if (live) await stopProcessAndWait(live);
+  return !running.has(missionId);
+}
+
 /**
  * Outcome of a turn interruption (`POST /api/missions/:id/interrupt`).
  *

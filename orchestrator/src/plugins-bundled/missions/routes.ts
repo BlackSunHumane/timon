@@ -24,6 +24,7 @@ import { agentCommunicationAllowed } from '../../users/agent-permissions.js';
 import { createDelegationHandler } from '../../mission-delegation.js';
 import { messageOrigin } from '../../message-origin.js';
 import { missionLiveness } from '../../mission-liveness.js';
+import { missionUsageLimit } from '../../mission-usage-limit.js';
 import { MISSION_VIEWS, parseMissionView } from '../../mission-events-view.js';
 import { ServerTiming, sendTimedJson } from '../../server-timing.js';
 import { isDeltaQuery, parseHistoryQuery, readHistoryDelta, readHistoryPage, readHistoryPrelude, readLaterResolutions } from '../../mission-history-page.js';
@@ -1441,6 +1442,8 @@ export function registerRoutes(
       turn_complete: turnComplete,
       liveness: fine.liveness,
       interrupted_reason: fine.interrupted_reason,
+      // The owner's quota is not a reader's business.
+      usage_limit: readOnly ? null : missionUsageLimit(m, turnActive),
       ...dbApi.missionPendingWork(m.id, m.agent_name, m.status),
       ...(lightView ? {} : { events }),
       ...pageFields,

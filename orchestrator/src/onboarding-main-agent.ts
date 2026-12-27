@@ -27,7 +27,7 @@ import { findAgentFolder } from './agent-config.js';
 import { toAgentName } from './agent-name.js';
 import { dbApi } from './db.js';
 import { MAIN_AGENT_KEY, mainAgentName, setMainAgentName } from './main-agent.js';
-import { forgetMainAgentAiChoice, recordMainAgentAiChoice } from './onboarding-ai-choice.js';
+import { forgetMainAgentAiChoice, forgetWelcome, recordMainAgentAiChoice } from './onboarding-ai-choice.js';
 import { readTeamState, teamOnboardingPending, writeTeamState } from './onboarding-team-state.js';
 import { ONBOARDING_WORKSPACE_DIR, agentDir } from './paths.js';
 import { isServedIconUrl } from './uploads.js';
@@ -232,6 +232,7 @@ function closeTeamStep(): void {
 function completeStep(): void {
   dbApi.setSetting(MAIN_AGENT_STEP_KEY, 'complete');
   forgetMainAgentAiChoice();
+  forgetWelcome();
   closeTeamStep();
 }
 

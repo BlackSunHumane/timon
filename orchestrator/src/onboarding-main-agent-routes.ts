@@ -29,7 +29,8 @@ import { apiError } from './api-error.js';
 
 // The picture is chosen with the name, on the same form.
 const NameBody = z.object({ name: z.string().min(1).max(48), avatarUrl: z.string().max(300).optional() }).strict();
-const ChatBody = z.object({ locale: z.string().max(12).optional() }).strict();
+// `retry`: go on with the welcome its AI's usage limit cut, on the same AI.
+const ChatBody = z.object({ locale: z.string().max(12).optional(), retry: z.boolean().optional() }).strict();
 const AvatarAnswer = z.union([
   z.object({ id: z.string().min(8).max(64), avatarUrl: z.string().max(300) }).strict(),
   z.object({ id: z.string().min(8).max(64), skipped: z.literal(true) }).strict(),
@@ -100,7 +101,7 @@ export function registerSetupChatRoutes(app: Router): void {
     const userId = req.auth?.user?.id;
     if (!body.success || !userId) { res.status(400).json(apiError('invalid_request', 'invalid_request')); return; }
     try {
-      const started = await startSetupChat({ ownerUserId: userId, locale: body.data.locale ?? 'en' });
+      const started = await startSetupChat({ ownerUserId: userId, locale: body.data.locale ?? 'en', retry: body.data.retry });
       if (!started.resumed) auditRequest(req, 'setup.main-agent.chat', started.missionId);
       // 200 = the conversation already open (another tab, a page reloaded): nothing new was started.
       res.status(started.resumed ? 200 : 201).json({ mission_id: started.missionId, agent: started.agent, resumed: started.resumed });
