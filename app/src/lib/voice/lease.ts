@@ -148,7 +148,7 @@ function askConsent(items: readonly CallConsentItem[], signal: AbortSignal): Pro
 }
 
 /** One call per browser: another window that takes it over ends the one here. */
-async function takeBrowser(confirm: () => Promise<boolean>, onTaken: () => void): Promise<(() => void) | null> {
+async function takeBrowser(askReplace: () => Promise<boolean>, onTaken: () => void): Promise<(() => void) | null> {
   const locks = navigator.locks as LockManager | undefined;
   if (!locks) return () => {};
   const hold = (options: LockOptions) => new Promise<(() => void) | null>((resolve, reject) => {
@@ -161,7 +161,7 @@ async function takeBrowser(confirm: () => Promise<boolean>, onTaken: () => void)
   });
   const free = await hold({ ifAvailable: true });
   if (free) return free;
-  return await confirm() ? hold({ steal: true }) : null;
+  return await askReplace() ? hold({ steal: true }) : null;
 }
 
 /** An engine that also stops with the lease, when it was started with another signal, and starts on a whole microphone. */
