@@ -3,7 +3,8 @@
  * the git work of its tasks happens in the project's repository. The worktree
  * routes, the destructive merge check, the landing and the close checks must
  * all find it there, and still refuse when the project has no folder either
- * (issue #697).
+ * (issue #697). A deleted agent reads the same way, and disposing of a worktree
+ * can last fall back to the repository it is linked to.
  *
  * `npm test -- src/shared-agent-task-repo.test.ts`
  */
@@ -113,6 +114,60 @@ test('worktree: refused when neither the agent nor the project has a folder', as
     dbApi.updateTaskStatus(id, 'DONE');
     await assert.rejects(disposeTaskWorktree(dbApi.getTask(id)!), noCwd);
     assert.equal(existsSync(folder), true);
+  }
+});
+
+/** A DONE task with a worktree in `repo`, whose agent was then deleted. */
+async function mkOrphanedTask(project: string | null, repo: string): Promise<{ task: TaskRow; path: string; branch: string }> {
+  const agent = `deleted-${randomUUID().slice(0, 8)}`;
+  mkAgent(agent, { role: 'coder', cwd: repo });
+  const { id } = mkTask(project, 'code', undefined, agent);
+  const { path, branch } = await createTaskWorktree(dbApi.getTask(id)!);
+  dbApi.updateTaskStatus(id, 'DONE');
+  rmSync(agentDir(agent), { recursive: true });
+  return { task: dbApi.getTask(id)!, path, branch };
+}
+
+test('worktree: a deleted agent\'s is disposed of from its project\'s repository', async () => {
+  const repo = mkRepo();
+  const { task, path, branch } = await mkOrphanedTask(mkProject(repo), repo);
+  assert.equal(taskRepoCwdOf(task), repo);
+  assert.deepEqual(await disposeTaskWorktree(task), { disposed: true });
+  assert.equal(existsSync(path), false);
+  assert.equal(git(repo, 'branch', '--list', branch), '');
+});
+
+test('worktree: without any folder to read, a deleted agent\'s is disposed of from the repository it is linked to', async () => {
+  for (const project of [mkProject(null), null]) {
+    const repo = mkRepo();
+    const { task, path, branch } = await mkOrphanedTask(project, repo);
+    assert.equal(taskRepoCwdOf(task), null);
+    assert.deepEqual(await disposeTaskWorktree(task), { disposed: true });
+    assert.equal(existsSync(path), false);
+    assert.equal(git(repo, 'branch', '--list', branch), '');
+    assert.equal(dbApi.getTask(task.id)!.worktree_path, null);
+    assert.equal(existsSync(join(repo, 'base.txt')), true);
+  }
+});
+
+test('worktree: a deleted agent\'s folder that is not a linked worktree is kept', async () => {
+  const outer = mkRepo();
+  const folders: Array<[string, (folder: string) => void]> = [
+    ['no .git', () => undefined],
+    ['a broken .git file', (folder) => writeFileSync(join(folder, '.git'), 'not a gitdir\n')],
+    // Git skips an empty .git folder and would answer for the repository around it.
+    ['an empty .git folder', (folder) => mkdirSync(join(folder, '.git'))],
+  ];
+  for (const [label, prepare] of folders) {
+    const { id } = mkTask(null, 'code', undefined, 'never.created');
+    const folder = join(outer, id);
+    mkdirSync(folder);
+    prepare(folder);
+    dbApi.setTaskWorktree(id, folder, `timon/task/${id}`, 'main');
+    dbApi.updateTaskStatus(id, 'DONE');
+    await assert.rejects(disposeTaskWorktree(dbApi.getTask(id)!), noCwd, label);
+    assert.equal(existsSync(folder), true, label);
+    assert.equal(dbApi.getTask(id)!.worktree_path, folder, label);
   }
 });
 

@@ -4,7 +4,9 @@
  * (`plugins/worktrees-facade.ts`). The bodies are the routes' own, with
  * `res.status(..).json(..)` turned into a thrown `WorktreeServiceError`.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { execFileHost } from './host/index.js';
 import { taskRepoAgentOf, taskRepoCwdOf } from './user-pipeline-step.js';
 import { dbApi, type TaskRow } from './db.js';
 import { liveTaskHolder } from './task-launch-guard.js';
@@ -134,6 +136,26 @@ export async function disposeDoneTaskWorktree(
 }
 
 /**
+ * The main repository a worktree is linked to, read from the worktree itself,
+ * or null when it is not a linked worktree. Its `.git` must be a file: without
+ * one, git would climb and answer for a repository around the folder.
+ */
+async function linkedRepoOf(worktreePath: string): Promise<string | null> {
+  try {
+    if (!lstatSync(join(worktreePath, '.git')).isFile()) return null;
+    const { stdout } = await execFileHost(
+      'git',
+      ['-C', worktreePath, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+      { timeout: 5_000 },
+    );
+    const commonDir = stdout.trim();
+    return commonDir ? dirname(commonDir) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Idempotent: a task with no worktree answers `disposed: false`. Only a DONE
  * task's, clean and merged: anything else is refused (`busy`), and detaching
  * the worktree is the gesture that frees a folder while keeping its branch.
@@ -152,7 +174,8 @@ export async function disposeTaskWorktree(task: TaskRow): Promise<{ disposed: bo
   if (task.status !== 'DONE') {
     throw new WorktreeServiceError('busy', `The task is ${task.status}, not DONE: its worktree is kept. Use timon worktree detach ${task.id} to free the folder and keep its branch once the task has stopped.`);
   }
-  const repoCwd = taskRepoCwdOf(task);
+  // Neither the agent (deleted since, or shared) nor the project names a folder: the worktree still does.
+  const repoCwd = taskRepoCwdOf(task) ?? await linkedRepoOf(task.worktree_path);
   if (!repoCwd) throw new WorktreeServiceError('invalid', 'agent has no cwd');
   const result = await disposeDoneTaskWorktree(task, repoCwd);
   if (!result.ok) throw new WorktreeServiceError('busy', `The worktree is kept: ${result.reason}.`);
