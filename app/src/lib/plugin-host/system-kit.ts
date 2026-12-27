@@ -200,6 +200,7 @@ export { sseOn } from '@/lib/sse-stream';
 // A voice call: the microphone, the sound and the consent stay with the app, the package holds the conversation.
 export { CallSphere } from '@/components/call/call-sphere';
 export { callHost, hangUpCall, type CallHost, type CallLease, type CallLeaseEnd } from '@/lib/voice/lease';
+export { beginCallQuiet } from '@/lib/voice/quiet';
 export { chooseAccount, chooseEngine, chosenAccount, chosenEngine, type AccountChoice } from '@/lib/voice/choice';
 export { consentRequest, subscribeCallConsent } from '@/lib/voice/consent';
 export { callEngines, subscribeCallEngines } from '@/lib/voice/engines';

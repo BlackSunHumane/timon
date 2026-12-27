@@ -24,16 +24,18 @@ declare module '@timon/ui' {
    * A voice call is connecting or on, in any tab or window of this browser
    * (client API 40). Ask just before you play a sound of your own, and drop the
    * sound when it answers `true`: keeping it for later would play it in a burst
-   * once the call is over. A muted microphone is still a call. A call on another
-   * device does not count. Never rejects.
+   * once the call is over. A muted microphone is still a call. A call the same
+   * person holds in another browser, in another app window or on another device
+   * counts too while Timon is open here, a moment after it begins. Never rejects.
    */
   export function callInProgress(): Promise<boolean>;
 
   /**
    * Calls `listener` when a voice call begins to connect, in any tab or window
-   * of this browser (client API 40): stop there the sound your plugin is
-   * playing. It says nothing of a call already on, which `callInProgress`
-   * answers. Returns the unsubscribe: call it from the disposer `apply` returns.
+   * of this browser, or on another client of the same person (client API 40):
+   * stop there the sound your plugin is playing. Ask `callInProgress` too: a
+   * call already on is not always announced. Returns the unsubscribe: call it
+   * from the disposer `apply` returns.
    */
   export function onCallStart(listener: () => void): () => void;
 

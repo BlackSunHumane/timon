@@ -3,6 +3,10 @@
  * of the browser, which every tab, window and worker of this origin reads, and
  * which the browser drops with the tab that holds it: a crash cannot leave
  * Timon silent, as a flag in the storage would.
+ *
+ * Another browser of the same computer, the desktop app beside one and each
+ * standalone app of the desktop have locks of their own: the `call` package hears of a call held there from the daemon, and
+ * holds this lock here for as long as the daemon says so (`client/elsewhere.ts`).
  */
 
 /** `public/sw.js` and nothing else outside this file reads it by name. */

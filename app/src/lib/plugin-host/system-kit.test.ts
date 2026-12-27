@@ -33,7 +33,7 @@ const NAMES = [
   'TraceTimeline', 'URGENCY_CLASS', 'URGENCY_FILTER_KEYS', 'UiDocumentNote', 'UrgentPill', 'VIEW_SEARCH_KEYSHORTCUTS', 'WIDGET_SELECT',
   'WidgetButton', 'WorkspaceMenuSlot', 'accentVars', 'actingUser', 'activateIslandTab', 'activeMachineId', 'agentFace', 'agentIdentity',
   'agentLabel', 'agentOptions', 'agentsInMission', 'annotationElementLabel', 'annotationPageLabel', 'announceBrowserAnnotationsPosted',
-  'apiErrorMessage', 'apiErrorMessageOrNull', 'apiLevelVerdict', 'approvalPill', 'autoColor', 'backendShortName', 'blocCrew',
+  'apiErrorMessage', 'apiErrorMessageOrNull', 'apiLevelVerdict', 'approvalPill', 'autoColor', 'backendShortName', 'beginCallQuiet', 'blocCrew',
   'blockedForLine', 'boardTaskQuery', 'cachedUiZoom', 'callEngines', 'callHost', 'canEditTaskModel', 'canMarkMerged', 'cardPrimary', 'changeQuestionForm', 'chatHref', 'chatMissionHref',
   'checkoutBranch', 'chooseAccount', 'chooseEngine', 'chosenAccount', 'chosenEngine', 'cleanMachineName', 'closeQuestionForm', 'commandsProblem', 'computerAppMode', 'connectorCategories', 'consentRequest', 'copyToClipboard', 'countByUrgency',
   'createProjectStatusStore', 'crewFaces', 'currentAccount', 'cwdValue', 'daemonMessageText', 'dateTimeFormat', 'defaultLookFor',
