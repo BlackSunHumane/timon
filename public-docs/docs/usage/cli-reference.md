@@ -530,7 +530,7 @@ Island workspace of the user's screen (an agent's mission owner):
                                              a card recalling a named arrangement on the view
   timon setup avatar|soul|team|tim|finish    the main agent's own setup conversation (refused elsewhere)
   timon navigate routes                      pages of the app an agent can send the user to
-  timon navigate go <path> [--param k=v]... [--note TEXT]
+  timon navigate go <path> [--param k=v]... [--note TEXT] [--suggest]
                                              ask the user to go there (a card they follow)
   timon ui-doc render <file.html> [--title TEXT] [--reply]
   timon ui-doc get <id>
@@ -1438,10 +1438,10 @@ usage: timon islands arrangement-save <name> [--view PATH] [--project SLUG] [--f
 usage: timon islands <get|propose|preset-save|arrangements|arrangement-save> [--view PATH] [--project SLUG]
 ```
 
-### timon navigate go path [--param k=v]... [--note TEXT]
+### timon navigate go path [--param k=v]... [--note TEXT] [--suggest]
 
 ```text
-usage: timon navigate go <path> [--param k=v]... [--note TEXT]
+usage: timon navigate go <path> [--param k=v]... [--note TEXT] [--suggest]
 ```
 
 ### timon navigate routes|go

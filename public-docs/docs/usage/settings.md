@@ -385,6 +385,8 @@ While the conversation runs:
 - The whole spoken exchange is written into the conversation as it happens, in bubbles tagged **voice**: your words as transcribed, and what GPT-Live said. They stay in the mission's history and come back when you reopen it.
 - When GPT-Live hands a request over, the agent also receives the recent spoken exchanges, so it knows what "that" refers to. GPT-Live in turn starts each conversation with the latest messages of the chat.
 
+Ask for a page of Timon ("go to the Kanban", "open the settings") and it opens at once in the tab that holds the conversation, without a click; when the idea is the agent's, the voice asks first and opens it if you say yes.
+
 ### Answering the agent's questions by voice
 
 When the agent asks you something during a conversation, or was already waiting when you called, the voice reads its questions one at a time, with their choices. Answer with the name of a choice, its position ("the second one"; "the first and the third" or "I tick all three" when several are allowed), or your own words after "my answer is". The form on screen is ticked as you go, and you can mix voice and mouse.
