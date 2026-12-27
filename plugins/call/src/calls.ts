@@ -68,7 +68,9 @@ type Call = {
   events: CallEvent[];
   pending: Map<string, Asked>;
   /** Requests whose answer went to the engine: the page says the ones it did not take. */
-  answered: Set<string>;
+  answered: Map<string, 'answer' | 'note'>;
+  /** Result events already covered by a note before the page registered the request. */
+  noted: Set<number>;
   conversation: Conversation | null;
   /** Last event of that mission the voice knows of. */
   heard: number;
@@ -113,7 +115,7 @@ export function createCalls(deps: CallsDeps) {
     if (previous) end(previous, 'replaced');
     if (!deps.voice.begin(request, id, input.engine.pluginId, input.engine.engineId)) throw new Error('the call could not begin');
     const call: Call = {
-      id, userId, ended: null, events: [], pending: new Map(), answered: new Set(), conversation: null, heard: 0,
+      id, userId, ended: null, events: [], pending: new Map(), answered: new Map(), noted: new Set(), conversation: null, heard: 0,
       notes: 0, hidden: false, lastSeen: Date.now(), waiters: new Set(),
     };
     if (input.conversation) follow(call, input.conversation);
@@ -163,7 +165,7 @@ export function createCalls(deps: CallsDeps) {
 
   function deliver(call: Call, requestId: string, asked: Asked, text: string): void {
     call.pending.delete(requestId);
-    call.answered.add(requestId);
+    call.answered.set(requestId, 'answer');
     void tell(call, { id: requestId, kind: 'answer', text: text || asked.fallback }).then((said) => {
       if (said) console.info(`[call] answer sent to the voice by the daemon (page ${call.hidden ? 'hidden' : 'visible'})`);
     });
@@ -175,22 +177,29 @@ export function createCalls(deps: CallsDeps) {
   }
 
   /** The page names the mission working on a request: its answer goes to the voice at the end of the turn. */
-  function expect(userId: string, callId: string, requestId: string, asked: Asked): void {
+  function expect(userId: string, callId: string, requestId: string, asked: Asked): 'answer' | 'note' {
     const call = liveCall(userId, callId);
     // The page can lose the acknowledgement and register again, even after
     // another request. Keep the original mission, time and place in the queue.
-    if (call.pending.has(requestId) || call.answered.has(requestId)) return;
+    const previous = call.answered.get(requestId);
+    if (previous) return previous;
+    if (call.pending.has(requestId)) return 'answer';
+    const answer = read(asked);
+    if (answer?.over && call.noted.has(answer.last)) {
+      call.answered.set(requestId, 'note');
+      return 'note';
+    }
     follow(call, asked.conversation);
     if (call.pending.size >= MAX_PENDING) {
       call.pending.delete(call.pending.keys().next().value!);
     }
     call.pending.set(requestId, asked);
     // A turn already over when the page names it: no end of turn is coming.
-    const answer = read(asked);
     if (answer?.over) {
       heard(call, asked, answer.last);
       deliver(call, requestId, asked, answer.text);
     }
+    return 'answer';
   }
 
   function heard(call: Call, asked: Asked, last: number): void {
@@ -218,6 +227,11 @@ export function createCalls(deps: CallsDeps) {
     const events = conversation.events();
     if (!events) return;
     const text = writtenSince(events, call.heard);
+    if (text) {
+      for (const row of events) {
+        if (row.id > call.heard && row.type === 'result') call.noted.add(row.id);
+      }
+    }
     call.heard = lastEvent(events);
     if (text) void tell(call, { id: `note-${call.notes += 1}`, kind: 'note', text });
   }

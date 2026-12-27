@@ -135,8 +135,9 @@ export function registerRoutes(router: Router, calls: Calls): void {
     const id = callId(req);
     const { requestId, missionId, text, fallback, askedMsAgo } = valid(RequestBody().safeParse(req.body ?? {}),
       'a request, its mission, its text and a fallback text are required');
-    calls.expect(userId, id, requestId, { conversation: conversation(req, missionId), text, fallback, askedAt: Date.now() - askedMsAgo });
-    res.status(204).end();
+    const kind = calls.expect(userId, id, requestId, { conversation: conversation(req, missionId), text, fallback, askedAt: Date.now() - askedMsAgo });
+    if (kind === 'note') res.json({ noted: true });
+    else res.status(204).end();
   }));
 
   // Held for a few seconds when nothing happened; also the call's heartbeat.

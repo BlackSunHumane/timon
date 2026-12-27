@@ -162,7 +162,8 @@ function createCalls(deps) {
       ended: null,
       events: [],
       pending: /* @__PURE__ */ new Map(),
-      answered: /* @__PURE__ */ new Set(),
+      answered: /* @__PURE__ */ new Map(),
+      noted: /* @__PURE__ */ new Set(),
       conversation: null,
       heard: 0,
       notes: 0,
@@ -205,7 +206,7 @@ function createCalls(deps) {
   }
   function deliver(call, requestId, asked, text) {
     call.pending.delete(requestId);
-    call.answered.add(requestId);
+    call.answered.set(requestId, "answer");
     void tell(call, { id: requestId, kind: "answer", text: text || asked.fallback }).then((said) => {
       if (said) console.info(`[call] answer sent to the voice by the daemon (page ${call.hidden ? "hidden" : "visible"})`);
     });
@@ -216,17 +217,24 @@ function createCalls(deps) {
   }
   function expect(userId, callId2, requestId, asked) {
     const call = liveCall(userId, callId2);
-    if (call.pending.has(requestId) || call.answered.has(requestId)) return;
+    const previous = call.answered.get(requestId);
+    if (previous) return previous;
+    if (call.pending.has(requestId)) return "answer";
+    const answer = read(asked);
+    if (answer?.over && call.noted.has(answer.last)) {
+      call.answered.set(requestId, "note");
+      return "note";
+    }
     follow(call, asked.conversation);
     if (call.pending.size >= MAX_PENDING) {
       call.pending.delete(call.pending.keys().next().value);
     }
     call.pending.set(requestId, asked);
-    const answer = read(asked);
     if (answer?.over) {
       heard(call, asked, answer.last);
       deliver(call, requestId, asked, answer.text);
     }
+    return "answer";
   }
   function heard(call, asked, last) {
     if (call.conversation?.missionId === asked.conversation.missionId) call.heard = Math.max(call.heard, last);
@@ -248,6 +256,11 @@ function createCalls(deps) {
     const events = conversation2.events();
     if (!events) return;
     const text = writtenSince(events, call.heard);
+    if (text) {
+      for (const row of events) {
+        if (row.id > call.heard && row.type === "result") call.noted.add(row.id);
+      }
+    }
     call.heard = lastEvent(events);
     if (text) void tell(call, { id: `note-${call.notes += 1}`, kind: "note", text });
   }
@@ -456,8 +469,9 @@ function registerRoutes(router, calls) {
       RequestBody().safeParse(req.body ?? {}),
       "a request, its mission, its text and a fallback text are required"
     );
-    calls.expect(userId, id, requestId, { conversation: conversation(req, missionId), text, fallback, askedAt: Date.now() - askedMsAgo });
-    res.status(204).end();
+    const kind = calls.expect(userId, id, requestId, { conversation: conversation(req, missionId), text, fallback, askedAt: Date.now() - askedMsAgo });
+    if (kind === "note") res.json({ noted: true });
+    else res.status(204).end();
   }));
   router.get("/api/call/:id/events", guarded(async (req, res, userId) => {
     const id = callId(req);

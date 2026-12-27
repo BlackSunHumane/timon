@@ -174,6 +174,24 @@ test('a request is answered from a mission the caller may read, and from no othe
   await call('DELETE', url, { cookie: eve.cookie });
 });
 
+test('a late registration acknowledges a quick answer already sent as a note, even on retry', async (t) => {
+  const missionId = 'quick-mission';
+  dbApi.createMission(missionId, 'demo.agent', 'quick', undefined, eve.id);
+  const started = await call('POST', '/api/call', { cookie: eve.cookie, body: { engine, missionId } });
+  const url = `/api/call/${started.json?.callId as string}`;
+  t.after(async () => { await call('DELETE', url, { cookie: eve.cookie }); });
+  dbApi.insertEvent(missionId, 'user', { type: 'user', message: { content: 'run the tests' } });
+  dbApi.insertEvent(missionId, 'assistant', { type: 'assistant', message: { content: 'All green.' } });
+  dbApi.insertEvent(missionId, 'result', { type: 'result' });
+  calls.turnEnded(missionId);
+  for (let i = 0; i < 2; i += 1) {
+    const res = await call('POST', `${url}/requests`, { cookie: eve.cookie, body: asks(missionId) });
+    assert.deepEqual(res.json, { noted: true });
+  }
+  const { json } = await call('GET', `${url}/events`, { cookie: eve.cookie });
+  assert.deepEqual(json?.events, [{ seq: 1, type: 'utterance', utterance: { id: 'note-1', kind: 'note', text: 'All green.' }, said: false }]);
+});
+
 test('a call joins the mission its thread became, when the caller may read it', async () => {
   const started = await call('POST', '/api/call', { cookie: eve.cookie, body: { engine } });
   const url = `/api/call/${started.json?.callId as string}`;
