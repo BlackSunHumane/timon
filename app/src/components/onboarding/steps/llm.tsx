@@ -41,6 +41,7 @@ export function LlmStep(): ReactElement {
   const [busy, setBusy] = useState<FreeStep>();
   const [error, setError] = useState<AiError>();
   const action = useRef<AbortController | null>(null);
+  const moreRows = useRef<HTMLDivElement>(null);
   const onBackends = useCallback((answer: ProviderCli[] | null) => setList(answer), []);
 
   useEffect(() => {
@@ -66,6 +67,8 @@ export function LlmStep(): ReactElement {
       action.current?.abort();
     };
   }, []);
+  // The rows unfolded land below the fold on a small screen: bring them in, or the click seems to do nothing.
+  useEffect(() => { if (expanded) moreRows.current?.scrollIntoView?.({ block: 'nearest' }); }, [expanded]);
   useOnboardingBack(() => busy === 'saving');
   // Nothing is selected before the earlier choice is known: the selection would jump.
   const known = previous && inventory ? inventory : EMPTY_INVENTORY;
@@ -200,15 +203,23 @@ export function LlmStep(): ReactElement {
             </Fragment>
           ))}
           {local.installed && !local.pick && localRow}
-          {more && (
-            <button type="button" className="flex w-full items-center justify-center gap-1 rounded-xl py-2.5 text-sm font-medium hover:bg-muted"
-              aria-expanded={expanded} onClick={() => setExpanded(!expanded)} data-more>
-              {expanded ? t('onboarding.llm.less') : t('onboarding.llm.more')}
-              <ChevronDown className={expanded ? 'size-4 rotate-180' : 'size-4'} aria-hidden />
-            </button>
+          {expanded && (
+            <div ref={moreRows} className="scroll-mb-12">
+              {rows.filter((cli) => !cli.path).map((cli) => row(cli))}
+              {!local.installed && localRow}
+            </div>
           )}
-          {expanded && rows.filter((cli) => !cli.path).map((cli) => row(cli))}
-          {expanded && !local.installed && localRow}
+          {more && (
+            // Held at the bottom of the list: on a small screen it was cut, and nothing said there was more.
+            // It covers the list's own padding (`p-1.5`), so no row shows through under it.
+            <div className="sticky -bottom-1.5 -mx-1.5 -mb-1.5 bg-card p-1.5">
+              <button type="button" className="flex w-full items-center justify-center gap-1 rounded-xl py-2.5 text-sm font-medium hover:bg-muted"
+                aria-expanded={expanded} onClick={() => setExpanded(!expanded)} data-more>
+                {expanded ? t('onboarding.llm.less') : t('onboarding.llm.more')}
+                <ChevronDown className={expanded ? 'size-4 rotate-180' : 'size-4'} aria-hidden />
+              </button>
+            </div>
+          )}
         </>
       )} />
       {loaded && (
