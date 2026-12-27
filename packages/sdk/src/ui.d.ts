@@ -20,6 +20,15 @@ declare module '@timon/ui' {
   /** API 40. Available inside the active call.bubble occupant. */
   export function useCallBubble(): import('./voice.js').CallBubbleContext;
 
+  /**
+   * A voice call is connecting or on, in any tab or window of this browser
+   * (client API 40). Ask just before you play a sound of your own, and drop the
+   * sound when it answers `true`: keeping it for later would play it in a burst
+   * once the call is over. A muted microphone is still a call. A call on another
+   * device does not count. Never rejects.
+   */
+  export function callInProgress(): Promise<boolean>;
+
   /** A component the product owns, rendered by the host's React. */
   export type PlatformComponent = (props: Record<string, unknown>) => unknown;
 

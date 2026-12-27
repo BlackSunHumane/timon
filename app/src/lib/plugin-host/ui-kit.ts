@@ -68,6 +68,7 @@ import { canRecallPrompt, isTextareaWrapped, usePromptHistory } from '@/lib/prom
 import { MessageActionButton, useChatMessage, useComposerReply } from '@/components/chat/message-actions';
 import { useChatMission } from '@/components/chat/chat-mission';
 import { useCallBubble } from '../voice/bubble';
+import { callInProgress } from '../voice/quiet';
 import { useModelPicker } from '@/components/model-picker/picker-context';
 import { useProviderCliCards } from '@/components/provider-cli/provider-cli-context';
 import { useTaskForm } from '@/components/task-form/task-form-context';
@@ -324,6 +325,8 @@ export const UI_KIT = {
   // The signed-in account became another one (client API 20): a module cache of what a
   // plugin read from the daemon empties itself, as the product's own stores do. No id given.
   onAccountChange: onAccountSwitch,
+  // A voice call is on in this browser (client API 40): a plugin that makes a sound asks first.
+  callInProgress,
   // The window of a standalone app (client API 30): the badge on its icon, a
   // notification, the title after its name; `null` outside such a window.
   useStandaloneApp,
@@ -336,7 +339,7 @@ export const UI_KIT = {
  * way, and so does a test that reads the sources of a package. Values of `UI_KIT`, never other ones.
  */
 export {
-  AnchoredPopover, apiErrorMessage, BoardCard, BrandMark, Button, cn, confirmAction, createTranslator, DetailShell, Dialog, DialogClose,
+  AnchoredPopover, apiErrorMessage, BoardCard, BrandMark, Button, callInProgress, cn, confirmAction, createTranslator, DetailShell, Dialog, DialogClose,
   DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuTrigger, formatAgeShort, formatDate, formatDateTime, formatNumber, formatRelativeTime, getLocale,
   HUD_SURFACE, Input, NativeViewCover, parseApiError, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, t, Tile, Tooltip,
