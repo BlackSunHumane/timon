@@ -10,11 +10,11 @@ export function connectorsInOrder(views: readonly AppView[]): AppView[] {
 }
 
 /**
- * The cards of one view. The home lists what is left to connect (the connected
- * ones head the page), a category lists all of it, and the view of what is
- * connected is the space's own list.
+ * The cards of one view. The home lists what is left to add: neither a
+ * connected one, nor one whose id a server added by hand already holds. A
+ * category lists all of it, and what is connected is the space's own list.
  */
 export function sectionViews(apps: readonly AppView[], view: { category?: AppView['category']; inSpace: boolean }): AppView[] {
   if (view.category) return connectorsInOrder(apps.filter((app) => app.category === view.category));
-  return view.inSpace ? apps.filter((app) => !app.state.connected) : connectorsInOrder(apps);
+  return view.inSpace ? apps.filter((app) => !app.state.connected && !app.state.blocked) : connectorsInOrder(apps);
 }

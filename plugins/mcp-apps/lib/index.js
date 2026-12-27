@@ -14357,6 +14357,26 @@ function listAppViews(catalog2 = appCatalog()) {
   const servers = new Map(timon.mcp.listMcp().map((s) => [s.id, s]));
   return catalog2.map((entry) => viewOf(entry, servers));
 }
+function endpoint(address) {
+  try {
+    const url = new URL(address);
+    return `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, "")}`;
+  } catch {
+    return null;
+  }
+}
+function sameEndpoint(catalog2 = appCatalog()) {
+  const slugs = new Map(catalog2.map((entry) => [endpoint(entry.mcp.url), entry.slug]));
+  const found = {};
+  for (const { id, transport_type, app_slug } of timon.mcp.listMcp()) {
+    if (transport_type !== "http" || app_slug) continue;
+    const transport = timon.mcp.getMcp(id)?.transport;
+    const address = transport?.type === "http" ? endpoint(transport.url) : null;
+    const slug = address ? slugs.get(address) : void 0;
+    if (slug) found[id] = slug;
+  }
+  return found;
+}
 var connectBody = () => timon.kit.z.object({
   key: timon.kit.z.string().trim().min(8).max(4096).regex(/^[\x21-\x7E]+$/, "printable characters without spaces").optional()
 }).strict();
@@ -14382,7 +14402,7 @@ function registerMcpAppsRoutes(router, catalog2 = appCatalog()) {
   const connect = connectBody();
   router.get("/api/mcp-apps", (req, res) => {
     if (!requireAuth(req, res)) return;
-    res.json({ apps: listAppViews(catalog2), vault: vaultEnabled() });
+    res.json({ apps: listAppViews(catalog2), vault: vaultEnabled(), same_endpoint: sameEndpoint(catalog2) });
   });
   router.post("/api/mcp-apps/:slug/connect", (req, res) => {
     if (rejectAppWrite(req, res)) return;

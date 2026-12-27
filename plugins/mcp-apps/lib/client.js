@@ -16,7 +16,7 @@ function connectorsInOrder(views) {
 }
 function sectionViews(apps, view) {
   if (view.category) return connectorsInOrder(apps.filter((app) => app.category === view.category));
-  return view.inSpace ? apps.filter((app) => !app.state.connected) : connectorsInOrder(apps);
+  return view.inSpace ? apps.filter((app) => !app.state.connected && !app.state.blocked) : connectorsInOrder(apps);
 }
 
 // src/strings.ts

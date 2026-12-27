@@ -52,6 +52,34 @@ export function listAppViews(catalog: readonly AppEntry[] = appCatalog()): AppVi
   return catalog.map((entry) => viewOf(entry, servers));
 }
 
+/** An endpoint without what does not name it: user info, query, fragment and the last slash. */
+function endpoint(address: string): string | null {
+  try {
+    const url = new URL(address);
+    return `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The servers a person added by address that reach an entry's own endpoint, by
+ * id: the list shows them with that service's mark. The slug only: a server's
+ * address may carry a key, and the list never sends one.
+ */
+export function sameEndpoint(catalog: readonly AppEntry[] = appCatalog()): Record<string, string> {
+  const slugs = new Map(catalog.map((entry) => [endpoint(entry.mcp.url), entry.slug]));
+  const found: Record<string, string> = {};
+  for (const { id, transport_type, app_slug } of timon.mcp.listMcp()) {
+    if (transport_type !== 'http' || app_slug) continue;
+    const transport = timon.mcp.getMcp(id)?.transport;
+    const address = transport?.type === 'http' ? endpoint(transport.url) : null;
+    const slug = address ? slugs.get(address) : undefined;
+    if (slug) found[id] = slug;
+  }
+  return found;
+}
+
 // A header value: no line break (header injection), a bound that no real key reaches.
 const connectBody = () => timon.kit.z.object({
   key: timon.kit.z.string().trim().min(8).max(4_096).regex(/^[\x21-\x7E]+$/, 'printable characters without spaces').optional(),
@@ -89,7 +117,7 @@ export function registerMcpAppsRoutes(router: Router, catalog: readonly AppEntry
 
   router.get('/api/mcp-apps', (req, res) => {
     if (!requireAuth(req, res)) return;
-    res.json({ apps: listAppViews(catalog), vault: vaultEnabled() });
+    res.json({ apps: listAppViews(catalog), vault: vaultEnabled(), same_endpoint: sameEndpoint(catalog) });
   });
 
   router.post('/api/mcp-apps/:slug/connect', (req, res) => {
