@@ -14,7 +14,7 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import { createTestAccount, grantTestPermissions } from '../tests/helpers/accounts.js';
 
-const { emit, launches, LIVE, ONE_SHOT, until } = await import('../tests/helpers/fake-cli.js');
+const { emit, finishTurn, launches, LIVE, ONE_SHOT, until } = await import('../tests/helpers/fake-cli.js');
 const { getTurnState, killAgent, sendToAgent, spawnAgent, upsertAgent } = await import('./agent.js');
 const { dbApi } = await import('./db.js');
 const { DENY_REASONS, expirePendingForMission, listPending, requestPermission } = await import('./permissions.js');
@@ -42,6 +42,12 @@ app.use((req, _res, next) => {
   next();
 });
 app.use(express.json({ limit: '5mb' }));
+/** The messages in the order the daemon received them. */
+const arrived: string[] = [];
+app.use((req, _res, next) => {
+  if (req.path.endsWith('/send')) arrived.push(String(req.body.input));
+  next();
+});
 registerRoutes(app);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -139,27 +145,50 @@ test('an image cannot travel in a result: the turn is redirected with it', async
     [{ message: 'Look at this.', resume: `session-${id}` }]);
 });
 
-test('two messages in a row: each once, in order', async () => {
+test('two messages at once, to a CLI that reads during its turn: each once, in the order they came', async () => {
   const id = await conversation(LIVE);
   const form = toolCall(id);
   await form.card();
+  arrived.length = 0;
   const [first, second] = await Promise.all([
     post(`/api/agents/${id}/send`, { input: 'one' }),
     post(`/api/agents/${id}/send`, { input: 'two' }),
   ]);
   assert.deepEqual([first.status, second.status], [200, 200]);
   await form.answer;
-  assert.deepEqual(typed(id).slice(1).sort(), ['one', 'two']);
+  assert.equal(arrived.length, 2);
+  assert.deepEqual(typed(id).slice(1), arrived);
   assert.equal(resolved(id).length, 1);
+});
 
-  // One process per turn: the first releases the call, the second waits for the end of the turn as ever.
-  const slow = await conversation(ONE_SHOT);
-  const held = toolCall(slow);
-  await held.card();
-  assert.equal((await post(`/api/agents/${slow}/send`, { input: 'one' })).status, 200);
-  assert.equal((await post(`/api/agents/${slow}/send`, { input: 'two' })).status, 409);
-  assert.match((await held.answer).message ?? '', /one$/);
-  assert.deepEqual(typed(slow).slice(1), ['one']);
+test('two messages in a row, one process per turn: the second is refused, and taken when the turn ends', async () => {
+  const id = await conversation(ONE_SHOT);
+  const form = toolCall(id);
+  await form.card();
+  const before = launches.length;
+  // What the chat and a call both do: the oldest first, kept while the daemon says 409, sent again after the turn.
+  const queue = ['one', 'two'];
+  const drain = async () => {
+    const statuses: number[] = [];
+    while (queue.length > 0) {
+      const { status } = await post(`/api/agents/${id}/send`, { input: queue[0] });
+      statuses.push(status);
+      if (status !== 200) break;
+      queue.shift();
+    }
+    return statuses;
+  };
+  assert.deepEqual(await drain(), [200, 409]);
+  assert.match((await form.answer).message ?? '', /one$/, 'the first releases the call');
+  assert.deepEqual(typed(id).slice(1), ['one']);
+  assert.equal(launches.length, before);
+
+  await finishTurn(id, 'Done with one.');
+  assert.deepEqual(await drain(), [200]);
+  assert.deepEqual(typed(id).slice(1), ['one', 'two'], 'each once, in order');
+  assert.deepEqual(launches.slice(before).map(({ message, resume }) => ({ message, resume })),
+    [{ message: 'two', resume: `session-${id}` }]);
+  assert.equal(resolved(id).length, 1);
 });
 
 test('"send now" releases the form the same way, without stopping the turn', async () => {
