@@ -282,8 +282,22 @@ export type {
   PluginMissionSearchResult, PluginMissionSendResult, PluginMissionSpawnOverrides,
   PluginMissionStartedEvent, PluginMissionSummary, PluginMissionTranscriptDeltaEvent,
   PluginMissionTranscriptEvent, PluginMissionTurnCompleteEvent, PluginMissionTitleChangedEvent, PluginReadOnlyMissionOptions,
+  PluginMissionOutcomeEvent, PluginMissionQuietEvent,
   PluginStopReport, PluginStopScope, PluginTraceOptions,
 } from './contract/missions.js';
+
+/**
+ * The lineage of a piece of work, API 40 (`ctx.missions.lineage`,
+ * `ctx.kanban.lineage`, permissions `missions:read` and `kanban:read`): where a
+ * mission or a task comes from, what it started, and where each part stands,
+ * across projects and within what the caller may read. The events
+ * `mission_outcome` and `mission_quiet` (`missions:read`) say when a delegated job
+ * declares how it stands, or stops without a word.
+ */
+export type {
+  PluginLineageMission, PluginLineagePage, PluginLineageSeries, PluginLineageTask, PluginMissionLineage,
+  PluginMissionLineageOptions, PluginTaskLineage, PluginTaskLineageOptions, PluginWorkWait,
+} from './contract/lineage.js';
 
 /**
  * Timon's memory, API 10 (`ctx.memory`, permissions `memory:read` /

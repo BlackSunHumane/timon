@@ -181,9 +181,23 @@ A finished mission shows no badge. Next to the badge, a letter icon counts the m
 
 When an agent delegates a mission without a Kanban task, it gets one report when the work is ready. If the mission delegates further, it waits for its tasks and follow-ups, child missions and replies to requests. The agent reports after it has handled the last result. If the only tasks left are blocked, it can report the blockage. If the last task is deleted or a request expires, Timon can deliver the report without starting another turn.
 
-When you start a new turn by typing or dictating a message, the answer stays in that conversation. If the mission still owes a report to the agent that sent it, your turn does not replace that report: it leaves once, when nothing is pending any more. If your turn was the last one, the report gives the status without your private exchange. If you redirect an agent during a delegated turn, the agent still reports the result to the agent that sent it.
+When you start a new turn by typing or dictating a message, the answer stays in that conversation. If the mission still owes a report to the agent that sent it, your turn does not replace that report: it leaves once, when nothing is pending any more. If your turn was the last one, the report gives the status without your private exchange. The same goes for work you asked for: when the mission reads the result of a task or a mission it started for you, its answer stays with you, even if it still owed a report. If one turn handles your work and the delegating agent's together, the report leaves without the text. If you redirect an agent during a delegated turn, the agent still reports the result to the agent that sent it. If that agent writes to the mission while it is answering you, it gets a report as well, also without your private exchange.
+
+If the mission puts a task back in the queue, Timon checks who asked for the original work and who asked for the retry. The automatic report includes the answer only if both requests came from the delegating agent. If either is unknown, the report omits the answer.
 
 Closing an idle process or restarting Timon while the mission waits sends no report, and the mission keeps waiting. A crash, a deliberate stop of the mission or an exhausted quota while work is pending reaches the delegating agent at once and counts as the report: results that come in later do not send a second one, unless Timon moves the job to a fallback provider and it goes on there. A turn that fails while work is pending is reported when that work is over. If you stop a turn without stopping the mission, the report never says `completed` for it. A delegated turn cut by a restart of Timon is reported as `failed`.
+
+The mission can also say how the job stands, with the `mission_report` tool or `timon mission report` and a summary of 1,000 characters at most. The delegating agent then receives the outcome, that summary and the command that opens the full report, at the end of the turn, even if you started that turn:
+
+| Outcome | When it reaches the delegating agent |
+|---|---|
+| `done` | Once nothing the mission started is still running. |
+| `blocked` | At the end of the turn, even if other work is still running. |
+| `needs_decision` | At the end of the turn, even if other work is still running. |
+
+If the mission reports twice in a turn, the last outcome counts. A new instruction from the delegating agent cancels an outcome that has not left yet. When that agent replies to a report, for instance to make the decision the mission asked for, its reply is a new instruction too: the mission reports again once it has acted on it. After `blocked` or `needs_decision`, results that come in later lead to a new report, except those of work you asked for, which stay in your conversation. A mission that says nothing keeps the ordinary report, with its last answer.
+
+A delegated mission can also go quiet without telling anyone how the job ended, for instance when your own message opened its last turn after it reported a blockage, or when a request it read is never answered. After 30 minutes with nothing left to wait for, Timon tells the delegating agent once that the job **stopped without a conclusion**. The delay counts across a restart. In the chat, the card of the report shows the outcome.
 
 On the Agents graph, the ring still pulses for an agent at work; a small dot on the node marks the other cases: green for a finished turn, grey for an open mission, red for an interrupted one. Hover the dot for the detail.
 

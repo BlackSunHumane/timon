@@ -27,12 +27,12 @@ const { registerDialect, registerProfile } = await import('../../src/backends/re
 export const ONE_SHOT = 'oneshot-wake';
 export const LIVE = 'persistent-wake';
 
-export const launches: { message: string; resume: string | null }[] = [];
+export const launches: { message: string; resume: string | null; systemPrompt: string }[] = [];
 const dialect: Dialect = {
   defaultCmd: WITNESS_CLI, persistentProcess: false, finishMissionOnExit: false,
   sessionResumable: true, sessionStore: 'per-mission', permissionModel: 'none', rateLimitReporting: 'none', hostedConnectors: false,
   async buildSpawn(opts) {
-    launches.push({ message: opts.message, resume: opts.resumeSession });
+    launches.push({ message: opts.message, resume: opts.resumeSession, systemPrompt: opts.systemPrompt });
     return { cmd: WITNESS_CLI, args: [], cwd: opts.cfg.cwd, initialStdin: null };
   },
   writeUserInput() {},

@@ -45,7 +45,7 @@ import { markGoogleToolResults, noteGoogleToolUses } from './google-content.js';
 import { dropAgentMemory, holdAgentMemory, restoreAgentMemory } from './agent-memory-trash.js';
 import { listProjects, readRoles, writeRoles, readProjectMemory } from './projects.js';
 import { buildGlobalDigest } from './global-digest.js';
-import { enqueueMissionReturn, recordTurnInput } from './mission-return.js';
+import { enqueueMissionReturn, isDelegatedJob, recordTurnInput } from './mission-return.js';
 import { isChromeOrigin } from './chrome-extension/origin.js';
 import { nameDelegatedMission } from './mission-title-delegated.js';
 import { builtInBrowserOn } from './browser-mcp.js';
@@ -868,6 +868,8 @@ type PreambleContext = {
   latitude?: ModeLatitude;
   /** The agent the preamble is built for, when it has a display name: the user calls it by that name, tools by its identifier. */
   named?: { name: string; displayName: string };
+  /** Another agent delegated the mission, and it has the tool to report the outcome (`mission_report`). */
+  delegated?: boolean;
 };
 
 /**
@@ -1295,7 +1297,8 @@ otherwise list \`${timonPath('agents')}\`.
 }
 
 function timonPreambleTail(ctx: PreambleContext): string {
-  return (ctx.timonMcp ? timonAskingTheUser(ctx.unguarded) : timonAskingInText(ctx.unguarded)) + `## Scheduling
+  return (ctx.timonMcp ? timonAskingTheUser(ctx.unguarded) : timonAskingInText(ctx.unguarded))
+    + (ctx.delegated ? DELEGATED_JOB : '') + `## Scheduling
 
 Before any \`scheduled_at\`, \`CronCreate\`, \`ScheduleWakeup\` or time wording ("in 2h", "at 11pm"), run
 \`date\` (or your OS's equivalent): the runtime context gives the date, never the time, and a timestamp
@@ -1340,6 +1343,13 @@ lists, run the checks, commit locally.
 
 `;
 }
+
+/** Only for a mission another agent delegated: no other one has an outcome to report. */
+const DELEGATED_JOB = `**Another agent delegated this job to you.** When the job is over, and not at each turn, call \`mission_report\`
+once (\`done\`, \`blocked\` or \`needs_decision\`) with a summary of a few lines: that agent reads the summary, and
+opens your final message only if it needs the details.
+
+`;
 
 /** The no-guard mode (decided 30/11/2026): Timon asks nothing more than a free shell
  *  would. A rule the user wrote in their own instructions is theirs and still holds. */
@@ -1399,7 +1409,7 @@ ${hostOsBullet()}
 ${NATIVE_EDITS_BULLET}${ctx.timonMcp ? commandsBullet(latitude) : ''}
 ## Acting and asking the user
 
-${asking}`;
+${asking}${ctx.delegated ? DELEGATED_JOB : ''}`;
 }
 
 /**
@@ -1863,6 +1873,8 @@ export type PromptLaunch = {
   readOnly?: boolean;
   /** How much of Timon's preamble the launch asked for (`preamble-mode.ts`); absent is `full`. */
   preamble?: PreambleMode | null;
+  /** Another agent delegated it and waits for its outcome (`isDelegatedJob`). */
+  delegated?: boolean;
 };
 
 /**
@@ -1946,6 +1958,8 @@ export function buildPromptSegments(
       unguarded,
       latitude: modeLatitude(mode, backend.permissionModel),
       ...(shownAs ? { named: { name: agentName, displayName: shownAs } } : {}),
+      // A read-only mission is handed no Timon tool of its own.
+      delegated: launch.delegated === true && !readOnly && backendCapabilities(backend.name).timonMcp,
     };
     push('preamble', preambleMode === 'minimal' ? timonPreambleMinimal(preambleContext) : timonPreamble(memoryOn, preambleContext));
     push('backend', backendContextBlock(backend, model, mode, vault));
@@ -3141,6 +3155,7 @@ async function spawnTurn(args: {
   const systemPrompt = buildEffectivePrompt(agentName, cfg, backend, message, forcedSkills, {
     readOnly: Boolean(readOnlyMission),
     preamble: storedPreambleMode(missionRow?.preamble),
+    delegated: !!missionRow && isDelegatedJob(missionRow),
   });
 
   // Resolve memory dir based on scope. Create it if needed.
@@ -3229,7 +3244,7 @@ async function spawnTurn(args: {
   const logInput = (): void => {
     if (logUser) logUserInput(agent, args.logMessage ?? message, images, origin, args.presentation);
     // Without an input of its own, a launch replays the turn or moves it to another provider.
-    if (!reattach && !(logUser && typedByPerson(origin))) noteReturnOwed(missionId, !logUser && !!args.onStarted);
+    if (!reattach && !(logUser && typedByPerson(origin))) noteReturnOwed(missionId, origin, !logUser && !!args.onStarted);
   };
   let resolveStart!: () => void;
   let rejectStart!: (err: Error) => void;
@@ -3801,7 +3816,7 @@ export async function sendToAgent(
       live.session?.send(cleaned, images);
       // New turn starts now — claude will work until it emits `result`.
       beginTurn(live, origin);
-      if (!typedByPerson(origin)) noteReturnOwed(missionId);
+      if (!typedByPerson(origin)) noteReturnOwed(missionId, origin);
       live.budgetSince = live.turnSince;
       return 'delivered';
     }
@@ -5183,6 +5198,7 @@ export async function steerMission(
     // The instruction is part of the conversation: it shows in the thread, and a
     // resumed session finds it in the transcript.
     logUserInput(live, cleaned, undefined, origin ?? null, presentation ?? null);
+    if (!typedByPerson(origin)) noteReturnOwed(missionId, origin);
     return { outcome: 'steered', method: 'live' };
   }
 
@@ -8002,11 +8018,11 @@ function openTurn(missionId: string, origin: UserEventOrigin | null | undefined,
 }
 
 /** The input is stored: the mission may owe its pilot a return (`mission-wait.ts`). */
-function noteReturnOwed(missionId: string, resumed = false): void {
+function noteReturnOwed(missionId: string, origin: UserEventOrigin | null | undefined, resumed = false): void {
   try {
     // A chat reports to nobody at the end of its turns.
     const m = dbApi.getMission(missionId);
-    if (m && isAutonomousMission(m)) recordTurnInput(missionId, resumed);
+    if (m && isAutonomousMission(m)) recordTurnInput(missionId, origin, resumed);
   } catch (err) {
     console.warn(`[return] ${missionId.slice(0, 8)}: ${(err as Error).message}`);
   }

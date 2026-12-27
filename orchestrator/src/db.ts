@@ -310,6 +310,14 @@ export function missionProjectOfRow(row: Pick<MissionPlaceRow, 'task_id' | 'cwd_
   return missionProjectResolver(taskProject, row.cwd_override ?? null, row.agent_name, missionRegistry());
 }
 
+/** `missionProjectOfRow` for a list whose task projects are already read: the registry is read once. */
+export function missionProjectsOfRows(
+  rows: readonly Readonly<{ id: string; cwd_override: string | null; agent_name: string; task_project: string | null }>[],
+): Map<string, string | null> {
+  const registry = missionRegistry();
+  return new Map(rows.map((row) => [row.id, missionProjectResolver(row.task_project, row.cwd_override, row.agent_name, registry)]));
+}
+
 /** The scoped-read rule of a task (owner, `:read:all`, then project sharing). */
 export function taskRowVisible<T extends Pick<TaskRow, 'owner_user_id' | 'project' | 'agent_name'>>(
   row: T | undefined,
@@ -1462,6 +1470,7 @@ if (!taskCols.includes('series_id')) {
   db.exec(`UPDATE tasks SET series_id = creator_mission_id WHERE creator_mission_id IS NOT NULL`);
 }
 db.exec(`CREATE INDEX IF NOT EXISTS idx_tasks_series ON tasks(series_id) WHERE series_id IS NOT NULL`);
+if (!taskCols.includes('asked_by')) db.exec(`ALTER TABLE tasks ADD COLUMN asked_by TEXT`);
 
 // batches queryable without replay. Exhausted quotas per backend. Persisted (not kept
 // in memory) because an orchestrator restart does not reopen the provider's quota:
@@ -1744,12 +1753,25 @@ if (!cols.includes('preamble')) db.exec(`ALTER TABLE missions ADD COLUMN preambl
 if (!cols.includes('return_notified')) db.exec(`ALTER TABLE missions ADD COLUMN return_notified INTEGER NOT NULL DEFAULT 0`);
 // `return_notified` speaks of a turn, this one of the job (`mission-wait.ts`): 1 = the
 // mission owes its pilot a return, whatever turns follow, -1 = it reported that the job
-// broke down. Rows from before the column owe nothing, so an update replays no old return.
+// broke down, 2 = it reported that the job is stuck. Rows from before the column owe
+// nothing, so an update replays no old return.
 if (!cols.includes('return_owed')) db.exec(`ALTER TABLE missions ADD COLUMN return_owed INTEGER NOT NULL DEFAULT 0`);
-db.exec('CREATE INDEX IF NOT EXISTS idx_missions_return_owed ON missions(id) WHERE return_owed = 1');
+// What the agent declared about its job (`mission_report`), until its pilot is told.
+if (!cols.includes('outcome')) db.exec(`ALTER TABLE missions ADD COLUMN outcome TEXT`);
+if (!cols.includes('outcome_summary')) db.exec(`ALTER TABLE missions ADD COLUMN outcome_summary TEXT`);
+// The same, kept once the pilot was told, or `no_conclusion` when Timon said it in the
+// agent's place: how the job stands, until a new instruction or a plain return.
+if (!cols.includes('last_outcome')) db.exec(`ALTER TABLE missions ADD COLUMN last_outcome TEXT`);
+if (!cols.includes('last_outcome_summary')) db.exec(`ALTER TABLE missions ADD COLUMN last_outcome_summary TEXT`);
+db.exec('DROP INDEX IF EXISTS idx_missions_return_owed');
+db.exec('CREATE INDEX IF NOT EXISTS idx_missions_return_open ON missions(id) WHERE return_owed > 0 OR outcome IS NOT NULL');
 // Last event before the current turn opened. A turn the CLI opens by itself, or one that
 // moves to another provider, writes no `user` event to tell it from the turn before.
 if (!cols.includes('turn_opened_event')) db.exec(`ALTER TABLE missions ADD COLUMN turn_opened_event INTEGER`);
+// Whom the turn that started this work served (`mission-wait.ts`): `person` or `pilot`. Its
+// result continues that conversation. NULL = unknown, as every row from before the column:
+// nothing that may be private leaves on it. Same column on `tasks` and `agent_messages`.
+if (!cols.includes('asked_by')) db.exec(`ALTER TABLE missions ADD COLUMN asked_by TEXT`);
 // Where `title` came from (TODO #358): `manual` (the user renamed it), `preset`
 // (the launcher named it at spawn), `native` (read from the CLI's own session)
 // or `generated` (a one-shot at the end of the first turn). NULL = no title.
@@ -2677,6 +2699,20 @@ END;
 // Task the orchestrator created in reaction to another (review, merge, doc,
 // repair iteration): the start of such a follow-up is not announced.
 if (!taskCols.includes('parent_task_id')) db.exec(`ALTER TABLE tasks ADD COLUMN parent_task_id TEXT`);
+// What a mission created and what followed a task (`plugins/lineage.ts`).
+db.exec(`CREATE INDEX IF NOT EXISTS idx_tasks_creator ON tasks(creator_mission_id) WHERE creator_mission_id IS NOT NULL`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_task_id) WHERE parent_task_id IS NOT NULL`);
+/**
+ * A follow-up created by hand, or an old one, only names what it follows by its
+ * first dep. The queries repeat the terms of the index, or SQLite scans the table.
+ */
+export function followedByDepSql(alias = ''): { dep: string; applies: string } {
+  return {
+    dep: `CASE WHEN json_valid(${alias}deps) THEN json_extract(${alias}deps, '$[0]') END`,
+    applies: `${alias}parent_task_id IS NULL AND ${alias}verification_root_id IS NULL AND ${alias}type IN ('review', 'merge', 'doc')`,
+  };
+}
+db.exec(`CREATE INDEX IF NOT EXISTS idx_tasks_followed_dep ON tasks(${followedByDepSql().dep}) WHERE ${followedByDepSql().applies}`);
 // TODO #845: the code and params of a sentence the daemon wrote, as JSON
 // (`daemon-message.ts`), for the webview to translate. The English columns stay
 // what every other reader shows; NULL = no code, which describes every earlier row.
@@ -3176,6 +3212,8 @@ if (!msgCols.includes('trace_id')) db.exec(`ALTER TABLE agent_messages ADD COLUM
 // System senders can represent several machines. Keep the execution restriction
 // on each message, independently of its display badge or its editable payload.
 if (!msgCols.includes('remote_origin')) db.exec(`ALTER TABLE agent_messages ADD COLUMN remote_origin TEXT`);
+// On a return, copied from the work when it leaves: a later instruction changes the work's own.
+if (!msgCols.includes('asked_by')) db.exec(`ALTER TABLE agent_messages ADD COLUMN asked_by TEXT`);
 // Who raised a card in a conversation: the mission's agent (default) or a third-party
 // plugin (`ctx.layout`, `ctx.chat`, API 10). A plugin's card is never delivered to the
 // agent, and its `agent` column carries `plugin:<id>` instead of the agent's name.
@@ -3461,6 +3499,8 @@ export type TaskRow = {
   chain_attempts: number;
   /** Orchestrator mission that drives the task NOW (may change). */
   creator_mission_id: string | null;
+  /** Whom the turn that created the task served, NULL = unknown. Never shown to a plugin. */
+  asked_by: AskedBy | null;
   /** STABLE identity of the project (= the first pilot mission). Never changes,
    *  unlike `creator_mission_id`. see migration. */
   series_id: string | null;
@@ -3678,6 +3718,28 @@ export type TaskInterruptionOutcome = 'requeued' | 'blocked' | 'escalated' | 'no
 /** Who ran a task's mission and on what: the board's read (#1109). */
 export type MissionRunnerRow = Pick<MissionRow, 'agent_name' | 'source_meta' | 'backend_override' | 'model_override'>;
 
+/** How a delegated job stands, in the words of the agent that ran it (`mission_report`). */
+export const MISSION_OUTCOMES = ['done', 'blocked', 'needs_decision'] as const;
+export type MissionOutcome = (typeof MISSION_OUTCOMES)[number];
+
+/** Whom a mission served when it started some work: a person who wrote to it, or its pilot. */
+export type AskedBy = 'person' | 'pilot';
+
+/** `mission-wait.ts` reads the turns through this module, so it hands its reader over. */
+let readAsker: (missionId: string) => AskedBy | null = () => null;
+export function setAskerReader(read: typeof readAsker): void { readAsker = read; }
+
+/** Whom does the current turn of this mission serve? NULL = nobody can tell. */
+function currentAsker(missionId: string | null | undefined): AskedBy | null {
+  return missionId ? readAsker(missionId) : null;
+}
+
+/** For what leaves the daemon towards a plugin: who asked for the work stays inside. */
+export function withoutAsker<T extends { asked_by: AskedBy | null }>(row: T): Omit<T, 'asked_by'> {
+  const { asked_by: _asker, ...rest } = row;
+  return rest;
+}
+
 export type MissionRow = {
   /** Frozen browser assignment. Null with resolved=1 explicitly disables browsing. */
   browser_profile_id: string | null;
@@ -3725,10 +3787,18 @@ export type MissionRow = {
   title_generation: number;
   /** Work return already delivered to the pilot for the current turn. */
   return_notified: number;
-  /** Return owed for the delegated job, across turns: 1 owed, 0 none, -1 reported as broken. */
+  /** Return owed for the delegated job, across turns: 1 owed, 0 none, -1 reported as broken, 2 as stuck. */
   return_owed: number;
+  /** What the agent declared about its delegated job, NULL once its pilot was told. */
+  outcome: MissionOutcome | null;
+  outcome_summary: string | null;
+  /** How the job stands by its last report, kept after the pilot was told. */
+  last_outcome: MissionOutcome | 'no_conclusion' | null;
+  last_outcome_summary: string | null;
   /** Last event stored when the current turn opened. NULL = opened before the column. */
   turn_opened_event: number | null;
+  /** Whom the turn of the parent that asked for this job served, NULL = unknown. Never shown to a plugin. */
+  asked_by: AskedBy | null;
   /** Owning account (`docs/MULTI-USER.md` §5). NULL = system / unattributed. */
   owner_user_id: string | null;
   /** Causal root (PRD workflows §3.1). Own id when nothing precedes the
@@ -4153,6 +4223,8 @@ export type AgentMessageRow = {
   /** Causal root, from `from_mission`. */
   trace_id: string | null;
   remote_origin: string | null;
+  /** Whom the sender's turn served, or on a return the work it reports. NULL = unknown. */
+  asked_by: AskedBy | null;
 };
 
 export type RoutineRow = {
@@ -4720,9 +4792,20 @@ const markTaskStrictAgentStmt = db.prepare(`UPDATE tasks SET strict_agent = 1 WH
 const setTaskPreambleStmt = db.prepare(`UPDATE tasks SET preamble = ? WHERE id = ?`);
 const setMissionPreambleStmt = db.prepare(`UPDATE missions SET preamble = ? WHERE id = ?`);
 const markMissionReturnNotifiedStmt = db.prepare(`UPDATE missions SET return_notified = ? WHERE id = ?`);
+// A settled return takes the declared outcome with it.
 const setMissionReturnOwedStmt = db.prepare(
-  `UPDATE missions SET return_owed = @owed, return_notified = @owed <> 1 WHERE id = @id`,
+  `UPDATE missions SET return_owed = @owed, return_notified = @owed <> 1,
+                       outcome = CASE WHEN @owed = 1 THEN outcome END,
+                       outcome_summary = CASE WHEN @owed = 1 THEN outcome_summary END
+   WHERE id = @id`,
 );
+const setMissionAskedByStmt = db.prepare(`UPDATE missions SET asked_by = ? WHERE id = ?`);
+const setTaskAskedByStmt = db.prepare(`UPDATE tasks SET asked_by = ? WHERE id = ?`);
+const reportedAskerStmt = db.prepare(`SELECT CASE WHEN @task IS NOT NULL
+  THEN (SELECT asked_by FROM tasks WHERE id = @task) ELSE (SELECT asked_by FROM missions WHERE id = @mission) END`).pluck();
+const setMissionOutcomeStmt = db.prepare(`UPDATE missions SET outcome = @outcome, outcome_summary = @summary,
+  last_outcome = @outcome, last_outcome_summary = @summary WHERE id = @id`);
+const setMissionLastOutcomeStmt = db.prepare(`UPDATE missions SET last_outcome = ?, last_outcome_summary = ? WHERE id = ?`);
 const openMissionTurnStmt = db.prepare(
   `UPDATE missions SET return_notified = CASE WHEN ? THEN 0 ELSE return_notified END,
                        turn_opened_event = (SELECT MAX(id) FROM events WHERE mission_id = missions.id)
@@ -6173,8 +6256,10 @@ const listFollowUpsStmt = db.prepare(
        OR (type IN ('review', 'merge', 'doc') AND EXISTS (SELECT 1 FROM json_each(tasks.deps) WHERE value = @id))
     ORDER BY created_at ASC`,
 );
+// `asked_by` speaks of the creator: another one was asked nothing yet.
 const attachTaskSeriesStmt = db.prepare(
-  `UPDATE tasks SET series_id = ?, creator_mission_id = ?, updated_at = ? WHERE id = ?`,
+  `UPDATE tasks SET series_id = @series, asked_by = CASE WHEN creator_mission_id = @pilot THEN asked_by END,
+                    creator_mission_id = @pilot, updated_at = @now WHERE id = @id`,
 );
 
 /**
@@ -6313,6 +6398,16 @@ function resolveSeriesIdExisting(missionId: string): string | null {
     | { series_id: string | null }
     | undefined;
   return row?.series_id ?? null;
+}
+
+/** Whom did the work served that this notification reports? A notice that names no work: NULL. */
+function askerOfReport(payload: string): AskedBy | null {
+  type Report = { task_id?: unknown; mission_id?: unknown } | null;
+  let report: Report;
+  try { report = JSON.parse(payload) as Report; } catch { return null; }
+  const id = (value: unknown) => (typeof value === 'string' && value ? value : null);
+  const work = { task: id(report?.task_id), mission: id(report?.mission_id) };
+  return (work.task || work.mission) ? reportedAskerStmt.get(work) as AskedBy | null : null;
 }
 
 /** Follow-up tasks (review/merge/doc) inherit the owner of the mission or series
@@ -7130,6 +7225,11 @@ export const dbApi = {
     }
     if (opts.landing) setTaskLandingStmt.run(opts.landing, now, id);
     if (opts.parentTaskId) setTaskParentStmt.run(opts.parentTaskId, id);
+    // A follow-up is created by the daemon, whatever its creator is doing by then.
+    const asker = opts.parentTaskId
+      ? (getTaskStmt.get(opts.parentTaskId) as TaskRow | undefined)?.asked_by
+      : currentAsker(opts.creatorMissionId);
+    if (asker) setTaskAskedByStmt.run(asker, id);
     if (opts.chainStepId) setTaskChainStepStmt.run(opts.chainStepId, id);
     if (opts.announce !== false) bus.publish({ kind: 'task_created', taskId: id });
   },
@@ -8368,6 +8468,21 @@ export const dbApi = {
     for (const r of rows) out.set(r.task_id, r.status);
     return out;
   },
+  /** Which of these DONE tasks sent their closing comment to `agent`: their
+   *  latest return was read, or still waits in the inbox. */
+  tasksReturnedTo(agent: string, taskIds: readonly string[]): Set<string> {
+    if (taskIds.length === 0) return new Set();
+    const rows = db.prepare(
+      `SELECT json_extract(payload, '$.task_id') AS task_id, json_extract(payload, '$.task_status') AS task_status, status
+         FROM agent_messages
+        WHERE to_agent = ? AND json_valid(payload)
+          AND json_extract(payload, '$.kind') IN ('task_closed', 'mission_complete')
+          AND json_extract(payload, '$.task_id') IN (SELECT value FROM json_each(?))
+        ORDER BY created_at ASC, rowid ASC`,
+    ).all(agent, JSON.stringify(taskIds)) as { task_id: string; task_status: string; status: string }[];
+    const latest = new Map(rows.map((r) => [r.task_id, r.task_status === 'DONE' && ['pending', 'picked'].includes(r.status)]));
+    return new Set([...latest].filter(([, told]) => told).map(([id]) => id));
+  },
   /** Mark (or unmark) this mission's work return as already delivered to its pilot.
    *  Scoped to the CURRENT TURN: cleared when a turn starts, set when the return
    *  goes out (end of turn, or a message the agent wrote to its pilot itself).
@@ -8375,9 +8490,24 @@ export const dbApi = {
   markMissionReturnNotified(id: string, notified = true): void {
     markMissionReturnNotifiedStmt.run(notified ? 1 : 0, id);
   },
-  /** Open (1) or settle (0, or -1 for a broken job) the return this mission owes. */
-  setMissionReturnOwed(id: string, owed: 1 | 0 | -1): void {
+  /** Open (1) or settle (0, -1 for a broken job, 2 for a stuck one) the return this mission owes. */
+  setMissionReturnOwed(id: string, owed: 1 | 0 | -1 | 2): void {
     setMissionReturnOwedStmt.run({ id, owed });
+  },
+  /** Whom does the job, or the task, now serve? A new instruction or a restart can change it. */
+  setMissionAskedBy(id: string, asker: AskedBy | null): void {
+    setMissionAskedByStmt.run(asker, id);
+  },
+  setTaskAskedBy(id: string, asker: AskedBy | null): void {
+    setTaskAskedByStmt.run(asker, id);
+  },
+  /** Keep what the agent declared about its job until its pilot is told; null forgets it. */
+  setMissionOutcome(id: string, declared: { outcome: MissionOutcome; summary: string } | null): void {
+    setMissionOutcomeStmt.run({ id, outcome: declared?.outcome ?? null, summary: declared?.summary ?? null });
+  },
+  /** How the job stands by the return that leaves now; null for a plain one. */
+  setMissionLastOutcome(id: string, outcome: MissionRow['last_outcome'], summary: string | null): void {
+    setMissionLastOutcomeStmt.run(outcome, summary, id);
   },
   /** A turn opens. `rearm` = false when an input only redirects the turn in progress. */
   openMissionTurn(id: string, rearm = true): void {
@@ -8601,7 +8731,7 @@ export const dbApi = {
     let changed = 0;
     db.transaction(() => {
       const now = Date.now();
-      for (const id of taskIds) changed += attachTaskSeriesStmt.run(seriesId, pilotMissionId, now, id).changes;
+      for (const id of taskIds) changed += attachTaskSeriesStmt.run({ series: seriesId, pilot: pilotMissionId, now, id }).changes;
     })();
     return changed;
   },
@@ -9994,6 +10124,11 @@ export const dbApi = {
       lineage.routineId ?? null,
       id,
     );
+    // Only a delegation reports to its parent: a task reports by itself, a wake to nobody.
+    if (lineage.parentMissionId && lineage.parentAgent && !lineage.taskId) {
+      const asker = (getMissionStmt.get(id) as MissionRow | undefined)?.asked_by ?? currentAsker(lineage.parentMissionId);
+      setMissionAskedByStmt.run(asker, id);
+    }
     if (lineage.parentMissionId || lineage.taskId) {
       inheritTraceFromLineageStmt.run(lineage.parentMissionId ?? null, lineage.taskId ?? null, id);
     }
@@ -10845,6 +10980,8 @@ export const dbApi = {
     ownerUserId?: string | null;
     traceId?: string | null;
     remoteOrigin?: RemoteOrigin | null;
+    /** Absent → read from the work a return reports, or from the sender's turn. */
+    askedBy?: AskedBy | null;
   }): AgentMessageRow {
     const now = Date.now();
     // A message with no owner is later delivered by a mission with no owner, which
@@ -10873,13 +11010,15 @@ export const dbApi = {
       owner_user_id: owner,
       trace_id: m.traceId ?? missionTrace(m.fromMission),
       remote_origin: remote ? JSON.stringify(remote) : null,
+      asked_by: m.askedBy !== undefined ? m.askedBy
+        : m.kind === 'notification' ? askerOfReport(m.payload) : currentAsker(m.fromMission),
     };
     db.prepare(
-      `INSERT INTO agent_messages (id, from_mission, from_agent, to_agent, to_mission, kind, payload, in_reply_to, created_at, status, owner_user_id, trace_id, remote_origin)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`,
+      `INSERT INTO agent_messages (id, from_mission, from_agent, to_agent, to_mission, kind, payload, in_reply_to, created_at, status, owner_user_id, trace_id, remote_origin, asked_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)`,
     ).run(
       row.id, row.from_mission, row.from_agent, row.to_agent, row.to_mission,
-      row.kind, row.payload, row.in_reply_to, row.created_at, row.owner_user_id, row.trace_id, row.remote_origin,
+      row.kind, row.payload, row.in_reply_to, row.created_at, row.owner_user_id, row.trace_id, row.remote_origin, row.asked_by,
     );
     if (row.trace_id) {
       dbApi.upsertSpans([{ op: 'open', id: `message:${row.id}`, trace_id: row.trace_id,
@@ -10948,7 +11087,11 @@ export const dbApi = {
    *  EXEMPTION: a plain `msg` never expires. It never wakes anyone (see
    *  `callsForTurn`), so it is no part of the backlog this reaper protects a
    *  fresh orchestrator from, and the docs promise it waits in the inbox until
-   *  the recipient reads it (issue #489: 8 of 12 expired unread overnight). */
+   *  the recipient reads it (issue #489: 8 of 12 expired unread overnight).
+   *
+   *  EXEMPTION: the return of a task that still exists never expires. The wake
+   *  loop may hold it for hours, until nothing moves in its series, then
+   *  delivers it at once: its age never says that it is obsolete. */
   expireStalePending(maxAgeMs: number): number {
     const cutoff = Date.now() - maxAgeMs;
     const r = db
@@ -10956,7 +11099,10 @@ export const dbApi = {
         `UPDATE agent_messages SET status = 'expired'
           WHERE status = 'pending' AND created_at < ? AND kind <> 'msg'
             AND (to_mission IS NULL
-                 OR NOT EXISTS (SELECT 1 FROM missions WHERE missions.id = agent_messages.to_mission))`,
+                 OR NOT EXISTS (SELECT 1 FROM missions WHERE missions.id = agent_messages.to_mission))
+            AND NOT EXISTS (SELECT 1 FROM tasks WHERE tasks.id = CASE
+                  WHEN json_valid(payload) AND json_extract(payload, '$.kind') IN ('task_closed', 'mission_complete')
+                  THEN json_extract(payload, '$.task_id') END)`,
       )
       .run(cutoff);
     if (r.changes) bus.emit('mission_wait_changed');

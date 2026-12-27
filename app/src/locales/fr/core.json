@@ -1596,6 +1596,8 @@
       "inProgress": "En cours",
       "missionEnded": "Mission terminée",
       "missionFailed": "Mission en échec",
+      "needsDecision": "Décision attendue",
+      "noConclusion": "Arrêtée sans conclusion",
       "verdictPass": "Approuvée",
       "verdictChanges": "Corrections demandées",
       "verdictUnknown": "Sans verdict",

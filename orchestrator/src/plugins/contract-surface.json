@@ -663,6 +663,11 @@
       "arity": 1,
       "since": 10
     },
+    "kanban.lineage": {
+      "type": "function",
+      "arity": 2,
+      "since": 40
+    },
     "kanban.list": {
       "type": "function",
       "arity": 0,
@@ -1049,6 +1054,11 @@
       "type": "function",
       "arity": 1,
       "since": 10
+    },
+    "missions.lineage": {
+      "type": "function",
+      "arity": 2,
+      "since": 40
     },
     "missions.list": {
       "type": "function",
