@@ -7,7 +7,7 @@
 import { getLocale } from '@timon/ui';
 import {
   callEngines, callHost, CallOpenError, changeQuestionForm, chatHref, chooseAccount, chosenAccount, closeQuestionForm, currentAccount,
-  onQuestionForm, openQuestionForm, questionForm, requestNavigation, settleQuestionForm,
+  navLabelOf, onQuestionForm, openProposedPage, openQuestionForm, questionForm, requestNavigation, settleQuestionForm,
   type CallCommands, type CallControlEvent, type CallInterlocutor, type CallLease, type CallView,
   type VoiceEngineEvent, type VoiceEngineSession, type VoiceErrorCode, type VoiceUtterance,
 } from '@timon/system';
@@ -16,7 +16,7 @@ import {
   closeIdle, emptyTranscript, endRelay, flushAll, journalAnchored, startRelay, takeDelegation, TURN_GAP_MS, type Step, type VoiceTurn,
 } from './bridge.js';
 import {
-  closeCall, expectAnswer, giveBackNews, muteNews, openCall, readCards, readHistory, takeNews, tellConversation, tellHidden, tellPlayback,
+  closeCall, expectAnswer, giveBackNews, muteNews, openCall, readCards, readHistory, settlePage, takeNews, tellConversation, tellHidden, tellPlayback,
   watchCall, type CallEnd, type CallEvent, type History, type Realtime,
 } from './daemon.js';
 import type { ChosenEngine } from './engine.js';
@@ -24,6 +24,7 @@ import { createDialogue } from './form-dialogue.js';
 import { fold } from './form-words.js';
 import { createHearing } from './hearing.js';
 import { createCallNews } from './news.js';
+import { createPages } from './pages.js';
 import { createRequests } from './requests.js';
 import { heardWords, t } from './strings.js';
 import { createThread, type Thread } from './thread.js';
@@ -42,7 +43,8 @@ const BRIEF = [
   'You listen and you speak. The agent does the work: pass on every request as the person said it, and never claim to have done something yourself.',
   'Until its answer reaches you, say only that it has the request. When it does, say it faithfully and briefly: the person has it in writing.',
   'You cannot look anything up or come back later on your own: what there is to say is brought to you. Never promise it.',
-  'When you are given a question of a form to read, read it as written, then pass on what the person answers word for word, however short. Never answer it for them.',
+  'When you are given a question to read, read it as written, then pass on what the person answers word for word, however short. Never answer it for them.',
+  'You can ask for a page of Timon, such as the board, the settings or a conversation: pass that on like any request, and it opens on their screen without a click.',
   'Answer yourself only small talk, or a question about what was just said.',
   'You may also be given the news of a job that has just finished, stopped or waits for the person: say it in one short sentence, once.',
   'Asked what is finished or where the work stands, pass the question on: only the agent knows. Asked to stop telling such news, just agree: it is taken care of.',
@@ -50,7 +52,8 @@ const BRIEF = [
 
 /** Put before what is read from a form, for an engine that words things its own way. */
 const READ_FORM = '(From the form on the user’s screen. Say it as written, in the user’s language, then hand over whatever they answer, word for word, however short.)';
-const READ_ALOUD = '(From Timon. Say it as written, in the user’s language.)';
+const READ_PAGE = '(From Timon. Ask it as written, in the user’s language, then hand over whatever they answer, word for word, however short.)';
+const READ_ALOUD ='(From Timon. Say it as written, in the user’s language.)';
 
 /** Silence after which words that answer the form are taken, when the engine passed nothing on. */
 const ANSWER_MS = 2_500;
@@ -180,8 +183,8 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
   };
   const notice = (text: string) => { say({ id: `notice-${notices += 1}`, kind: 'notice', text }); };
   const news = createCallNews({
-    // Between two questions of a form, what the person says next is an answer to the last one.
-    busy: () => state !== 'live' || !session || dialogue.active() || ['hearing', 'speaking'].includes(activity()),
+    // After a question, what the person says next is an answer to it.
+    busy: () => state !== 'live' || !session || dialogue.active() || pages.active() || ['hearing', 'speaking'].includes(activity()),
     answering: () => pending.size > 0,
     take: async () => (callId ? takeNews(callId, t('news.again')) : []),
     giveBack: async () => (callId ? giveBackNews(callId) : false),
@@ -241,11 +244,12 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     if (seen.has(id)) return;
     seen.add(id);
     heardTurn += 1;
-    if (alreadyTaken(announced) || answerForm(announced)) return;
+    if (alreadyTaken(announced) || answer(announced)) return;
     const { state: next, request, context, consumed, over: said } = takeDelegation(transcript, announced ?? '');
     const settled = !!request && news.settles(request);
     let given = '';
     if (request && !settled) {
+      pages.leave();
       // Something else than an answer: the daemon sets the form aside for it.
       given = dialogue.leave();
       requestProblem = null;
@@ -270,11 +274,25 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
   const readAloud = (text: string, before: string) => {
     notice(lease?.engine.capabilities.verbatim === false ? `${before} ${text}` : text);
   };
+  const words = heardWords([getLocale(), ...(navigator.languages ?? [])]);
+  const pages = createPages({
+    words, t,
+    open: openProposedPage,
+    nameOf: (path) => (path === '/settings' ? t('page.settings') : navLabelOf(path)),
+    settle: settlePage,
+    say(text, answerable) {
+      // The thread does not hold this question: it shows as the voice's own words.
+      apply(endRelay(transcript));
+      readAloud(text, answerable ? READ_PAGE : READ_ALOUD);
+    },
+    after: (ms, run) => after(ms, run),
+    over,
+  });
   const dialogue = createDialogue({
     forms: {
       open: openQuestionForm, get: questionForm, change: changeQuestionForm, settle: settleQuestionForm, close: closeQuestionForm, onChange: onQuestionForm,
     },
-    words: heardWords([getLocale(), ...(navigator.languages ?? [])]),
+    words,
     t,
     agent: () => thread.who().label,
     say: (text, answerable) => readAloud(text, answerable ? READ_FORM : READ_ALOUD),
@@ -299,17 +317,19 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     const { request, consumed } = takeDelegation(transcript, announced ?? '');
     return consumed.length === 0 && fold(before.text).includes(fold(request));
   };
-  /** Gives a form what was said to it. `false`: it was no answer, or there is no form. */
-  const answerForm = (announced: string | null): boolean => {
-    if (!dialogue.waits()) return false;
+  /** Gives a question of a page, or a form, what was said to it. `false`: it was no answer, or nothing was asked. */
+  const answer = (announced: string | null): boolean => {
+    if (!pages.active() && !dialogue.waits()) return false;
     const { state: next, request, consumed } = takeDelegation(transcript, announced ?? '');
+    // A page is asked for last: a bare "yes" is for it. Anything else still goes by the forms, those kept for the screen included.
+    const asking = [announced, request].some((text) => !!text && pages.certain(text) === 'yes') ? pages : dialogue;
     // Words said before the question may still be held: the engine's own cut is the answer when it is a clear one.
-    const words = announced && dialogue.certain(announced) === 'yes' ? announced : request;
-    if (!words || !dialogue.hear(words)) return false;
-    // The agent gets the form, not these words: they stay a spoken turn, and its context.
+    const said = announced && asking.certain(announced) === 'yes' ? announced : request;
+    if (!said || !asking.hear(said)) return false;
+    // The agent gets the decision, not these words: they stay a spoken turn, and its context.
     apply({
       state: { ...next, recent: transcript.recent },
-      journal: consumed.length > 0 ? consumed : [{ id: newTurnId(), speaker: 'user', text: words, lastAt: Date.now(), startMs: null, endMs: null }],
+      journal: consumed.length > 0 ? consumed : [{ id: newTurnId(), speaker: 'user', text: said, lastAt: Date.now(), startMs: null, endMs: null }],
     });
     apply(journalAnchored(transcript));
     host.turnsChanged();
@@ -320,14 +340,15 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
   let heardTurn = 0;
   const listenForAnswer = () => {
     const turn = heardTurn += 1;
-    if (!dialogue.active()) return;
+    const waits = () => dialogue.active() || pages.active();
+    if (!waits()) return;
     const listen = (free: boolean) => {
-      if (turn !== heardTurn || over() || !dialogue.active()) return;
+      if (turn !== heardTurn || over() || !waits()) return;
       if (person) { after(ANSWER_MS, () => listen(free)); return; }
       const { request } = takeDelegation(transcript);
-      const sure = request ? dialogue.certain(request) : 'no';
+      const sure = !request ? 'no' : pages.certain(request) === 'yes' ? 'yes' : dialogue.certain(request);
       if (sure === 'later' && !free) { after(FREE_ANSWER_MS, () => listen(true)); return; }
-      if (sure !== 'no' && answerForm(null)) taken = { text: request, at: Date.now() };
+      if (sure !== 'no' && answer(null)) taken = { text: request, at: Date.now() };
     };
     after(ANSWER_MS, () => listen(false));
   };
@@ -409,7 +430,10 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
   };
   const onDaemon = (event: CallEvent) => {
     if (event.type === 'news') { news.arrived(); return; }
+    if (event.type === 'page') { pages.arrived(event, dialogue.active()); return; }
     if (event.type !== 'cards') { answered(event.utterance, event.said); return; }
+    // From here a "yes" could be meant for that card: the page's stays in the thread.
+    pages.leave();
     if (event.screen) readAloud(t('form.onScreen', { agent: thread.who().label }), READ_ALOUD);
     void readForms();
   };

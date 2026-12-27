@@ -77,6 +77,12 @@
     "gone": "Das Formular ist schon geschlossen.",
     "onScreen": "{agent} braucht deine Entscheidung am Bildschirm. Ich kann sie dir nicht abnehmen."
   },
+  "page": {
+    "ask": "Soll ich die Seite {page} öffnen?",
+    "askConversation": "Soll ich diese Unterhaltung öffnen?",
+    "settings": "Einstellungen",
+    "failed": "Ich konnte die Seite nicht öffnen."
+  },
   "hear": {
     "yes": "ja|jawohl|jep|genau|richtig|stimmt|korrekt|bestätigen|senden|sende|abschicken|schick ab|absenden|mach das",
     "no": "nein|nee|nö|noch nicht|warte",

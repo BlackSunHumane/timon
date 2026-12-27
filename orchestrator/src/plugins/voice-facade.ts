@@ -7,6 +7,19 @@ type Speaker = Parameters<VoiceHostApi['onAnswer']>[1];
 type Listener = Parameters<VoiceHostApi['onCallEnded']>[0];
 type Call = { person: string; pluginId: string; engineId: string; answers: Map<string, Promise<boolean>> };
 const calls = new Map<string, Call>();
+/** A page an agent sends its user to. `id`: the card that stands for it. */
+export type CallPage = { id: string; path: string; params: Record<string, string> };
+/**
+ * `opened`: on the screen that holds the call. `asked`: the voice asks the person
+ * first. `null`: this person holds no call with this mission.
+ */
+type PageHandler = (userId: string, missionId: string, page: CallPage, suggested: boolean) => 'opened' | 'asked' | null;
+let pageHandler: PageHandler | null = null;
+
+/** Offers a page to the live call of `userId` with `missionId`. The caller has checked that the person may open it. */
+export function pageInCall(...offer: Parameters<PageHandler>): ReturnType<PageHandler> {
+  return pageHandler?.(...offer) ?? null;
+}
 const speakers = new Map<string, Speaker>();
 const listeners = new Set<{ pluginId: string; listener: Listener }>();
 /** Answers an engine is saying. No deadline: `false` makes the page say it, so a long one would be heard twice. */
@@ -56,6 +69,7 @@ export function voiceFor(pluginId: string, engines: readonly { id: string }[], u
 /** Only the trusted call host can create calls or deliver answers. */
 export function callControl() {
   const owned = new Set<string>();
+  let pages: PageHandler | null = null;
   function end(callId: string) {
     if (!owned.delete(callId)) return;
     const call = calls.get(callId);
@@ -97,6 +111,11 @@ export function callControl() {
       return result;
     },
     end,
-    dispose() { for (const id of owned) end(id); },
+    /** The host decides what becomes of a page during a call. */
+    onPage(handler: PageHandler): void { pages = pageHandler = handler; },
+    dispose() {
+      for (const id of owned) end(id);
+      if (pageHandler === pages) pageHandler = null;
+    },
   };
 }

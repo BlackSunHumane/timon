@@ -638,7 +638,8 @@ brings them back.
 `ui_navigate` asks you to go to a page of the app: the Kanban, an agent's
 settings, a given mission. Nothing moves until you click **Go there** on the
 card shown in the conversation; the agent is told your answer. (While you run a
-guided tour with an agent, its pages open at once; you can end the tour any time.) It can only name
+guided tour with an agent, its pages open at once; you can end the tour any time.
+So does a page you ask for [during a voice conversation](./settings.md#voice-conversation-gpt-live).) It can only name
 a page of Timon, never an outside address.
 
 ## Secrets an agent creates
