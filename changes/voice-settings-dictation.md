@@ -1,4 +1,4 @@
 ---
 type: changed
 ---
-Settings → Interface → Voice groups dictation below voice calls. Choose an engine to see where your voice goes and use **Models → Manage** to manage local speech models.
+Settings → Interface → Voice groups dictation below voice calls. **Models → Manage** opens a dedicated page inside Settings with a link back to **Voice**.
