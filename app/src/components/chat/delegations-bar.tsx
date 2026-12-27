@@ -35,7 +35,7 @@ export function DelegationsBar({
       <div
         className={cn(
           composerTrayClass(),
-          'flex min-w-0 items-center gap-2 border-border/60 px-3 py-1 text-[11px] text-muted-foreground',
+          'flex min-w-0 items-center gap-2 px-3 py-1 text-[11px] text-muted-foreground',
         )}
       >
         <span

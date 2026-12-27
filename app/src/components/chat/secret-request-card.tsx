@@ -35,7 +35,7 @@ import {
   type SecretRequestView,
 } from '@/lib/secret-requests';
 import { cn } from '@/lib/utils';
-import { cardFrameClass, useDockedCard } from './docked-card';
+import { CARD_FIELD, cardFrameClass, useDockedCard } from './docked-card';
 
 export const SECRETS_VAULT_MODULE = '@timon/secrets-vault';
 
@@ -193,7 +193,7 @@ export function SecretRequestCard(): ReactElement | null {
               aria-label={t('secretRequest.field', { name: request.name })}
               placeholder={t('secretRequest.placeholder')}
               disabled={busy}
-              className="h-8 min-w-0 flex-1 rounded-md border border-input bg-field-page px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]"
+              className={cn(CARD_FIELD, 'h-8 min-w-0 flex-1 rounded-md px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring [@media_(pointer:coarse)]:text-[16px]')}
               data-secret-field
             />
             <button
@@ -212,7 +212,7 @@ export function SecretRequestCard(): ReactElement | null {
               <Check className="size-3" />
               {t('secretRequest.provide')}
             </Button>
-            <Button type="button" size="sm" variant="outline" className="h-7 gap-1.5 text-muted-foreground" disabled={busy} onClick={() => void refuse()} data-decision="refuse">
+            <Button type="button" size="sm" variant="flat" className="h-7 gap-1.5 text-muted-foreground" disabled={busy} onClick={() => void refuse()} data-decision="refuse">
               <X className="size-3" />
               {t('secretRequest.refuse')}
             </Button>

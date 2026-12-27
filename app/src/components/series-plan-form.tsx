@@ -263,6 +263,8 @@ const BLOC_TOP = 'bg-foreground/[0.025] dark:bg-foreground/[0.05]';
 const BLOC_BOTTOM = 'bg-foreground/[0.06] dark:bg-foreground/[0.10]';
 /** A held bloc's menu: the amber of "not now", not the red of an error. */
 const WAIT_TINT = 'bg-warning/10 text-warning';
+/** A refused value: its fill turns, never an outline. */
+const REFUSED = 'bg-destructive/15 dark:bg-destructive/20';
 
 /** A chosen pair. Absent from the selections table = inherit. */
 type Pair = ModelPick;
@@ -626,7 +628,7 @@ function ExistingBranchList({
     return <span className="text-[11.5px] text-muted-foreground" data-testid="plan-branch-none">{t('taskForm.seriesPlan.branch.noBranches')}</span>;
   }
   return (
-    <div className={cn('flex min-w-0 flex-1 flex-col gap-1 rounded p-1', INSET, invalid && 'ring-1 ring-inset ring-destructive/60')}>
+    <div className={cn('flex min-w-0 flex-1 flex-col gap-1 rounded p-1', INSET, invalid && REFUSED)}>
       {branches.length > BRANCH_SEARCH_FROM && (
         <input
           type="search"
@@ -776,7 +778,7 @@ function IntegrationPanel({
               className={cn(
                 'flex min-w-0 flex-col gap-0.5 rounded-md px-2.5 py-2 text-left transition-colors disabled:cursor-default',
                 FOCUS_RING,
-                on ? 'bg-primary/10 ring-1 ring-inset ring-primary/60 dark:bg-primary/20' : cn(VEIL, VEIL_HOVER),
+                on ? 'bg-primary/20 dark:bg-primary/30' : cn(VEIL, VEIL_HOVER),
                 blocked !== null && 'opacity-55',
               )}
             >
@@ -822,7 +824,7 @@ function IntegrationPanel({
                   invalid={refused}
                 />
               ) : (
-                <div className={cn('flex h-8 min-w-0 flex-1 items-center rounded px-2 text-[12px]', VEIL, refused && 'ring-1 ring-inset ring-destructive/60')}>
+                <div className={cn('flex h-8 min-w-0 flex-1 items-center rounded px-2 text-[12px]', VEIL, refused && REFUSED)}>
                   <span className="shrink-0 text-muted-foreground" data-testid="plan-branch-prefix">{landing.prefix}</span>
                   <input
                     aria-label={t('taskForm.seriesPlan.landing.nameOf', { bloc })}
@@ -1121,7 +1123,7 @@ type MenuOption = { value: BlocChoice; label: string; reason: string | null };
 
 /**
  * The menu of a bloc, labelled "Pipeline": the dropdown of the Pipelines page
- * (a bordered field with its chevron, a list in the app's surface), in the
+ * (a field with its chevron, a list in the app's surface), in the
  * three kinds of destination the spec names. A pipeline that cannot run in the
  * project stays listed, disabled, with its reason.
  */
@@ -1171,7 +1173,9 @@ function PipelineMenu({
           INSPECTOR_FIELD,
           'flex w-full items-center gap-2 px-2.5 text-left font-medium disabled:cursor-default disabled:opacity-70',
           FOCUS_RING,
-          open && 'border-primary/60',
+          'border-0',
+          value !== BLOC_WAIT && VEIL,
+          value !== BLOC_WAIT && (open ? 'bg-foreground/[0.10] dark:bg-foreground/[0.16]' : VEIL_HOVER),
           value === BLOC_WAIT && WAIT_TINT,
         )}
         data-testid="bloc-destination"

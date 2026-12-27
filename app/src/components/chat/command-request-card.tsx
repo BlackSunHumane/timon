@@ -35,7 +35,7 @@ import { copyToClipboard } from '@/lib/clipboard';
 import { t } from '@/lib/i18n';
 import type { TerminalOpenRequest } from '@/lib/terminal-web';
 import { cn } from '@/lib/utils';
-import { cardFrameClass, useDockedCard } from './docked-card';
+import { CARD_FIELD, cardFrameClass, useDockedCard } from './docked-card';
 
 const ICONS: Record<CommandDecision, typeof Check> = { allow: Play, paste: ClipboardPaste, deny: X };
 
@@ -48,7 +48,7 @@ export function CommandLine({ command }: { command: string }): ReactElement {
   return (
     <div className="flex min-w-0 items-start gap-1.5" data-command-line>
       {/* code-font: the shell command, shown exactly as it will be typed. */}
-      <pre className="min-w-0 flex-1 whitespace-pre-wrap break-all rounded-md bg-muted/50 px-2.5 py-1.5 font-mono text-[12px]">{command}</pre>
+      <pre className="min-w-0 flex-1 whitespace-pre-wrap break-all rounded-md bg-foreground/[0.06] px-2.5 py-1.5 font-mono text-[12px]">{command}</pre>
       <button
         type="button"
         onClick={() => void copy()}
@@ -212,7 +212,7 @@ export function CommandRequestCard({
                   <Button
                     key={decision}
                     size="sm"
-                    variant={decision === 'deny' ? 'outline' : decision === 'paste' && shown.choices.includes('allow') ? 'outline' : 'default'}
+                    variant={decision === 'deny' ? 'flat' : decision === 'paste' && shown.choices.includes('allow') ? 'flat' : 'default'}
                     disabled={busy}
                     onClick={() => void decide(decision)}
                     data-decision={decision}
@@ -227,7 +227,7 @@ export function CommandRequestCard({
                 );
               })}
               {canReport && !reporting && (
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => setReporting(true)} data-action="ran" className="h-7 gap-1.5">
+                <Button size="sm" variant="flat" disabled={busy} onClick={() => setReporting(true)} data-action="ran" className="h-7 gap-1.5">
                   <CheckCheck className="size-3" />
                   {t('terminal.request.ran')}
                 </Button>
@@ -250,7 +250,7 @@ export function CommandRequestCard({
                 {t(`terminal.request.state.${shown.status}`)}
               </span>
               {canReport && !reporting && (
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => setReporting(true)} data-action="ran" className="h-7 gap-1.5">
+                <Button size="sm" variant="flat" disabled={busy} onClick={() => setReporting(true)} data-action="ran" className="h-7 gap-1.5">
                   <CheckCheck className="size-3" />
                   {t('terminal.request.ran')}
                 </Button>
@@ -268,7 +268,7 @@ export function CommandRequestCard({
                 placeholder={t('terminal.request.outputPlaceholder')}
                 aria-label={t('terminal.request.outputLabel')}
                 // code-font: pasted terminal output, shown as it will be read.
-                className="min-h-[88px] font-mono text-[12px]"
+                className={cn(CARD_FIELD, 'min-h-[88px] font-mono text-[12px]')}
               />
               <span className="text-[11px] text-muted-foreground">{t('terminal.request.outputHint')}</span>
               <div className="flex flex-wrap items-center gap-2" data-card-actions>
@@ -276,7 +276,7 @@ export function CommandRequestCard({
                   <CheckCheck className="size-3" />
                   {t('terminal.request.ranSend')}
                 </Button>
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => setReporting(false)} className="h-7 text-muted-foreground">
+                <Button size="sm" variant="flat" disabled={busy} onClick={() => setReporting(false)} className="h-7 text-muted-foreground">
                   {t('terminal.request.ranCancel')}
                 </Button>
               </div>

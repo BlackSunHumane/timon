@@ -77,7 +77,7 @@ export function ShellPermissionBody({
             <Button
               key={scope}
               size="sm"
-              variant="outline"
+              variant="flat"
               disabled={busy}
               onClick={() => onAllow(scope)}
               data-decision={scope}
@@ -92,18 +92,18 @@ export function ShellPermissionBody({
             </Button>
           ))}
           {offersPaste && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={onPaste} data-decision="paste" className="h-7 gap-1.5">
+            <Button size="sm" variant="flat" disabled={busy} onClick={onPaste} data-decision="paste" className="h-7 gap-1.5">
               <ClipboardPaste className="size-3" />
               {t('terminal.request.paste')}
             </Button>
           )}
           <Button
             size="sm"
-            variant="outline"
+            variant="flat"
             disabled={busy}
             onClick={onDeny}
             data-decision="deny"
-            className="h-7 gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            className="h-7 gap-1.5 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
           >
             <X className="size-3" />
             {t('chatPage.permDeny')}

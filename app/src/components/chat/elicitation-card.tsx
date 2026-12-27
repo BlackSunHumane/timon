@@ -42,7 +42,7 @@ import { t } from '@/lib/i18n';
 import { SlotSingle } from '@/lib/plugin-host/render';
 import { CHAT_ELICITATION_SLOT } from '@/lib/plugin-host/slots';
 import { cn } from '@/lib/utils';
-import { cardFrameClass, useDockedCard } from './docked-card';
+import { CARD_FIELD, cardFrameClass, useDockedCard } from './docked-card';
 
 /** What a `chat.elicitation` occupant is rendered for, and the only three gestures it has. */
 export type ElicitationValueContext = {
@@ -156,7 +156,7 @@ function errorText(error: FieldError): string {
   return 'limit' in error ? t(`elicitation.fieldErrors.${error.key}`, { limit: error.limit }) : t(`elicitation.fieldErrors.${error.key}`);
 }
 
-const INPUT_CLASS = 'h-8 w-full min-w-0 rounded-md border border-input bg-field-page px-2.5 text-[13px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 [color-scheme:light] dark:[color-scheme:dark] [@media_(pointer:coarse)]:text-[16px]';
+const INPUT_CLASS = cn(CARD_FIELD, 'h-8 w-full min-w-0 rounded-md px-2.5 text-[13px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 [color-scheme:light] dark:[color-scheme:dark] [@media_(pointer:coarse)]:text-[16px]');
 
 const INPUT_TYPE: Readonly<Record<string, string>> = {
   text: 'text', email: 'email', url: 'url', date: 'date', datetime: 'datetime-local', number: 'number',
@@ -399,7 +399,7 @@ export function ElicitationCard(): ReactElement | null {
               <Check className="size-3" aria-hidden />
               {t('elicitation.accept')}
             </Button>
-            <Button type="button" size="sm" variant="outline" className="h-7 gap-1.5 text-muted-foreground" disabled={busy} onClick={() => void decline()} data-decision="decline">
+            <Button type="button" size="sm" variant="flat" className="h-7 gap-1.5 text-muted-foreground" disabled={busy} onClick={() => void decline()} data-decision="decline">
               <X className="size-3" aria-hidden />
               {t('elicitation.decline')}
             </Button>

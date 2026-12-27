@@ -185,7 +185,7 @@ export function LayoutProposalCard({
                 <Button
                   key={option.choice}
                   size="sm"
-                  variant={index === 0 ? 'default' : 'outline'}
+                  variant={index === 0 ? 'default' : 'flat'}
                   className="h-7 gap-1.5"
                   disabled={busy || !kind || !owner}
                   onClick={() => void decide('applied', option.choice)}
@@ -210,7 +210,7 @@ export function LayoutProposalCard({
               {kind?.secondary && (
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="flat"
                   className="h-7 gap-1.5"
                   disabled={busy}
                   onClick={() => kind.secondary!.run(shown.payload, requestNavigation)}
@@ -222,7 +222,7 @@ export function LayoutProposalCard({
               {shown.kind === NAVIGATE_PROPOSAL_KIND && (
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="flat"
                   className="h-7 gap-1.5"
                   disabled={busy || !kind || !owner}
                   onClick={() => void guide()}
@@ -233,7 +233,7 @@ export function LayoutProposalCard({
               )}
               <Button
                 size="sm"
-                variant="outline"
+                variant="flat"
                 className="h-7 gap-1.5"
                 disabled={busy}
                 onClick={() => void decide('dismissed')}
