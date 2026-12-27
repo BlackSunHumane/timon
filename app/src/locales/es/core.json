@@ -1101,7 +1101,7 @@
         "appearance": "Apariencia",
         "language": "Idioma",
         "notifications": "Notificaciones",
-        "voice": "Dictado por voz",
+        "voice": "Voz",
         "terminal": "Terminal"
       },
       "models": {
@@ -1161,7 +1161,7 @@
         "appearance": "tema oscuro claro modo colores paleta aspecto apariencia theme dark light",
         "language": "idioma locale lengua traducción español inglés francés language french english",
         "notifications": "push alertas avisos navegador sonido insignia notificaciones",
-        "voice": "micrófono micro voz dictado habla conversación hablar whisper gpt-live",
+        "voice": "micrófono micro voz dictado habla conversación hablar whisper gpt-live llamada llamadas",
         "terminal": "shell consola pty fuente tipografía"
       },
       "models": {
@@ -2746,10 +2746,8 @@
       "close": "Cerrar"
     },
     "choice": {
-      "title": "Motor de dictado",
-      "intro": "Qué motor dicta en el chat y en el modo de voz del cockpit, en {machine}.",
+      "title": "Motor",
       "auto": "Automático",
-      "autoHint": "Primero el motor propio de Timon; en un navegador, el reconocedor del navegador antes que cualquier plugin.",
       "webSpeech": "Navegador (Web Speech)",
       "webSpeechHint": "El reconocedor de tu navegador. Chrome y Edge envían la voz al servicio de su proveedor.",
       "unavailableOption": "{engine} (no disponible)",
@@ -2806,15 +2804,15 @@
       }
     },
     "settings": {
-      "title": "Dictado local (aplicación de escritorio)",
+      "models": "Modelos",
+      "manage": "Gestionar",
       "description": "En la aplicación de escritorio, el dictado se ejecuta en este equipo: tu voz nunca sale de él. Usa un modelo de voz de {size}, descargado una sola vez.",
       "descriptionNoSize": "En la aplicación de escritorio, el dictado se ejecuta en este equipo: tu voz nunca sale de él. Usa un modelo de voz, descargado una sola vez.",
       "notDownloaded": "El modelo de voz no está descargado.",
       "delete": "Eliminar el modelo de voz"
     },
     "voice": {
-      "intro": "En la aplicación de escritorio, el dictado se ejecuta en este equipo: tu voz nunca sale de él. Los modelos de voz se descargan una sola vez y se guardan en este equipo.",
-      "language": "Idioma de dictado",
+      "language": "Idioma",
       "auto": "Auto",
       "languageHint": "El dictado es en {language}. Se usa el modelo que mejor lo conoce cuando está instalado.",
       "languageAutoHint": "Auto deja que el modelo adivine el idioma; puede cambiar a inglés en una frase corta.",
@@ -2905,11 +2903,9 @@
     "hint": "El idioma del sistema sigue el de tu navegador o equipo. Cambiarlo recarga la página."
   },
   "voiceSettings": {
-    "title": "Dictado por voz",
-    "graceHint": "El dictado sigue abierto durante una duda: termina solo tras {seconds} segundos de silencio, o en cuanto lo detengas.",
+    "title": "Dictado",
     "pushToTalk": "Mantener una tecla para hablar",
     "pushToTalkDescription": "El dictado se abre mientras la tecla está pulsada y se cierra en cuanto la sueltas. Sin esto, el botón del micrófono lo activa y desactiva.",
-    "key": "Tecla",
     "keyDescription": "Pulsa la tecla que quieres mantener. Escape cancela. Las teclas que escriben texto se rechazan: estropearían la escritura de un mensaje.",
     "changeKey": "Cambiar tecla",
     "capturing": "Pulsa una tecla…",

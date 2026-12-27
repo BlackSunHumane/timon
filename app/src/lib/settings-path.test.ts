@@ -54,10 +54,11 @@ function allStrings(): LocaleString[] {
 test('settingsPath composes the labels the Settings dialog shows', () => {
   try {
     setLocale('en');
-    assert.equal(settingsPath('interface', 'voice'), 'Settings → Interface → Voice dictation');
+    assert.equal(settingsPath('interface', 'voice'), 'Settings → Interface → Voice');
     assert.equal(settingsPath('models', 'backends'), 'Settings → AI models → Providers');
     assert.equal(settingsPath('models'), 'Settings → AI models');
     setLocale('fr');
+    assert.equal(settingsPath('interface', 'voice'), 'Paramètres → Interface → Voix'); // french-ok: the French locale under test
     assert.equal(settingsPath('interface', 'terminal'), 'Paramètres → Interface → Terminal'); // french-ok: the French locale under test
   } finally {
     setLocale('en');

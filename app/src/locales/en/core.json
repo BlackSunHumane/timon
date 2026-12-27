@@ -1154,7 +1154,7 @@
         "appearance": "Appearance",
         "language": "Language",
         "notifications": "Notifications",
-        "voice": "Voice dictation",
+        "voice": "Voice",
         "terminal": "Terminal"
       },
       "models": {
@@ -1222,7 +1222,7 @@
         "appearance": "theme dark light mode colors palette look skin",
         "language": "language locale french english français translation",
         "notifications": "push alerts browser sound badge",
-        "voice": "microphone mic speech dictation whisper gpt-live conversation talk",
+        "voice": "microphone mic speech dictation whisper gpt-live conversation talk call calls",
         "terminal": "shell console pty font"
       },
       "models": {
@@ -3290,10 +3290,8 @@
       "close": "Close"
     },
     "choice": {
-      "title": "Dictation engine",
-      "intro": "Which engine dictates in the chat and in the cockpit's voice mode, on {machine}.",
+      "title": "Engine",
       "auto": "Automatic",
-      "autoHint": "Timon's own engine first; in a browser, the browser's recognizer before any plugin.",
       "webSpeech": "Browser (Web Speech)",
       "webSpeechHint": "Your browser's recognizer. Chrome and Edge send the voice to their vendor's service.",
       "unavailableOption": "{engine} (not available)",
@@ -3350,15 +3348,15 @@
       }
     },
     "settings": {
-      "title": "Local dictation (desktop app)",
+      "models": "Models",
+      "manage": "Manage",
       "description": "In the desktop app, dictation runs on this computer: your voice never leaves it. It uses a speech model of {size}, downloaded once.",
       "descriptionNoSize": "In the desktop app, dictation runs on this computer: your voice never leaves it. It uses a speech model, downloaded once.",
       "notDownloaded": "The speech model is not downloaded.",
       "delete": "Delete the speech model"
     },
     "voice": {
-      "intro": "In the desktop app, dictation runs on this computer: your voice never leaves it. Speech models are downloaded once and kept on this computer.",
-      "language": "Dictation language",
+      "language": "Language",
       "auto": "Auto",
       "languageHint": "Dictation is in {language}. The model that knows it best is used when it is installed.",
       "languageAutoHint": "Auto lets the model guess the language; it may switch to English on a short sentence.",
@@ -3449,11 +3447,9 @@
     "hint": "System language follows the language of your browser or computer. Changing it reloads the page."
   },
   "voiceSettings": {
-    "title": "Voice dictation",
-    "graceHint": "Dictation stays open through a hesitation: it ends on its own after {seconds} seconds of silence, or as soon as you stop it.",
+    "title": "Dictation",
     "pushToTalk": "Hold a key to talk",
     "pushToTalkDescription": "Dictation opens while the key is held down and closes as soon as it is released. Without it, the mic button toggles it.",
-    "key": "Key",
     "keyDescription": "Press the key you want to hold. Escape cancels. Keys that type text are refused — they would break typing a message.",
     "changeKey": "Change key",
     "capturing": "Press a key…",

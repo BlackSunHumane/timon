@@ -1154,7 +1154,7 @@
         "appearance": "Apparence",
         "language": "Langue",
         "notifications": "Notifications",
-        "voice": "Dictée vocale",
+        "voice": "Voix",
         "terminal": "Terminal"
       },
       "models": {
@@ -1222,7 +1222,7 @@
         "appearance": "thème sombre clair mode couleurs palette apparence",
         "language": "langue locale français anglais english traduction",
         "notifications": "push alertes navigateur son badge",
-        "voice": "microphone micro voix dictée parole whisper gpt-live conversation",
+        "voice": "microphone micro voix dictée parole whisper gpt-live conversation appel appels",
         "terminal": "shell console pty police"
       },
       "models": {
@@ -3290,10 +3290,8 @@
       "close": "Fermer"
     },
     "choice": {
-      "title": "Moteur de dictée",
-      "intro": "Le moteur qui dicte dans le chat et dans le mode vocal du cockpit, sur {machine}.",
+      "title": "Moteur",
       "auto": "Automatique",
-      "autoHint": "Le moteur de Timon d'abord ; dans un navigateur, la reconnaissance du navigateur avant tout plugin.",
       "webSpeech": "Navigateur (Web Speech)",
       "webSpeechHint": "La reconnaissance de votre navigateur. Chrome et Edge envoient la voix au service de leur éditeur.",
       "unavailableOption": "{engine} (indisponible)",
@@ -3350,15 +3348,15 @@
       }
     },
     "settings": {
-      "title": "Dictée locale (application desktop)",
+      "models": "Modèles",
+      "manage": "Gérer",
       "description": "Dans l'application desktop, la dictée tourne sur cet ordinateur : votre voix n'en sort jamais. Elle utilise un modèle vocal de {size}, téléchargé une seule fois.",
       "descriptionNoSize": "Dans l'application desktop, la dictée tourne sur cet ordinateur : votre voix n'en sort jamais. Elle utilise un modèle vocal, téléchargé une seule fois.",
       "notDownloaded": "Le modèle vocal n'est pas téléchargé.",
       "delete": "Supprimer le modèle vocal"
     },
     "voice": {
-      "intro": "Dans l'application desktop, la dictée tourne sur cet ordinateur : votre voix n'en sort jamais. Les modèles vocaux sont téléchargés une seule fois et restent sur cet ordinateur.",
-      "language": "Langue de dictée",
+      "language": "Langue",
       "auto": "Auto",
       "languageHint": "La dictée se fait en {language}. Le modèle qui la connaît le mieux est utilisé dès qu'il est installé.",
       "languageAutoHint": "Auto laisse le modèle deviner la langue ; il peut passer à l'anglais sur une phrase courte.",
@@ -3449,11 +3447,9 @@
     "hint": "La langue du système suit celle de votre navigateur ou de votre ordinateur. La changer recharge la page."
   },
   "voiceSettings": {
-    "title": "Dictée vocale",
-    "graceHint": "La dictée traverse les hésitations : elle se termine d'elle-même après {seconds} secondes de silence, ou dès que vous l'arrêtez.",
-    "pushToTalk": "Maintenir une touche pour parler",
+    "title": "Dictée",
+    "pushToTalk": "Maintenir une touche",
     "pushToTalkDescription": "La dictée s'ouvre tant que la touche est maintenue et se ferme dès qu'elle est relâchée. Sans ce mode, le bouton micro fait la bascule.",
-    "key": "Touche",
     "keyDescription": "Appuyez sur la touche à maintenir. Échap annule. Les touches qui écrivent sont refusées — elles casseraient la saisie d'un message.",
     "changeKey": "Changer la touche",
     "capturing": "Appuyez sur une touche…",

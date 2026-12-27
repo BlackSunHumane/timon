@@ -1101,7 +1101,7 @@
         "appearance": "Darstellung",
         "language": "Sprache",
         "notifications": "Benachrichtigungen",
-        "voice": "Diktat",
+        "voice": "Sprache",
         "terminal": "Terminal"
       },
       "models": {
@@ -1161,7 +1161,7 @@
         "appearance": "design dunkel hell modus farben palette aussehen theme dark light",
         "language": "sprache gebietsschema deutsch englisch übersetzung language locale",
         "notifications": "push warnungen browser ton badge benachrichtigung",
-        "voice": "mikrofon sprache diktat whisper gpt-live unterhaltung sprechen",
+        "voice": "mikrofon sprache diktat whisper gpt-live unterhaltung sprechen anruf anrufe",
         "terminal": "shell konsole pty schrift"
       },
       "models": {
@@ -2746,10 +2746,8 @@
       "close": "Schließen"
     },
     "choice": {
-      "title": "Diktat-Engine",
-      "intro": "Welche Engine im Chat und im Sprachmodus des Cockpits auf {machine} diktiert.",
+      "title": "Engine",
       "auto": "Automatisch",
-      "autoHint": "Zuerst die eigene Engine von Timon; im Browser die Spracherkennung des Browsers vor jedem Plugin.",
       "webSpeech": "Browser (Web Speech)",
       "webSpeechHint": "Die Spracherkennung deines Browsers. Chrome und Edge senden die Stimme an den Dienst ihres Herstellers.",
       "unavailableOption": "{engine} (nicht verfügbar)",
@@ -2806,15 +2804,15 @@
       }
     },
     "settings": {
-      "title": "Lokales Diktat (Desktop-App)",
+      "models": "Modelle",
+      "manage": "Verwalten",
       "description": "In der Desktop-App läuft das Diktat auf diesem Computer: Deine Stimme verlässt ihn nie. Es nutzt ein Sprachmodell von {size}, einmalig heruntergeladen.",
       "descriptionNoSize": "In der Desktop-App läuft das Diktat auf diesem Computer: Deine Stimme verlässt ihn nie. Es nutzt ein einmalig heruntergeladenes Sprachmodell.",
       "notDownloaded": "Das Sprachmodell ist nicht heruntergeladen.",
       "delete": "Sprachmodell löschen"
     },
     "voice": {
-      "intro": "In der Desktop-App läuft das Diktat auf diesem Computer: Deine Stimme verlässt ihn nie. Sprachmodelle werden einmalig heruntergeladen und auf diesem Computer behalten.",
-      "language": "Diktatsprache",
+      "language": "Sprache",
       "auto": "Auto",
       "languageHint": "Das Diktat ist auf {language}. Das Modell, das die Sprache am besten kennt, wird verwendet, wenn es installiert ist.",
       "languageAutoHint": "Auto lässt das Modell die Sprache erraten; bei einem kurzen Satz kann es zu Englisch wechseln.",
@@ -2906,10 +2904,8 @@
   },
   "voiceSettings": {
     "title": "Diktat",
-    "graceHint": "Das Diktat bleibt bei einem Zögern offen: Es endet von selbst nach {seconds} Sekunden Stille oder sobald du es stoppst.",
     "pushToTalk": "Zum Sprechen eine Taste halten",
     "pushToTalkDescription": "Das Diktat öffnet sich, solange die Taste gedrückt ist, und schließt sich beim Loslassen. Ohne diese Option schaltet die Mikrofon-Schaltfläche es um.",
-    "key": "Taste",
     "keyDescription": "Drücke die Taste, die du halten willst. Escape bricht ab. Tasten, die Text schreiben, werden abgelehnt — sie würden das Tippen einer Nachricht stören.",
     "changeKey": "Taste ändern",
     "capturing": "Drücke eine Taste…",

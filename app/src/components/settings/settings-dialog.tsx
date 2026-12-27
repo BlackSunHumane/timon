@@ -599,7 +599,18 @@ function TabContent({
           </div>
         );
       case 'voice':
-        return <><VoiceDictationSettings /><DictationEnginesSettings />{grafts}</>;
+        return (
+          <div className="space-y-6">
+            {grafts}
+            <section className="max-w-2xl space-y-2" aria-labelledby="dictation-title">
+              <h3 id="dictation-title" className="text-[13px] font-semibold tracking-[-0.01em]">{t('voiceSettings.title')}</h3>
+              <div className="flex flex-col gap-4 rounded-lg bg-card p-4 shadow-elev-1">
+                <DictationEnginesSettings />
+                <VoiceDictationSettings />
+              </div>
+            </section>
+          </div>
+        );
       case 'webui':
         return (
           <div>

@@ -1101,7 +1101,7 @@
         "appearance": "모양",
         "language": "언어",
         "notifications": "알림",
-        "voice": "음성 받아쓰기",
+        "voice": "음성",
         "terminal": "터미널"
       },
       "models": {
@@ -1161,7 +1161,7 @@
         "appearance": "테마 어두운 밝은 모드 색상 색 팔레트 모양 스킨 theme dark light colors",
         "language": "언어 로케일 한국어 영어 번역 language locale english translation",
         "notifications": "푸시 알림 경고 브라우저 소리 배지 push alerts sound",
-        "voice": "마이크 음성 받아쓰기 대화 말하기 microphone speech dictation whisper gpt-live",
+        "voice": "마이크 음성 받아쓰기 대화 말하기 microphone speech dictation whisper gpt-live 통화",
         "terminal": "셸 콘솔 터미널 글꼴 shell console pty font"
       },
       "models": {
@@ -2746,10 +2746,8 @@
       "close": "닫기"
     },
     "choice": {
-      "title": "받아쓰기 엔진",
-      "intro": "{machine}에서 채팅과 콕핏 음성 모드의 받아쓰기를 맡는 엔진.",
+      "title": "엔진",
       "auto": "자동",
-      "autoHint": "Timon 자체 엔진을 먼저 쓰고, 브라우저에서는 플러그인보다 브라우저의 인식기를 먼저 씁니다.",
       "webSpeech": "브라우저 (Web Speech)",
       "webSpeechHint": "브라우저의 음성 인식기. Chrome과 Edge는 음성을 각 공급업체의 서비스로 보냅니다.",
       "unavailableOption": "{engine} (사용 불가)",
@@ -2806,15 +2804,15 @@
       }
     },
     "settings": {
-      "title": "로컬 받아쓰기 (데스크톱 앱)",
+      "models": "모델",
+      "manage": "관리",
       "description": "데스크톱 앱에서 받아쓰기는 이 컴퓨터에서 실행되며 음성은 절대 밖으로 나가지 않습니다. 한 번 다운로드하는 {size} 음성 모델을 사용합니다.",
       "descriptionNoSize": "데스크톱 앱에서 받아쓰기는 이 컴퓨터에서 실행되며 음성은 절대 밖으로 나가지 않습니다. 한 번 다운로드하는 음성 모델을 사용합니다.",
       "notDownloaded": "음성 모델이 다운로드되지 않았습니다.",
       "delete": "음성 모델 삭제"
     },
     "voice": {
-      "intro": "데스크톱 앱에서 받아쓰기는 이 컴퓨터에서 실행되며 음성은 절대 밖으로 나가지 않습니다. 음성 모델은 한 번 다운로드되어 이 컴퓨터에 보관됩니다.",
-      "language": "받아쓰기 언어",
+      "language": "언어",
       "auto": "자동",
       "languageHint": "받아쓰기 언어는 {language}입니다. 설치되어 있으면 그 언어를 가장 잘 아는 모델을 사용합니다.",
       "languageAutoHint": "자동은 모델이 언어를 추측하게 하며, 짧은 문장에서는 영어로 바뀔 수 있습니다.",
@@ -2905,11 +2903,9 @@
     "hint": "시스템 언어는 브라우저나 컴퓨터의 언어를 따릅니다. 바꾸면 페이지가 다시 불러와집니다."
   },
   "voiceSettings": {
-    "title": "음성 받아쓰기",
-    "graceHint": "머뭇거려도 받아쓰기는 계속됩니다: {seconds}초 동안 조용하거나 중지하면 바로 끝납니다.",
+    "title": "받아쓰기",
     "pushToTalk": "키를 누르고 말하기",
     "pushToTalkDescription": "키를 누르고 있는 동안 받아쓰기가 열리고, 떼는 즉시 닫힙니다. 끄면 마이크 버튼으로 전환합니다.",
-    "key": "키",
     "keyDescription": "누르고 있을 키를 누르세요. Escape로 취소합니다. 문자를 입력하는 키는 거부됩니다 — 메시지 입력을 방해하기 때문입니다.",
     "changeKey": "키 변경",
     "capturing": "키를 누르세요…",
