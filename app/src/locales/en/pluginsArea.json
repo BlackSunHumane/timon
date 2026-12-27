@@ -23,11 +23,7 @@
       "removeFilter": "Remove the filter {name}",
       "clearAll": "Clear all",
       "showResults": "See the results",
-      "server": { "title": "An MCP server", "text": "Paste an address or a command" },
-      "file": { "title": "A plugin file", "text": "From this device" },
-      "modules": { "title": "Timon's modules", "text": "Turn a part of Timon on or off" },
-      "skill": { "title": "A new skill", "text": "Write how you do something" },
-      "import": { "title": "Import skills", "text": "Copy those of your other tools" }
+      "file": { "title": "A plugin file", "text": "From this device" }
     },
     "categories": {
       "ai": { "name": "AI providers", "text": "Connect your subscriptions and keys. Your agents run on them." },
@@ -90,7 +86,7 @@
       "create": "Create a skill",
       "import": "Import",
       "importSubtitle": "Skills of other tools on this computer. Copy one into {brand} to give it to your agents.",
-      "none": "No skills yet. Create one with “Create a skill”: it is stored at {path}.",
+      "none": "No skills yet. Create one with “Write it yourself”: it is stored at {path}.",
       "noneHere": "No skill here yet.",
       "originLabel": "Origin",
       "origin": {

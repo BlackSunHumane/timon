@@ -117,7 +117,7 @@ If you added an MCP server called `app-<name>` by hand, the matching connector s
 
 ## Add a server that is not in the list
 
-**Add an MCP server**, at the top of the page and at the bottom of the side column, adds any MCP server: a remote address, or a program that runs on your machine. Paste what the service's documentation gives, in one field:
+**Add an MCP server**, at the top of the page, adds any MCP server: a remote address, or a program that runs on your machine. Paste what the service's documentation gives, in one field:
 
 - an `https://` address;
 - a command, such as `npx -y some-mcp-server` or `uvx some-mcp-server`;

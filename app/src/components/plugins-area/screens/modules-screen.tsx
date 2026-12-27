@@ -12,6 +12,7 @@ import { MODULE_GROUPS, moduleGroupOf, moduleNote } from '@/lib/module-groups';
 import type { PluginPublic } from '@/lib/plugin-gallery';
 import { fold, moduleViews, sortViews, type PluginView } from '@/lib/plugin-view';
 import { usePluginsArea } from '../area-data';
+import { AreaBackButton } from '../area-nav';
 import { PluginEmptyState, RowList } from '../pieces';
 import { AreaNotices, Loading, Screen, ScreenHead, useSearchEverywhere } from '../screen-parts';
 import { EnableSwitch, ViewRow } from '../view-row';
@@ -48,6 +49,7 @@ export function ModulesView({ query }: { query: string }): ReactElement {
 
   return (
     <Screen testId="plugins-modules">
+      <div className="mb-4"><AreaBackButton /></div>
       <ScreenHead title={t('pluginsModules.title')} subtitle={t('pluginsModules.subtitle')} />
       <AreaNotices />
       {installed === null && <Loading />}

@@ -23,11 +23,7 @@
       "removeFilter": "Retirer le filtre {name}",
       "clearAll": "Tout effacer",
       "showResults": "Voir les résultats",
-      "server": { "title": "Un serveur MCP", "text": "Collez une adresse ou une commande" },
-      "file": { "title": "Un fichier de plugin", "text": "Depuis cet appareil" },
-      "modules": { "title": "Les modules de Timon", "text": "Activer ou couper une partie de Timon" },
-      "skill": { "title": "Un nouveau skill", "text": "Écrivez votre façon de faire" },
-      "import": { "title": "Importer des skills", "text": "Copiez ceux de vos autres outils" }
+      "file": { "title": "Un fichier de plugin", "text": "Depuis cet appareil" }
     },
     "categories": {
       "ai": { "name": "Fournisseurs d'IA", "text": "Branchez vos abonnements et vos clés. Vos agents tournent dessus." },
@@ -90,7 +86,7 @@
       "create": "Créer un skill",
       "import": "Importer",
       "importSubtitle": "Les skills d'autres outils de cet ordinateur. Copiez-en un dans {brand} pour le donner à vos agents.",
-      "none": "Aucun skill pour le moment. Créez-en un avec « Créer un skill » : il est rangé dans {path}.",
+      "none": "Aucun skill pour le moment. Créez-en un avec « L'écrire vous-même » : il est rangé dans {path}.",
       "noneHere": "Aucun skill ici pour le moment.",
       "originLabel": "Origine",
       "origin": {
