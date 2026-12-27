@@ -13,6 +13,9 @@ export type GuardState = 'open' | 'muted' | 'ended';
  */
 const STYLES = `
 :host { all: initial; }
+/* A popover's backdrop is as large as the window and inherits the host's \`no-drag\`:
+ * left in place, it takes the top bar away from whoever moves the desktop window by it. */
+:host::backdrop { display: none; }
 * { box-sizing: border-box; }
 .guard { font: 500 12px/1.2 var(--font-sans, system-ui), var(--font-cjk, system-ui), system-ui, sans-serif;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-app-region: no-drag; }
