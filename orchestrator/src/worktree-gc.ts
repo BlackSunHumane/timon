@@ -81,8 +81,10 @@ async function sourceRepoOf(worktreePath: string): Promise<string | null> {
  * else its project's root, since a role agent shared between projects has no
  * folder of its own (#700). Null when neither exists on disk.
  *
- * `loadConfig` reads an on-disk JSON: a corrupted file must not make the whole
- * cleanup pass fail. It may name another folder, so none is guessed for it.
+ * A deleted agent has no config file: `loadConfig` answers `{}` and the
+ * project's root is used too. A corrupted file throws instead: it must not
+ * make the whole cleanup pass fail, and it may name another folder, so none is
+ * guessed for it.
  */
 function repoOfTask(task: TaskRow): string | null {
   let agentCwd: string | null | undefined;
@@ -187,8 +189,16 @@ async function collectFromTasks(tasks: TaskRow[], graceMs: number, now: number, 
     // task that follows it; the ground is not pulled from under its feet.
     if (tooFresh(listed, graceMs, now)) continue;
 
-    const repo = repoOfTask(listed);
-    if (!repo) continue;
+    let repo = repoOfTask(listed);
+    if (!repo) {
+      // Neither the agent nor the project says where the repository is: the
+      // worktree itself does, and that is a fact, not a guess. Its own `.git`
+      // is required, since git would otherwise climb to a repository the
+      // folder merely sits in.
+      if (seen.has(listed.worktree_path) || !existsSync(join(listed.worktree_path, '.git'))) continue;
+      repo = await sourceRepoOf(listed.worktree_path);
+      if (!repo) continue;
+    }
     let holders: string[] | undefined;
     if (!hasLanded(listed, repo)) {
       const integrated = integratedHolders(listed, repo);

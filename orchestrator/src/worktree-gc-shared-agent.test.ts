@@ -1,8 +1,10 @@
 /**
  * A role agent shared between projects has no folder of its own (`cwd: null`):
  * its tasks' worktrees and branches live in the project's repository. The GC
- * must find them there, under the same guards as any other task, and leave
- * everything alone when no folder is known (issue #700).
+ * must find them there, under the same guards as any other task. The same goes
+ * for a deleted agent. When neither names a folder, a worktree still on disk
+ * says which repository it belongs to; a detached branch has nothing left to
+ * say it and is left alone (issue #700).
  *
  * `npm test -- src/worktree-gc-shared-agent.test.ts`
  */
@@ -10,7 +12,7 @@ import './test-home.js';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { db, dbApi } from './db.js';
@@ -26,6 +28,8 @@ function mkRepo(): string {
   git(path, 'init', '-q', '-b', 'main');
   git(path, 'config', 'user.email', 't@example.com');
   git(path, 'config', 'user.name', 'T');
+  // The machine's global hooks would run on every fixture commit and overrun the file's time limit.
+  git(path, 'config', 'core.hooksPath', join(path, '.git', 'no-hooks'));
   writeFileSync(join(path, 'a'), '1');
   git(path, 'add', 'a');
   git(path, 'commit', '-q', '-m', 'one');
@@ -118,14 +122,73 @@ test("the agent's own folder wins over the project's", async () => {
   assertReleased(t);
 });
 
-test('neither the agent nor the project has an existing folder: nothing is touched', async () => {
-  const gone = mkProject(join(process.env.TIMON_HOME!, 'gone-project'));
-  for (const slug of [null, mkProject(null), gone]) {
-    const attached = await doneTask({ project: slug });
-    const detached = await doneTask({ project: slug, detached: true });
-    await reconcileStaleWorktrees();
-    assertKept(attached);
-    assertKept(detached, true);
+/** An agent whose whole folder was deleted after its task. */
+function mkDeletedAgent(): string {
+  const name = mkAgent(repo);
+  rmSync(agentDir(name), { recursive: true });
+  assert.equal(existsSync(agentConfig(name)), false);
+  return name;
+}
+
+test('neither the agent nor the project has an existing folder: the worktree names its repository, a detached branch is kept', async () => {
+  const attached: Made[] = [];
+  const detached: Made[] = [];
+  for (const slug of [null, mkProject(null), mkProject(join(process.env.TIMON_HOME!, 'gone-project'))]) {
+    attached.push(await doneTask({ project: slug }));
+    detached.push(await doneTask({ project: slug, detached: true }));
+  }
+  await reconcileStaleWorktrees();
+  for (const t of attached) assertReleased(t);
+  for (const t of detached) assertKept(t, true);
+});
+
+test("a deleted agent: the project's repository is used, attached or detached", async () => {
+  const agent = mkDeletedAgent();
+  const attached = await doneTask({ agent });
+  const detached = await doneTask({ agent, detached: true });
+  await reconcileStaleWorktrees();
+  assertReleased(attached);
+  assertReleased(detached);
+});
+
+test('a deleted agent and no project folder: only a merged, clean worktree is removed', async () => {
+  const agent = mkDeletedAgent();
+  const noProject = await doneTask({ agent, project: null });
+  const noFolder = await doneTask({ agent, project: mkProject(null) });
+  const detached = await doneTask({ agent, project: null, detached: true });
+  const unmerged = await doneTask({ agent, project: null, merged: false });
+  const dirty = await doneTask({ agent, project: null });
+  writeFileSync(join(dirty.path, 'draft'), 'not committed');
+  await reconcileStaleWorktrees();
+  assertReleased(noProject);
+  assertReleased(noFolder);
+  assertKept(detached, true);
+  assertKept(unmerged);
+  assertKept(dirty);
+  assert.ok(existsSync(join(dirty.path, 'draft')));
+});
+
+test('a deleted agent and no project folder: a folder that is not a worktree is left as it was', async () => {
+  const agent = mkDeletedAgent();
+  const commit = git(repo, 'rev-parse', 'main');
+  // The second one sits inside a repository: git alone would answer with that repository.
+  const plain = [process.env.TIMON_HOME!, repo].map((parent): Made => {
+    const id = randomUUID();
+    const path = join(parent, `plain-${id}`);
+    const branch = `timon/task/${id}`;
+    // A generated cache: an attempted removal would delete it first.
+    mkdirSync(join(path, '__pycache__'), { recursive: true });
+    writeFileSync(join(path, '__pycache__', 'cache'), 'x');
+    git(repo, 'branch', branch, 'main');
+    dbApi.createTask(id, 'feature', agent, { type: 'code', project: null });
+    dbApi.setTaskWorktree(id, path, branch, 'main');
+    db.prepare(`UPDATE tasks SET status = 'DONE', merged_commit_sha = ?, updated_at = ? WHERE id = ?`).run(commit, LONG_AGO, id);
+    return { id, path, branch, commit };
+  });
+  await reconcileStaleWorktrees();
+  for (const t of plain) {
+    assertKept(t);
+    assert.ok(existsSync(join(t.path, '__pycache__', 'cache')));
   }
 });
 
@@ -148,12 +211,15 @@ test('a task of a shared agent that is not DONE is never touched, even merged', 
   }
 });
 
-test('an unreadable agent config: no repository is guessed, and the pass goes on', async () => {
+test("an unreadable agent config: the project's repository is not guessed, the worktree's own is read, and the pass goes on", async () => {
   const broken = mkAgent(null);
-  const kept = await doneTask({ agent: broken });
+  // The project names another repository: only the worktree can tell the right one.
+  const elsewhere = await doneTask({ agent: broken, project: mkProject(mkRepo()) });
+  const kept = await doneTask({ agent: broken, detached: true });
   const next = await doneTask();
   writeFileSync(agentConfig(broken), '{ not json');
   await reconcileStaleWorktrees();
-  assertKept(kept);
+  assertReleased(elsewhere);
+  assertKept(kept, true);
   assertReleased(next);
 });
