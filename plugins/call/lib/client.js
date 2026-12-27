@@ -3795,6 +3795,32 @@ function createCallControl(realtime) {
   };
 }
 
+// src/client/elsewhere.ts
+import { beginCallQuiet } from "@timon/system";
+var LIVE_FOR_MS = 2e4;
+function followCallsElsewhere(realtime, begin = beginCallQuiet, liveForMs = LIVE_FOR_MS) {
+  let end = null;
+  let timer;
+  const over = () => {
+    clearTimeout(timer);
+    end?.();
+    end = null;
+  };
+  const off = realtime.subscribe("live", (payload) => {
+    if (payload?.live !== true) {
+      over();
+      return;
+    }
+    end ??= begin();
+    clearTimeout(timer);
+    timer = setTimeout(over, liveForMs);
+  });
+  return () => {
+    off();
+    over();
+  };
+}
+
 // src/client/settings.tsx
 import { createElement as createElement2, useEffect, useRef, useState } from "react";
 import {
@@ -3886,6 +3912,7 @@ var PLUGIN = "call";
 function apply(ctx) {
   ctx.effect(() => installPackageStyles(PLUGIN, styles_default));
   registerDefaultOccupant(ctx, "call.bubble", scopedToPackage(PLUGIN, CallBubble), { bubble: { frame: "none" } });
+  ctx.effect(() => followCallsElsewhere(ctx.realtime));
   ctx.effect(() => {
     const { control, choiceChanged, dispose } = createCallControl(ctx.realtime);
     const leave = registerCallControl(control);

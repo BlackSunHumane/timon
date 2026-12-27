@@ -3,6 +3,7 @@ import { installPackageStyles, registerCallControl, registerDefaultOccupant, sco
 import css from 'timon:styles';
 import { CallBubble } from './client/bubble.js';
 import { createCallControl } from './client/control.js';
+import { followCallsElsewhere } from './client/elsewhere.js';
 import { settingsOf } from './client/settings.js';
 
 const PLUGIN = 'call';
@@ -10,6 +11,7 @@ const PLUGIN = 'call';
 export function apply(ctx: ClientContext): void {
   ctx.effect(() => installPackageStyles(PLUGIN, css));
   registerDefaultOccupant(ctx, 'call.bubble', scopedToPackage(PLUGIN, CallBubble), { bubble: { frame: 'none' } });
+  ctx.effect(() => followCallsElsewhere(ctx.realtime));
   ctx.effect(() => {
     const { control, choiceChanged, dispose } = createCallControl(ctx.realtime);
     const leave = registerCallControl(control);

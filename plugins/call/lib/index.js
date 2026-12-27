@@ -565,6 +565,7 @@ function createCalls(deps) {
     call.pending.clear();
     deps.voice.end(call.id);
     deps.changed(call.userId, call.id);
+    deps.live(call.userId, false);
     setTimeout(() => calls.delete(call.id), limits.retainMs).unref();
   }
   function start(request, userId, input) {
@@ -591,6 +592,7 @@ function createCalls(deps) {
     if (input.conversation) follow(call, input.conversation);
     calls.set(id, call);
     byUser.set(userId, call);
+    deps.live(userId, true);
     return id;
   }
   function follow(call, conversation2) {
@@ -734,6 +736,7 @@ function createCalls(deps) {
     const now = Date.now();
     for (const call of [...byUser.values()]) {
       if (now - call.lastSeen > (call.hidden ? limits.hiddenIdleMs : limits.idleMs)) end(call, "expired");
+      else deps.live(call.userId, true);
     }
   }, limits.sweepMs);
   sweep.unref();
@@ -979,15 +982,17 @@ function registerRoutes(router, calls) {
 // src/index.ts
 function apply(ctx) {
   useTimon(ctx.timon);
+  const publish = (topic, payload2, ownerUserId) => {
+    try {
+      ctx.realtime.publish(topic, payload2, { ownerUserId });
+    } catch {
+      console.warn("[call] the page could not be told");
+    }
+  };
   const calls = createCalls({
     voice: ctx.timon.voice,
-    changed: (ownerUserId, callId2) => {
-      try {
-        ctx.realtime.publish("changed", { callId: callId2 }, { ownerUserId });
-      } catch {
-        console.warn("[call] the page could not be told");
-      }
-    }
+    changed: (ownerUserId, callId2) => publish("changed", { callId: callId2 }, ownerUserId),
+    live: (ownerUserId, live) => publish("live", { live }, ownerUserId)
   });
   registerRoutes(ctx.timon.http.router(), calls);
   ctx.effect(() => () => calls.dispose());
