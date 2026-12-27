@@ -136,7 +136,7 @@ const PLUGIN_TYPE_NAMES = ['PluginManifest', 'PluginPresentation', 'PluginSkipRe
   'VoiceAvailability', 'VoiceErrorCode', 'VoiceAccount', 'VoiceLanguages', 'VoiceMicrophone', 'VoiceOutput',
   'VoiceUtterance', 'VoiceEngineEvent', 'VoiceStartOptions', 'VoiceEngineSession', 'VoiceEngine',
   'SpeechVoice', 'SpeechStartOptions', 'SpeechSession', 'SpeechEngine', 'CallPhase',
-  'CallActivity', 'BubbleSize', 'CallView', 'CallCommands', 'CallBubbleContext'];
+  'CallActivity', 'CallBubbleOptions', 'CallView', 'CallCommands', 'CallBubbleContext'];
 const pluginTypes = describeTypeExports(join(dirname(fileURLToPath(import.meta.url)), '../../..', 'packages/sdk/src/index.ts'), PLUGIN_TYPE_NAMES, true);
 
 /** Types of the provider kit that authors write against (the rest of the kit's types are plumbing). */

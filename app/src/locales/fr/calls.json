@@ -12,7 +12,14 @@
       "hangUp": "Raccrocher",
       "close": "Fermer",
       "hear": "Activer le son",
-      "move": "Déplacer la fenêtre d'appel avec les flèches"
+      "move": "Déplacer la fenêtre d'appel avec les flèches",
+      "mute": "Couper le micro",
+      "unmute": "Rouvrir le micro",
+      "openConversation": "Ouvrir la conversation",
+      "restart": "Rappeler",
+      "connecting": "Connexion…",
+      "reconnecting": "Reconnexion…",
+      "sphere": "Appel vocal avec {name}. Les flèches déplacent la sphère, plus et moins changent sa taille."
     },
     "consent": {
       "title": "Autoriser {engine} dans vos appels ?",

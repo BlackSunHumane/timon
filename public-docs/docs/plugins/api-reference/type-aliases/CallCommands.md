@@ -37,22 +37,6 @@
 
 ***
 
-### requestSize()
-
-> **requestSize**(`size`): `void`
-
-#### Parameters
-
-##### size
-
-[`BubbleSize`](BubbleSize.md)
-
-#### Returns
-
-`void`
-
-***
-
 ### restart()
 
 > **restart**(): `void`

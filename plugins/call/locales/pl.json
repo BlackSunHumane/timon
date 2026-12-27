@@ -17,21 +17,6 @@
   "consentRefused": "{engine} nie ma zgody na udział w rozmowach",
   "consentGranted": "{engine} ma zgodę na udział w rozmowach",
   "consentAgain": "Zapytaj ponownie",
-  "mute": "Wycisz mikrofon",
-  "unmute": "Włącz ponownie mikrofon",
-  "openConversation": "Otwórz rozmowę",
-  "restart": "Zadzwoń ponownie",
-  "phase": {
-    "connecting": "Łączenie…",
-    "reconnecting": "Ponowne łączenie…",
-    "ended": "Rozmowa zakończona"
-  },
-  "activity": {
-    "listening": "Słucha",
-    "hearing": "Słyszy Cię",
-    "working": "Pracuje nad tym",
-    "speaking": "Mówi"
-  },
   "didNotCatch": "Nie zrozumiałem. Czy możesz powtórzyć?",
   "noWrittenAnswer": "Agent zakończył bez pisemnej odpowiedzi.",
   "stillLoading": "Rozmowa wciąż się wczytuje. Spróbuj ponownie za chwilę.",

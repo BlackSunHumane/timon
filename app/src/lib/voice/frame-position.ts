@@ -1,55 +1,61 @@
 import { machineLocalStorage } from '../machines/machine-storage';
-import type { BubbleSize } from './contract';
 
-/** Where the call frame sits. Pure geometry, in CSS pixels of the window. */
+/** Where the call sits outside its own conversation, and how big. Pure geometry, in CSS pixels of the window. */
 
 export type Bounds = { left: number; top: number; width: number; height: number };
 export type Box = Bounds;
 export type Point = { left: number; top: number };
-/** Shares of the free room, 0 to 1: a frame put against an edge stays there when the window or its own size changes. */
+export type Size = { width: number; height: number };
+/** Shares of the free room, 0 to 1: a call put against an edge stays there when the window or its own size changes. */
 export type Place = { x: number; y: number };
+/** `size`: the diameter the person gave the sphere, `null` while they gave none. */
+export type Spot = { place: Place; size: number | null };
 
 export const FRAME_MARGIN = 8;
-export const SNAP_PX = 24;
-/** Under this width there is no room beside the page: the frame is small, or takes the width. */
-export const PHONE_WIDTH = 640;
 export const DEFAULT_PLACE: Place = { x: 1, y: 1 };
 
-const SIZES: Record<BubbleSize, { width: number; height: number }> = {
-  mini: { width: 200, height: 56 },
-  normal: { width: 320, height: 220 },
-  large: { width: 420, height: 560 },
-};
+/** The window of a bubble that keeps one, without its bar. */
+const WINDOW: Size = { width: 320, height: 220 };
+
+/** Under it, a thumbnail nobody can aim at. */
+export const SPHERE_MIN = 64;
+export const SPHERE_MAX = 560;
+const SPHERE_DEFAULT = { least: 120, most: 192, share: 0.34 };
+/** Between the sphere and its controls. */
+export const CONTROLS_GAP = 8;
+/** The room of the controls on one line, with their gap. */
+const CONTROLS_ROOM = 56;
 
 const STORAGE_KEY = 'timon.calls.frame';
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
 
-/** The size shown for the one asked: a phone knows two. */
-export function shownSize(size: BubbleSize | null, bounds: Bounds): BubbleSize {
-  if (bounds.width >= PHONE_WIDTH) return size ?? 'normal';
-  return size === 'large' ? 'large' : 'mini';
-}
-
-/** `strip`: the height of the bar at the top of the window. `bare`: no bubble under it. */
-export function frameSize(size: BubbleSize, bounds: Bounds, strip: number, bare = false): { width: number; height: number } {
-  const room = { width: Math.max(0, bounds.width - 2 * FRAME_MARGIN), height: Math.max(strip, bounds.height - 2 * FRAME_MARGIN) };
-  const asked = SIZES[size];
-  const full = size === 'large' && bounds.width < PHONE_WIDTH;
+/** `strip`: the height of the bar at the top of the window. */
+export function windowSize(bounds: Bounds, strip: number): Size {
   return {
-    width: full ? room.width : Math.min(asked.width, room.width),
-    height: bare ? strip : Math.min(asked.height + strip, room.height),
+    width: clamp(WINDOW.width, 0, bounds.width - 2 * FRAME_MARGIN),
+    height: clamp(WINDOW.height + strip, strip, bounds.height - 2 * FRAME_MARGIN),
   };
 }
 
-function free(bounds: Bounds, size: { width: number; height: number }) {
+/**
+ * The diameter shown for the one asked. It leaves the room of the controls
+ * twice over: wherever the sphere is, they fit whole above or below it.
+ */
+export function sphereSize(asked: number | null, bounds: Bounds): number {
+  const room = Math.min(bounds.width - 2 * FRAME_MARGIN, bounds.height - 2 * (FRAME_MARGIN + CONTROLS_ROOM));
+  const { least, most, share } = SPHERE_DEFAULT;
+  return clamp(asked ?? clamp(bounds.width * share, least, most), SPHERE_MIN, clamp(room, SPHERE_MIN, SPHERE_MAX));
+}
+
+function free(bounds: Bounds, size: Size) {
   return {
     x: Math.max(0, bounds.width - 2 * FRAME_MARGIN - size.width),
     y: Math.max(0, bounds.height - 2 * FRAME_MARGIN - size.height),
   };
 }
 
-export function toPoint(place: Place, bounds: Bounds, size: { width: number; height: number }): Point {
+export function toPoint(place: Place, bounds: Bounds, size: Size): Point {
   const room = free(bounds, size);
   return {
     left: bounds.left + FRAME_MARGIN + clamp(place.x, 0, 1) * room.x,
@@ -58,7 +64,7 @@ export function toPoint(place: Place, bounds: Bounds, size: { width: number; hei
 }
 
 /** Without room on an axis there is nothing to read: `before` is kept for the day there is. */
-export function toPlace(point: Point, bounds: Bounds, size: { width: number; height: number }, before: Place): Place {
+export function toPlace(point: Point, bounds: Bounds, size: Size, before: Place): Place {
   const room = free(bounds, size);
   const share = (at: number, start: number, length: number, kept: number) => (length > 0 ? clamp((at - start - FRAME_MARGIN) / length, 0, 1) : kept);
   return {
@@ -67,8 +73,28 @@ export function toPlace(point: Point, bounds: Bounds, size: { width: number; hei
   };
 }
 
-export function keepInside(point: Point, bounds: Bounds, size: { width: number; height: number }): Point {
+export function keepInside(point: Point, bounds: Bounds, size: Size): Point {
   return toPoint(toPlace(point, bounds, size, { x: 0, y: 0 }), bounds, size);
+}
+
+export const centreOf = (box: Box): Point => ({ left: box.left + box.width / 2, top: box.top + box.height / 2 });
+
+/** A sphere of this diameter around this point, pushed back whole into the window. */
+export function sphereAround(centre: Point, asked: number, bounds: Bounds): Box {
+  const width = sphereSize(asked, bounds);
+  const size = { width, height: width };
+  return { ...keepInside({ left: centre.left - width / 2, top: centre.top - width / 2 }, bounds, size), ...size };
+}
+
+/** Where the controls go: under the sphere, above it when the window ends there, always whole on screen. */
+export function controlsPoint(sphere: Box, controls: Size, bounds: Bounds): Point {
+  const below = sphere.top + sphere.height + CONTROLS_GAP;
+  const above = sphere.top - CONTROLS_GAP - controls.height;
+  const last = bounds.top + bounds.height - FRAME_MARGIN - controls.height;
+  const first = bounds.top + FRAME_MARGIN;
+  // On neither side: the one with more room, and the edge pushes them back over the sphere.
+  const top = below <= last || (above < first && last - below >= above - first) ? below : above;
+  return keepInside({ left: sphere.left + (sphere.width - controls.width) / 2, top }, bounds, controls);
 }
 
 /** Whole on screen. A pixel of slack: a page's own rectangles fall on fractions. */
@@ -77,28 +103,21 @@ export function isInside(box: Box, bounds: Bounds): boolean {
     && box.left + box.width <= bounds.left + bounds.width + 1 && box.top + box.height <= bounds.top + bounds.height + 1;
 }
 
-/** Against the edges it was let go near. */
-export function snap(point: Point, bounds: Bounds, size: { width: number; height: number }): Point {
-  const room = free(bounds, size);
-  const near = (at: number, start: number, length: number) => {
-    const from = at - start - FRAME_MARGIN;
-    return start + FRAME_MARGIN + (from <= SNAP_PX ? 0 : from >= length - SNAP_PX ? length : from);
-  };
-  return { left: near(point.left, bounds.left, room.x), top: near(point.top, bounds.top, room.y) };
-}
-
-export function readPlace(): Place {
+export function readSpot(): Spot {
   try {
-    const stored = JSON.parse(machineLocalStorage()?.getItem(STORAGE_KEY) ?? 'null') as { v?: unknown; x?: unknown; y?: unknown } | null;
-    if (stored?.v !== 1 || !Number.isFinite(stored.x) || !Number.isFinite(stored.y)) return DEFAULT_PLACE;
-    return { x: clamp(stored.x as number, 0, 1), y: clamp(stored.y as number, 0, 1) };
+    const stored = JSON.parse(machineLocalStorage()?.getItem(STORAGE_KEY) ?? 'null') as { v?: unknown; x?: unknown; y?: unknown; size?: unknown } | null;
+    if (stored?.v !== 1 || !Number.isFinite(stored.x) || !Number.isFinite(stored.y)) return { place: DEFAULT_PLACE, size: null };
+    return {
+      place: { x: clamp(stored.x as number, 0, 1), y: clamp(stored.y as number, 0, 1) },
+      size: Number.isFinite(stored.size) ? clamp(stored.size as number, SPHERE_MIN, SPHERE_MAX) : null,
+    };
   } catch {
-    return DEFAULT_PLACE;
+    return { place: DEFAULT_PLACE, size: null };
   }
 }
 
-export function storePlace(place: Place): void {
+export function storeSpot({ place, size }: Spot): void {
   try {
-    machineLocalStorage()?.setItem(STORAGE_KEY, JSON.stringify({ v: 1, x: place.x, y: place.y }));
+    machineLocalStorage()?.setItem(STORAGE_KEY, JSON.stringify({ v: 1, x: place.x, y: place.y, ...(size === null ? {} : { size: Math.round(size) }) }));
   } catch { /* Kept until the page goes. */ }
 }

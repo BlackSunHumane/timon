@@ -2,1521 +2,31 @@
 import { installPackageStyles, registerCallControl, registerDefaultOccupant, scopedToPackage } from "@timon/system";
 
 // timon:styles
-var styles_default = ":where([data-timon-in-call]) .pointer-events-none, :where([data-timon-in-call]).pointer-events-none {\npointer-events: none\n}\n:where([data-timon-in-call]) .visible, :where([data-timon-in-call]).visible {\nvisibility: visible\n}\n:where([data-timon-in-call]) .static, :where([data-timon-in-call]).static {\nposition: static\n}\n:where([data-timon-in-call]) .fixed, :where([data-timon-in-call]).fixed {\nposition: fixed\n}\n:where([data-timon-in-call]) .absolute, :where([data-timon-in-call]).absolute {\nposition: absolute\n}\n:where([data-timon-in-call]) .inset-x-0, :where([data-timon-in-call]).inset-x-0 {\nleft: 0px;\nright: 0px\n}\n:where([data-timon-in-call]) .left-1\\/2, :where([data-timon-in-call]).left-1\\/2 {\nleft: 50%\n}\n:where([data-timon-in-call]) .top-0, :where([data-timon-in-call]).top-0 {\ntop: 0px\n}\n:where([data-timon-in-call]) .mt-0\\.5, :where([data-timon-in-call]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-call]) .mt-1, :where([data-timon-in-call]).mt-1 {\nmargin-top: 0.25rem\n}\n:where([data-timon-in-call]) .mt-2, :where([data-timon-in-call]).mt-2 {\nmargin-top: 0.5rem\n}\n:where([data-timon-in-call]) .mt-8, :where([data-timon-in-call]).mt-8 {\nmargin-top: 2rem\n}\n:where([data-timon-in-call]) .line-clamp-2, :where([data-timon-in-call]).line-clamp-2 {\noverflow: hidden;\ndisplay: -webkit-box;\n-webkit-box-orient: vertical;\n-webkit-line-clamp: 2\n}\n:where([data-timon-in-call]) .\\!block, :where([data-timon-in-call]).\\!block {\ndisplay: block !important\n}\n:where([data-timon-in-call]) .block, :where([data-timon-in-call]).block {\ndisplay: block\n}\n:where([data-timon-in-call]) .flex, :where([data-timon-in-call]).flex {\ndisplay: flex\n}\n:where([data-timon-in-call]) .table, :where([data-timon-in-call]).table {\ndisplay: table\n}\n:where([data-timon-in-call]) .hidden, :where([data-timon-in-call]).hidden {\ndisplay: none\n}\n:where([data-timon-in-call]) .size-14, :where([data-timon-in-call]).size-14 {\nwidth: 3.5rem;\nheight: 3.5rem\n}\n:where([data-timon-in-call]) .size-4, :where([data-timon-in-call]).size-4 {\nwidth: 1rem;\nheight: 1rem\n}\n:where([data-timon-in-call]) .size-9, :where([data-timon-in-call]).size-9 {\nwidth: 2.25rem;\nheight: 2.25rem\n}\n:where([data-timon-in-call]) .size-\\[max\\(5rem\\2c min\\(clamp\\(10rem\\2c 52cqw-6\\.4rem\\2c 14rem\\)\\2c 115cqw-14\\.5rem\\)\\)\\], :where([data-timon-in-call]).size-\\[max\\(5rem\\2c min\\(clamp\\(10rem\\2c 52cqw-6\\.4rem\\2c 14rem\\)\\2c 115cqw-14\\.5rem\\)\\)\\] {\nwidth: max(5rem, min(clamp(10rem, 52cqw - 6.4rem, 14rem), 115cqw - 14.5rem));\nheight: max(5rem, min(clamp(10rem, 52cqw - 6.4rem, 14rem), 115cqw - 14.5rem))\n}\n:where([data-timon-in-call]) .h-0, :where([data-timon-in-call]).h-0 {\nheight: 0px\n}\n:where([data-timon-in-call]) .h-7, :where([data-timon-in-call]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-call]) .h-full, :where([data-timon-in-call]).h-full {\nheight: 100%\n}\n:where([data-timon-in-call]) .min-h-0, :where([data-timon-in-call]).min-h-0 {\nmin-height: 0px\n}\n:where([data-timon-in-call]) .w-56, :where([data-timon-in-call]).w-56 {\nwidth: 14rem\n}\n:where([data-timon-in-call]) .min-w-0, :where([data-timon-in-call]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-call]) .max-w-2xl, :where([data-timon-in-call]).max-w-2xl {\nmax-width: 42rem\n}\n:where([data-timon-in-call]) .max-w-full, :where([data-timon-in-call]).max-w-full {\nmax-width: 100%\n}\n:where([data-timon-in-call]) .flex-1, :where([data-timon-in-call]).flex-1 {\nflex: 1 1 0%\n}\n:where([data-timon-in-call]) .shrink-0, :where([data-timon-in-call]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-call]) .grow, :where([data-timon-in-call]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-call]) .basis-56, :where([data-timon-in-call]).basis-56 {\nflex-basis: 14rem\n}\n:where([data-timon-in-call]) .-translate-x-1\\/2, :where([data-timon-in-call]).-translate-x-1\\/2 {\n--tw-translate-x: -50%;\ntransform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))\n}\n:where([data-timon-in-call]) .-translate-y-1\\/4, :where([data-timon-in-call]).-translate-y-1\\/4 {\n--tw-translate-y: -25%;\ntransform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))\n}\n:where([data-timon-in-call]) .flex-col, :where([data-timon-in-call]).flex-col {\nflex-direction: column\n}\n:where([data-timon-in-call]) .flex-wrap, :where([data-timon-in-call]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-call]) .items-center, :where([data-timon-in-call]).items-center {\nalign-items: center\n}\n:where([data-timon-in-call]) .items-stretch, :where([data-timon-in-call]).items-stretch {\nalign-items: stretch\n}\n:where([data-timon-in-call]) .justify-end, :where([data-timon-in-call]).justify-end {\njustify-content: flex-end\n}\n:where([data-timon-in-call]) .justify-between, :where([data-timon-in-call]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-call]) .gap-1, :where([data-timon-in-call]).gap-1 {\ngap: 0.25rem\n}\n:where([data-timon-in-call]) .gap-2, :where([data-timon-in-call]).gap-2 {\ngap: 0.5rem\n}\n:where([data-timon-in-call]) .gap-3, :where([data-timon-in-call]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-call]) .gap-6, :where([data-timon-in-call]).gap-6 {\ngap: 1.5rem\n}\n:where([data-timon-in-call]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) :is(.space-y-5 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-5 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1.25rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) .truncate, :where([data-timon-in-call]).truncate {\noverflow: hidden;\ntext-overflow: ellipsis;\nwhite-space: nowrap\n}\n:where([data-timon-in-call]) .rounded-lg, :where([data-timon-in-call]).rounded-lg {\nborder-radius: var(--radius)\n}\n:where([data-timon-in-call]) .bg-card, :where([data-timon-in-call]).bg-card {\nbackground-color: hsl(var(--card))\n}\n:where([data-timon-in-call]) .p-2, :where([data-timon-in-call]).p-2 {\npadding: 0.5rem\n}\n:where([data-timon-in-call]) .p-3, :where([data-timon-in-call]).p-3 {\npadding: 0.75rem\n}\n:where([data-timon-in-call]) .p-4, :where([data-timon-in-call]).p-4 {\npadding: 1rem\n}\n:where([data-timon-in-call]) .text-\\[12px\\], :where([data-timon-in-call]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-call]) .text-\\[13px\\], :where([data-timon-in-call]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-call]) .font-medium, :where([data-timon-in-call]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-call]) .font-semibold, :where([data-timon-in-call]).font-semibold {\nfont-weight: 600\n}\n:where([data-timon-in-call]) .leading-snug, :where([data-timon-in-call]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-call]) .tracking-\\[-0\\.01em\\], :where([data-timon-in-call]).tracking-\\[-0\\.01em\\] {\nletter-spacing: -0.01em\n}\n:where([data-timon-in-call]) .text-destructive, :where([data-timon-in-call]).text-destructive {\ncolor: hsl(var(--destructive))\n}\n:where([data-timon-in-call]) .text-muted-foreground, :where([data-timon-in-call]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-call]) .shadow-elev-1, :where([data-timon-in-call]).shadow-elev-1 {\n--tw-shadow: var(--shadow-1);\n--tw-shadow-colored: var(--shadow-1);\nbox-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)\n}\n:where([data-timon-in-call]) .outline, :where([data-timon-in-call]).outline {\noutline-style: solid\n}\n:where([data-timon-in-call]) .ring, :where([data-timon-in-call]).ring {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-call]) .filter, :where([data-timon-in-call]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n:where([data-timon-in-call]) .transition, :where([data-timon-in-call]).transition {\ntransition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-call]) .paused, :where([data-timon-in-call]).paused {\nanimation-play-state: paused\n}\n:where([data-timon-in-call]) .\\[container-type\\:inline-size\\], :where([data-timon-in-call]).\\[container-type\\:inline-size\\] {\ncontainer-type: inline-size\n}\n:where([data-timon-in-call]) .\\[overflow-wrap\\:anywhere\\], :where([data-timon-in-call]).\\[overflow-wrap\\:anywhere\\] {\noverflow-wrap: anywhere\n}";
+var styles_default = ":where([data-timon-in-call]) .pointer-events-none, :where([data-timon-in-call]).pointer-events-none {\npointer-events: none\n}\n:where([data-timon-in-call]) .visible, :where([data-timon-in-call]).visible {\nvisibility: visible\n}\n:where([data-timon-in-call]) .static, :where([data-timon-in-call]).static {\nposition: static\n}\n:where([data-timon-in-call]) .fixed, :where([data-timon-in-call]).fixed {\nposition: fixed\n}\n:where([data-timon-in-call]) .absolute, :where([data-timon-in-call]).absolute {\nposition: absolute\n}\n:where([data-timon-in-call]) .-inset-\\[28\\%\\], :where([data-timon-in-call]).-inset-\\[28\\%\\] {\ninset: -28%\n}\n:where([data-timon-in-call]) .inset-x-0, :where([data-timon-in-call]).inset-x-0 {\nleft: 0px;\nright: 0px\n}\n:where([data-timon-in-call]) .left-1\\/2, :where([data-timon-in-call]).left-1\\/2 {\nleft: 50%\n}\n:where([data-timon-in-call]) .top-0, :where([data-timon-in-call]).top-0 {\ntop: 0px\n}\n:where([data-timon-in-call]) .mt-0\\.5, :where([data-timon-in-call]).mt-0\\.5 {\nmargin-top: 0.125rem\n}\n:where([data-timon-in-call]) .mt-2, :where([data-timon-in-call]).mt-2 {\nmargin-top: 0.5rem\n}\n:where([data-timon-in-call]) .mt-8, :where([data-timon-in-call]).mt-8 {\nmargin-top: 2rem\n}\n:where([data-timon-in-call]) .\\!block, :where([data-timon-in-call]).\\!block {\ndisplay: block !important\n}\n:where([data-timon-in-call]) .block, :where([data-timon-in-call]).block {\ndisplay: block\n}\n:where([data-timon-in-call]) .flex, :where([data-timon-in-call]).flex {\ndisplay: flex\n}\n:where([data-timon-in-call]) .table, :where([data-timon-in-call]).table {\ndisplay: table\n}\n:where([data-timon-in-call]) .hidden, :where([data-timon-in-call]).hidden {\ndisplay: none\n}\n:where([data-timon-in-call]) .size-\\[max\\(5rem\\2c min\\(clamp\\(10rem\\2c 52cqw-6\\.4rem\\2c 14rem\\)\\2c 115cqw-14\\.5rem\\)\\)\\], :where([data-timon-in-call]).size-\\[max\\(5rem\\2c min\\(clamp\\(10rem\\2c 52cqw-6\\.4rem\\2c 14rem\\)\\2c 115cqw-14\\.5rem\\)\\)\\] {\nwidth: max(5rem, min(clamp(10rem, 52cqw - 6.4rem, 14rem), 115cqw - 14.5rem));\nheight: max(5rem, min(clamp(10rem, 52cqw - 6.4rem, 14rem), 115cqw - 14.5rem))\n}\n:where([data-timon-in-call]) .h-0, :where([data-timon-in-call]).h-0 {\nheight: 0px\n}\n:where([data-timon-in-call]) .h-7, :where([data-timon-in-call]).h-7 {\nheight: 1.75rem\n}\n:where([data-timon-in-call]) .h-full, :where([data-timon-in-call]).h-full {\nheight: 100%\n}\n:where([data-timon-in-call]) .w-56, :where([data-timon-in-call]).w-56 {\nwidth: 14rem\n}\n:where([data-timon-in-call]) .min-w-0, :where([data-timon-in-call]).min-w-0 {\nmin-width: 0px\n}\n:where([data-timon-in-call]) .max-w-2xl, :where([data-timon-in-call]).max-w-2xl {\nmax-width: 42rem\n}\n:where([data-timon-in-call]) .max-w-full, :where([data-timon-in-call]).max-w-full {\nmax-width: 100%\n}\n:where([data-timon-in-call]) .flex-1, :where([data-timon-in-call]).flex-1 {\nflex: 1 1 0%\n}\n:where([data-timon-in-call]) .shrink-0, :where([data-timon-in-call]).shrink-0 {\nflex-shrink: 0\n}\n:where([data-timon-in-call]) .grow, :where([data-timon-in-call]).grow {\nflex-grow: 1\n}\n:where([data-timon-in-call]) .basis-56, :where([data-timon-in-call]).basis-56 {\nflex-basis: 14rem\n}\n:where([data-timon-in-call]) .-translate-x-1\\/2, :where([data-timon-in-call]).-translate-x-1\\/2 {\n--tw-translate-x: -50%;\ntransform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))\n}\n:where([data-timon-in-call]) .-translate-y-1\\/4, :where([data-timon-in-call]).-translate-y-1\\/4 {\n--tw-translate-y: -25%;\ntransform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))\n}\n:where([data-timon-in-call]) .flex-wrap, :where([data-timon-in-call]).flex-wrap {\nflex-wrap: wrap\n}\n:where([data-timon-in-call]) .items-center, :where([data-timon-in-call]).items-center {\nalign-items: center\n}\n:where([data-timon-in-call]) .justify-between, :where([data-timon-in-call]).justify-between {\njustify-content: space-between\n}\n:where([data-timon-in-call]) .gap-3, :where([data-timon-in-call]).gap-3 {\ngap: 0.75rem\n}\n:where([data-timon-in-call]) .gap-6, :where([data-timon-in-call]).gap-6 {\ngap: 1.5rem\n}\n:where([data-timon-in-call]) :is(.space-y-4 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-4 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) :is(.space-y-5 > :not([hidden]) ~ :not([hidden])), :where([data-timon-in-call]):is(.space-y-5 > :not([hidden]) ~ :not([hidden])) {\n--tw-space-y-reverse: 0;\nmargin-top: calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));\nmargin-bottom: calc(1.25rem * var(--tw-space-y-reverse))\n}\n:where([data-timon-in-call]) .rounded-lg, :where([data-timon-in-call]).rounded-lg {\nborder-radius: var(--radius)\n}\n:where([data-timon-in-call]) .bg-card, :where([data-timon-in-call]).bg-card {\nbackground-color: hsl(var(--card))\n}\n:where([data-timon-in-call]) .p-4, :where([data-timon-in-call]).p-4 {\npadding: 1rem\n}\n:where([data-timon-in-call]) .text-\\[12px\\], :where([data-timon-in-call]).text-\\[12px\\] {\nfont-size: 12px\n}\n:where([data-timon-in-call]) .text-\\[13px\\], :where([data-timon-in-call]).text-\\[13px\\] {\nfont-size: 13px\n}\n:where([data-timon-in-call]) .font-medium, :where([data-timon-in-call]).font-medium {\nfont-weight: 500\n}\n:where([data-timon-in-call]) .font-semibold, :where([data-timon-in-call]).font-semibold {\nfont-weight: 600\n}\n:where([data-timon-in-call]) .leading-snug, :where([data-timon-in-call]).leading-snug {\nline-height: 1.375\n}\n:where([data-timon-in-call]) .tracking-\\[-0\\.01em\\], :where([data-timon-in-call]).tracking-\\[-0\\.01em\\] {\nletter-spacing: -0.01em\n}\n:where([data-timon-in-call]) .text-muted-foreground, :where([data-timon-in-call]).text-muted-foreground {\ncolor: hsl(var(--muted-foreground))\n}\n:where([data-timon-in-call]) .shadow-elev-1, :where([data-timon-in-call]).shadow-elev-1 {\n--tw-shadow: var(--shadow-1);\n--tw-shadow-colored: var(--shadow-1);\nbox-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)\n}\n:where([data-timon-in-call]) .outline, :where([data-timon-in-call]).outline {\noutline-style: solid\n}\n:where([data-timon-in-call]) .ring, :where([data-timon-in-call]).ring {\n--tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);\n--tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);\nbox-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)\n}\n:where([data-timon-in-call]) .filter, :where([data-timon-in-call]).filter {\nfilter: var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)\n}\n:where([data-timon-in-call]) .transition, :where([data-timon-in-call]).transition {\ntransition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;\ntransition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);\ntransition-duration: 150ms\n}\n@keyframes enter {\nfrom {\nopacity: var(--tw-enter-opacity, 1);\ntransform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0) scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1)) rotate(var(--tw-enter-rotate, 0))\n}\n}\n@keyframes exit {\nto {\nopacity: var(--tw-exit-opacity, 1);\ntransform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0))\n}\n}\n:where([data-timon-in-call]) .paused, :where([data-timon-in-call]).paused {\nanimation-play-state: paused\n}\n:where([data-timon-in-call]) .\\[container-type\\:inline-size\\], :where([data-timon-in-call]).\\[container-type\\:inline-size\\] {\ncontainer-type: inline-size\n}";
 
 // src/client/bubble.tsx
-import { createElement as createElement3 } from "react";
-
-// ../../app/node_modules/lucide-react/dist/esm/createLucideIcon.js
-import { forwardRef as forwardRef2, createElement as createElement2 } from "react";
-
-// ../../app/node_modules/lucide-react/dist/esm/shared/src/utils.js
-var toKebabCase = (string) => string.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
-var mergeClasses = (...classes) => classes.filter((className, index, array) => {
-  return Boolean(className) && className.trim() !== "" && array.indexOf(className) === index;
-}).join(" ").trim();
-
-// ../../app/node_modules/lucide-react/dist/esm/Icon.js
-import { forwardRef, createElement } from "react";
-
-// ../../app/node_modules/lucide-react/dist/esm/defaultAttributes.js
-var defaultAttributes = {
-  xmlns: "http://www.w3.org/2000/svg",
-  width: 24,
-  height: 24,
-  viewBox: "0 0 24 24",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 2,
-  strokeLinecap: "round",
-  strokeLinejoin: "round"
-};
-
-// ../../app/node_modules/lucide-react/dist/esm/Icon.js
-var Icon = forwardRef(
-  ({
-    color = "currentColor",
-    size = 24,
-    strokeWidth = 2,
-    absoluteStrokeWidth,
-    className = "",
-    children,
-    iconNode,
-    ...rest
-  }, ref) => {
-    return createElement(
-      "svg",
-      {
-        ref,
-        ...defaultAttributes,
-        width: size,
-        height: size,
-        stroke: color,
-        strokeWidth: absoluteStrokeWidth ? Number(strokeWidth) * 24 / Number(size) : strokeWidth,
-        className: mergeClasses("lucide", className),
-        ...rest
-      },
-      [
-        ...iconNode.map(([tag, attrs]) => createElement(tag, attrs)),
-        ...Array.isArray(children) ? children : [children]
-      ]
-    );
-  }
-);
-
-// ../../app/node_modules/lucide-react/dist/esm/createLucideIcon.js
-var createLucideIcon = (iconName, iconNode) => {
-  const Component = forwardRef2(
-    ({ className, ...props }, ref) => createElement2(Icon, {
-      ref,
-      iconNode,
-      className: mergeClasses(`lucide-${toKebabCase(iconName)}`, className),
-      ...props
-    })
-  );
-  Component.displayName = `${iconName}`;
-  return Component;
-};
-
-// ../../app/node_modules/lucide-react/dist/esm/icons/message-square.js
-var MessageSquare = createLucideIcon("MessageSquare", [
-  ["path", { d: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", key: "1lielz" }]
-]);
-
-// ../../app/node_modules/lucide-react/dist/esm/icons/mic-off.js
-var MicOff = createLucideIcon("MicOff", [
-  ["line", { x1: "2", x2: "22", y1: "2", y2: "22", key: "a6p6uj" }],
-  ["path", { d: "M18.89 13.23A7.12 7.12 0 0 0 19 12v-2", key: "80xlxr" }],
-  ["path", { d: "M5 10v2a7 7 0 0 0 12 5", key: "p2k8kg" }],
-  ["path", { d: "M15 9.34V5a3 3 0 0 0-5.68-1.33", key: "1gzdoj" }],
-  ["path", { d: "M9 9v3a3 3 0 0 0 5.12 2.12", key: "r2i35w" }],
-  ["line", { x1: "12", x2: "12", y1: "19", y2: "22", key: "x3vr5v" }]
-]);
-
-// ../../app/node_modules/lucide-react/dist/esm/icons/mic.js
-var Mic = createLucideIcon("Mic", [
-  ["path", { d: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z", key: "131961" }],
-  ["path", { d: "M19 10v2a7 7 0 0 1-14 0v-2", key: "1vc78b" }],
-  ["line", { x1: "12", x2: "12", y1: "19", y2: "22", key: "x3vr5v" }]
-]);
-
-// ../../app/node_modules/lucide-react/dist/esm/icons/phone.js
-var Phone = createLucideIcon("Phone", [
-  [
-    "path",
-    {
-      d: "M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z",
-      key: "foiqr5"
-    }
-  ]
-]);
-
-// src/client/bubble.tsx
+import { createElement } from "react";
 import { CallSphere } from "@timon/system";
-import { Button, cn, useCallBubble } from "@timon/ui";
-
-// src/client/strings.ts
-import { createTranslator } from "@timon/ui";
-
-// locales/de.json
-var de_default = {
-  settingsTitle: "Sprachanrufe",
-  engine: "Sprach-Engine",
-  engineAuto: "Automatisch",
-  engineGone: "{engine} (nicht mehr installiert)",
-  account: "Konto",
-  accountAutoHint: "Dein übliches Konto. Hat es sein Limit erreicht, übernimmt das nächste.",
-  accountChosenHint: "Hat es sein Limit erreicht, übernimmt ein anderes deiner Konten.",
-  accountUntil: "Limit erreicht bis {when}. Bis dahin übernimmt ein anderes deiner Konten.",
-  accountUnavailable: "Derzeit nicht verfügbar. Ein anderes deiner Konten übernimmt.",
-  accountGone: "{account} kann nicht mehr für Anrufe verwendet werden. Das Konto wird jetzt automatisch gewählt.",
-  accountSwitched: "{from} ist derzeit nicht verfügbar. Dieser Anruf läuft über {to}.",
-  quotaUntil: "Das Nutzungslimit ist erreicht. Du kannst wieder anrufen ab: {when}.",
-  noEngine: "Es ist keine Sprach-Engine installiert.",
-  refused: "Du hast {engine} in deinen Anrufen nicht erlaubt.",
-  openSettings: "Spracheinstellungen",
-  consentRefused: "{engine} ist in deinen Anrufen nicht erlaubt",
-  consentGranted: "{engine} ist in deinen Anrufen erlaubt",
-  consentAgain: "Erneut fragen",
-  mute: "Mikrofon stummschalten",
-  unmute: "Mikrofon wieder einschalten",
-  openConversation: "Unterhaltung öffnen",
-  restart: "Erneut anrufen",
-  phase: {
-    connecting: "Verbindung wird aufgebaut…",
-    reconnecting: "Verbindung wird wiederhergestellt…",
-    ended: "Anruf beendet"
-  },
-  activity: {
-    listening: "Hört zu",
-    hearing: "Hört dich",
-    working: "Arbeitet daran",
-    speaking: "Spricht"
-  },
-  didNotCatch: "Das habe ich nicht verstanden. Kannst du es wiederholen?",
-  noWrittenAnswer: "Der Agent hat ohne schriftliche Antwort abgeschlossen.",
-  stillLoading: "Die Unterhaltung wird noch geladen. Versuche es gleich noch einmal.",
-  notLoaded: "Die Unterhaltung konnte nicht geladen werden, es wurde nichts gesendet.",
-  tooMany: "Es warten schon zu viele Anfragen. Versuche es erneut, sobald eine erledigt ist.",
-  requestFailed: "Die Anfrage konnte nicht gesendet werden.",
-  sendUnconfirmed: "Versand nicht bestätigt. Prüfe das Gespräch, bevor du deine Anfrage wiederholst.",
-  answerUnconfirmed: "Anfrage gesendet. Die Antwort wird möglicherweise nicht vorgelesen. Sieh im Gespräch nach.",
-  notOpened: "Der Anruf konnte nicht gestartet werden.",
-  microphoneLost: "Das Mikrofon wurde getrennt.",
-  endedLimit: "Der Anruf hat seine maximale Dauer erreicht.",
-  dropped: "Der Anruf wurde unterbrochen.",
-  replaced: "Der Anruf wurde von einem anderen Fenster oder Gerät übernommen.",
-  problem: {
-    unavailable: "Die Sprach-Engine ist nicht verfügbar.",
-    "needs-setup": "Die Sprach-Engine ist noch nicht eingerichtet.",
-    busy: "Ein anderer Anruf wird bereits gestartet.",
-    denied: "Der Zugriff auf das Mikrofon wurde verweigert.",
-    quota: "Das Nutzungslimit des Sprachdienstes ist erreicht.",
-    account: "Das für deine Anrufe gewählte Konto kann nicht verwendet werden. Wähle in den Spracheinstellungen ein anderes.",
-    network: "Der Sprachdienst ist nicht erreichbar.",
-    crashed: "Die Sprach-Engine funktioniert nicht mehr.",
-    unsupported: "Die Sprach-Engine funktioniert nicht mit dieser Version."
-  },
-  busy: "{agent} ist gerade beschäftigt. Deine Nachricht geht raus, sobald eine angenommen wird.",
-  heldByCard: "{agent} wartet auf deine Entscheidung am Bildschirm und liest deine Nachricht danach.",
-  form: {
-    opens: "{agent} hat eine Frage an dich.",
-    opensMany: "{agent} hat {count} Fragen an dich.",
-    position: "Frage {n} von {count}.",
-    choices: "Zur Auswahl stehen: {choices}.",
-    several: "Du kannst mehrere wählen.",
-    recommended: "{choice}, empfohlen",
-    free: "Antworte mit eigenen Worten.",
-    unclear: "Das war für mich keine klare Antwort.",
-    ownHint: "Für eine eigene Antwort beginne mit „meine Antwort ist“.",
-    dictate: "Nur zu, ich höre.",
-    skipped: "Übersprungen.",
-    skippedAnswer: "(Übersprungen, keine Antwort)",
-    recapOne: "Deine Antwort: {answer}. Soll ich sie senden?",
-    recapMany: "Deine Antworten: {answers}. Soll ich sie senden?",
-    confirmUnclear: "Sag ja zum Senden oder sag mir, was ich ändern soll.",
-    whichChange: "Welche Frage möchtest du ändern?",
-    sent: "An {agent} gesendet.",
-    sendFailed: "Deine Antworten sind nicht angekommen. Sag ja, um es noch einmal zu versuchen.",
-    cancelled: "Ich habe das Formular ohne Antwort geschlossen.",
-    gone: "Das Formular ist schon geschlossen.",
-    onScreen: "{agent} braucht deine Entscheidung am Bildschirm. Ich kann sie dir nicht abnehmen."
-  },
-  hear: {
-    yes: "ja|jawohl|jep|genau|richtig|stimmt|korrekt|bestätigen|senden|sende|abschicken|schick ab|absenden|mach das",
-    no: "nein|nee|nö|noch nicht|warte",
-    repeat: "wiederhole|wiederholen|noch einmal|nochmal|wie bitte|was waren die optionen|welche optionen gibt es|was steht zur auswahl",
-    skip: "überspringen|überspringe|überspring|keine antwort|keine ahnung|weiß nicht|weiß ich nicht|passe",
-    cancel: "abbrechen|abbruch|brich ab|schließen|schließ das formular|vergiss es|stopp|stop",
-    next: "weiter|nächste|nächste frage",
-    back: "zurück|vorherige|vorherige frage",
-    change: "ändern|ändere|korrigieren|korrigiere|bearbeiten",
-    all: "alle|alles|beide|alle beide",
-    also: "auch|außerdem|dazu|zusätzlich",
-    own: "meine antwort ist|ich würde sagen|keine davon|keines davon|keins davon|keiner davon|etwas anderes|eine andere antwort|mit eigenen worten|weder noch",
-    agent: "sag dem agenten|frag den agenten|für den agenten",
-    asks: "was|warum|wieso|wie|wer|wann|wo|welche|welcher|welches|kannst du|könntest du|gibt es|ist das",
-    not: "nicht|kein|keine|keinen|nie|ohne|außer|statt",
-    filler: "der|die|das|den|dem|des|ein|eine|einen|einem|ich|wir|du|es|ist|sind|und|oder|mit|für|mir|mich|mein|meine|zu|zum|von|auf|in|im|an|am|möchte|will|würde|hätte|gern|gerne|nehme|nehmen|nimm|wähle|wählen|bevorzuge|option|optionen|nummer|auswahl|frage|antwort|bitte|ok|okay|äh|ähm|hm|also|dann|mal|doch|lieber|vielleicht|ja|danke",
-    ordinals: "erste/ersten/erster/erstes|zweite/zweiten/zweiter/zweites|dritte/dritten/dritter/drittes|vierte/vierten/vierter/viertes|fünfte/fünften|sechste/sechsten|siebte/siebten|achte/achten|neunte/neunten|zehnte/zehnten",
-    cardinals: "eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn",
-    last: "letzte|letzten|letzter|letztes",
-    recommended: "empfohlen|empfohlene|empfohlenen|empfiehlst|empfehlung",
-    risky: "pushen|push|löschen|lösche|entfernen|entferne|veröffentlichen|veröffentliche|deployen|bereitstellen|senden|sende|verschicken"
-  }
-};
-
-// locales/en.json
-var en_default = {
-  settingsTitle: "Voice calls",
-  engine: "Voice engine",
-  engineAuto: "Automatic",
-  engineGone: "{engine} (no longer installed)",
-  account: "Account",
-  accountAutoHint: "Your usual account. If it has reached its limit, the next one takes over.",
-  accountChosenHint: "If it has reached its limit, another of your accounts takes over.",
-  accountUntil: "Limit reached until {when}. Another of your accounts takes over until then.",
-  accountUnavailable: "Not available right now. Another of your accounts takes over.",
-  accountGone: "{account} can no longer be used for calls. The account is now chosen automatically.",
-  accountSwitched: "{from} is not available right now. This call runs on {to}.",
-  quotaUntil: "The usage limit is reached. You can call again from {when}.",
-  noEngine: "No voice engine is installed.",
-  refused: "You did not allow {engine} in your calls.",
-  openSettings: "Voice settings",
-  consentRefused: "{engine} is not allowed in your calls",
-  consentGranted: "{engine} is allowed in your calls",
-  consentAgain: "Ask again",
-  mute: "Mute the microphone",
-  unmute: "Turn the microphone back on",
-  openConversation: "Open the conversation",
-  restart: "Call again",
-  phase: {
-    connecting: "Connecting…",
-    reconnecting: "Reconnecting…",
-    ended: "Call ended"
-  },
-  activity: {
-    listening: "Listening",
-    hearing: "Hearing you",
-    working: "Working on it",
-    speaking: "Speaking"
-  },
-  didNotCatch: "I did not catch that. Could you say it again?",
-  noWrittenAnswer: "The agent finished without a written answer.",
-  stillLoading: "The conversation is still loading. Try again in a moment.",
-  notLoaded: "The conversation could not be loaded, so nothing was sent.",
-  tooMany: "Too many requests are already waiting. Try again once one is done.",
-  requestFailed: "The request could not be sent.",
-  sendUnconfirmed: "Delivery not confirmed. Check the conversation before repeating your request.",
-  answerUnconfirmed: "Request sent. I may not read the reply aloud. Check the conversation.",
-  notOpened: "The call could not start.",
-  microphoneLost: "The microphone was disconnected.",
-  endedLimit: "The call reached its maximum length.",
-  dropped: "The call was interrupted.",
-  replaced: "The call was taken over by another window or device.",
-  problem: {
-    unavailable: "The voice engine is not available.",
-    "needs-setup": "The voice engine is not set up yet.",
-    busy: "Another call is already starting.",
-    denied: "Microphone access was denied.",
-    quota: "The usage limit of the voice service is reached.",
-    account: "The account chosen for your calls cannot be used. Choose another one in the voice settings.",
-    network: "The voice service cannot be reached.",
-    crashed: "The voice engine stopped working.",
-    unsupported: "The voice engine does not work with this version."
-  },
-  busy: "{agent} is in the middle of something. Your message goes through as soon as it can take one.",
-  heldByCard: "{agent} is waiting for your decision on the screen, and reads your message after that.",
-  form: {
-    opens: "{agent} has a question for you.",
-    opensMany: "{agent} has {count} questions for you.",
-    position: "Question {n} of {count}.",
-    choices: "The choices are: {choices}.",
-    several: "You can pick more than one.",
-    recommended: "{choice}, recommended",
-    free: "Answer in your own words.",
-    unclear: "I did not get a clear answer.",
-    ownHint: "To answer in your own words, start with “my answer is”.",
-    dictate: "Go ahead, I am listening.",
-    skipped: "Skipped.",
-    skippedAnswer: "(Skipped, no answer)",
-    recapOne: "Your answer: {answer}. Shall I send it?",
-    recapMany: "Your answers: {answers}. Shall I send them?",
-    confirmUnclear: "Say yes to send, or tell me what to change.",
-    whichChange: "Which question do you want to change?",
-    sent: "Sent to {agent}.",
-    sendFailed: "Your answers did not go through. Say yes to try again.",
-    cancelled: "I closed the form without an answer.",
-    gone: "That form is already closed.",
-    onScreen: "{agent} needs your decision on the screen. I cannot give it for you."
-  },
-  hear: {
-    yes: "yes|yeah|yep|yup|sure|correct|exactly|that is right|that s right|confirm|submit|send|send it|send them|go ahead|do it",
-    no: "no|nope|nah|not yet|wait",
-    repeat: "repeat|repeat that|say that again|say it again|again|come again|pardon|what were the choices|what are the choices|what are the options|read it again",
-    skip: "skip|skip it|skip this one|no answer|no idea|i do not know|i don t know|pass",
-    cancel: "cancel|cancel it|close the form|close it|never mind|forget it|stop|abort",
-    next: "next|next question|continue|move on",
-    back: "back|go back|previous|previous question",
-    change: "change|correct|modify|redo|edit",
-    all: "all|all of them|every one|everything|both|both of them",
-    also: "also|too|as well|plus",
-    own: "my answer is|i would say|none of them|none of those|none of these|something else|another answer|in my own words|neither|other",
-    agent: "tell the agent|ask the agent|for the agent",
-    asks: "what|why|how|who|when|where|which|can you|could you|do you|does it|is it|is there|are there",
-    not: "not|don t|do not|never|without|except|isn t|nor|rather than|instead of",
-    filler: "the|a|an|i|i m|i d|i ll|we|you|it|its|it s|that|that s|this|these|those|one|ones|is|are|be|to|of|for|me|my|and|or|with|on|in|at|want|would|like|will|would like|let s|let us|let|choose|take|pick|pick up|go|go with|go for|prefer|select|please|option|options|number|choice|choices|question|answer|say|think|ok|okay|um|uh|er|hmm|well|so|then|just|maybe|actually|yes|yeah|thanks|thank you",
-    ordinals: "first/1st|second/2nd|third/3rd|fourth|fifth|sixth|seventh|eighth|ninth|tenth",
-    cardinals: "one|two|three|four|five|six|seven|eight|nine|ten",
-    last: "last|last one",
-    recommended: "recommended|recommend|you recommend|recommendation",
-    risky: "push|delete|remove|erase|publish|deploy|send|wipe"
-  }
-};
-
-// locales/es.json
-var es_default = {
-  settingsTitle: "Llamadas de voz",
-  engine: "Motor de voz",
-  engineAuto: "Automático",
-  engineGone: "{engine} (ya no está instalado)",
-  account: "Cuenta",
-  accountAutoHint: "Tu cuenta habitual. Si ha alcanzado su límite, la siguiente toma el relevo.",
-  accountChosenHint: "Si ha alcanzado su límite, otra de tus cuentas toma el relevo.",
-  accountUntil: "Límite alcanzado hasta: {when}. Mientras tanto, otra de tus cuentas toma el relevo.",
-  accountUnavailable: "No disponible por ahora. Otra de tus cuentas toma el relevo.",
-  accountGone: "{account} ya no se puede usar para las llamadas. Ahora la cuenta se elige automáticamente.",
-  accountSwitched: "{from} no está disponible por ahora. Esta llamada usa {to}.",
-  quotaUntil: "Se alcanzó el límite de uso. Podrás volver a llamar a partir de: {when}.",
-  noEngine: "No hay ningún motor de voz instalado.",
-  refused: "No permitiste {engine} en tus llamadas.",
-  openSettings: "Ajustes de voz",
-  consentRefused: "{engine} no está permitido en tus llamadas",
-  consentGranted: "{engine} está permitido en tus llamadas",
-  consentAgain: "Volver a preguntar",
-  mute: "Silenciar el micrófono",
-  unmute: "Volver a activar el micrófono",
-  openConversation: "Abrir la conversación",
-  restart: "Llamar de nuevo",
-  phase: {
-    connecting: "Conectando…",
-    reconnecting: "Reconectando…",
-    ended: "Llamada finalizada"
-  },
-  activity: {
-    listening: "Escuchando",
-    hearing: "Te oye",
-    working: "Trabajando en ello",
-    speaking: "Hablando"
-  },
-  didNotCatch: "No te he entendido. ¿Puedes repetirlo?",
-  noWrittenAnswer: "El agente terminó sin una respuesta escrita.",
-  stillLoading: "La conversación aún se está cargando. Inténtalo de nuevo en un momento.",
-  notLoaded: "No se pudo cargar la conversación, así que no se envió nada.",
-  tooMany: "Ya hay demasiadas peticiones en espera. Inténtalo cuando termine alguna.",
-  requestFailed: "No se pudo enviar la petición.",
-  sendUnconfirmed: "Envío sin confirmar. Revisa la conversación antes de repetir tu petición.",
-  answerUnconfirmed: "Petición enviada. Es posible que la respuesta no se lea en voz alta. Consulta la conversación.",
-  notOpened: "No se pudo iniciar la llamada.",
-  microphoneLost: "El micrófono se desconectó.",
-  endedLimit: "La llamada alcanzó su duración máxima.",
-  dropped: "La llamada se interrumpió.",
-  replaced: "Otra ventana u otro dispositivo se quedó con la llamada.",
-  problem: {
-    unavailable: "El motor de voz no está disponible.",
-    "needs-setup": "El motor de voz aún no está configurado.",
-    busy: "Ya se está iniciando otra llamada.",
-    denied: "Se denegó el acceso al micrófono.",
-    quota: "Se alcanzó el límite de uso del servicio de voz.",
-    account: "La cuenta elegida para tus llamadas no se puede usar. Elige otra en los ajustes de voz.",
-    network: "No se puede acceder al servicio de voz.",
-    crashed: "El motor de voz dejó de funcionar.",
-    unsupported: "El motor de voz no funciona con esta versión."
-  },
-  busy: "{agent} está en pleno trabajo. Tu mensaje saldrá en cuanto pueda recibir uno.",
-  heldByCard: "{agent} espera tu decisión en la pantalla y leerá tu mensaje después.",
-  form: {
-    opens: "{agent} tiene una pregunta para ti.",
-    opensMany: "{agent} tiene {count} preguntas para ti.",
-    position: "Pregunta {n} de {count}.",
-    choices: "Las opciones son: {choices}.",
-    several: "Puedes elegir varias.",
-    recommended: "{choice}, recomendada",
-    free: "Responde con tus palabras.",
-    unclear: "No he entendido una respuesta clara.",
-    ownHint: "Para responder con tus palabras, empieza por «mi respuesta es».",
-    dictate: "Adelante, te escucho.",
-    skipped: "Pregunta omitida.",
-    skippedAnswer: "(Pregunta omitida, sin respuesta)",
-    recapOne: "Tu respuesta: {answer}. ¿La envío?",
-    recapMany: "Tus respuestas: {answers}. ¿Las envío?",
-    confirmUnclear: "Di sí para enviar o dime qué hay que cambiar.",
-    whichChange: "¿Qué pregunta quieres cambiar?",
-    sent: "Enviado a {agent}.",
-    sendFailed: "Tus respuestas no se han enviado. Di sí para volver a intentarlo.",
-    cancelled: "He cerrado el formulario sin respuesta.",
-    gone: "Ese formulario ya está cerrado.",
-    onScreen: "{agent} necesita tu decisión en la pantalla. No puedo darla por ti."
-  },
-  hear: {
-    yes: "sí|claro|exacto|correcto|eso es|así es|confirmo|confirma|envía|enviar|envíalo|envíala|envíalos|envíalas|adelante|hazlo",
-    no: "no|todavía no|aún no|espera",
-    repeat: "repite|repítelo|repetir|otra vez|de nuevo|perdón|cuáles son las opciones|qué opciones hay|cuáles eran las opciones",
-    skip: "salta|saltar|sáltala|omite|omitir|paso|sin respuesta|ni idea|no lo sé|no sé",
-    cancel: "cancela|cancelar|cierra el formulario|cierra|cerrar|déjalo|olvídalo|para",
-    next: "siguiente|siguiente pregunta|continúa|sigue",
-    back: "atrás|vuelve|anterior|pregunta anterior",
-    change: "cambia|cambiar|corrige|corregir|modifica|modificar|edita",
-    all: "todas|todos|todo|las dos|los dos|ambas|ambos",
-    also: "también|además|más",
-    own: "mi respuesta es|yo diría|ninguna|ninguno|ninguna de ellas|otra cosa|otra respuesta|con mis palabras|ni una ni otra",
-    agent: "dile al agente|pregúntale al agente|para el agente",
-    asks: "qué|por qué|cómo|quién|cuándo|dónde|cuál|cuáles|cuánto|puedes|podrías|hay|es posible",
-    not: "no|nunca|sin|excepto|salvo|ni|en vez de|en lugar de",
-    filler: "el|la|los|las|lo|un|una|unos|unas|yo|tú|nosotros|es|son|sería|y|o|a|al|de|del|con|para|por|en|me|mi|mis|quiero|quisiera|querría|prefiero|elijo|elegir|escojo|escoger|tomo|voy|vamos|opción|opciones|número|pregunta|respuesta|favor|por favor|vale|ok|okay|eh|pues|bueno|entonces|mejor|que|esa|ese|eso|esta|este|sí|gracias",
-    ordinals: "primera/primero/primer/primeras/primeros|segunda/segundo|tercera/tercero/tercer|cuarta/cuarto|quinta/quinto|sexta/sexto|séptima/séptimo|octava/octavo|novena/noveno|décima/décimo",
-    cardinals: "uno/una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez",
-    last: "última|último",
-    recommended: "recomendada|recomendado|recomiendas|recomendación",
-    risky: "push|subir|sube|borrar|borra|eliminar|elimina|suprimir|publicar|publica|desplegar|despliega|enviar|envía"
-  }
-};
-
-// locales/fr.json
-var fr_default = {
-  settingsTitle: "Appels vocaux",
-  engine: "Moteur vocal",
-  engineAuto: "Automatique",
-  engineGone: "{engine} (n’est plus installé)",
-  account: "Compte",
-  accountAutoHint: "Votre compte habituel. S’il a atteint sa limite, le suivant prend le relais.",
-  accountChosenHint: "S’il a atteint sa limite, un autre de vos comptes prend le relais.",
-  accountUntil: "Limite atteinte jusqu’à : {when}. Un autre de vos comptes prend le relais d’ici là.",
-  accountUnavailable: "Indisponible pour le moment. Un autre de vos comptes prend le relais.",
-  accountGone: "Le compte « {account} » n’est plus utilisable pour les appels. Le choix est désormais automatique.",
-  accountSwitched: "Le compte « {from} » est indisponible pour le moment. Cet appel utilise « {to} ».",
-  quotaUntil: "La limite d’utilisation est atteinte. Vous pourrez rappeler à partir de : {when}.",
-  noEngine: "Aucun moteur vocal n’est installé.",
-  refused: "Vous n’avez pas autorisé {engine} dans vos appels.",
-  openSettings: "Réglages de la voix",
-  consentRefused: "{engine} n’est pas autorisé dans vos appels",
-  consentGranted: "{engine} est autorisé dans vos appels",
-  consentAgain: "Redemander",
-  mute: "Couper le micro",
-  unmute: "Rouvrir le micro",
-  openConversation: "Ouvrir la conversation",
-  restart: "Rappeler",
-  phase: {
-    connecting: "Connexion…",
-    reconnecting: "Reconnexion…",
-    ended: "Appel terminé"
-  },
-  activity: {
-    listening: "À l’écoute",
-    hearing: "Vous entend",
-    working: "Au travail",
-    speaking: "Parle"
-  },
-  didNotCatch: "Je n’ai pas compris. Pouvez-vous répéter ?",
-  noWrittenAnswer: "L'agent a terminé sans réponse écrite.",
-  stillLoading: "La conversation est encore en cours de chargement. Réessayez dans un instant.",
-  notLoaded: "La conversation n’a pas pu être chargée : rien n’a été envoyé.",
-  tooMany: "Trop de demandes attendent déjà. Réessayez quand l’une d’elles sera terminée.",
-  requestFailed: "La demande n’a pas pu être envoyée.",
-  sendUnconfirmed: "Envoi non confirmé. Vérifiez la conversation avant de répéter votre demande.",
-  answerUnconfirmed: "Demande envoyée. La réponse risque de ne pas être lue à voix haute. Consultez la conversation.",
-  notOpened: "L’appel n’a pas pu démarrer.",
-  microphoneLost: "Le micro a été débranché.",
-  endedLimit: "L’appel a atteint sa durée maximale.",
-  dropped: "L’appel a été interrompu.",
-  replaced: "L’appel a été repris par une autre fenêtre ou un autre appareil.",
-  problem: {
-    unavailable: "Le moteur vocal n’est pas disponible.",
-    "needs-setup": "Le moteur vocal n’est pas encore configuré.",
-    busy: "Un autre appel est déjà en train de démarrer.",
-    denied: "L’accès au micro a été refusé.",
-    quota: "La limite d’utilisation du service vocal est atteinte.",
-    account: "Le compte choisi pour vos appels n’est pas utilisable. Choisissez-en un autre dans les réglages de la voix.",
-    network: "Le service vocal est injoignable.",
-    crashed: "Le moteur vocal a cessé de fonctionner.",
-    unsupported: "Le moteur vocal ne fonctionne pas avec cette version."
-  },
-  busy: "{agent} est en plein travail. Votre message part dès qu’il peut en recevoir un.",
-  heldByCard: "{agent} attend votre décision à l’écran, et lira votre message juste après.",
-  form: {
-    opens: "{agent} a une question pour vous.",
-    opensMany: "{agent} a {count} questions pour vous.",
-    position: "Question {n} sur {count}.",
-    choices: "Les choix sont : {choices}.",
-    several: "Vous pouvez en choisir plusieurs.",
-    recommended: "{choice}, recommandé",
-    free: "Répondez avec vos mots.",
-    unclear: "Je n’ai pas compris votre réponse.",
-    ownHint: "Pour répondre avec vos mots, commencez par « ma réponse est ».",
-    dictate: "Allez-y, je vous écoute.",
-    skipped: "Question passée.",
-    skippedAnswer: "(Question passée, sans réponse)",
-    recapOne: "Votre réponse : {answer}. Je l’envoie ?",
-    recapMany: "Vos réponses : {answers}. Je les envoie ?",
-    confirmUnclear: "Dites oui pour envoyer, ou dites-moi ce qu’il faut changer.",
-    whichChange: "Quelle question voulez-vous changer ?",
-    sent: "Envoyé à {agent}.",
-    sendFailed: "Vos réponses ne sont pas parties. Dites oui pour réessayer.",
-    cancelled: "J’ai fermé le formulaire sans réponse.",
-    gone: "Ce formulaire est déjà fermé.",
-    onScreen: "{agent} a besoin de votre décision à l’écran. Je ne peux pas la donner à votre place."
-  },
-  hear: {
-    yes: "oui|ouais|ouaip|exact|exactement|c’est ça|c’est bon|tout à fait|confirme|je confirme|valide|envoie|envoyer|envoyez|envoie-le|envoie-la|envoie-les|vas-y|allez-y",
-    no: "non|nan|pas encore|attends|attendez",
-    repeat: "répète|répéter|répétez|redis|redites|relis|relire|encore une fois|pardon|quels sont les choix|quels étaient les choix|c’est quoi les choix|c’est quoi les options",
-    skip: "passe|passer|passe celle-ci|saute|sauter|sans réponse|aucune idée|je ne sais pas|je sais pas|sais pas",
-    cancel: "annule|annuler|annulez|ferme le formulaire|ferme|laisse tomber|oublie|stop|arrête",
-    next: "suivant|suivante|question suivante|la suite|continue",
-    back: "retour|reviens|précédent|précédente|question précédente",
-    change: "change|changer|changez|corrige|corriger|modifie|modifier|refais",
-    all: "tous|toutes|tout|les deux|tous les deux|toutes les deux",
-    also: "aussi|également|en plus|plus",
-    own: "ma réponse est|ma réponse c’est|je dirais|aucun|aucune|aucun des deux|aucune des deux|autre chose|une autre réponse|avec mes mots|ni l’un ni l’autre|autre",
-    agent: "dis à l’agent|dis-lui|demande à l’agent|demande-lui|pour l’agent",
-    asks: "quoi|pourquoi|comment|qui|quand|où|quel|quelle|quels|quelles|est-ce que|est-ce|qu’est-ce|c’est quoi|peux-tu|pouvez-vous|tu peux|combien",
-    not: "pas|ne|n|jamais|sans|sauf|ni|plutôt que|au lieu",
-    filler: "le|la|les|l|un|une|des|de|du|d|je|j|tu|on|nous|vous|il|elle|ce|c|ça|cela|celui|celle|ceux|celles|là|ci|est|sont|sera|et|ou|à|au|aux|en|pour|avec|sur|dans|moi|mon|ma|mes|veux|voudrais|préfère|prends|prendre|prendrai|vais|choisis|choisir|choisirai|mettre|mets|partir|pars|dirais|dis|serait|option|options|numéro|choix|question|réponse|s’il te plaît|s’il vous plaît|d’accord|ok|okay|euh|heu|ben|bah|bon|alors|donc|voilà|plutôt|oui|merci",
-    ordinals: "premier/première/premiers/premières/1er/1ère|deuxième/second/seconde|troisième|quatrième|cinquième|sixième|septième|huitième|neuvième|dixième",
-    cardinals: "un/une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix",
-    last: "dernier|dernière",
-    recommended: "recommandé|recommandée|recommandes|recommandez|conseillé|conseillée",
-    risky: "pousser|pousse|push|supprimer|supprime|effacer|efface|publier|publie|déployer|déploie|envoyer|envoie"
-  }
-};
-
-// locales/it.json
-var it_default = {
-  settingsTitle: "Chiamate vocali",
-  engine: "Motore vocale",
-  engineAuto: "Automatico",
-  engineGone: "{engine} (non più installato)",
-  account: "Account",
-  accountAutoHint: "Il tuo account abituale. Se ha raggiunto il limite, subentra il successivo.",
-  accountChosenHint: "Se ha raggiunto il limite, subentra un altro dei tuoi account.",
-  accountUntil: "Limite raggiunto fino a: {when}. Nel frattempo subentra un altro dei tuoi account.",
-  accountUnavailable: "Al momento non disponibile. Subentra un altro dei tuoi account.",
-  accountGone: "{account} non può più essere usato per le chiamate. Ora l’account viene scelto automaticamente.",
-  accountSwitched: "{from} al momento non è disponibile. Questa chiamata usa {to}.",
-  quotaUntil: "È stato raggiunto il limite d’uso. Potrai richiamare a partire da: {when}.",
-  noEngine: "Nessun motore vocale installato.",
-  refused: "Non hai consentito {engine} nelle tue chiamate.",
-  openSettings: "Impostazioni vocali",
-  consentRefused: "{engine} non è consentito nelle tue chiamate",
-  consentGranted: "{engine} è consentito nelle tue chiamate",
-  consentAgain: "Chiedi di nuovo",
-  mute: "Disattiva il microfono",
-  unmute: "Riattiva il microfono",
-  openConversation: "Apri la conversazione",
-  restart: "Richiama",
-  phase: {
-    connecting: "Connessione…",
-    reconnecting: "Riconnessione…",
-    ended: "Chiamata terminata"
-  },
-  activity: {
-    listening: "In ascolto",
-    hearing: "Ti sente",
-    working: "Al lavoro",
-    speaking: "Sta parlando"
-  },
-  didNotCatch: "Non ho capito. Puoi ripetere?",
-  noWrittenAnswer: "L’agente ha terminato senza una risposta scritta.",
-  stillLoading: "La conversazione è ancora in caricamento. Riprova tra un momento.",
-  notLoaded: "Non è stato possibile caricare la conversazione: non è stato inviato nulla.",
-  tooMany: "Ci sono già troppe richieste in attesa. Riprova quando una sarà conclusa.",
-  requestFailed: "Non è stato possibile inviare la richiesta.",
-  sendUnconfirmed: "Invio non confermato. Controlla la conversazione prima di ripetere la richiesta.",
-  answerUnconfirmed: "Richiesta inviata. La risposta potrebbe non essere letta ad alta voce. Controlla la conversazione.",
-  notOpened: "Non è stato possibile avviare la chiamata.",
-  microphoneLost: "Il microfono è stato scollegato.",
-  endedLimit: "La chiamata ha raggiunto la durata massima.",
-  dropped: "La chiamata è stata interrotta.",
-  replaced: "La chiamata è stata presa da un’altra finestra o da un altro dispositivo.",
-  problem: {
-    unavailable: "Il motore vocale non è disponibile.",
-    "needs-setup": "Il motore vocale non è ancora configurato.",
-    busy: "Un’altra chiamata si sta già avviando.",
-    denied: "L’accesso al microfono è stato negato.",
-    quota: "È stato raggiunto il limite d’uso del servizio vocale.",
-    account: "L’account scelto per le tue chiamate non può essere usato. Scegline un altro nelle impostazioni della voce.",
-    network: "Il servizio vocale non è raggiungibile.",
-    crashed: "Il motore vocale ha smesso di funzionare.",
-    unsupported: "Il motore vocale non funziona con questa versione."
-  },
-  busy: "{agent} è nel mezzo di un lavoro. Il tuo messaggio parte appena può riceverne uno.",
-  heldByCard: "{agent} aspetta la tua decisione sullo schermo e leggerà il messaggio subito dopo.",
-  form: {
-    opens: "{agent} ha una domanda per te.",
-    opensMany: "{agent} ha {count} domande per te.",
-    position: "Domanda {n} di {count}.",
-    choices: "Le scelte sono: {choices}.",
-    several: "Puoi sceglierne più di una.",
-    recommended: "{choice}, consigliata",
-    free: "Rispondi con parole tue.",
-    unclear: "Non ho capito una risposta chiara.",
-    ownHint: "Per rispondere con parole tue, inizia con «la mia risposta è».",
-    dictate: "Dimmi pure, ti ascolto.",
-    skipped: "Domanda saltata.",
-    skippedAnswer: "(Domanda saltata, nessuna risposta)",
-    recapOne: "La tua risposta: {answer}. La invio?",
-    recapMany: "Le tue risposte: {answers}. Le invio?",
-    confirmUnclear: "Di’ sì per inviare, oppure dimmi cosa cambiare.",
-    whichChange: "Quale domanda vuoi cambiare?",
-    sent: "Inviato a {agent}.",
-    sendFailed: "Le tue risposte non sono partite. Di’ sì per riprovare.",
-    cancelled: "Ho chiuso il modulo senza risposta.",
-    gone: "Quel modulo è già chiuso.",
-    onScreen: "{agent} ha bisogno della tua decisione sullo schermo. Non posso darla al posto tuo."
-  },
-  hear: {
-    yes: "sì|certo|esatto|esattamente|giusto|corretto|va bene così|confermo|conferma|invia|inviala|inviale|manda|procedi|vai",
-    no: "no|non ancora|aspetta",
-    repeat: "ripeti|ripetere|di nuovo|ancora una volta|scusa|come|quali sono le scelte|quali sono le opzioni|quali erano le opzioni",
-    skip: "salta|saltare|saltala|passo|nessuna risposta|nessuna idea|non lo so|non so",
-    cancel: "annulla|annullare|chiudi il modulo|chiudi|lascia stare|lascia perdere|stop|basta",
-    next: "avanti|prossima|prossima domanda|continua",
-    back: "indietro|torna indietro|precedente|domanda precedente",
-    change: "cambia|cambiare|correggi|correggere|modifica|modificare",
-    all: "tutte|tutti|tutto|tutte e due|tutti e due|entrambe|entrambi",
-    also: "anche|inoltre|più",
-    own: "la mia risposta è|io direi|direi|nessuna di queste|nessuno di questi|nessuna|nessuno|qualcos’altro|un’altra risposta|con parole mie|altro",
-    agent: "di’ all’agente|chiedi all’agente|per l’agente",
-    asks: "cosa|che cosa|perché|come|chi|quando|dove|quale|quali|quanto|puoi|potresti|c’è|ci sono",
-    not: "non|mai|senza|tranne|eccetto|né|invece di|invece che",
-    filler: "il|lo|la|i|gli|le|l|un|uno|una|io|tu|noi|è|sono|sarebbe|e|o|a|al|alla|di|del|della|con|per|in|su|mi|mio|mia|voglio|vorrei|preferisco|scelgo|scegliere|prendo|prendere|andiamo|vado|opzione|opzioni|numero|scelta|domanda|risposta|favore|per favore|ok|okay|eh|ehm|beh|allora|quindi|meglio|quella|quello|questa|questo|che|sì|grazie|direi",
-    ordinals: "prima/primo/prime/primi|seconda/secondo|terza/terzo|quarta/quarto|quinta/quinto|sesta/sesto|settima/settimo|ottava/ottavo|nona/nono|decima/decimo",
-    cardinals: "uno/una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci",
-    last: "ultima|ultimo",
-    recommended: "consigliata|consigliato|raccomandata|raccomandato|consigli",
-    risky: "push|cancellare|cancella|eliminare|elimina|rimuovere|rimuovi|pubblicare|pubblica|distribuire|inviare|invia|mandare"
-  }
-};
-
-// locales/ja.json
-var ja_default = {
-  settingsTitle: "音声通話",
-  engine: "音声エンジン",
-  engineAuto: "自動",
-  account: "アカウント",
-  accountAutoHint: "いつものアカウントを使います。上限に達している場合は、次のアカウントに切り替わります。",
-  accountChosenHint: "上限に達している場合は、ご自身の別のアカウントに切り替わります。",
-  accountUntil: "{when} まで上限に達しています。それまでは別のアカウントに切り替わります。",
-  accountUnavailable: "現在利用できません。ご自身の別のアカウントに切り替わります。",
-  accountGone: "{account} は通話に使えなくなりました。アカウントは自動で選択されます。",
-  accountSwitched: "{from} は現在利用できません。この通話では {to} を使います。",
-  quotaUntil: "利用上限に達しました。{when} 以降にもう一度通話できます。",
-  engineGone: "{engine}(インストールされていません)",
-  noEngine: "音声エンジンがインストールされていません。",
-  refused: "{engine} の通話での使用は許可されていません。",
-  openSettings: "音声の設定",
-  consentRefused: "{engine} は通話で許可されていません",
-  consentGranted: "{engine} は通話で許可されています",
-  consentAgain: "もう一度確認する",
-  mute: "マイクをミュート",
-  unmute: "マイクをオンに戻す",
-  openConversation: "会話を開く",
-  restart: "もう一度通話する",
-  phase: {
-    connecting: "接続中…",
-    reconnecting: "再接続中…",
-    ended: "通話終了"
-  },
-  activity: {
-    listening: "待機中",
-    hearing: "聞き取り中",
-    working: "作業中",
-    speaking: "発話中"
-  },
-  didNotCatch: "聞き取れませんでした。もう一度お願いします。",
-  noWrittenAnswer: "エージェントは文章での回答なしで完了しました。",
-  stillLoading: "会話を読み込んでいます。少し待ってからもう一度お試しください。",
-  notLoaded: "会話を読み込めなかったため、何も送信していません。",
-  tooMany: "待機中の依頼が多すぎます。いずれかが終わってからもう一度お試しください。",
-  requestFailed: "依頼を送信できませんでした。",
-  sendUnconfirmed: "送信を確認できません。依頼を繰り返す前に会話を確認してください。",
-  answerUnconfirmed: "依頼を送信しました。回答が読み上げられない場合があります。会話を確認してください。",
-  notOpened: "通話を開始できませんでした。",
-  microphoneLost: "マイクが切断されました。",
-  endedLimit: "通話が最大時間に達しました。",
-  dropped: "通話が中断されました。",
-  replaced: "別のウィンドウまたはデバイスが通話を引き継ぎました。",
-  problem: {
-    unavailable: "音声エンジンを利用できません。",
-    "needs-setup": "音声エンジンがまだ設定されていません。",
-    busy: "別の通話を開始しているところです。",
-    denied: "マイクへのアクセスが拒否されました。",
-    quota: "音声サービスの利用上限に達しました。",
-    account: "通話用に選んだアカウントは使えません。音声の設定で別のアカウントを選んでください。",
-    network: "音声サービスに接続できません。",
-    crashed: "音声エンジンが停止しました。",
-    unsupported: "音声エンジンはこのバージョンでは動作しません。"
-  },
-  busy: "{agent}は作業中です。受け取れるようになりしだい、メッセージを渡します。",
-  heldByCard: "{agent}は画面でのご判断を待っています。メッセージはそのあとで読まれます。",
-  form: {
-    opens: "{agent}から質問があります。",
-    opensMany: "{agent}から{count}件の質問があります。",
-    position: "{count}件中{n}件目の質問です。",
-    choices: "選択肢は次のとおりです。{choices}。",
-    several: "複数選べます。",
-    recommended: "{choice}、おすすめ",
-    free: "自由にお答えください。",
-    unclear: "お答えをはっきり聞き取れませんでした。",
-    ownHint: "自分の言葉で答えるときは「私の答えは」から始めてください。",
-    dictate: "どうぞ、お話しください。",
-    skipped: "スキップしました。",
-    skippedAnswer: "（スキップ、回答なし）",
-    recapOne: "回答は「{answer}」です。送信しますか？",
-    recapMany: "回答は次のとおりです。{answers}。送信しますか？",
-    confirmUnclear: "送信するなら「はい」、変更するなら変更したい内容を言ってください。",
-    whichChange: "どの質問を変更しますか？",
-    sent: "{agent}に送信しました。",
-    sendFailed: "回答を送信できませんでした。もう一度試すなら「はい」と言ってください。",
-    cancelled: "回答せずにフォームを閉じました。",
-    gone: "そのフォームはすでに閉じられています。",
-    onScreen: "{agent}が画面でのご判断を必要としています。私が代わりに決めることはできません。"
-  },
-  hear: {
-    yes: "はい|ええ|うん|そうです|その通り|正しい|送信して|送信|送って|確認",
-    no: "いいえ|いや|違います|違う|まだ|待って",
-    repeat: "もう一度|もう一回|繰り返して|繰り返し|選択肢は何|選択肢を教えて",
-    skip: "スキップ|飛ばして|とばして|回答なし|わかりません|分かりません|わからない|分からない",
-    cancel: "キャンセル|取り消し|取り消して|フォームを閉じて|閉じて|やめて|やめる|中止",
-    next: "次|次へ|次の質問|続けて",
-    back: "戻って|戻る|前の質問",
-    change: "変更|変えて|変える|直して|修正",
-    all: "全部|すべて|全て|両方|どちらも",
-    also: "それから|さらに|加えて",
-    own: "私の答えは|どれでもない|どれでもありません|どちらでもない|他の答え|ほかの答え|別の答え|自分の言葉で",
-    agent: "エージェントに伝えて|エージェントに聞いて",
-    asks: "何|なぜ|どうして|どうやって|誰|いつ|どこ|どれ|どの",
-    not: "ではない|じゃない|ではなく|じゃなく|以外|なし",
-    filler: "お願いします|お願い|です|でお願い|にします|にして|します|して|ください|それ|これ|あれ|私|えっと|ええと|あの|じゃあ|では|選択肢|選ぶ|選びます|選んで|番号|質問|答え|回答|目|番|つ|の|は|が|を|に|で|と|も|や|方|ほう|オプション|ありがとう|ok",
-    ordinals: "一番目/一つ目/ひとつ目/1番目/1つ目/最初|二番目/二つ目/ふたつ目/2番目/2つ目|三番目/三つ目/みっつ目/3番目/3つ目|四番目/四つ目/4番目/4つ目|五番目/五つ目/5番目/5つ目|六番目/六つ目/6番目/6つ目|七番目/七つ目/7番目/7つ目|八番目/八つ目/8番目/8つ目|九番目/九つ目/9番目/9つ目|十番目/10番目",
-    cardinals: "一番/一|二番/二|三番/三|四番/四|五番/五|六番/六|七番/七|八番/八|九番/九|十番/十",
-    last: "最後",
-    recommended: "おすすめ|お勧め|推奨",
-    risky: "プッシュ|push|削除|消去|公開|デプロイ|送信"
-  }
-};
-
-// locales/ko.json
-var ko_default = {
-  settingsTitle: "음성 통화",
-  engine: "음성 엔진",
-  engineAuto: "자동",
-  account: "계정",
-  accountAutoHint: "평소 사용하는 계정입니다. 한도에 도달하면 다음 계정으로 전환됩니다.",
-  accountChosenHint: "한도에 도달하면 내 다른 계정으로 전환됩니다.",
-  accountUntil: "{when}까지 한도에 도달한 상태입니다. 그때까지 내 다른 계정으로 전환됩니다.",
-  accountUnavailable: "지금은 사용할 수 없습니다. 내 다른 계정으로 전환됩니다.",
-  accountGone: "{account} 계정은 더 이상 통화에 사용할 수 없습니다. 이제 계정이 자동으로 선택됩니다.",
-  accountSwitched: "{from} 계정은 지금 사용할 수 없습니다. 이 통화는 {to} 계정을 사용합니다.",
-  quotaUntil: "사용 한도에 도달했습니다. {when}부터 다시 통화할 수 있습니다.",
-  engineGone: "{engine}(더 이상 설치되어 있지 않음)",
-  noEngine: "설치된 음성 엔진이 없습니다.",
-  refused: "통화에서 {engine} 사용을 허용하지 않았습니다.",
-  openSettings: "음성 설정",
-  consentRefused: "{engine}이(가) 통화에서 허용되지 않음",
-  consentGranted: "{engine}이(가) 통화에서 허용됨",
-  consentAgain: "다시 묻기",
-  mute: "마이크 음소거",
-  unmute: "마이크 다시 켜기",
-  openConversation: "대화 열기",
-  restart: "다시 통화하기",
-  phase: {
-    connecting: "연결 중…",
-    reconnecting: "다시 연결 중…",
-    ended: "통화 종료"
-  },
-  activity: {
-    listening: "듣는 중",
-    hearing: "말씀을 듣는 중",
-    working: "작업 중",
-    speaking: "말하는 중"
-  },
-  didNotCatch: "잘 듣지 못했습니다. 다시 말씀해 주시겠어요?",
-  noWrittenAnswer: "에이전트가 글로 된 답변 없이 작업을 마쳤습니다.",
-  stillLoading: "대화를 아직 불러오는 중입니다. 잠시 후 다시 시도하세요.",
-  notLoaded: "대화를 불러오지 못해 아무것도 보내지 않았습니다.",
-  tooMany: "이미 대기 중인 요청이 너무 많습니다. 하나가 끝나면 다시 시도하세요.",
-  requestFailed: "요청을 보내지 못했습니다.",
-  sendUnconfirmed: "전송 여부를 확인할 수 없습니다. 요청을 반복하기 전에 대화를 확인하세요.",
-  answerUnconfirmed: "요청을 보냈습니다. 답변이 음성으로 재생되지 않을 수 있으니 대화를 확인하세요.",
-  notOpened: "통화를 시작하지 못했습니다.",
-  microphoneLost: "마이크 연결이 끊어졌습니다.",
-  endedLimit: "통화가 최대 시간에 도달했습니다.",
-  dropped: "통화가 중단되었습니다.",
-  replaced: "다른 창이나 기기가 통화를 이어받았습니다.",
-  problem: {
-    unavailable: "음성 엔진을 사용할 수 없습니다.",
-    "needs-setup": "음성 엔진이 아직 설정되지 않았습니다.",
-    busy: "다른 통화가 이미 시작되고 있습니다.",
-    denied: "마이크 접근이 거부되었습니다.",
-    quota: "음성 서비스의 사용 한도에 도달했습니다.",
-    account: "통화용으로 선택한 계정을 사용할 수 없습니다. 음성 설정에서 다른 계정을 선택하세요.",
-    network: "음성 서비스에 연결할 수 없습니다.",
-    crashed: "음성 엔진이 작동을 멈췄습니다.",
-    unsupported: "음성 엔진이 이 버전에서 작동하지 않습니다."
-  },
-  busy: "{agent} 에이전트가 작업 중입니다. 메시지를 받을 수 있게 되는 대로 전달됩니다.",
-  heldByCard: "{agent} 에이전트가 화면에서 결정을 기다리고 있습니다. 메시지는 그다음에 읽습니다.",
-  form: {
-    opens: "{agent} 에이전트가 질문이 있습니다.",
-    opensMany: "{agent} 에이전트가 질문 {count}개를 보냈습니다.",
-    position: "{count}개 중 {n}번째 질문입니다.",
-    choices: "선택지는 다음과 같습니다. {choices}.",
-    several: "여러 개를 고를 수 있습니다.",
-    recommended: "{choice}, 추천",
-    free: "편하게 말씀해 주세요.",
-    unclear: "답변을 분명히 알아듣지 못했습니다.",
-    ownHint: "직접 답하려면 “제 답은”으로 시작해 주세요.",
-    dictate: "네, 말씀하세요.",
-    skipped: "건너뛰었습니다.",
-    skippedAnswer: "(건너뜀, 답변 없음)",
-    recapOne: "답변은 {answer}입니다. 보낼까요?",
-    recapMany: "답변은 다음과 같습니다. {answers}. 보낼까요?",
-    confirmUnclear: "보내려면 “네”라고 하시고, 바꿀 것이 있으면 말씀해 주세요.",
-    whichChange: "어느 질문을 바꿀까요?",
-    sent: "{agent} 에이전트에게 보냈습니다.",
-    sendFailed: "답변을 보내지 못했습니다. 다시 시도하려면 “네”라고 말씀해 주세요.",
-    cancelled: "답변 없이 양식을 닫았습니다.",
-    gone: "그 양식은 이미 닫혔습니다.",
-    onScreen: "{agent} 에이전트가 화면에서 결정을 내려 주기를 기다립니다. 제가 대신 결정할 수는 없습니다."
-  },
-  hear: {
-    yes: "네|예|응|맞아요|맞습니다|그래요|보내|보내 줘|보내세요|보내주세요|전송|확인",
-    no: "아니요|아니오|아니|아직|잠깐",
-    repeat: "다시|다시 말해|다시 한번|한번 더|반복|선택지가 뭐|뭐라고",
-    skip: "건너뛰기|건너뛰어|건너뛸게요|넘어가|답변 없음|모르겠어요|모르겠습니다|몰라",
-    cancel: "취소|양식 닫아|닫아|닫기|그만|됐어요|중지",
-    next: "다음|다음 질문|계속",
-    back: "뒤로|돌아가|이전|이전 질문",
-    change: "바꿔|바꿀래|변경|수정|고쳐",
-    all: "전부|모두|둘 다|다요",
-    also: "그리고 또|추가로|또한",
-    own: "제 답은|내 답은|그중에 없어|둘 다 아니|다른 답|다른 거|제 말로",
-    agent: "에이전트에게 전해|에이전트에게 물어",
-    asks: "뭐|무엇|왜|어떻게|누가|언제|어디|어느|어떤",
-    not: "말고|아닌|빼고|제외|없이",
-    filler: "주세요|해주세요|해 줘|할게요|할게|으로|로|요|이요|입니다|이에요|예요|그거|그것|이거|저는|제가|나는|음|어|그럼|선택지|선택|고를게요|번호|질문|답변|답|거|것|은|는|이|가|을|를|의|와|과|하고|랑|옵션|감사합니다|ok",
-    ordinals: "첫 번째/첫째/1번째/1번|두 번째/둘째/2번째/2번|세 번째/셋째/3번째/3번|네 번째/넷째/4번째/4번|다섯 번째/5번째/5번|여섯 번째/6번째/6번|일곱 번째/7번째/7번|여덟 번째/8번째/8번|아홉 번째/9번째/9번|열 번째/10번째/10번",
-    cardinals: "일번/하나|이번/둘|삼번/셋|사번/넷|오번/다섯|육번/여섯|칠번/일곱|팔번/여덟|구번/아홉|십번/열",
-    last: "마지막",
-    recommended: "추천|권장",
-    risky: "푸시|push|삭제|지우기|제거|게시|배포|전송|보내기"
-  }
-};
-
-// locales/nl.json
-var nl_default = {
-  settingsTitle: "Spraakoproepen",
-  engine: "Spraakengine",
-  engineAuto: "Automatisch",
-  account: "Account",
-  accountAutoHint: "Je gebruikelijke account. Als de limiet daarvan is bereikt, neemt het volgende het over.",
-  accountChosenHint: "Als de limiet daarvan is bereikt, neemt een ander account van jou het over.",
-  accountUntil: "Limiet bereikt tot {when}. Tot dan neemt een ander account van jou het over.",
-  accountUnavailable: "Nu niet beschikbaar. Een ander account van jou neemt het over.",
-  accountGone: "{account} kan niet meer voor oproepen worden gebruikt. Het account wordt nu automatisch gekozen.",
-  accountSwitched: "{from} is nu niet beschikbaar. Deze oproep gebruikt {to}.",
-  quotaUntil: "De gebruikslimiet is bereikt. Je kunt weer bellen vanaf {when}.",
-  engineGone: "{engine} (niet meer geïnstalleerd)",
-  noEngine: "Er is geen spraakengine geïnstalleerd.",
-  refused: "Je hebt {engine} niet toegestaan in je oproepen.",
-  openSettings: "Steminstellingen",
-  consentRefused: "{engine} is niet toegestaan in je oproepen",
-  consentGranted: "{engine} is toegestaan in je oproepen",
-  consentAgain: "Opnieuw vragen",
-  mute: "Microfoon dempen",
-  unmute: "Microfoon weer aanzetten",
-  openConversation: "Gesprek openen",
-  restart: "Opnieuw bellen",
-  phase: {
-    connecting: "Verbinden…",
-    reconnecting: "Opnieuw verbinden…",
-    ended: "Oproep beëindigd"
-  },
-  activity: {
-    listening: "Luistert",
-    hearing: "Hoort je",
-    working: "Is ermee bezig",
-    speaking: "Spreekt"
-  },
-  didNotCatch: "Dat heb ik niet verstaan. Kun je het herhalen?",
-  noWrittenAnswer: "De agent is klaar zonder geschreven antwoord.",
-  stillLoading: "Het gesprek wordt nog geladen. Probeer het zo opnieuw.",
-  notLoaded: "Het gesprek kon niet worden geladen, er is niets verzonden.",
-  tooMany: "Er wachten al te veel verzoeken. Probeer het opnieuw als er een klaar is.",
-  requestFailed: "Het verzoek kon niet worden verzonden.",
-  sendUnconfirmed: "Verzending niet bevestigd. Controleer het gesprek voordat je je verzoek herhaalt.",
-  answerUnconfirmed: "Verzoek verzonden. Het antwoord wordt mogelijk niet voorgelezen. Kijk in het gesprek.",
-  notOpened: "De oproep kon niet starten.",
-  microphoneLost: "De microfoon is losgekoppeld.",
-  endedLimit: "De oproep heeft de maximale duur bereikt.",
-  dropped: "De oproep is onderbroken.",
-  replaced: "De oproep is overgenomen door een ander venster of apparaat.",
-  problem: {
-    unavailable: "De spraakengine is niet beschikbaar.",
-    "needs-setup": "De spraakengine is nog niet ingesteld.",
-    busy: "Er wordt al een andere oproep gestart.",
-    denied: "Toegang tot de microfoon is geweigerd.",
-    quota: "De gebruikslimiet van de spraakdienst is bereikt.",
-    account: "Het account dat je voor je oproepen hebt gekozen, kan niet worden gebruikt. Kies een ander in de spraakinstellingen.",
-    network: "De spraakdienst is niet bereikbaar.",
-    crashed: "De spraakengine werkt niet meer.",
-    unsupported: "De spraakengine werkt niet met deze versie."
-  },
-  busy: "{agent} is ergens mee bezig. Je bericht gaat door zodra er een kan worden aangenomen.",
-  heldByCard: "{agent} wacht op je beslissing op het scherm en leest je bericht daarna.",
-  form: {
-    opens: "{agent} heeft een vraag voor je.",
-    opensMany: "{agent} heeft {count} vragen voor je.",
-    position: "Vraag {n} van {count}.",
-    choices: "De keuzes zijn: {choices}.",
-    several: "Je kunt er meer dan één kiezen.",
-    recommended: "{choice}, aanbevolen",
-    free: "Antwoord in je eigen woorden.",
-    unclear: "Ik heb geen duidelijk antwoord gehoord.",
-    ownHint: "Begin met ‘mijn antwoord is’ om in je eigen woorden te antwoorden.",
-    dictate: "Ga je gang, ik luister.",
-    skipped: "Overgeslagen.",
-    skippedAnswer: "(Overgeslagen, geen antwoord)",
-    recapOne: "Je antwoord: {answer}. Zal ik het versturen?",
-    recapMany: "Je antwoorden: {answers}. Zal ik ze versturen?",
-    confirmUnclear: "Zeg ja om te versturen, of zeg wat er anders moet.",
-    whichChange: "Welke vraag wil je wijzigen?",
-    sent: "Verstuurd naar {agent}.",
-    sendFailed: "Je antwoorden zijn niet verstuurd. Zeg ja om het opnieuw te proberen.",
-    cancelled: "Ik heb het formulier zonder antwoord gesloten.",
-    gone: "Dat formulier is al gesloten.",
-    onScreen: "{agent} heeft je beslissing op het scherm nodig. Die kan ik niet voor je nemen."
-  },
-  hear: {
-    yes: "ja|jawel|jazeker|klopt|precies|juist|correct|bevestig|verstuur|versturen|stuur|stuur maar|ga je gang|doe maar",
-    no: "nee|neen|nog niet|wacht",
-    repeat: "herhaal|herhalen|nog een keer|nog eens|opnieuw|wat zeg je|wat zijn de keuzes|wat waren de keuzes|welke opties zijn er",
-    skip: "sla over|overslaan|geen antwoord|geen idee|weet ik niet|ik weet het niet|pas",
-    cancel: "annuleer|annuleren|sluit het formulier|sluit|sluiten|laat maar|vergeet het|stop",
-    next: "volgende|volgende vraag|verder|ga verder",
-    back: "terug|ga terug|vorige|vorige vraag",
-    change: "wijzig|wijzigen|verander|veranderen|corrigeer|aanpassen",
-    all: "alle|allemaal|alles|allebei|beide|alle twee",
-    also: "ook|daarnaast|bovendien|plus",
-    own: "mijn antwoord is|ik zou zeggen|geen van die|geen van deze|geen van beide|geen van allen|iets anders|een ander antwoord|in mijn eigen woorden",
-    agent: "zeg tegen de agent|vraag de agent|voor de agent",
-    asks: "wat|waarom|hoe|wie|wanneer|waar|welke|welk|kun je|kan je|zou je|is er|zijn er",
-    not: "niet|geen|nooit|zonder|behalve|in plaats van",
-    filler: "de|het|een|ik|wij|we|jij|je|dat|die|dit|deze|is|zijn|en|of|met|voor|mij|me|mijn|van|op|in|aan|te|wil|zou|graag|liever|neem|nemen|kies|kiezen|ga|gaan|doe|optie|opties|nummer|keuze|vraag|antwoord|alsjeblieft|alstublieft|graag|oké|ok|okay|eh|uh|ehm|nou|dan|dus|maar|misschien|ja|bedankt|dank je",
-    ordinals: "eerste|tweede|derde|vierde|vijfde|zesde|zevende|achtste|negende|tiende",
-    cardinals: "een/één|twee|drie|vier|vijf|zes|zeven|acht|negen|tien",
-    last: "laatste",
-    recommended: "aanbevolen|aangeraden|aanrader|aanbeveling",
-    risky: "push|pushen|verwijder|verwijderen|wis|wissen|publiceer|publiceren|deploy|uitrollen|verstuur|versturen|stuur"
-  }
-};
-
-// locales/pl.json
-var pl_default = {
-  settingsTitle: "Rozmowy głosowe",
-  engine: "Silnik głosowy",
-  engineAuto: "Automatycznie",
-  account: "Konto",
-  accountAutoHint: "Twoje zwykłe konto. Jeśli osiągnęło limit, używane jest następne.",
-  accountChosenHint: "Jeśli osiągnęło limit, używane jest inne z Twoich kont.",
-  accountUntil: "Limit osiągnięty do: {when}. Do tego czasu używane jest inne z Twoich kont.",
-  accountUnavailable: "Chwilowo niedostępne. Używane jest inne z Twoich kont.",
-  accountGone: "Konta {account} nie można już używać do rozmów. Konto jest teraz wybierane automatycznie.",
-  accountSwitched: "Konto {from} jest chwilowo niedostępne. Ta rozmowa korzysta z konta {to}.",
-  quotaUntil: "Osiągnięto limit użycia. Możesz zadzwonić ponownie od: {when}.",
-  engineGone: "{engine} (już niezainstalowany)",
-  noEngine: "Nie zainstalowano żadnego silnika głosowego.",
-  refused: "Nie zezwolono na {engine} w rozmowach.",
-  openSettings: "Ustawienia głosu",
-  consentRefused: "{engine} nie ma zgody na udział w rozmowach",
-  consentGranted: "{engine} ma zgodę na udział w rozmowach",
-  consentAgain: "Zapytaj ponownie",
-  mute: "Wycisz mikrofon",
-  unmute: "Włącz ponownie mikrofon",
-  openConversation: "Otwórz rozmowę",
-  restart: "Zadzwoń ponownie",
-  phase: {
-    connecting: "Łączenie…",
-    reconnecting: "Ponowne łączenie…",
-    ended: "Rozmowa zakończona"
-  },
-  activity: {
-    listening: "Słucha",
-    hearing: "Słyszy Cię",
-    working: "Pracuje nad tym",
-    speaking: "Mówi"
-  },
-  didNotCatch: "Nie zrozumiałem. Czy możesz powtórzyć?",
-  noWrittenAnswer: "Agent zakończył bez pisemnej odpowiedzi.",
-  stillLoading: "Rozmowa wciąż się wczytuje. Spróbuj ponownie za chwilę.",
-  notLoaded: "Nie udało się wczytać rozmowy, więc nic nie wysłano.",
-  tooMany: "Zbyt wiele próśb już czeka. Spróbuj ponownie, gdy któraś się zakończy.",
-  requestFailed: "Nie udało się wysłać prośby.",
-  sendUnconfirmed: "Brak potwierdzenia wysłania. Sprawdź rozmowę, zanim powtórzysz prośbę.",
-  answerUnconfirmed: "Prośba wysłana. Odpowiedź może nie zostać odczytana na głos. Sprawdź rozmowę.",
-  notOpened: "Nie udało się rozpocząć rozmowy.",
-  microphoneLost: "Mikrofon został odłączony.",
-  endedLimit: "Rozmowa osiągnęła maksymalną długość.",
-  dropped: "Rozmowa została przerwana.",
-  replaced: "Rozmowę przejęło inne okno lub urządzenie.",
-  problem: {
-    unavailable: "Silnik głosowy jest niedostępny.",
-    "needs-setup": "Silnik głosowy nie jest jeszcze skonfigurowany.",
-    busy: "Inna rozmowa już się rozpoczyna.",
-    denied: "Odmówiono dostępu do mikrofonu.",
-    quota: "Osiągnięto limit użycia usługi głosowej.",
-    account: "Nie można użyć konta wybranego do Twoich rozmów. Wybierz inne w ustawieniach głosu.",
-    network: "Nie można połączyć się z usługą głosową.",
-    crashed: "Silnik głosowy przestał działać.",
-    unsupported: "Silnik głosowy nie działa z tą wersją."
-  },
-  busy: "{agent} jest w trakcie pracy. Twoja wiadomość zostanie przekazana, gdy tylko będzie to możliwe.",
-  heldByCard: "{agent} czeka na twoją decyzję na ekranie i przeczyta wiadomość zaraz potem.",
-  form: {
-    opens: "{agent} ma do ciebie pytanie.",
-    opensMany: "{agent} ma do ciebie pytania, razem {count}.",
-    position: "Pytanie {n} z {count}.",
-    choices: "Do wyboru: {choices}.",
-    several: "Możesz wybrać więcej niż jedną odpowiedź.",
-    recommended: "{choice}, zalecane",
-    free: "Odpowiedz własnymi słowami.",
-    unclear: "Nie udało mi się zrozumieć odpowiedzi.",
-    ownHint: "Aby odpowiedzieć własnymi słowami, zacznij od „moja odpowiedź to”.",
-    dictate: "Proszę mówić, słucham.",
-    skipped: "Pominięto.",
-    skippedAnswer: "(Pominięto, brak odpowiedzi)",
-    recapOne: "Twoja odpowiedź: {answer}. Wysłać?",
-    recapMany: "Twoje odpowiedzi: {answers}. Wysłać?",
-    confirmUnclear: "Powiedz tak, aby wysłać, albo powiedz, co zmienić.",
-    whichChange: "Które pytanie chcesz zmienić?",
-    sent: "Wysłano do: {agent}.",
-    sendFailed: "Odpowiedzi nie zostały wysłane. Powiedz tak, aby spróbować ponownie.",
-    cancelled: "Formularz został zamknięty bez odpowiedzi.",
-    gone: "Ten formularz jest już zamknięty.",
-    onScreen: "{agent} potrzebuje twojej decyzji na ekranie. Nie mogę podjąć jej za ciebie."
-  },
-  hear: {
-    yes: "tak|jasne|dokładnie|zgadza się|potwierdzam|wyślij|wysyłaj|wysłać|dawaj|zrób to",
-    no: "nie|jeszcze nie|czekaj|poczekaj",
-    repeat: "powtórz|powtórzyć|jeszcze raz|słucham|jakie są opcje|jakie były opcje|co jest do wyboru",
-    skip: "pomiń|pominąć|przeskocz|bez odpowiedzi|brak odpowiedzi|nie wiem|nie mam pojęcia|pas",
-    cancel: "anuluj|anulować|zamknij formularz|zamknij|zapomnij|nieważne|stop",
-    next: "dalej|następne|następne pytanie|kolejne",
-    back: "wstecz|wróć|cofnij|poprzednie|poprzednie pytanie",
-    change: "zmień|zmienić|popraw|poprawić|edytuj",
-    all: "wszystkie|wszystko|oba|obie|obydwa",
-    also: "też|także|również|plus",
-    own: "moja odpowiedź to|powiedziałbym|powiedziałabym|żadne z nich|żadna z nich|żaden z nich|żadne|coś innego|inna odpowiedź|własnymi słowami",
-    agent: "powiedz agentowi|zapytaj agenta|dla agenta",
-    asks: "co|dlaczego|czemu|jak|kto|kiedy|gdzie|który|która|które|jaki|jaka|jakie|czy|czy możesz|ile",
-    not: "nie|nigdy|bez|oprócz|ani|zamiast",
-    filler: "ja|my|ty|to|ta|ten|te|tą|tę|jest|są|będzie|i|oraz|lub|albo|z|ze|na|w|we|do|dla|mnie|mi|mój|moja|chcę|chciałbym|chciałabym|wolę|wybieram|wybrać|biorę|weź|wezmę|poproszę|proszę|opcja|opcję|opcje|numer|wybór|pytanie|odpowiedź|ok|okej|okay|no|yyy|eee|więc|może|raczej|tak|dziękuję|dzięki",
-    ordinals: "pierwsza/pierwszą/pierwszy/pierwsze/pierwszej|druga/drugą/drugi/drugie/drugiej|trzecia/trzecią/trzeci/trzecie/trzeciej|czwarta/czwartą/czwarty/czwarte|piąta/piątą/piąty/piąte|szósta/szóstą/szósty/szóste|siódma/siódmą/siódmy/siódme|ósma/ósmą/ósmy/ósme|dziewiąta/dziewiątą/dziewiąty/dziewiąte|dziesiąta/dziesiątą/dziesiąty/dziesiąte",
-    cardinals: "jeden/jedna/jedno|dwa/dwie|trzy|cztery|pięć|sześć|siedem|osiem|dziewięć|dziesięć",
-    last: "ostatnia|ostatnią|ostatni|ostatnie",
-    recommended: "zalecane|zalecana|zalecaną|zalecany|polecane|polecana|polecaną|rekomendowane|rekomendowana",
-    risky: "push|wypchnij|wypchnąć|usuń|usunąć|skasuj|skasować|opublikuj|opublikować|wdróż|wdrożyć|wyślij|wysłać"
-  }
-};
-
-// locales/pt-BR.json
-var pt_BR_default = {
-  settingsTitle: "Chamadas de voz",
-  engine: "Motor de voz",
-  engineAuto: "Automático",
-  account: "Conta",
-  accountAutoHint: "Sua conta habitual. Se ela atingiu o limite, a próxima assume.",
-  accountChosenHint: "Se ela atingiu o limite, outra das suas contas assume.",
-  accountUntil: "Limite atingido até: {when}. Enquanto isso, outra das suas contas assume.",
-  accountUnavailable: "Indisponível no momento. Outra das suas contas assume.",
-  accountGone: "{account} não pode mais ser usada nas chamadas. Agora a conta é escolhida automaticamente.",
-  accountSwitched: "{from} não está disponível no momento. Esta chamada usa {to}.",
-  quotaUntil: "O limite de uso foi atingido. Você poderá ligar de novo a partir de: {when}.",
-  engineGone: "{engine} (não está mais instalado)",
-  noEngine: "Nenhum motor de voz instalado.",
-  refused: "Você não permitiu {engine} nas suas chamadas.",
-  openSettings: "Configurações de voz",
-  consentRefused: "{engine} não é permitido nas suas chamadas",
-  consentGranted: "{engine} é permitido nas suas chamadas",
-  consentAgain: "Perguntar de novo",
-  mute: "Silenciar o microfone",
-  unmute: "Reativar o microfone",
-  openConversation: "Abrir a conversa",
-  restart: "Ligar de novo",
-  phase: {
-    connecting: "Conectando…",
-    reconnecting: "Reconectando…",
-    ended: "Chamada encerrada"
-  },
-  activity: {
-    listening: "Ouvindo",
-    hearing: "Ouvindo você",
-    working: "Trabalhando nisso",
-    speaking: "Falando"
-  },
-  didNotCatch: "Não entendi. Você pode repetir?",
-  noWrittenAnswer: "O agente terminou sem uma resposta escrita.",
-  stillLoading: "A conversa ainda está carregando. Tente de novo em instantes.",
-  notLoaded: "Não foi possível carregar a conversa, então nada foi enviado.",
-  tooMany: "Já há pedidos demais esperando. Tente de novo quando um terminar.",
-  requestFailed: "Não foi possível enviar o pedido.",
-  sendUnconfirmed: "Envio não confirmado. Confira a conversa antes de repetir o pedido.",
-  answerUnconfirmed: "Pedido enviado. Talvez a resposta não seja lida em voz alta. Confira a conversa.",
-  notOpened: "Não foi possível iniciar a chamada.",
-  microphoneLost: "O microfone foi desconectado.",
-  endedLimit: "A chamada atingiu a duração máxima.",
-  dropped: "A chamada foi interrompida.",
-  replaced: "A chamada foi assumida por outra janela ou dispositivo.",
-  problem: {
-    unavailable: "O motor de voz não está disponível.",
-    "needs-setup": "O motor de voz ainda não foi configurado.",
-    busy: "Outra chamada já está começando.",
-    denied: "O acesso ao microfone foi negado.",
-    quota: "O limite de uso do serviço de voz foi atingido.",
-    account: "A conta escolhida para suas chamadas não pode ser usada. Escolha outra nas configurações de voz.",
-    network: "Não é possível acessar o serviço de voz.",
-    crashed: "O motor de voz parou de funcionar.",
-    unsupported: "O motor de voz não funciona com esta versão."
-  },
-  busy: "{agent} está no meio de um trabalho. Sua mensagem segue assim que puder ser recebida.",
-  heldByCard: "{agent} está esperando sua decisão na tela e lê sua mensagem depois disso.",
-  form: {
-    opens: "{agent} tem uma pergunta para você.",
-    opensMany: "{agent} tem {count} perguntas para você.",
-    position: "Pergunta {n} de {count}.",
-    choices: "As opções são: {choices}.",
-    several: "Você pode escolher mais de uma.",
-    recommended: "{choice}, recomendada",
-    free: "Responda com suas palavras.",
-    unclear: "Não entendi uma resposta clara.",
-    ownHint: "Para responder com suas palavras, comece com “minha resposta é”.",
-    dictate: "Pode falar, estou ouvindo.",
-    skipped: "Pergunta pulada.",
-    skippedAnswer: "(Pergunta pulada, sem resposta)",
-    recapOne: "Sua resposta: {answer}. Posso enviar?",
-    recapMany: "Suas respostas: {answers}. Posso enviar?",
-    confirmUnclear: "Diga sim para enviar ou me diga o que mudar.",
-    whichChange: "Qual pergunta você quer mudar?",
-    sent: "Enviado para {agent}.",
-    sendFailed: "Suas respostas não foram enviadas. Diga sim para tentar de novo.",
-    cancelled: "Fechei o formulário sem resposta.",
-    gone: "Esse formulário já está fechado.",
-    onScreen: "{agent} precisa da sua decisão na tela. Não posso decidir por você."
-  },
-  hear: {
-    yes: "sim|claro|exato|exatamente|correto|certo|isso|isso mesmo|confirmo|confirma|envia|enviar|envie|pode enviar|manda|pode mandar|vai em frente",
-    no: "não|ainda não|espera",
-    repeat: "repete|repita|repetir|de novo|outra vez|como é|quais são as opções|quais eram as opções",
-    skip: "pula|pular|pule|passo|sem resposta|não sei|não faço ideia|nem ideia",
-    cancel: "cancela|cancelar|cancele|fecha o formulário|fecha|fechar|deixa pra lá|esquece|para",
-    next: "próxima|próxima pergunta|continua|segue",
-    back: "volta|voltar|anterior|pergunta anterior",
-    change: "muda|mudar|mude|altera|alterar|corrige|corrigir|troca|trocar",
-    all: "todas|todos|tudo|as duas|os dois|ambas|ambos",
-    also: "também|além disso|mais",
-    own: "minha resposta é|eu diria|nenhuma delas|nenhum deles|nenhuma|nenhum|outra coisa|outra resposta|com minhas palavras",
-    agent: "diz ao agente|fala para o agente|pergunta ao agente|para o agente",
-    asks: "o que|por que|como|quem|quando|onde|qual|quais|quanto|você pode|pode me|tem como|existe",
-    not: "não|nunca|sem|exceto|menos|nem|em vez de|ao invés de",
-    filler: "o|a|os|as|um|uma|eu|você|nós|a gente|é|são|seria|e|ou|de|do|da|com|para|pra|por|em|no|na|me|meu|minha|quero|queria|gostaria|prefiro|escolho|escolher|fico|ficar|vou|vamos|opção|opções|número|escolha|pergunta|resposta|favor|por favor|ok|okay|tá|é|eh|hum|bom|então|melhor|essa|esse|isso|esta|este|que|sim|obrigado|obrigada",
-    ordinals: "primeira/primeiro/primeiras/primeiros|segunda/segundo|terceira/terceiro|quarta/quarto|quinta/quinto|sexta/sexto|sétima/sétimo|oitava/oitavo|nona/nono|décima/décimo",
-    cardinals: "um/uma|dois/duas|três|quatro|cinco|seis|sete|oito|nove|dez",
-    last: "última|último",
-    recommended: "recomendada|recomendado|recomenda|recomendação",
-    risky: "push|apagar|apaga|excluir|exclui|deletar|remover|remove|publicar|publica|implantar|enviar|envia"
-  }
-};
-
-// locales/zh-CN.json
-var zh_CN_default = {
-  settingsTitle: "语音通话",
-  engine: "语音引擎",
-  engineAuto: "自动",
-  account: "账号",
-  accountAutoHint: "使用你常用的账号。如果它已达到上限，则改用下一个账号。",
-  accountChosenHint: "如果它已达到上限，则改用你的另一个账号。",
-  accountUntil: "已达到上限，{when} 恢复。在此之前改用你的另一个账号。",
-  accountUnavailable: "暂时不可用。改用你的另一个账号。",
-  accountGone: "{account} 已无法用于通话。现在将自动选择账号。",
-  accountSwitched: "{from} 暂时不可用。本次通话使用 {to}。",
-  quotaUntil: "已达到使用上限。{when} 之后可以再次通话。",
-  engineGone: "{engine}(已不再安装)",
-  noEngine: "未安装语音引擎。",
-  refused: "你没有允许在通话中使用 {engine}。",
-  openSettings: "语音设置",
-  consentRefused: "通话中不允许使用 {engine}",
-  consentGranted: "通话中允许使用 {engine}",
-  consentAgain: "重新询问",
-  mute: "将麦克风静音",
-  unmute: "重新打开麦克风",
-  openConversation: "打开对话",
-  restart: "重新通话",
-  phase: {
-    connecting: "正在连接…",
-    reconnecting: "正在重新连接…",
-    ended: "通话已结束"
-  },
-  activity: {
-    listening: "正在聆听",
-    hearing: "正在听你说",
-    working: "正在处理",
-    speaking: "正在说话"
-  },
-  didNotCatch: "我没听清,可以再说一遍吗?",
-  noWrittenAnswer: "智能体已完成,但没有书面回复。",
-  stillLoading: "对话仍在加载,请稍后再试。",
-  notLoaded: "无法加载对话,因此没有发送任何内容。",
-  tooMany: "等待中的请求过多,请等其中一个完成后再试。",
-  requestFailed: "无法发送请求。",
-  sendUnconfirmed: "无法确认是否已发送。请先查看对话，再决定是否重复请求。",
-  answerUnconfirmed: "请求已发送。回复可能不会朗读，请查看对话。",
-  notOpened: "无法开始通话。",
-  microphoneLost: "麦克风已断开。",
-  endedLimit: "通话已达到最长时长。",
-  dropped: "通话已中断。",
-  replaced: "通话已被另一个窗口或设备接管。",
-  problem: {
-    unavailable: "语音引擎不可用。",
-    "needs-setup": "语音引擎尚未设置。",
-    busy: "另一个通话正在开始。",
-    denied: "麦克风访问被拒绝。",
-    quota: "已达到语音服务的使用上限。",
-    account: "无法使用为通话选择的账号。请在语音设置中选择其他账号。",
-    network: "无法连接语音服务。",
-    crashed: "语音引擎已停止工作。",
-    unsupported: "语音引擎不支持此版本。"
-  },
-  busy: "{agent} 正忙。等它能接收消息时，会立即转达。",
-  heldByCard: "{agent} 正在等你在屏幕上做决定，之后才会读你的消息。",
-  form: {
-    opens: "{agent} 有个问题要问你。",
-    opensMany: "{agent} 有 {count} 个问题要问你。",
-    position: "第 {n} 个问题，共 {count} 个。",
-    choices: "选项有：{choices}。",
-    several: "可以选多个。",
-    recommended: "{choice}，推荐",
-    free: "请用自己的话回答。",
-    unclear: "我没有听清你的回答。",
-    ownHint: "想用自己的话回答，请以“我的回答是”开头。",
-    dictate: "请说，我在听。",
-    skipped: "已跳过。",
-    skippedAnswer: "（已跳过，未回答）",
-    recapOne: "你的回答是：{answer}。要发送吗？",
-    recapMany: "你的回答是：{answers}。要发送吗？",
-    confirmUnclear: "说“是”就发送，或者告诉我要改什么。",
-    whichChange: "你想改哪个问题？",
-    sent: "已发送给 {agent}。",
-    sendFailed: "回答没有发出去。说“是”再试一次。",
-    cancelled: "我已关闭表单，没有提交回答。",
-    gone: "这个表单已经关闭了。",
-    onScreen: "{agent} 需要你在屏幕上做决定，我不能替你决定。"
-  },
-  hear: {
-    yes: "是|是的|对|对的|没错|好的|确认|发送|发吧|提交",
-    no: "不|不是|不对|还没|等等|等一下",
-    repeat: "重复|再说一遍|再说一次|再来一遍|有哪些选项|选项是什么",
-    skip: "跳过|不回答|不知道|不清楚|没想法",
-    cancel: "取消|关闭表单|关闭|算了|停止|停",
-    next: "下一个|下一题|下一个问题|继续",
-    back: "返回|上一个|上一题|上一个问题",
-    change: "修改|更改|改|改一下|更正",
-    all: "全部|所有|都要|都选|两个都",
-    also: "还有|另外|也要",
-    own: "我的回答是|都不是|都不选|别的答案|其他答案|用我自己的话",
-    agent: "告诉代理|问代理|告诉智能体|问智能体",
-    asks: "什么|为什么|怎么|谁|什么时候|哪里|哪个|能不能",
-    not: "不要|不选|除了|而不是|别",
-    filler: "我|你|选|选择|要|想|想要|那个|这个|那|这|的|了|吧|呢|啊|嗯|呃|请|就|用|和|跟|还是|选项|号|个|问题|回答|答案|谢谢|ok",
-    ordinals: "第一个/第一项/第一/第1个/第1|第二个/第二项/第二/第2个/第2|第三个/第三项/第三/第3个/第3|第四个/第四项/第四/第4个/第4|第五个/第五/第5个/第5|第六个/第六/第6个/第6|第七个/第七/第7个/第7|第八个/第八/第8个/第8|第九个/第九/第9个/第9|第十个/第十/第10个/第10",
-    cardinals: "一号/一|二号/二|三号/三|四号/四|五号/五|六号/六|七号/七|八号/八|九号/九|十号/十",
-    last: "最后一个|最后",
-    recommended: "推荐|建议",
-    risky: "推送|push|删除|清除|发布|部署|发送"
-  }
-};
-
-// src/client/form-words.ts
-var RUN = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Hangul}ー";
-var IN_RUN = new RegExp(`[${RUN}]`, "u");
-var RUN_GAP = new RegExp(`(?<=[${RUN}]) (?=[${RUN}])`, "gu");
-var RUN_EDGE = new RegExp(`(?<=[${RUN}])(?=[^${RUN} ])|(?<=[^${RUN} ])(?=[${RUN}])`, "gu");
-function fold(text) {
-  return text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(RUN_GAP, "").replace(RUN_EDGE, " ");
-}
-function find(text, phrase) {
-  if (!phrase) return -1;
-  return IN_RUN.test(phrase) ? text.indexOf(phrase) : ` ${text} `.indexOf(` ${phrase} `);
-}
-function without(text, phrase) {
-  let rest = text;
-  let at = find(rest, phrase);
-  if (at < 0) return null;
-  while (at >= 0) {
-    rest = `${rest.slice(0, at)} ${rest.slice(at + phrase.length)}`.replace(/ +/g, " ").trim();
-    at = find(rest, phrase);
-  }
-  return rest;
-}
-function countWords(text) {
-  return text.split(" ").filter(Boolean).reduce((sum, word) => sum + (IN_RUN.test(word) ? Math.ceil(word.length / 2) : 1), 0);
-}
-function telling(text, filler) {
-  const runs = IN_RUN.test(text);
-  const words2 = runs && typeof Intl.Segmenter === "function" ? [...new Intl.Segmenter(void 0, { granularity: "word" }).segment(text)].map(({ segment }) => segment) : text.split(" ");
-  return words2.filter((word) => (/^\d+$/.test(word) || word.length >= (IN_RUN.test(word) ? 2 : 3)) && !filler.includes(word));
-}
-var longestFirst = (phrases) => [...new Set(phrases)].filter(Boolean).sort((a, b) => b.length - a.length);
-function lexicon(languages) {
-  const list = (key) => longestFirst(languages.flatMap((words2) => words2[key].split("|")).map(fold));
-  const numbers = (key) => {
-    const each = languages.map((words2) => words2[key].split("|").map((variants) => variants.split("/").map(fold)));
-    return Array.from({ length: Math.max(0, ...each.map((one) => one.length)) }, (_, i) => longestFirst(each.flatMap((one) => one[i] ?? [])));
-  };
-  return {
-    yes: list("yes"),
-    no: list("no"),
-    repeat: list("repeat"),
-    skip: list("skip"),
-    cancel: list("cancel"),
-    next: list("next"),
-    back: list("back"),
-    change: list("change"),
-    all: list("all"),
-    also: list("also"),
-    own: list("own"),
-    agent: list("agent"),
-    asks: list("asks"),
-    not: list("not"),
-    filler: list("filler"),
-    last: list("last"),
-    recommended: list("recommended"),
-    risky: list("risky"),
-    ordinals: numbers("ordinals"),
-    cardinals: numbers("cardinals")
-  };
-}
-function strip(text, phrases) {
-  let rest = text;
-  let found = false;
-  for (const phrase of phrases) {
-    const next = without(rest, phrase);
-    if (next === null) continue;
-    rest = next;
-    found = true;
-  }
-  return { rest, found };
-}
-function residue(text, words2) {
-  return countWords(strip(text, words2.filler).rest);
-}
-function saysOnly(text, phrases, words2) {
-  const { rest, found } = strip(text, phrases);
-  if (found) return residue(rest, words2) === 0;
-  const bare = strip(text, words2.filler).rest;
-  return countWords(bare) > 1 && phrases.some((phrase) => strip(phrase, words2.filler).rest === bare);
-}
-var DIGITS = /^(\d{1,2})(?:st|nd|rd|th|er|ere|e|eme|de|ste|o|a)?$/;
-function positions(text, count, words2) {
-  const numbers = /* @__PURE__ */ new Map();
-  words2.cardinals.forEach((variants, i) => {
-    for (const word of variants) if (!numbers.has(word)) numbers.set(word, i + 1);
-  });
-  const valueOf = (word) => {
-    const digits = DIGITS.exec(word);
-    return digits ? Number(digits[1]) : numbers.get(word) ?? null;
-  };
-  const tokens = text.split(" ").filter(Boolean);
-  for (const first of words2.ordinals[0] ?? []) {
-    const i = tokens.indexOf(first);
-    if (i < 0) continue;
-    for (const j of [i + 1, i - 1]) {
-      const many = tokens[j] === void 0 ? null : valueOf(tokens[j]);
-      if (many === null || many < 2) continue;
-      return {
-        at: Array.from({ length: many }, (_, n) => n + 1),
-        rest: tokens.filter((_, n) => n !== i && n !== j).join(" "),
-        plain: false,
-        odd: false
-      };
-    }
-  }
-  const at = /* @__PURE__ */ new Set();
-  let rest = text;
-  words2.ordinals.forEach((variants, i) => {
-    const step = strip(rest, variants);
-    rest = step.rest;
-    if (step.found) at.add(i + 1);
-  });
-  const last = strip(rest, words2.last);
-  if (last.found) {
-    rest = last.rest;
-    at.add(count);
-  }
-  rest = rest.split(" ").filter((word) => {
-    const digits = DIGITS.exec(word);
-    if (digits) at.add(Number(digits[1]));
-    return !digits;
-  }).join(" ");
-  const plain = at.size === 0;
-  if (plain) {
-    words2.cardinals.forEach((variants, i) => {
-      const step = strip(rest, variants);
-      rest = step.rest;
-      if (step.found) at.add(i + 1);
-    });
-    if (at.size === 0 || residue(rest, words2) > 0) return null;
-  }
-  const odd = !plain && words2.cardinals.slice(1).some((variants) => strip(rest, variants).found);
-  return { at: [...at].sort((a, b) => a - b), rest, plain, odd };
-}
-
-// src/client/strings.ts
-var LANGUAGES = { de: de_default, en: en_default, es: es_default, fr: fr_default, it: it_default, ja: ja_default, ko: ko_default, nl: nl_default, pl: pl_default, "pt-BR": pt_BR_default, "zh-CN": zh_CN_default };
-var t = createTranslator(LANGUAGES);
-function heardWords(tags) {
-  const known = Object.entries(LANGUAGES);
-  const spoken = [...tags, "en"].flatMap((tag) => known.filter(([name]) => name === tag || name.split("-")[0] === tag.split("-")[0]).map(([, { hear }]) => hear));
-  const every = lexicon(known.map(([, { hear }]) => hear));
-  return { ...lexicon([...new Set(spoken)]), recommended: every.recommended, risky: every.risky };
-}
-
-// src/client/bubble.tsx
+import { cn, useCallBubble } from "@timon/ui";
+var DOCKED = "left-1/2 top-0 size-[max(5rem,min(clamp(10rem,52cqw-6.4rem,14rem),115cqw-14.5rem))] -translate-x-1/2 -translate-y-1/4";
+var ALONE = "-inset-[28%]";
 function CallBubble() {
-  const { call: call2, commands, size, docked } = useCallBubble();
-  const speaking = call2.activity === "speaking";
-  const working = call2.pendingRequests > 0;
-  if (docked) {
-    return /* @__PURE__ */ createElement3("div", { "data-voice-stage": "", className: "pointer-events-none absolute inset-x-0 top-0 h-0 [container-type:inline-size]" }, /* @__PURE__ */ createElement3(
+  const { call: call2, docked } = useCallBubble();
+  return /* @__PURE__ */ createElement(
+    "div",
+    {
+      "data-voice-stage": docked ? "" : void 0,
+      className: cn("pointer-events-none absolute inset-x-0 top-0", docked ? "h-0 [container-type:inline-size]" : "h-full")
+    },
+    /* @__PURE__ */ createElement(
       CallSphere,
       {
-        working,
-        speaking,
-        className: "absolute left-1/2 top-0 size-[max(5rem,min(clamp(10rem,52cqw-6.4rem,14rem),115cqw-14.5rem))] -translate-x-1/2 -translate-y-1/4"
+        working: call2.pendingRequests > 0,
+        speaking: call2.activity === "speaking",
+        className: cn("absolute", docked ? DOCKED : ALONE)
       }
-    ));
-  }
-  const ended2 = call2.phase === "ended";
-  const { label } = call2.interlocutor;
-  const status = call2.problem?.message ?? t(call2.phase === "live" ? `activity.${call2.activity}` : `phase.${call2.phase}`);
-  const last = call2.turns.at(-1);
-  const mute = t(call2.muted ? "unmute" : "mute");
-  return /* @__PURE__ */ createElement3("div", { className: cn("flex h-full min-h-0 items-center gap-2 p-2", size !== "mini" && "flex-col items-stretch p-3") }, /* @__PURE__ */ createElement3("div", { className: "flex min-w-0 flex-1 items-center gap-3" }, !ended2 && size !== "mini" && /* @__PURE__ */ createElement3(CallSphere, { working, speaking, className: "size-14 shrink-0" }), /* @__PURE__ */ createElement3("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ createElement3("p", { className: "truncate text-[13px] font-medium leading-snug", title: label }, label), /* @__PURE__ */ createElement3(
-    "p",
-    {
-      role: "status",
-      className: cn("text-[12px] leading-snug", size === "mini" && "truncate", call2.problem ? "text-destructive" : "text-muted-foreground"),
-      title: size === "mini" ? status : void 0
-    },
-    status
-  ), size !== "mini" && !call2.problem && last && /* @__PURE__ */ createElement3("p", { className: "mt-1 line-clamp-2 text-[12px] leading-snug [overflow-wrap:anywhere]" }, last.text))), /* @__PURE__ */ createElement3("div", { className: "flex shrink-0 items-center justify-end gap-1" }, !ended2 && /* @__PURE__ */ createElement3(
-    Button,
-    {
-      type: "button",
-      variant: "ghost",
-      size: "icon",
-      className: "size-9",
-      "aria-label": mute,
-      title: mute,
-      "aria-pressed": call2.muted,
-      onClick: () => commands.setMuted(!call2.muted)
-    },
-    call2.muted ? /* @__PURE__ */ createElement3(MicOff, { className: "size-4", "aria-hidden": true }) : /* @__PURE__ */ createElement3(Mic, { className: "size-4", "aria-hidden": true })
-  ), /* @__PURE__ */ createElement3(
-    Button,
-    {
-      type: "button",
-      variant: "ghost",
-      size: "icon",
-      className: "size-9",
-      "aria-label": t("openConversation"),
-      title: t("openConversation"),
-      onClick: () => commands.openConversation()
-    },
-    /* @__PURE__ */ createElement3(MessageSquare, { className: "size-4", "aria-hidden": true })
-  ), ended2 && /* @__PURE__ */ createElement3(
-    Button,
-    {
-      type: "button",
-      variant: "ghost",
-      size: "icon",
-      className: "size-9",
-      "aria-label": t("restart"),
-      title: t("restart"),
-      onClick: () => commands.restart()
-    },
-    /* @__PURE__ */ createElement3(Phone, { className: "size-4", "aria-hidden": true })
-  )));
+    )
+  );
 }
 
 // src/client/control.ts
@@ -2204,6 +714,141 @@ function whenText(at, now = Date.now()) {
   return new Date(at).toDateString() === new Date(now).toDateString() ? formatTime(at) : formatDateTime(at, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 }
 
+// src/client/form-words.ts
+var RUN = "\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Hangul}ー";
+var IN_RUN = new RegExp(`[${RUN}]`, "u");
+var RUN_GAP = new RegExp(`(?<=[${RUN}]) (?=[${RUN}])`, "gu");
+var RUN_EDGE = new RegExp(`(?<=[${RUN}])(?=[^${RUN} ])|(?<=[^${RUN} ])(?=[${RUN}])`, "gu");
+function fold(text) {
+  return text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(RUN_GAP, "").replace(RUN_EDGE, " ");
+}
+function find(text, phrase) {
+  if (!phrase) return -1;
+  return IN_RUN.test(phrase) ? text.indexOf(phrase) : ` ${text} `.indexOf(` ${phrase} `);
+}
+function without(text, phrase) {
+  let rest = text;
+  let at = find(rest, phrase);
+  if (at < 0) return null;
+  while (at >= 0) {
+    rest = `${rest.slice(0, at)} ${rest.slice(at + phrase.length)}`.replace(/ +/g, " ").trim();
+    at = find(rest, phrase);
+  }
+  return rest;
+}
+function countWords(text) {
+  return text.split(" ").filter(Boolean).reduce((sum, word) => sum + (IN_RUN.test(word) ? Math.ceil(word.length / 2) : 1), 0);
+}
+function telling(text, filler) {
+  const runs = IN_RUN.test(text);
+  const words2 = runs && typeof Intl.Segmenter === "function" ? [...new Intl.Segmenter(void 0, { granularity: "word" }).segment(text)].map(({ segment }) => segment) : text.split(" ");
+  return words2.filter((word) => (/^\d+$/.test(word) || word.length >= (IN_RUN.test(word) ? 2 : 3)) && !filler.includes(word));
+}
+var longestFirst = (phrases) => [...new Set(phrases)].filter(Boolean).sort((a, b) => b.length - a.length);
+function lexicon(languages) {
+  const list = (key) => longestFirst(languages.flatMap((words2) => words2[key].split("|")).map(fold));
+  const numbers = (key) => {
+    const each = languages.map((words2) => words2[key].split("|").map((variants) => variants.split("/").map(fold)));
+    return Array.from({ length: Math.max(0, ...each.map((one) => one.length)) }, (_, i) => longestFirst(each.flatMap((one) => one[i] ?? [])));
+  };
+  return {
+    yes: list("yes"),
+    no: list("no"),
+    repeat: list("repeat"),
+    skip: list("skip"),
+    cancel: list("cancel"),
+    next: list("next"),
+    back: list("back"),
+    change: list("change"),
+    all: list("all"),
+    also: list("also"),
+    own: list("own"),
+    agent: list("agent"),
+    asks: list("asks"),
+    not: list("not"),
+    filler: list("filler"),
+    last: list("last"),
+    recommended: list("recommended"),
+    risky: list("risky"),
+    ordinals: numbers("ordinals"),
+    cardinals: numbers("cardinals")
+  };
+}
+function strip(text, phrases) {
+  let rest = text;
+  let found = false;
+  for (const phrase of phrases) {
+    const next = without(rest, phrase);
+    if (next === null) continue;
+    rest = next;
+    found = true;
+  }
+  return { rest, found };
+}
+function residue(text, words2) {
+  return countWords(strip(text, words2.filler).rest);
+}
+function saysOnly(text, phrases, words2) {
+  const { rest, found } = strip(text, phrases);
+  if (found) return residue(rest, words2) === 0;
+  const bare = strip(text, words2.filler).rest;
+  return countWords(bare) > 1 && phrases.some((phrase) => strip(phrase, words2.filler).rest === bare);
+}
+var DIGITS = /^(\d{1,2})(?:st|nd|rd|th|er|ere|e|eme|de|ste|o|a)?$/;
+function positions(text, count, words2) {
+  const numbers = /* @__PURE__ */ new Map();
+  words2.cardinals.forEach((variants, i) => {
+    for (const word of variants) if (!numbers.has(word)) numbers.set(word, i + 1);
+  });
+  const valueOf = (word) => {
+    const digits = DIGITS.exec(word);
+    return digits ? Number(digits[1]) : numbers.get(word) ?? null;
+  };
+  const tokens = text.split(" ").filter(Boolean);
+  for (const first of words2.ordinals[0] ?? []) {
+    const i = tokens.indexOf(first);
+    if (i < 0) continue;
+    for (const j of [i + 1, i - 1]) {
+      const many = tokens[j] === void 0 ? null : valueOf(tokens[j]);
+      if (many === null || many < 2) continue;
+      return {
+        at: Array.from({ length: many }, (_, n) => n + 1),
+        rest: tokens.filter((_, n) => n !== i && n !== j).join(" "),
+        plain: false,
+        odd: false
+      };
+    }
+  }
+  const at = /* @__PURE__ */ new Set();
+  let rest = text;
+  words2.ordinals.forEach((variants, i) => {
+    const step = strip(rest, variants);
+    rest = step.rest;
+    if (step.found) at.add(i + 1);
+  });
+  const last = strip(rest, words2.last);
+  if (last.found) {
+    rest = last.rest;
+    at.add(count);
+  }
+  rest = rest.split(" ").filter((word) => {
+    const digits = DIGITS.exec(word);
+    if (digits) at.add(Number(digits[1]));
+    return !digits;
+  }).join(" ");
+  const plain = at.size === 0;
+  if (plain) {
+    words2.cardinals.forEach((variants, i) => {
+      const step = strip(rest, variants);
+      rest = step.rest;
+      if (step.found) at.add(i + 1);
+    });
+    if (at.size === 0 || residue(rest, words2) > 0) return null;
+  }
+  const odd = !plain && words2.cardinals.slice(1).some((variants) => strip(rest, variants).found);
+  return { at: [...at].sort((a, b) => a - b), rest, plain, odd };
+}
+
 // src/client/form-reader.ts
 var MESSAGE_WORDS = 5;
 var unclear = (near) => ({ kind: "unclear", near });
@@ -2692,6 +1337,1044 @@ function createHearing(newId, now = Date.now) {
 
 // src/client/requests.ts
 import { apiErrorMessage } from "@timon/system";
+
+// src/client/strings.ts
+import { createTranslator } from "@timon/ui";
+
+// locales/de.json
+var de_default = {
+  settingsTitle: "Sprachanrufe",
+  engine: "Sprach-Engine",
+  engineAuto: "Automatisch",
+  engineGone: "{engine} (nicht mehr installiert)",
+  account: "Konto",
+  accountAutoHint: "Dein übliches Konto. Hat es sein Limit erreicht, übernimmt das nächste.",
+  accountChosenHint: "Hat es sein Limit erreicht, übernimmt ein anderes deiner Konten.",
+  accountUntil: "Limit erreicht bis {when}. Bis dahin übernimmt ein anderes deiner Konten.",
+  accountUnavailable: "Derzeit nicht verfügbar. Ein anderes deiner Konten übernimmt.",
+  accountGone: "{account} kann nicht mehr für Anrufe verwendet werden. Das Konto wird jetzt automatisch gewählt.",
+  accountSwitched: "{from} ist derzeit nicht verfügbar. Dieser Anruf läuft über {to}.",
+  quotaUntil: "Das Nutzungslimit ist erreicht. Du kannst wieder anrufen ab: {when}.",
+  noEngine: "Es ist keine Sprach-Engine installiert.",
+  refused: "Du hast {engine} in deinen Anrufen nicht erlaubt.",
+  openSettings: "Spracheinstellungen",
+  consentRefused: "{engine} ist in deinen Anrufen nicht erlaubt",
+  consentGranted: "{engine} ist in deinen Anrufen erlaubt",
+  consentAgain: "Erneut fragen",
+  didNotCatch: "Das habe ich nicht verstanden. Kannst du es wiederholen?",
+  noWrittenAnswer: "Der Agent hat ohne schriftliche Antwort abgeschlossen.",
+  stillLoading: "Die Unterhaltung wird noch geladen. Versuche es gleich noch einmal.",
+  notLoaded: "Die Unterhaltung konnte nicht geladen werden, es wurde nichts gesendet.",
+  tooMany: "Es warten schon zu viele Anfragen. Versuche es erneut, sobald eine erledigt ist.",
+  requestFailed: "Die Anfrage konnte nicht gesendet werden.",
+  sendUnconfirmed: "Versand nicht bestätigt. Prüfe das Gespräch, bevor du deine Anfrage wiederholst.",
+  answerUnconfirmed: "Anfrage gesendet. Die Antwort wird möglicherweise nicht vorgelesen. Sieh im Gespräch nach.",
+  notOpened: "Der Anruf konnte nicht gestartet werden.",
+  microphoneLost: "Das Mikrofon wurde getrennt.",
+  endedLimit: "Der Anruf hat seine maximale Dauer erreicht.",
+  dropped: "Der Anruf wurde unterbrochen.",
+  replaced: "Der Anruf wurde von einem anderen Fenster oder Gerät übernommen.",
+  problem: {
+    unavailable: "Die Sprach-Engine ist nicht verfügbar.",
+    "needs-setup": "Die Sprach-Engine ist noch nicht eingerichtet.",
+    busy: "Ein anderer Anruf wird bereits gestartet.",
+    denied: "Der Zugriff auf das Mikrofon wurde verweigert.",
+    quota: "Das Nutzungslimit des Sprachdienstes ist erreicht.",
+    account: "Das für deine Anrufe gewählte Konto kann nicht verwendet werden. Wähle in den Spracheinstellungen ein anderes.",
+    network: "Der Sprachdienst ist nicht erreichbar.",
+    crashed: "Die Sprach-Engine funktioniert nicht mehr.",
+    unsupported: "Die Sprach-Engine funktioniert nicht mit dieser Version."
+  },
+  busy: "{agent} ist gerade beschäftigt. Deine Nachricht geht raus, sobald eine angenommen wird.",
+  heldByCard: "{agent} wartet auf deine Entscheidung am Bildschirm und liest deine Nachricht danach.",
+  form: {
+    opens: "{agent} hat eine Frage an dich.",
+    opensMany: "{agent} hat {count} Fragen an dich.",
+    position: "Frage {n} von {count}.",
+    choices: "Zur Auswahl stehen: {choices}.",
+    several: "Du kannst mehrere wählen.",
+    recommended: "{choice}, empfohlen",
+    free: "Antworte mit eigenen Worten.",
+    unclear: "Das war für mich keine klare Antwort.",
+    ownHint: "Für eine eigene Antwort beginne mit „meine Antwort ist“.",
+    dictate: "Nur zu, ich höre.",
+    skipped: "Übersprungen.",
+    skippedAnswer: "(Übersprungen, keine Antwort)",
+    recapOne: "Deine Antwort: {answer}. Soll ich sie senden?",
+    recapMany: "Deine Antworten: {answers}. Soll ich sie senden?",
+    confirmUnclear: "Sag ja zum Senden oder sag mir, was ich ändern soll.",
+    whichChange: "Welche Frage möchtest du ändern?",
+    sent: "An {agent} gesendet.",
+    sendFailed: "Deine Antworten sind nicht angekommen. Sag ja, um es noch einmal zu versuchen.",
+    cancelled: "Ich habe das Formular ohne Antwort geschlossen.",
+    gone: "Das Formular ist schon geschlossen.",
+    onScreen: "{agent} braucht deine Entscheidung am Bildschirm. Ich kann sie dir nicht abnehmen."
+  },
+  hear: {
+    yes: "ja|jawohl|jep|genau|richtig|stimmt|korrekt|bestätigen|senden|sende|abschicken|schick ab|absenden|mach das",
+    no: "nein|nee|nö|noch nicht|warte",
+    repeat: "wiederhole|wiederholen|noch einmal|nochmal|wie bitte|was waren die optionen|welche optionen gibt es|was steht zur auswahl",
+    skip: "überspringen|überspringe|überspring|keine antwort|keine ahnung|weiß nicht|weiß ich nicht|passe",
+    cancel: "abbrechen|abbruch|brich ab|schließen|schließ das formular|vergiss es|stopp|stop",
+    next: "weiter|nächste|nächste frage",
+    back: "zurück|vorherige|vorherige frage",
+    change: "ändern|ändere|korrigieren|korrigiere|bearbeiten",
+    all: "alle|alles|beide|alle beide",
+    also: "auch|außerdem|dazu|zusätzlich",
+    own: "meine antwort ist|ich würde sagen|keine davon|keines davon|keins davon|keiner davon|etwas anderes|eine andere antwort|mit eigenen worten|weder noch",
+    agent: "sag dem agenten|frag den agenten|für den agenten",
+    asks: "was|warum|wieso|wie|wer|wann|wo|welche|welcher|welches|kannst du|könntest du|gibt es|ist das",
+    not: "nicht|kein|keine|keinen|nie|ohne|außer|statt",
+    filler: "der|die|das|den|dem|des|ein|eine|einen|einem|ich|wir|du|es|ist|sind|und|oder|mit|für|mir|mich|mein|meine|zu|zum|von|auf|in|im|an|am|möchte|will|würde|hätte|gern|gerne|nehme|nehmen|nimm|wähle|wählen|bevorzuge|option|optionen|nummer|auswahl|frage|antwort|bitte|ok|okay|äh|ähm|hm|also|dann|mal|doch|lieber|vielleicht|ja|danke",
+    ordinals: "erste/ersten/erster/erstes|zweite/zweiten/zweiter/zweites|dritte/dritten/dritter/drittes|vierte/vierten/vierter/viertes|fünfte/fünften|sechste/sechsten|siebte/siebten|achte/achten|neunte/neunten|zehnte/zehnten",
+    cardinals: "eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn",
+    last: "letzte|letzten|letzter|letztes",
+    recommended: "empfohlen|empfohlene|empfohlenen|empfiehlst|empfehlung",
+    risky: "pushen|push|löschen|lösche|entfernen|entferne|veröffentlichen|veröffentliche|deployen|bereitstellen|senden|sende|verschicken"
+  }
+};
+
+// locales/en.json
+var en_default = {
+  settingsTitle: "Voice calls",
+  engine: "Voice engine",
+  engineAuto: "Automatic",
+  engineGone: "{engine} (no longer installed)",
+  account: "Account",
+  accountAutoHint: "Your usual account. If it has reached its limit, the next one takes over.",
+  accountChosenHint: "If it has reached its limit, another of your accounts takes over.",
+  accountUntil: "Limit reached until {when}. Another of your accounts takes over until then.",
+  accountUnavailable: "Not available right now. Another of your accounts takes over.",
+  accountGone: "{account} can no longer be used for calls. The account is now chosen automatically.",
+  accountSwitched: "{from} is not available right now. This call runs on {to}.",
+  quotaUntil: "The usage limit is reached. You can call again from {when}.",
+  noEngine: "No voice engine is installed.",
+  refused: "You did not allow {engine} in your calls.",
+  openSettings: "Voice settings",
+  consentRefused: "{engine} is not allowed in your calls",
+  consentGranted: "{engine} is allowed in your calls",
+  consentAgain: "Ask again",
+  didNotCatch: "I did not catch that. Could you say it again?",
+  noWrittenAnswer: "The agent finished without a written answer.",
+  stillLoading: "The conversation is still loading. Try again in a moment.",
+  notLoaded: "The conversation could not be loaded, so nothing was sent.",
+  tooMany: "Too many requests are already waiting. Try again once one is done.",
+  requestFailed: "The request could not be sent.",
+  sendUnconfirmed: "Delivery not confirmed. Check the conversation before repeating your request.",
+  answerUnconfirmed: "Request sent. I may not read the reply aloud. Check the conversation.",
+  notOpened: "The call could not start.",
+  microphoneLost: "The microphone was disconnected.",
+  endedLimit: "The call reached its maximum length.",
+  dropped: "The call was interrupted.",
+  replaced: "The call was taken over by another window or device.",
+  problem: {
+    unavailable: "The voice engine is not available.",
+    "needs-setup": "The voice engine is not set up yet.",
+    busy: "Another call is already starting.",
+    denied: "Microphone access was denied.",
+    quota: "The usage limit of the voice service is reached.",
+    account: "The account chosen for your calls cannot be used. Choose another one in the voice settings.",
+    network: "The voice service cannot be reached.",
+    crashed: "The voice engine stopped working.",
+    unsupported: "The voice engine does not work with this version."
+  },
+  busy: "{agent} is in the middle of something. Your message goes through as soon as it can take one.",
+  heldByCard: "{agent} is waiting for your decision on the screen, and reads your message after that.",
+  form: {
+    opens: "{agent} has a question for you.",
+    opensMany: "{agent} has {count} questions for you.",
+    position: "Question {n} of {count}.",
+    choices: "The choices are: {choices}.",
+    several: "You can pick more than one.",
+    recommended: "{choice}, recommended",
+    free: "Answer in your own words.",
+    unclear: "I did not get a clear answer.",
+    ownHint: "To answer in your own words, start with “my answer is”.",
+    dictate: "Go ahead, I am listening.",
+    skipped: "Skipped.",
+    skippedAnswer: "(Skipped, no answer)",
+    recapOne: "Your answer: {answer}. Shall I send it?",
+    recapMany: "Your answers: {answers}. Shall I send them?",
+    confirmUnclear: "Say yes to send, or tell me what to change.",
+    whichChange: "Which question do you want to change?",
+    sent: "Sent to {agent}.",
+    sendFailed: "Your answers did not go through. Say yes to try again.",
+    cancelled: "I closed the form without an answer.",
+    gone: "That form is already closed.",
+    onScreen: "{agent} needs your decision on the screen. I cannot give it for you."
+  },
+  hear: {
+    yes: "yes|yeah|yep|yup|sure|correct|exactly|that is right|that s right|confirm|submit|send|send it|send them|go ahead|do it",
+    no: "no|nope|nah|not yet|wait",
+    repeat: "repeat|repeat that|say that again|say it again|again|come again|pardon|what were the choices|what are the choices|what are the options|read it again",
+    skip: "skip|skip it|skip this one|no answer|no idea|i do not know|i don t know|pass",
+    cancel: "cancel|cancel it|close the form|close it|never mind|forget it|stop|abort",
+    next: "next|next question|continue|move on",
+    back: "back|go back|previous|previous question",
+    change: "change|correct|modify|redo|edit",
+    all: "all|all of them|every one|everything|both|both of them",
+    also: "also|too|as well|plus",
+    own: "my answer is|i would say|none of them|none of those|none of these|something else|another answer|in my own words|neither|other",
+    agent: "tell the agent|ask the agent|for the agent",
+    asks: "what|why|how|who|when|where|which|can you|could you|do you|does it|is it|is there|are there",
+    not: "not|don t|do not|never|without|except|isn t|nor|rather than|instead of",
+    filler: "the|a|an|i|i m|i d|i ll|we|you|it|its|it s|that|that s|this|these|those|one|ones|is|are|be|to|of|for|me|my|and|or|with|on|in|at|want|would|like|will|would like|let s|let us|let|choose|take|pick|pick up|go|go with|go for|prefer|select|please|option|options|number|choice|choices|question|answer|say|think|ok|okay|um|uh|er|hmm|well|so|then|just|maybe|actually|yes|yeah|thanks|thank you",
+    ordinals: "first/1st|second/2nd|third/3rd|fourth|fifth|sixth|seventh|eighth|ninth|tenth",
+    cardinals: "one|two|three|four|five|six|seven|eight|nine|ten",
+    last: "last|last one",
+    recommended: "recommended|recommend|you recommend|recommendation",
+    risky: "push|delete|remove|erase|publish|deploy|send|wipe"
+  }
+};
+
+// locales/es.json
+var es_default = {
+  settingsTitle: "Llamadas de voz",
+  engine: "Motor de voz",
+  engineAuto: "Automático",
+  engineGone: "{engine} (ya no está instalado)",
+  account: "Cuenta",
+  accountAutoHint: "Tu cuenta habitual. Si ha alcanzado su límite, la siguiente toma el relevo.",
+  accountChosenHint: "Si ha alcanzado su límite, otra de tus cuentas toma el relevo.",
+  accountUntil: "Límite alcanzado hasta: {when}. Mientras tanto, otra de tus cuentas toma el relevo.",
+  accountUnavailable: "No disponible por ahora. Otra de tus cuentas toma el relevo.",
+  accountGone: "{account} ya no se puede usar para las llamadas. Ahora la cuenta se elige automáticamente.",
+  accountSwitched: "{from} no está disponible por ahora. Esta llamada usa {to}.",
+  quotaUntil: "Se alcanzó el límite de uso. Podrás volver a llamar a partir de: {when}.",
+  noEngine: "No hay ningún motor de voz instalado.",
+  refused: "No permitiste {engine} en tus llamadas.",
+  openSettings: "Ajustes de voz",
+  consentRefused: "{engine} no está permitido en tus llamadas",
+  consentGranted: "{engine} está permitido en tus llamadas",
+  consentAgain: "Volver a preguntar",
+  didNotCatch: "No te he entendido. ¿Puedes repetirlo?",
+  noWrittenAnswer: "El agente terminó sin una respuesta escrita.",
+  stillLoading: "La conversación aún se está cargando. Inténtalo de nuevo en un momento.",
+  notLoaded: "No se pudo cargar la conversación, así que no se envió nada.",
+  tooMany: "Ya hay demasiadas peticiones en espera. Inténtalo cuando termine alguna.",
+  requestFailed: "No se pudo enviar la petición.",
+  sendUnconfirmed: "Envío sin confirmar. Revisa la conversación antes de repetir tu petición.",
+  answerUnconfirmed: "Petición enviada. Es posible que la respuesta no se lea en voz alta. Consulta la conversación.",
+  notOpened: "No se pudo iniciar la llamada.",
+  microphoneLost: "El micrófono se desconectó.",
+  endedLimit: "La llamada alcanzó su duración máxima.",
+  dropped: "La llamada se interrumpió.",
+  replaced: "Otra ventana u otro dispositivo se quedó con la llamada.",
+  problem: {
+    unavailable: "El motor de voz no está disponible.",
+    "needs-setup": "El motor de voz aún no está configurado.",
+    busy: "Ya se está iniciando otra llamada.",
+    denied: "Se denegó el acceso al micrófono.",
+    quota: "Se alcanzó el límite de uso del servicio de voz.",
+    account: "La cuenta elegida para tus llamadas no se puede usar. Elige otra en los ajustes de voz.",
+    network: "No se puede acceder al servicio de voz.",
+    crashed: "El motor de voz dejó de funcionar.",
+    unsupported: "El motor de voz no funciona con esta versión."
+  },
+  busy: "{agent} está en pleno trabajo. Tu mensaje saldrá en cuanto pueda recibir uno.",
+  heldByCard: "{agent} espera tu decisión en la pantalla y leerá tu mensaje después.",
+  form: {
+    opens: "{agent} tiene una pregunta para ti.",
+    opensMany: "{agent} tiene {count} preguntas para ti.",
+    position: "Pregunta {n} de {count}.",
+    choices: "Las opciones son: {choices}.",
+    several: "Puedes elegir varias.",
+    recommended: "{choice}, recomendada",
+    free: "Responde con tus palabras.",
+    unclear: "No he entendido una respuesta clara.",
+    ownHint: "Para responder con tus palabras, empieza por «mi respuesta es».",
+    dictate: "Adelante, te escucho.",
+    skipped: "Pregunta omitida.",
+    skippedAnswer: "(Pregunta omitida, sin respuesta)",
+    recapOne: "Tu respuesta: {answer}. ¿La envío?",
+    recapMany: "Tus respuestas: {answers}. ¿Las envío?",
+    confirmUnclear: "Di sí para enviar o dime qué hay que cambiar.",
+    whichChange: "¿Qué pregunta quieres cambiar?",
+    sent: "Enviado a {agent}.",
+    sendFailed: "Tus respuestas no se han enviado. Di sí para volver a intentarlo.",
+    cancelled: "He cerrado el formulario sin respuesta.",
+    gone: "Ese formulario ya está cerrado.",
+    onScreen: "{agent} necesita tu decisión en la pantalla. No puedo darla por ti."
+  },
+  hear: {
+    yes: "sí|claro|exacto|correcto|eso es|así es|confirmo|confirma|envía|enviar|envíalo|envíala|envíalos|envíalas|adelante|hazlo",
+    no: "no|todavía no|aún no|espera",
+    repeat: "repite|repítelo|repetir|otra vez|de nuevo|perdón|cuáles son las opciones|qué opciones hay|cuáles eran las opciones",
+    skip: "salta|saltar|sáltala|omite|omitir|paso|sin respuesta|ni idea|no lo sé|no sé",
+    cancel: "cancela|cancelar|cierra el formulario|cierra|cerrar|déjalo|olvídalo|para",
+    next: "siguiente|siguiente pregunta|continúa|sigue",
+    back: "atrás|vuelve|anterior|pregunta anterior",
+    change: "cambia|cambiar|corrige|corregir|modifica|modificar|edita",
+    all: "todas|todos|todo|las dos|los dos|ambas|ambos",
+    also: "también|además|más",
+    own: "mi respuesta es|yo diría|ninguna|ninguno|ninguna de ellas|otra cosa|otra respuesta|con mis palabras|ni una ni otra",
+    agent: "dile al agente|pregúntale al agente|para el agente",
+    asks: "qué|por qué|cómo|quién|cuándo|dónde|cuál|cuáles|cuánto|puedes|podrías|hay|es posible",
+    not: "no|nunca|sin|excepto|salvo|ni|en vez de|en lugar de",
+    filler: "el|la|los|las|lo|un|una|unos|unas|yo|tú|nosotros|es|son|sería|y|o|a|al|de|del|con|para|por|en|me|mi|mis|quiero|quisiera|querría|prefiero|elijo|elegir|escojo|escoger|tomo|voy|vamos|opción|opciones|número|pregunta|respuesta|favor|por favor|vale|ok|okay|eh|pues|bueno|entonces|mejor|que|esa|ese|eso|esta|este|sí|gracias",
+    ordinals: "primera/primero/primer/primeras/primeros|segunda/segundo|tercera/tercero/tercer|cuarta/cuarto|quinta/quinto|sexta/sexto|séptima/séptimo|octava/octavo|novena/noveno|décima/décimo",
+    cardinals: "uno/una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez",
+    last: "última|último",
+    recommended: "recomendada|recomendado|recomiendas|recomendación",
+    risky: "push|subir|sube|borrar|borra|eliminar|elimina|suprimir|publicar|publica|desplegar|despliega|enviar|envía"
+  }
+};
+
+// locales/fr.json
+var fr_default = {
+  settingsTitle: "Appels vocaux",
+  engine: "Moteur vocal",
+  engineAuto: "Automatique",
+  engineGone: "{engine} (n’est plus installé)",
+  account: "Compte",
+  accountAutoHint: "Votre compte habituel. S’il a atteint sa limite, le suivant prend le relais.",
+  accountChosenHint: "S’il a atteint sa limite, un autre de vos comptes prend le relais.",
+  accountUntil: "Limite atteinte jusqu’à : {when}. Un autre de vos comptes prend le relais d’ici là.",
+  accountUnavailable: "Indisponible pour le moment. Un autre de vos comptes prend le relais.",
+  accountGone: "Le compte « {account} » n’est plus utilisable pour les appels. Le choix est désormais automatique.",
+  accountSwitched: "Le compte « {from} » est indisponible pour le moment. Cet appel utilise « {to} ».",
+  quotaUntil: "La limite d’utilisation est atteinte. Vous pourrez rappeler à partir de : {when}.",
+  noEngine: "Aucun moteur vocal n’est installé.",
+  refused: "Vous n’avez pas autorisé {engine} dans vos appels.",
+  openSettings: "Réglages de la voix",
+  consentRefused: "{engine} n’est pas autorisé dans vos appels",
+  consentGranted: "{engine} est autorisé dans vos appels",
+  consentAgain: "Redemander",
+  didNotCatch: "Je n’ai pas compris. Pouvez-vous répéter ?",
+  noWrittenAnswer: "L'agent a terminé sans réponse écrite.",
+  stillLoading: "La conversation est encore en cours de chargement. Réessayez dans un instant.",
+  notLoaded: "La conversation n’a pas pu être chargée : rien n’a été envoyé.",
+  tooMany: "Trop de demandes attendent déjà. Réessayez quand l’une d’elles sera terminée.",
+  requestFailed: "La demande n’a pas pu être envoyée.",
+  sendUnconfirmed: "Envoi non confirmé. Vérifiez la conversation avant de répéter votre demande.",
+  answerUnconfirmed: "Demande envoyée. La réponse risque de ne pas être lue à voix haute. Consultez la conversation.",
+  notOpened: "L’appel n’a pas pu démarrer.",
+  microphoneLost: "Le micro a été débranché.",
+  endedLimit: "L’appel a atteint sa durée maximale.",
+  dropped: "L’appel a été interrompu.",
+  replaced: "L’appel a été repris par une autre fenêtre ou un autre appareil.",
+  problem: {
+    unavailable: "Le moteur vocal n’est pas disponible.",
+    "needs-setup": "Le moteur vocal n’est pas encore configuré.",
+    busy: "Un autre appel est déjà en train de démarrer.",
+    denied: "L’accès au micro a été refusé.",
+    quota: "La limite d’utilisation du service vocal est atteinte.",
+    account: "Le compte choisi pour vos appels n’est pas utilisable. Choisissez-en un autre dans les réglages de la voix.",
+    network: "Le service vocal est injoignable.",
+    crashed: "Le moteur vocal a cessé de fonctionner.",
+    unsupported: "Le moteur vocal ne fonctionne pas avec cette version."
+  },
+  busy: "{agent} est en plein travail. Votre message part dès qu’il peut en recevoir un.",
+  heldByCard: "{agent} attend votre décision à l’écran, et lira votre message juste après.",
+  form: {
+    opens: "{agent} a une question pour vous.",
+    opensMany: "{agent} a {count} questions pour vous.",
+    position: "Question {n} sur {count}.",
+    choices: "Les choix sont : {choices}.",
+    several: "Vous pouvez en choisir plusieurs.",
+    recommended: "{choice}, recommandé",
+    free: "Répondez avec vos mots.",
+    unclear: "Je n’ai pas compris votre réponse.",
+    ownHint: "Pour répondre avec vos mots, commencez par « ma réponse est ».",
+    dictate: "Allez-y, je vous écoute.",
+    skipped: "Question passée.",
+    skippedAnswer: "(Question passée, sans réponse)",
+    recapOne: "Votre réponse : {answer}. Je l’envoie ?",
+    recapMany: "Vos réponses : {answers}. Je les envoie ?",
+    confirmUnclear: "Dites oui pour envoyer, ou dites-moi ce qu’il faut changer.",
+    whichChange: "Quelle question voulez-vous changer ?",
+    sent: "Envoyé à {agent}.",
+    sendFailed: "Vos réponses ne sont pas parties. Dites oui pour réessayer.",
+    cancelled: "J’ai fermé le formulaire sans réponse.",
+    gone: "Ce formulaire est déjà fermé.",
+    onScreen: "{agent} a besoin de votre décision à l’écran. Je ne peux pas la donner à votre place."
+  },
+  hear: {
+    yes: "oui|ouais|ouaip|exact|exactement|c’est ça|c’est bon|tout à fait|confirme|je confirme|valide|envoie|envoyer|envoyez|envoie-le|envoie-la|envoie-les|vas-y|allez-y",
+    no: "non|nan|pas encore|attends|attendez",
+    repeat: "répète|répéter|répétez|redis|redites|relis|relire|encore une fois|pardon|quels sont les choix|quels étaient les choix|c’est quoi les choix|c’est quoi les options",
+    skip: "passe|passer|passe celle-ci|saute|sauter|sans réponse|aucune idée|je ne sais pas|je sais pas|sais pas",
+    cancel: "annule|annuler|annulez|ferme le formulaire|ferme|laisse tomber|oublie|stop|arrête",
+    next: "suivant|suivante|question suivante|la suite|continue",
+    back: "retour|reviens|précédent|précédente|question précédente",
+    change: "change|changer|changez|corrige|corriger|modifie|modifier|refais",
+    all: "tous|toutes|tout|les deux|tous les deux|toutes les deux",
+    also: "aussi|également|en plus|plus",
+    own: "ma réponse est|ma réponse c’est|je dirais|aucun|aucune|aucun des deux|aucune des deux|autre chose|une autre réponse|avec mes mots|ni l’un ni l’autre|autre",
+    agent: "dis à l’agent|dis-lui|demande à l’agent|demande-lui|pour l’agent",
+    asks: "quoi|pourquoi|comment|qui|quand|où|quel|quelle|quels|quelles|est-ce que|est-ce|qu’est-ce|c’est quoi|peux-tu|pouvez-vous|tu peux|combien",
+    not: "pas|ne|n|jamais|sans|sauf|ni|plutôt que|au lieu",
+    filler: "le|la|les|l|un|une|des|de|du|d|je|j|tu|on|nous|vous|il|elle|ce|c|ça|cela|celui|celle|ceux|celles|là|ci|est|sont|sera|et|ou|à|au|aux|en|pour|avec|sur|dans|moi|mon|ma|mes|veux|voudrais|préfère|prends|prendre|prendrai|vais|choisis|choisir|choisirai|mettre|mets|partir|pars|dirais|dis|serait|option|options|numéro|choix|question|réponse|s’il te plaît|s’il vous plaît|d’accord|ok|okay|euh|heu|ben|bah|bon|alors|donc|voilà|plutôt|oui|merci",
+    ordinals: "premier/première/premiers/premières/1er/1ère|deuxième/second/seconde|troisième|quatrième|cinquième|sixième|septième|huitième|neuvième|dixième",
+    cardinals: "un/une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix",
+    last: "dernier|dernière",
+    recommended: "recommandé|recommandée|recommandes|recommandez|conseillé|conseillée",
+    risky: "pousser|pousse|push|supprimer|supprime|effacer|efface|publier|publie|déployer|déploie|envoyer|envoie"
+  }
+};
+
+// locales/it.json
+var it_default = {
+  settingsTitle: "Chiamate vocali",
+  engine: "Motore vocale",
+  engineAuto: "Automatico",
+  engineGone: "{engine} (non più installato)",
+  account: "Account",
+  accountAutoHint: "Il tuo account abituale. Se ha raggiunto il limite, subentra il successivo.",
+  accountChosenHint: "Se ha raggiunto il limite, subentra un altro dei tuoi account.",
+  accountUntil: "Limite raggiunto fino a: {when}. Nel frattempo subentra un altro dei tuoi account.",
+  accountUnavailable: "Al momento non disponibile. Subentra un altro dei tuoi account.",
+  accountGone: "{account} non può più essere usato per le chiamate. Ora l’account viene scelto automaticamente.",
+  accountSwitched: "{from} al momento non è disponibile. Questa chiamata usa {to}.",
+  quotaUntil: "È stato raggiunto il limite d’uso. Potrai richiamare a partire da: {when}.",
+  noEngine: "Nessun motore vocale installato.",
+  refused: "Non hai consentito {engine} nelle tue chiamate.",
+  openSettings: "Impostazioni vocali",
+  consentRefused: "{engine} non è consentito nelle tue chiamate",
+  consentGranted: "{engine} è consentito nelle tue chiamate",
+  consentAgain: "Chiedi di nuovo",
+  didNotCatch: "Non ho capito. Puoi ripetere?",
+  noWrittenAnswer: "L’agente ha terminato senza una risposta scritta.",
+  stillLoading: "La conversazione è ancora in caricamento. Riprova tra un momento.",
+  notLoaded: "Non è stato possibile caricare la conversazione: non è stato inviato nulla.",
+  tooMany: "Ci sono già troppe richieste in attesa. Riprova quando una sarà conclusa.",
+  requestFailed: "Non è stato possibile inviare la richiesta.",
+  sendUnconfirmed: "Invio non confermato. Controlla la conversazione prima di ripetere la richiesta.",
+  answerUnconfirmed: "Richiesta inviata. La risposta potrebbe non essere letta ad alta voce. Controlla la conversazione.",
+  notOpened: "Non è stato possibile avviare la chiamata.",
+  microphoneLost: "Il microfono è stato scollegato.",
+  endedLimit: "La chiamata ha raggiunto la durata massima.",
+  dropped: "La chiamata è stata interrotta.",
+  replaced: "La chiamata è stata presa da un’altra finestra o da un altro dispositivo.",
+  problem: {
+    unavailable: "Il motore vocale non è disponibile.",
+    "needs-setup": "Il motore vocale non è ancora configurato.",
+    busy: "Un’altra chiamata si sta già avviando.",
+    denied: "L’accesso al microfono è stato negato.",
+    quota: "È stato raggiunto il limite d’uso del servizio vocale.",
+    account: "L’account scelto per le tue chiamate non può essere usato. Scegline un altro nelle impostazioni della voce.",
+    network: "Il servizio vocale non è raggiungibile.",
+    crashed: "Il motore vocale ha smesso di funzionare.",
+    unsupported: "Il motore vocale non funziona con questa versione."
+  },
+  busy: "{agent} è nel mezzo di un lavoro. Il tuo messaggio parte appena può riceverne uno.",
+  heldByCard: "{agent} aspetta la tua decisione sullo schermo e leggerà il messaggio subito dopo.",
+  form: {
+    opens: "{agent} ha una domanda per te.",
+    opensMany: "{agent} ha {count} domande per te.",
+    position: "Domanda {n} di {count}.",
+    choices: "Le scelte sono: {choices}.",
+    several: "Puoi sceglierne più di una.",
+    recommended: "{choice}, consigliata",
+    free: "Rispondi con parole tue.",
+    unclear: "Non ho capito una risposta chiara.",
+    ownHint: "Per rispondere con parole tue, inizia con «la mia risposta è».",
+    dictate: "Dimmi pure, ti ascolto.",
+    skipped: "Domanda saltata.",
+    skippedAnswer: "(Domanda saltata, nessuna risposta)",
+    recapOne: "La tua risposta: {answer}. La invio?",
+    recapMany: "Le tue risposte: {answers}. Le invio?",
+    confirmUnclear: "Di’ sì per inviare, oppure dimmi cosa cambiare.",
+    whichChange: "Quale domanda vuoi cambiare?",
+    sent: "Inviato a {agent}.",
+    sendFailed: "Le tue risposte non sono partite. Di’ sì per riprovare.",
+    cancelled: "Ho chiuso il modulo senza risposta.",
+    gone: "Quel modulo è già chiuso.",
+    onScreen: "{agent} ha bisogno della tua decisione sullo schermo. Non posso darla al posto tuo."
+  },
+  hear: {
+    yes: "sì|certo|esatto|esattamente|giusto|corretto|va bene così|confermo|conferma|invia|inviala|inviale|manda|procedi|vai",
+    no: "no|non ancora|aspetta",
+    repeat: "ripeti|ripetere|di nuovo|ancora una volta|scusa|come|quali sono le scelte|quali sono le opzioni|quali erano le opzioni",
+    skip: "salta|saltare|saltala|passo|nessuna risposta|nessuna idea|non lo so|non so",
+    cancel: "annulla|annullare|chiudi il modulo|chiudi|lascia stare|lascia perdere|stop|basta",
+    next: "avanti|prossima|prossima domanda|continua",
+    back: "indietro|torna indietro|precedente|domanda precedente",
+    change: "cambia|cambiare|correggi|correggere|modifica|modificare",
+    all: "tutte|tutti|tutto|tutte e due|tutti e due|entrambe|entrambi",
+    also: "anche|inoltre|più",
+    own: "la mia risposta è|io direi|direi|nessuna di queste|nessuno di questi|nessuna|nessuno|qualcos’altro|un’altra risposta|con parole mie|altro",
+    agent: "di’ all’agente|chiedi all’agente|per l’agente",
+    asks: "cosa|che cosa|perché|come|chi|quando|dove|quale|quali|quanto|puoi|potresti|c’è|ci sono",
+    not: "non|mai|senza|tranne|eccetto|né|invece di|invece che",
+    filler: "il|lo|la|i|gli|le|l|un|uno|una|io|tu|noi|è|sono|sarebbe|e|o|a|al|alla|di|del|della|con|per|in|su|mi|mio|mia|voglio|vorrei|preferisco|scelgo|scegliere|prendo|prendere|andiamo|vado|opzione|opzioni|numero|scelta|domanda|risposta|favore|per favore|ok|okay|eh|ehm|beh|allora|quindi|meglio|quella|quello|questa|questo|che|sì|grazie|direi",
+    ordinals: "prima/primo/prime/primi|seconda/secondo|terza/terzo|quarta/quarto|quinta/quinto|sesta/sesto|settima/settimo|ottava/ottavo|nona/nono|decima/decimo",
+    cardinals: "uno/una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci",
+    last: "ultima|ultimo",
+    recommended: "consigliata|consigliato|raccomandata|raccomandato|consigli",
+    risky: "push|cancellare|cancella|eliminare|elimina|rimuovere|rimuovi|pubblicare|pubblica|distribuire|inviare|invia|mandare"
+  }
+};
+
+// locales/ja.json
+var ja_default = {
+  settingsTitle: "音声通話",
+  engine: "音声エンジン",
+  engineAuto: "自動",
+  account: "アカウント",
+  accountAutoHint: "いつものアカウントを使います。上限に達している場合は、次のアカウントに切り替わります。",
+  accountChosenHint: "上限に達している場合は、ご自身の別のアカウントに切り替わります。",
+  accountUntil: "{when} まで上限に達しています。それまでは別のアカウントに切り替わります。",
+  accountUnavailable: "現在利用できません。ご自身の別のアカウントに切り替わります。",
+  accountGone: "{account} は通話に使えなくなりました。アカウントは自動で選択されます。",
+  accountSwitched: "{from} は現在利用できません。この通話では {to} を使います。",
+  quotaUntil: "利用上限に達しました。{when} 以降にもう一度通話できます。",
+  engineGone: "{engine}(インストールされていません)",
+  noEngine: "音声エンジンがインストールされていません。",
+  refused: "{engine} の通話での使用は許可されていません。",
+  openSettings: "音声の設定",
+  consentRefused: "{engine} は通話で許可されていません",
+  consentGranted: "{engine} は通話で許可されています",
+  consentAgain: "もう一度確認する",
+  didNotCatch: "聞き取れませんでした。もう一度お願いします。",
+  noWrittenAnswer: "エージェントは文章での回答なしで完了しました。",
+  stillLoading: "会話を読み込んでいます。少し待ってからもう一度お試しください。",
+  notLoaded: "会話を読み込めなかったため、何も送信していません。",
+  tooMany: "待機中の依頼が多すぎます。いずれかが終わってからもう一度お試しください。",
+  requestFailed: "依頼を送信できませんでした。",
+  sendUnconfirmed: "送信を確認できません。依頼を繰り返す前に会話を確認してください。",
+  answerUnconfirmed: "依頼を送信しました。回答が読み上げられない場合があります。会話を確認してください。",
+  notOpened: "通話を開始できませんでした。",
+  microphoneLost: "マイクが切断されました。",
+  endedLimit: "通話が最大時間に達しました。",
+  dropped: "通話が中断されました。",
+  replaced: "別のウィンドウまたはデバイスが通話を引き継ぎました。",
+  problem: {
+    unavailable: "音声エンジンを利用できません。",
+    "needs-setup": "音声エンジンがまだ設定されていません。",
+    busy: "別の通話を開始しているところです。",
+    denied: "マイクへのアクセスが拒否されました。",
+    quota: "音声サービスの利用上限に達しました。",
+    account: "通話用に選んだアカウントは使えません。音声の設定で別のアカウントを選んでください。",
+    network: "音声サービスに接続できません。",
+    crashed: "音声エンジンが停止しました。",
+    unsupported: "音声エンジンはこのバージョンでは動作しません。"
+  },
+  busy: "{agent}は作業中です。受け取れるようになりしだい、メッセージを渡します。",
+  heldByCard: "{agent}は画面でのご判断を待っています。メッセージはそのあとで読まれます。",
+  form: {
+    opens: "{agent}から質問があります。",
+    opensMany: "{agent}から{count}件の質問があります。",
+    position: "{count}件中{n}件目の質問です。",
+    choices: "選択肢は次のとおりです。{choices}。",
+    several: "複数選べます。",
+    recommended: "{choice}、おすすめ",
+    free: "自由にお答えください。",
+    unclear: "お答えをはっきり聞き取れませんでした。",
+    ownHint: "自分の言葉で答えるときは「私の答えは」から始めてください。",
+    dictate: "どうぞ、お話しください。",
+    skipped: "スキップしました。",
+    skippedAnswer: "（スキップ、回答なし）",
+    recapOne: "回答は「{answer}」です。送信しますか？",
+    recapMany: "回答は次のとおりです。{answers}。送信しますか？",
+    confirmUnclear: "送信するなら「はい」、変更するなら変更したい内容を言ってください。",
+    whichChange: "どの質問を変更しますか？",
+    sent: "{agent}に送信しました。",
+    sendFailed: "回答を送信できませんでした。もう一度試すなら「はい」と言ってください。",
+    cancelled: "回答せずにフォームを閉じました。",
+    gone: "そのフォームはすでに閉じられています。",
+    onScreen: "{agent}が画面でのご判断を必要としています。私が代わりに決めることはできません。"
+  },
+  hear: {
+    yes: "はい|ええ|うん|そうです|その通り|正しい|送信して|送信|送って|確認",
+    no: "いいえ|いや|違います|違う|まだ|待って",
+    repeat: "もう一度|もう一回|繰り返して|繰り返し|選択肢は何|選択肢を教えて",
+    skip: "スキップ|飛ばして|とばして|回答なし|わかりません|分かりません|わからない|分からない",
+    cancel: "キャンセル|取り消し|取り消して|フォームを閉じて|閉じて|やめて|やめる|中止",
+    next: "次|次へ|次の質問|続けて",
+    back: "戻って|戻る|前の質問",
+    change: "変更|変えて|変える|直して|修正",
+    all: "全部|すべて|全て|両方|どちらも",
+    also: "それから|さらに|加えて",
+    own: "私の答えは|どれでもない|どれでもありません|どちらでもない|他の答え|ほかの答え|別の答え|自分の言葉で",
+    agent: "エージェントに伝えて|エージェントに聞いて",
+    asks: "何|なぜ|どうして|どうやって|誰|いつ|どこ|どれ|どの",
+    not: "ではない|じゃない|ではなく|じゃなく|以外|なし",
+    filler: "お願いします|お願い|です|でお願い|にします|にして|します|して|ください|それ|これ|あれ|私|えっと|ええと|あの|じゃあ|では|選択肢|選ぶ|選びます|選んで|番号|質問|答え|回答|目|番|つ|の|は|が|を|に|で|と|も|や|方|ほう|オプション|ありがとう|ok",
+    ordinals: "一番目/一つ目/ひとつ目/1番目/1つ目/最初|二番目/二つ目/ふたつ目/2番目/2つ目|三番目/三つ目/みっつ目/3番目/3つ目|四番目/四つ目/4番目/4つ目|五番目/五つ目/5番目/5つ目|六番目/六つ目/6番目/6つ目|七番目/七つ目/7番目/7つ目|八番目/八つ目/8番目/8つ目|九番目/九つ目/9番目/9つ目|十番目/10番目",
+    cardinals: "一番/一|二番/二|三番/三|四番/四|五番/五|六番/六|七番/七|八番/八|九番/九|十番/十",
+    last: "最後",
+    recommended: "おすすめ|お勧め|推奨",
+    risky: "プッシュ|push|削除|消去|公開|デプロイ|送信"
+  }
+};
+
+// locales/ko.json
+var ko_default = {
+  settingsTitle: "음성 통화",
+  engine: "음성 엔진",
+  engineAuto: "자동",
+  account: "계정",
+  accountAutoHint: "평소 사용하는 계정입니다. 한도에 도달하면 다음 계정으로 전환됩니다.",
+  accountChosenHint: "한도에 도달하면 내 다른 계정으로 전환됩니다.",
+  accountUntil: "{when}까지 한도에 도달한 상태입니다. 그때까지 내 다른 계정으로 전환됩니다.",
+  accountUnavailable: "지금은 사용할 수 없습니다. 내 다른 계정으로 전환됩니다.",
+  accountGone: "{account} 계정은 더 이상 통화에 사용할 수 없습니다. 이제 계정이 자동으로 선택됩니다.",
+  accountSwitched: "{from} 계정은 지금 사용할 수 없습니다. 이 통화는 {to} 계정을 사용합니다.",
+  quotaUntil: "사용 한도에 도달했습니다. {when}부터 다시 통화할 수 있습니다.",
+  engineGone: "{engine}(더 이상 설치되어 있지 않음)",
+  noEngine: "설치된 음성 엔진이 없습니다.",
+  refused: "통화에서 {engine} 사용을 허용하지 않았습니다.",
+  openSettings: "음성 설정",
+  consentRefused: "{engine}이(가) 통화에서 허용되지 않음",
+  consentGranted: "{engine}이(가) 통화에서 허용됨",
+  consentAgain: "다시 묻기",
+  didNotCatch: "잘 듣지 못했습니다. 다시 말씀해 주시겠어요?",
+  noWrittenAnswer: "에이전트가 글로 된 답변 없이 작업을 마쳤습니다.",
+  stillLoading: "대화를 아직 불러오는 중입니다. 잠시 후 다시 시도하세요.",
+  notLoaded: "대화를 불러오지 못해 아무것도 보내지 않았습니다.",
+  tooMany: "이미 대기 중인 요청이 너무 많습니다. 하나가 끝나면 다시 시도하세요.",
+  requestFailed: "요청을 보내지 못했습니다.",
+  sendUnconfirmed: "전송 여부를 확인할 수 없습니다. 요청을 반복하기 전에 대화를 확인하세요.",
+  answerUnconfirmed: "요청을 보냈습니다. 답변이 음성으로 재생되지 않을 수 있으니 대화를 확인하세요.",
+  notOpened: "통화를 시작하지 못했습니다.",
+  microphoneLost: "마이크 연결이 끊어졌습니다.",
+  endedLimit: "통화가 최대 시간에 도달했습니다.",
+  dropped: "통화가 중단되었습니다.",
+  replaced: "다른 창이나 기기가 통화를 이어받았습니다.",
+  problem: {
+    unavailable: "음성 엔진을 사용할 수 없습니다.",
+    "needs-setup": "음성 엔진이 아직 설정되지 않았습니다.",
+    busy: "다른 통화가 이미 시작되고 있습니다.",
+    denied: "마이크 접근이 거부되었습니다.",
+    quota: "음성 서비스의 사용 한도에 도달했습니다.",
+    account: "통화용으로 선택한 계정을 사용할 수 없습니다. 음성 설정에서 다른 계정을 선택하세요.",
+    network: "음성 서비스에 연결할 수 없습니다.",
+    crashed: "음성 엔진이 작동을 멈췄습니다.",
+    unsupported: "음성 엔진이 이 버전에서 작동하지 않습니다."
+  },
+  busy: "{agent} 에이전트가 작업 중입니다. 메시지를 받을 수 있게 되는 대로 전달됩니다.",
+  heldByCard: "{agent} 에이전트가 화면에서 결정을 기다리고 있습니다. 메시지는 그다음에 읽습니다.",
+  form: {
+    opens: "{agent} 에이전트가 질문이 있습니다.",
+    opensMany: "{agent} 에이전트가 질문 {count}개를 보냈습니다.",
+    position: "{count}개 중 {n}번째 질문입니다.",
+    choices: "선택지는 다음과 같습니다. {choices}.",
+    several: "여러 개를 고를 수 있습니다.",
+    recommended: "{choice}, 추천",
+    free: "편하게 말씀해 주세요.",
+    unclear: "답변을 분명히 알아듣지 못했습니다.",
+    ownHint: "직접 답하려면 “제 답은”으로 시작해 주세요.",
+    dictate: "네, 말씀하세요.",
+    skipped: "건너뛰었습니다.",
+    skippedAnswer: "(건너뜀, 답변 없음)",
+    recapOne: "답변은 {answer}입니다. 보낼까요?",
+    recapMany: "답변은 다음과 같습니다. {answers}. 보낼까요?",
+    confirmUnclear: "보내려면 “네”라고 하시고, 바꿀 것이 있으면 말씀해 주세요.",
+    whichChange: "어느 질문을 바꿀까요?",
+    sent: "{agent} 에이전트에게 보냈습니다.",
+    sendFailed: "답변을 보내지 못했습니다. 다시 시도하려면 “네”라고 말씀해 주세요.",
+    cancelled: "답변 없이 양식을 닫았습니다.",
+    gone: "그 양식은 이미 닫혔습니다.",
+    onScreen: "{agent} 에이전트가 화면에서 결정을 내려 주기를 기다립니다. 제가 대신 결정할 수는 없습니다."
+  },
+  hear: {
+    yes: "네|예|응|맞아요|맞습니다|그래요|보내|보내 줘|보내세요|보내주세요|전송|확인",
+    no: "아니요|아니오|아니|아직|잠깐",
+    repeat: "다시|다시 말해|다시 한번|한번 더|반복|선택지가 뭐|뭐라고",
+    skip: "건너뛰기|건너뛰어|건너뛸게요|넘어가|답변 없음|모르겠어요|모르겠습니다|몰라",
+    cancel: "취소|양식 닫아|닫아|닫기|그만|됐어요|중지",
+    next: "다음|다음 질문|계속",
+    back: "뒤로|돌아가|이전|이전 질문",
+    change: "바꿔|바꿀래|변경|수정|고쳐",
+    all: "전부|모두|둘 다|다요",
+    also: "그리고 또|추가로|또한",
+    own: "제 답은|내 답은|그중에 없어|둘 다 아니|다른 답|다른 거|제 말로",
+    agent: "에이전트에게 전해|에이전트에게 물어",
+    asks: "뭐|무엇|왜|어떻게|누가|언제|어디|어느|어떤",
+    not: "말고|아닌|빼고|제외|없이",
+    filler: "주세요|해주세요|해 줘|할게요|할게|으로|로|요|이요|입니다|이에요|예요|그거|그것|이거|저는|제가|나는|음|어|그럼|선택지|선택|고를게요|번호|질문|답변|답|거|것|은|는|이|가|을|를|의|와|과|하고|랑|옵션|감사합니다|ok",
+    ordinals: "첫 번째/첫째/1번째/1번|두 번째/둘째/2번째/2번|세 번째/셋째/3번째/3번|네 번째/넷째/4번째/4번|다섯 번째/5번째/5번|여섯 번째/6번째/6번|일곱 번째/7번째/7번|여덟 번째/8번째/8번|아홉 번째/9번째/9번|열 번째/10번째/10번",
+    cardinals: "일번/하나|이번/둘|삼번/셋|사번/넷|오번/다섯|육번/여섯|칠번/일곱|팔번/여덟|구번/아홉|십번/열",
+    last: "마지막",
+    recommended: "추천|권장",
+    risky: "푸시|push|삭제|지우기|제거|게시|배포|전송|보내기"
+  }
+};
+
+// locales/nl.json
+var nl_default = {
+  settingsTitle: "Spraakoproepen",
+  engine: "Spraakengine",
+  engineAuto: "Automatisch",
+  account: "Account",
+  accountAutoHint: "Je gebruikelijke account. Als de limiet daarvan is bereikt, neemt het volgende het over.",
+  accountChosenHint: "Als de limiet daarvan is bereikt, neemt een ander account van jou het over.",
+  accountUntil: "Limiet bereikt tot {when}. Tot dan neemt een ander account van jou het over.",
+  accountUnavailable: "Nu niet beschikbaar. Een ander account van jou neemt het over.",
+  accountGone: "{account} kan niet meer voor oproepen worden gebruikt. Het account wordt nu automatisch gekozen.",
+  accountSwitched: "{from} is nu niet beschikbaar. Deze oproep gebruikt {to}.",
+  quotaUntil: "De gebruikslimiet is bereikt. Je kunt weer bellen vanaf {when}.",
+  engineGone: "{engine} (niet meer geïnstalleerd)",
+  noEngine: "Er is geen spraakengine geïnstalleerd.",
+  refused: "Je hebt {engine} niet toegestaan in je oproepen.",
+  openSettings: "Steminstellingen",
+  consentRefused: "{engine} is niet toegestaan in je oproepen",
+  consentGranted: "{engine} is toegestaan in je oproepen",
+  consentAgain: "Opnieuw vragen",
+  didNotCatch: "Dat heb ik niet verstaan. Kun je het herhalen?",
+  noWrittenAnswer: "De agent is klaar zonder geschreven antwoord.",
+  stillLoading: "Het gesprek wordt nog geladen. Probeer het zo opnieuw.",
+  notLoaded: "Het gesprek kon niet worden geladen, er is niets verzonden.",
+  tooMany: "Er wachten al te veel verzoeken. Probeer het opnieuw als er een klaar is.",
+  requestFailed: "Het verzoek kon niet worden verzonden.",
+  sendUnconfirmed: "Verzending niet bevestigd. Controleer het gesprek voordat je je verzoek herhaalt.",
+  answerUnconfirmed: "Verzoek verzonden. Het antwoord wordt mogelijk niet voorgelezen. Kijk in het gesprek.",
+  notOpened: "De oproep kon niet starten.",
+  microphoneLost: "De microfoon is losgekoppeld.",
+  endedLimit: "De oproep heeft de maximale duur bereikt.",
+  dropped: "De oproep is onderbroken.",
+  replaced: "De oproep is overgenomen door een ander venster of apparaat.",
+  problem: {
+    unavailable: "De spraakengine is niet beschikbaar.",
+    "needs-setup": "De spraakengine is nog niet ingesteld.",
+    busy: "Er wordt al een andere oproep gestart.",
+    denied: "Toegang tot de microfoon is geweigerd.",
+    quota: "De gebruikslimiet van de spraakdienst is bereikt.",
+    account: "Het account dat je voor je oproepen hebt gekozen, kan niet worden gebruikt. Kies een ander in de spraakinstellingen.",
+    network: "De spraakdienst is niet bereikbaar.",
+    crashed: "De spraakengine werkt niet meer.",
+    unsupported: "De spraakengine werkt niet met deze versie."
+  },
+  busy: "{agent} is ergens mee bezig. Je bericht gaat door zodra er een kan worden aangenomen.",
+  heldByCard: "{agent} wacht op je beslissing op het scherm en leest je bericht daarna.",
+  form: {
+    opens: "{agent} heeft een vraag voor je.",
+    opensMany: "{agent} heeft {count} vragen voor je.",
+    position: "Vraag {n} van {count}.",
+    choices: "De keuzes zijn: {choices}.",
+    several: "Je kunt er meer dan één kiezen.",
+    recommended: "{choice}, aanbevolen",
+    free: "Antwoord in je eigen woorden.",
+    unclear: "Ik heb geen duidelijk antwoord gehoord.",
+    ownHint: "Begin met ‘mijn antwoord is’ om in je eigen woorden te antwoorden.",
+    dictate: "Ga je gang, ik luister.",
+    skipped: "Overgeslagen.",
+    skippedAnswer: "(Overgeslagen, geen antwoord)",
+    recapOne: "Je antwoord: {answer}. Zal ik het versturen?",
+    recapMany: "Je antwoorden: {answers}. Zal ik ze versturen?",
+    confirmUnclear: "Zeg ja om te versturen, of zeg wat er anders moet.",
+    whichChange: "Welke vraag wil je wijzigen?",
+    sent: "Verstuurd naar {agent}.",
+    sendFailed: "Je antwoorden zijn niet verstuurd. Zeg ja om het opnieuw te proberen.",
+    cancelled: "Ik heb het formulier zonder antwoord gesloten.",
+    gone: "Dat formulier is al gesloten.",
+    onScreen: "{agent} heeft je beslissing op het scherm nodig. Die kan ik niet voor je nemen."
+  },
+  hear: {
+    yes: "ja|jawel|jazeker|klopt|precies|juist|correct|bevestig|verstuur|versturen|stuur|stuur maar|ga je gang|doe maar",
+    no: "nee|neen|nog niet|wacht",
+    repeat: "herhaal|herhalen|nog een keer|nog eens|opnieuw|wat zeg je|wat zijn de keuzes|wat waren de keuzes|welke opties zijn er",
+    skip: "sla over|overslaan|geen antwoord|geen idee|weet ik niet|ik weet het niet|pas",
+    cancel: "annuleer|annuleren|sluit het formulier|sluit|sluiten|laat maar|vergeet het|stop",
+    next: "volgende|volgende vraag|verder|ga verder",
+    back: "terug|ga terug|vorige|vorige vraag",
+    change: "wijzig|wijzigen|verander|veranderen|corrigeer|aanpassen",
+    all: "alle|allemaal|alles|allebei|beide|alle twee",
+    also: "ook|daarnaast|bovendien|plus",
+    own: "mijn antwoord is|ik zou zeggen|geen van die|geen van deze|geen van beide|geen van allen|iets anders|een ander antwoord|in mijn eigen woorden",
+    agent: "zeg tegen de agent|vraag de agent|voor de agent",
+    asks: "wat|waarom|hoe|wie|wanneer|waar|welke|welk|kun je|kan je|zou je|is er|zijn er",
+    not: "niet|geen|nooit|zonder|behalve|in plaats van",
+    filler: "de|het|een|ik|wij|we|jij|je|dat|die|dit|deze|is|zijn|en|of|met|voor|mij|me|mijn|van|op|in|aan|te|wil|zou|graag|liever|neem|nemen|kies|kiezen|ga|gaan|doe|optie|opties|nummer|keuze|vraag|antwoord|alsjeblieft|alstublieft|graag|oké|ok|okay|eh|uh|ehm|nou|dan|dus|maar|misschien|ja|bedankt|dank je",
+    ordinals: "eerste|tweede|derde|vierde|vijfde|zesde|zevende|achtste|negende|tiende",
+    cardinals: "een/één|twee|drie|vier|vijf|zes|zeven|acht|negen|tien",
+    last: "laatste",
+    recommended: "aanbevolen|aangeraden|aanrader|aanbeveling",
+    risky: "push|pushen|verwijder|verwijderen|wis|wissen|publiceer|publiceren|deploy|uitrollen|verstuur|versturen|stuur"
+  }
+};
+
+// locales/pl.json
+var pl_default = {
+  settingsTitle: "Rozmowy głosowe",
+  engine: "Silnik głosowy",
+  engineAuto: "Automatycznie",
+  account: "Konto",
+  accountAutoHint: "Twoje zwykłe konto. Jeśli osiągnęło limit, używane jest następne.",
+  accountChosenHint: "Jeśli osiągnęło limit, używane jest inne z Twoich kont.",
+  accountUntil: "Limit osiągnięty do: {when}. Do tego czasu używane jest inne z Twoich kont.",
+  accountUnavailable: "Chwilowo niedostępne. Używane jest inne z Twoich kont.",
+  accountGone: "Konta {account} nie można już używać do rozmów. Konto jest teraz wybierane automatycznie.",
+  accountSwitched: "Konto {from} jest chwilowo niedostępne. Ta rozmowa korzysta z konta {to}.",
+  quotaUntil: "Osiągnięto limit użycia. Możesz zadzwonić ponownie od: {when}.",
+  engineGone: "{engine} (już niezainstalowany)",
+  noEngine: "Nie zainstalowano żadnego silnika głosowego.",
+  refused: "Nie zezwolono na {engine} w rozmowach.",
+  openSettings: "Ustawienia głosu",
+  consentRefused: "{engine} nie ma zgody na udział w rozmowach",
+  consentGranted: "{engine} ma zgodę na udział w rozmowach",
+  consentAgain: "Zapytaj ponownie",
+  didNotCatch: "Nie zrozumiałem. Czy możesz powtórzyć?",
+  noWrittenAnswer: "Agent zakończył bez pisemnej odpowiedzi.",
+  stillLoading: "Rozmowa wciąż się wczytuje. Spróbuj ponownie za chwilę.",
+  notLoaded: "Nie udało się wczytać rozmowy, więc nic nie wysłano.",
+  tooMany: "Zbyt wiele próśb już czeka. Spróbuj ponownie, gdy któraś się zakończy.",
+  requestFailed: "Nie udało się wysłać prośby.",
+  sendUnconfirmed: "Brak potwierdzenia wysłania. Sprawdź rozmowę, zanim powtórzysz prośbę.",
+  answerUnconfirmed: "Prośba wysłana. Odpowiedź może nie zostać odczytana na głos. Sprawdź rozmowę.",
+  notOpened: "Nie udało się rozpocząć rozmowy.",
+  microphoneLost: "Mikrofon został odłączony.",
+  endedLimit: "Rozmowa osiągnęła maksymalną długość.",
+  dropped: "Rozmowa została przerwana.",
+  replaced: "Rozmowę przejęło inne okno lub urządzenie.",
+  problem: {
+    unavailable: "Silnik głosowy jest niedostępny.",
+    "needs-setup": "Silnik głosowy nie jest jeszcze skonfigurowany.",
+    busy: "Inna rozmowa już się rozpoczyna.",
+    denied: "Odmówiono dostępu do mikrofonu.",
+    quota: "Osiągnięto limit użycia usługi głosowej.",
+    account: "Nie można użyć konta wybranego do Twoich rozmów. Wybierz inne w ustawieniach głosu.",
+    network: "Nie można połączyć się z usługą głosową.",
+    crashed: "Silnik głosowy przestał działać.",
+    unsupported: "Silnik głosowy nie działa z tą wersją."
+  },
+  busy: "{agent} jest w trakcie pracy. Twoja wiadomość zostanie przekazana, gdy tylko będzie to możliwe.",
+  heldByCard: "{agent} czeka na twoją decyzję na ekranie i przeczyta wiadomość zaraz potem.",
+  form: {
+    opens: "{agent} ma do ciebie pytanie.",
+    opensMany: "{agent} ma do ciebie pytania, razem {count}.",
+    position: "Pytanie {n} z {count}.",
+    choices: "Do wyboru: {choices}.",
+    several: "Możesz wybrać więcej niż jedną odpowiedź.",
+    recommended: "{choice}, zalecane",
+    free: "Odpowiedz własnymi słowami.",
+    unclear: "Nie udało mi się zrozumieć odpowiedzi.",
+    ownHint: "Aby odpowiedzieć własnymi słowami, zacznij od „moja odpowiedź to”.",
+    dictate: "Proszę mówić, słucham.",
+    skipped: "Pominięto.",
+    skippedAnswer: "(Pominięto, brak odpowiedzi)",
+    recapOne: "Twoja odpowiedź: {answer}. Wysłać?",
+    recapMany: "Twoje odpowiedzi: {answers}. Wysłać?",
+    confirmUnclear: "Powiedz tak, aby wysłać, albo powiedz, co zmienić.",
+    whichChange: "Które pytanie chcesz zmienić?",
+    sent: "Wysłano do: {agent}.",
+    sendFailed: "Odpowiedzi nie zostały wysłane. Powiedz tak, aby spróbować ponownie.",
+    cancelled: "Formularz został zamknięty bez odpowiedzi.",
+    gone: "Ten formularz jest już zamknięty.",
+    onScreen: "{agent} potrzebuje twojej decyzji na ekranie. Nie mogę podjąć jej za ciebie."
+  },
+  hear: {
+    yes: "tak|jasne|dokładnie|zgadza się|potwierdzam|wyślij|wysyłaj|wysłać|dawaj|zrób to",
+    no: "nie|jeszcze nie|czekaj|poczekaj",
+    repeat: "powtórz|powtórzyć|jeszcze raz|słucham|jakie są opcje|jakie były opcje|co jest do wyboru",
+    skip: "pomiń|pominąć|przeskocz|bez odpowiedzi|brak odpowiedzi|nie wiem|nie mam pojęcia|pas",
+    cancel: "anuluj|anulować|zamknij formularz|zamknij|zapomnij|nieważne|stop",
+    next: "dalej|następne|następne pytanie|kolejne",
+    back: "wstecz|wróć|cofnij|poprzednie|poprzednie pytanie",
+    change: "zmień|zmienić|popraw|poprawić|edytuj",
+    all: "wszystkie|wszystko|oba|obie|obydwa",
+    also: "też|także|również|plus",
+    own: "moja odpowiedź to|powiedziałbym|powiedziałabym|żadne z nich|żadna z nich|żaden z nich|żadne|coś innego|inna odpowiedź|własnymi słowami",
+    agent: "powiedz agentowi|zapytaj agenta|dla agenta",
+    asks: "co|dlaczego|czemu|jak|kto|kiedy|gdzie|który|która|które|jaki|jaka|jakie|czy|czy możesz|ile",
+    not: "nie|nigdy|bez|oprócz|ani|zamiast",
+    filler: "ja|my|ty|to|ta|ten|te|tą|tę|jest|są|będzie|i|oraz|lub|albo|z|ze|na|w|we|do|dla|mnie|mi|mój|moja|chcę|chciałbym|chciałabym|wolę|wybieram|wybrać|biorę|weź|wezmę|poproszę|proszę|opcja|opcję|opcje|numer|wybór|pytanie|odpowiedź|ok|okej|okay|no|yyy|eee|więc|może|raczej|tak|dziękuję|dzięki",
+    ordinals: "pierwsza/pierwszą/pierwszy/pierwsze/pierwszej|druga/drugą/drugi/drugie/drugiej|trzecia/trzecią/trzeci/trzecie/trzeciej|czwarta/czwartą/czwarty/czwarte|piąta/piątą/piąty/piąte|szósta/szóstą/szósty/szóste|siódma/siódmą/siódmy/siódme|ósma/ósmą/ósmy/ósme|dziewiąta/dziewiątą/dziewiąty/dziewiąte|dziesiąta/dziesiątą/dziesiąty/dziesiąte",
+    cardinals: "jeden/jedna/jedno|dwa/dwie|trzy|cztery|pięć|sześć|siedem|osiem|dziewięć|dziesięć",
+    last: "ostatnia|ostatnią|ostatni|ostatnie",
+    recommended: "zalecane|zalecana|zalecaną|zalecany|polecane|polecana|polecaną|rekomendowane|rekomendowana",
+    risky: "push|wypchnij|wypchnąć|usuń|usunąć|skasuj|skasować|opublikuj|opublikować|wdróż|wdrożyć|wyślij|wysłać"
+  }
+};
+
+// locales/pt-BR.json
+var pt_BR_default = {
+  settingsTitle: "Chamadas de voz",
+  engine: "Motor de voz",
+  engineAuto: "Automático",
+  account: "Conta",
+  accountAutoHint: "Sua conta habitual. Se ela atingiu o limite, a próxima assume.",
+  accountChosenHint: "Se ela atingiu o limite, outra das suas contas assume.",
+  accountUntil: "Limite atingido até: {when}. Enquanto isso, outra das suas contas assume.",
+  accountUnavailable: "Indisponível no momento. Outra das suas contas assume.",
+  accountGone: "{account} não pode mais ser usada nas chamadas. Agora a conta é escolhida automaticamente.",
+  accountSwitched: "{from} não está disponível no momento. Esta chamada usa {to}.",
+  quotaUntil: "O limite de uso foi atingido. Você poderá ligar de novo a partir de: {when}.",
+  engineGone: "{engine} (não está mais instalado)",
+  noEngine: "Nenhum motor de voz instalado.",
+  refused: "Você não permitiu {engine} nas suas chamadas.",
+  openSettings: "Configurações de voz",
+  consentRefused: "{engine} não é permitido nas suas chamadas",
+  consentGranted: "{engine} é permitido nas suas chamadas",
+  consentAgain: "Perguntar de novo",
+  didNotCatch: "Não entendi. Você pode repetir?",
+  noWrittenAnswer: "O agente terminou sem uma resposta escrita.",
+  stillLoading: "A conversa ainda está carregando. Tente de novo em instantes.",
+  notLoaded: "Não foi possível carregar a conversa, então nada foi enviado.",
+  tooMany: "Já há pedidos demais esperando. Tente de novo quando um terminar.",
+  requestFailed: "Não foi possível enviar o pedido.",
+  sendUnconfirmed: "Envio não confirmado. Confira a conversa antes de repetir o pedido.",
+  answerUnconfirmed: "Pedido enviado. Talvez a resposta não seja lida em voz alta. Confira a conversa.",
+  notOpened: "Não foi possível iniciar a chamada.",
+  microphoneLost: "O microfone foi desconectado.",
+  endedLimit: "A chamada atingiu a duração máxima.",
+  dropped: "A chamada foi interrompida.",
+  replaced: "A chamada foi assumida por outra janela ou dispositivo.",
+  problem: {
+    unavailable: "O motor de voz não está disponível.",
+    "needs-setup": "O motor de voz ainda não foi configurado.",
+    busy: "Outra chamada já está começando.",
+    denied: "O acesso ao microfone foi negado.",
+    quota: "O limite de uso do serviço de voz foi atingido.",
+    account: "A conta escolhida para suas chamadas não pode ser usada. Escolha outra nas configurações de voz.",
+    network: "Não é possível acessar o serviço de voz.",
+    crashed: "O motor de voz parou de funcionar.",
+    unsupported: "O motor de voz não funciona com esta versão."
+  },
+  busy: "{agent} está no meio de um trabalho. Sua mensagem segue assim que puder ser recebida.",
+  heldByCard: "{agent} está esperando sua decisão na tela e lê sua mensagem depois disso.",
+  form: {
+    opens: "{agent} tem uma pergunta para você.",
+    opensMany: "{agent} tem {count} perguntas para você.",
+    position: "Pergunta {n} de {count}.",
+    choices: "As opções são: {choices}.",
+    several: "Você pode escolher mais de uma.",
+    recommended: "{choice}, recomendada",
+    free: "Responda com suas palavras.",
+    unclear: "Não entendi uma resposta clara.",
+    ownHint: "Para responder com suas palavras, comece com “minha resposta é”.",
+    dictate: "Pode falar, estou ouvindo.",
+    skipped: "Pergunta pulada.",
+    skippedAnswer: "(Pergunta pulada, sem resposta)",
+    recapOne: "Sua resposta: {answer}. Posso enviar?",
+    recapMany: "Suas respostas: {answers}. Posso enviar?",
+    confirmUnclear: "Diga sim para enviar ou me diga o que mudar.",
+    whichChange: "Qual pergunta você quer mudar?",
+    sent: "Enviado para {agent}.",
+    sendFailed: "Suas respostas não foram enviadas. Diga sim para tentar de novo.",
+    cancelled: "Fechei o formulário sem resposta.",
+    gone: "Esse formulário já está fechado.",
+    onScreen: "{agent} precisa da sua decisão na tela. Não posso decidir por você."
+  },
+  hear: {
+    yes: "sim|claro|exato|exatamente|correto|certo|isso|isso mesmo|confirmo|confirma|envia|enviar|envie|pode enviar|manda|pode mandar|vai em frente",
+    no: "não|ainda não|espera",
+    repeat: "repete|repita|repetir|de novo|outra vez|como é|quais são as opções|quais eram as opções",
+    skip: "pula|pular|pule|passo|sem resposta|não sei|não faço ideia|nem ideia",
+    cancel: "cancela|cancelar|cancele|fecha o formulário|fecha|fechar|deixa pra lá|esquece|para",
+    next: "próxima|próxima pergunta|continua|segue",
+    back: "volta|voltar|anterior|pergunta anterior",
+    change: "muda|mudar|mude|altera|alterar|corrige|corrigir|troca|trocar",
+    all: "todas|todos|tudo|as duas|os dois|ambas|ambos",
+    also: "também|além disso|mais",
+    own: "minha resposta é|eu diria|nenhuma delas|nenhum deles|nenhuma|nenhum|outra coisa|outra resposta|com minhas palavras",
+    agent: "diz ao agente|fala para o agente|pergunta ao agente|para o agente",
+    asks: "o que|por que|como|quem|quando|onde|qual|quais|quanto|você pode|pode me|tem como|existe",
+    not: "não|nunca|sem|exceto|menos|nem|em vez de|ao invés de",
+    filler: "o|a|os|as|um|uma|eu|você|nós|a gente|é|são|seria|e|ou|de|do|da|com|para|pra|por|em|no|na|me|meu|minha|quero|queria|gostaria|prefiro|escolho|escolher|fico|ficar|vou|vamos|opção|opções|número|escolha|pergunta|resposta|favor|por favor|ok|okay|tá|é|eh|hum|bom|então|melhor|essa|esse|isso|esta|este|que|sim|obrigado|obrigada",
+    ordinals: "primeira/primeiro/primeiras/primeiros|segunda/segundo|terceira/terceiro|quarta/quarto|quinta/quinto|sexta/sexto|sétima/sétimo|oitava/oitavo|nona/nono|décima/décimo",
+    cardinals: "um/uma|dois/duas|três|quatro|cinco|seis|sete|oito|nove|dez",
+    last: "última|último",
+    recommended: "recomendada|recomendado|recomenda|recomendação",
+    risky: "push|apagar|apaga|excluir|exclui|deletar|remover|remove|publicar|publica|implantar|enviar|envia"
+  }
+};
+
+// locales/zh-CN.json
+var zh_CN_default = {
+  settingsTitle: "语音通话",
+  engine: "语音引擎",
+  engineAuto: "自动",
+  account: "账号",
+  accountAutoHint: "使用你常用的账号。如果它已达到上限，则改用下一个账号。",
+  accountChosenHint: "如果它已达到上限，则改用你的另一个账号。",
+  accountUntil: "已达到上限，{when} 恢复。在此之前改用你的另一个账号。",
+  accountUnavailable: "暂时不可用。改用你的另一个账号。",
+  accountGone: "{account} 已无法用于通话。现在将自动选择账号。",
+  accountSwitched: "{from} 暂时不可用。本次通话使用 {to}。",
+  quotaUntil: "已达到使用上限。{when} 之后可以再次通话。",
+  engineGone: "{engine}(已不再安装)",
+  noEngine: "未安装语音引擎。",
+  refused: "你没有允许在通话中使用 {engine}。",
+  openSettings: "语音设置",
+  consentRefused: "通话中不允许使用 {engine}",
+  consentGranted: "通话中允许使用 {engine}",
+  consentAgain: "重新询问",
+  didNotCatch: "我没听清,可以再说一遍吗?",
+  noWrittenAnswer: "智能体已完成,但没有书面回复。",
+  stillLoading: "对话仍在加载,请稍后再试。",
+  notLoaded: "无法加载对话,因此没有发送任何内容。",
+  tooMany: "等待中的请求过多,请等其中一个完成后再试。",
+  requestFailed: "无法发送请求。",
+  sendUnconfirmed: "无法确认是否已发送。请先查看对话，再决定是否重复请求。",
+  answerUnconfirmed: "请求已发送。回复可能不会朗读，请查看对话。",
+  notOpened: "无法开始通话。",
+  microphoneLost: "麦克风已断开。",
+  endedLimit: "通话已达到最长时长。",
+  dropped: "通话已中断。",
+  replaced: "通话已被另一个窗口或设备接管。",
+  problem: {
+    unavailable: "语音引擎不可用。",
+    "needs-setup": "语音引擎尚未设置。",
+    busy: "另一个通话正在开始。",
+    denied: "麦克风访问被拒绝。",
+    quota: "已达到语音服务的使用上限。",
+    account: "无法使用为通话选择的账号。请在语音设置中选择其他账号。",
+    network: "无法连接语音服务。",
+    crashed: "语音引擎已停止工作。",
+    unsupported: "语音引擎不支持此版本。"
+  },
+  busy: "{agent} 正忙。等它能接收消息时，会立即转达。",
+  heldByCard: "{agent} 正在等你在屏幕上做决定，之后才会读你的消息。",
+  form: {
+    opens: "{agent} 有个问题要问你。",
+    opensMany: "{agent} 有 {count} 个问题要问你。",
+    position: "第 {n} 个问题，共 {count} 个。",
+    choices: "选项有：{choices}。",
+    several: "可以选多个。",
+    recommended: "{choice}，推荐",
+    free: "请用自己的话回答。",
+    unclear: "我没有听清你的回答。",
+    ownHint: "想用自己的话回答，请以“我的回答是”开头。",
+    dictate: "请说，我在听。",
+    skipped: "已跳过。",
+    skippedAnswer: "（已跳过，未回答）",
+    recapOne: "你的回答是：{answer}。要发送吗？",
+    recapMany: "你的回答是：{answers}。要发送吗？",
+    confirmUnclear: "说“是”就发送，或者告诉我要改什么。",
+    whichChange: "你想改哪个问题？",
+    sent: "已发送给 {agent}。",
+    sendFailed: "回答没有发出去。说“是”再试一次。",
+    cancelled: "我已关闭表单，没有提交回答。",
+    gone: "这个表单已经关闭了。",
+    onScreen: "{agent} 需要你在屏幕上做决定，我不能替你决定。"
+  },
+  hear: {
+    yes: "是|是的|对|对的|没错|好的|确认|发送|发吧|提交",
+    no: "不|不是|不对|还没|等等|等一下",
+    repeat: "重复|再说一遍|再说一次|再来一遍|有哪些选项|选项是什么",
+    skip: "跳过|不回答|不知道|不清楚|没想法",
+    cancel: "取消|关闭表单|关闭|算了|停止|停",
+    next: "下一个|下一题|下一个问题|继续",
+    back: "返回|上一个|上一题|上一个问题",
+    change: "修改|更改|改|改一下|更正",
+    all: "全部|所有|都要|都选|两个都",
+    also: "还有|另外|也要",
+    own: "我的回答是|都不是|都不选|别的答案|其他答案|用我自己的话",
+    agent: "告诉代理|问代理|告诉智能体|问智能体",
+    asks: "什么|为什么|怎么|谁|什么时候|哪里|哪个|能不能",
+    not: "不要|不选|除了|而不是|别",
+    filler: "我|你|选|选择|要|想|想要|那个|这个|那|这|的|了|吧|呢|啊|嗯|呃|请|就|用|和|跟|还是|选项|号|个|问题|回答|答案|谢谢|ok",
+    ordinals: "第一个/第一项/第一/第1个/第1|第二个/第二项/第二/第2个/第2|第三个/第三项/第三/第3个/第3|第四个/第四项/第四/第4个/第4|第五个/第五/第5个/第5|第六个/第六/第6个/第6|第七个/第七/第7个/第7|第八个/第八/第8个/第8|第九个/第九/第9个/第9|第十个/第十/第10个/第10",
+    cardinals: "一号/一|二号/二|三号/三|四号/四|五号/五|六号/六|七号/七|八号/八|九号/九|十号/十",
+    last: "最后一个|最后",
+    recommended: "推荐|建议",
+    risky: "推送|push|删除|清除|发布|部署|发送"
+  }
+};
+
+// src/client/strings.ts
+var LANGUAGES = { de: de_default, en: en_default, es: es_default, fr: fr_default, it: it_default, ja: ja_default, ko: ko_default, nl: nl_default, pl: pl_default, "pt-BR": pt_BR_default, "zh-CN": zh_CN_default };
+var t = createTranslator(LANGUAGES);
+function heardWords(tags) {
+  const known = Object.entries(LANGUAGES);
+  const spoken = [...tags, "en"].flatMap((tag) => known.filter(([name]) => name === tag || name.split("-")[0] === tag.split("-")[0]).map(([, { hear }]) => hear));
+  const every = lexicon(known.map(([, { hear }]) => hear));
+  return { ...lexicon([...new Set(spoken)]), recommended: every.recommended, risky: every.risky };
+}
+
+// src/client/requests.ts
 var MAX_WAITING = 5;
 var WRITTEN_MS = 1500;
 var LOADING_MS = 2e4;
@@ -3280,12 +2963,10 @@ function createSession(engine, start, host, realtime) {
     host.over();
   };
   const commands = {
-    // The core hangs up, mutes and sizes the frame itself.
+    // The core hangs up and mutes itself.
     hangUp() {
     },
     setMuted() {
-    },
-    requestSize() {
     },
     interrupt() {
       session?.interrupt();
@@ -3557,7 +3238,7 @@ function createCallControl(realtime) {
 }
 
 // src/client/settings.tsx
-import { createElement as createElement4, useEffect, useRef, useState } from "react";
+import { createElement as createElement2, useEffect, useRef, useState } from "react";
 import {
   callEngines as callEngines3,
   chooseAccount as chooseAccount2,
@@ -3570,7 +3251,7 @@ import {
   subscribeCallConsent,
   subscribeCallEngines as subscribeCallEngines2
 } from "@timon/system";
-import { Button as Button2, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SlotKeyed } from "@timon/ui";
+import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SlotKeyed } from "@timon/ui";
 var AUTO = "auto";
 var PICKED = "account:";
 var idOf = (ref) => `${ref.pluginId}/${ref.engineId}`;
@@ -3609,7 +3290,7 @@ function AccountRow({ user, engine }) {
     chooseAccount2(user, engine, picked ? { id: picked.id, label: picked.label } : null);
     repaint((n) => n + 1);
   };
-  return /* @__PURE__ */ createElement4("div", { className: "flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ createElement4("div", { className: "min-w-0 flex-1 basis-56" }, /* @__PURE__ */ createElement4("p", { className: "text-[13px] font-medium leading-snug" }, t("account")), /* @__PURE__ */ createElement4("p", { role: "status", className: "mt-0.5 text-[12px] leading-snug text-muted-foreground" }, accountLine(choice, chosen))), /* @__PURE__ */ createElement4(Select, { value: choice ? PICKED + choice.id : AUTO, onValueChange: choose }, /* @__PURE__ */ createElement4(SelectTrigger, { className: "h-7 w-56 max-w-full text-[12px]", "aria-label": t("account") }, /* @__PURE__ */ createElement4(SelectValue, null)), /* @__PURE__ */ createElement4(SelectContent, null, /* @__PURE__ */ createElement4(SelectItem, { value: AUTO }, t("engineAuto")), accounts.map((account) => /* @__PURE__ */ createElement4(SelectItem, { key: account.id, value: PICKED + account.id }, account.label)), choice && !chosen && /* @__PURE__ */ createElement4(SelectItem, { value: PICKED + choice.id, disabled: true }, choice.label))));
+  return /* @__PURE__ */ createElement2("div", { className: "flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ createElement2("div", { className: "min-w-0 flex-1 basis-56" }, /* @__PURE__ */ createElement2("p", { className: "text-[13px] font-medium leading-snug" }, t("account")), /* @__PURE__ */ createElement2("p", { role: "status", className: "mt-0.5 text-[12px] leading-snug text-muted-foreground" }, accountLine(choice, chosen))), /* @__PURE__ */ createElement2(Select, { value: choice ? PICKED + choice.id : AUTO, onValueChange: choose }, /* @__PURE__ */ createElement2(SelectTrigger, { className: "h-7 w-56 max-w-full text-[12px]", "aria-label": t("account") }, /* @__PURE__ */ createElement2(SelectValue, null)), /* @__PURE__ */ createElement2(SelectContent, null, /* @__PURE__ */ createElement2(SelectItem, { value: AUTO }, t("engineAuto")), accounts.map((account) => /* @__PURE__ */ createElement2(SelectItem, { key: account.id, value: PICKED + account.id }, account.label)), choice && !chosen && /* @__PURE__ */ createElement2(SelectItem, { value: PICKED + choice.id, disabled: true }, choice.label))));
 }
 function settingsOf(choiceChanged) {
   return function CallSettings() {
@@ -3633,9 +3314,9 @@ function settingsOf(choiceChanged) {
       repaint((n) => n + 1);
       choiceChanged();
     };
-    return /* @__PURE__ */ createElement4("section", { className: "mt-8 max-w-2xl" }, /* @__PURE__ */ createElement4("h3", { className: "text-[13px] font-semibold tracking-[-0.01em]" }, t("settingsTitle")), /* @__PURE__ */ createElement4("div", { className: "mt-2 space-y-5 rounded-lg bg-card p-4 shadow-elev-1" }, engines.length === 0 && /* @__PURE__ */ createElement4("p", { role: "status", className: "text-[13px] leading-snug text-muted-foreground" }, t("noEngine")), (engines.length > 1 || choice) && /* @__PURE__ */ createElement4("div", { className: "flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ createElement4("p", { className: "text-[13px] font-medium leading-snug" }, t("engine")), /* @__PURE__ */ createElement4(Select, { value: choice ? idOf(choice) : AUTO, onValueChange: choose }, /* @__PURE__ */ createElement4(SelectTrigger, { className: "h-7 w-56 max-w-full text-[12px]", "aria-label": t("engine") }, /* @__PURE__ */ createElement4(SelectValue, null)), /* @__PURE__ */ createElement4(SelectContent, null, /* @__PURE__ */ createElement4(SelectItem, { value: AUTO }, t("engineAuto")), engines.map((engine) => /* @__PURE__ */ createElement4(SelectItem, { key: idOf(engine), value: idOf(engine) }, engine.label)), gone && /* @__PURE__ */ createElement4(SelectItem, { value: idOf(gone), disabled: true }, t("engineGone", { engine: gone.label }))))), engines.map((engine) => {
+    return /* @__PURE__ */ createElement2("section", { className: "mt-8 max-w-2xl" }, /* @__PURE__ */ createElement2("h3", { className: "text-[13px] font-semibold tracking-[-0.01em]" }, t("settingsTitle")), /* @__PURE__ */ createElement2("div", { className: "mt-2 space-y-5 rounded-lg bg-card p-4 shadow-elev-1" }, engines.length === 0 && /* @__PURE__ */ createElement2("p", { role: "status", className: "text-[13px] leading-snug text-muted-foreground" }, t("noEngine")), (engines.length > 1 || choice) && /* @__PURE__ */ createElement2("div", { className: "flex flex-wrap items-center justify-between gap-3" }, /* @__PURE__ */ createElement2("p", { className: "text-[13px] font-medium leading-snug" }, t("engine")), /* @__PURE__ */ createElement2(Select, { value: choice ? idOf(choice) : AUTO, onValueChange: choose }, /* @__PURE__ */ createElement2(SelectTrigger, { className: "h-7 w-56 max-w-full text-[12px]", "aria-label": t("engine") }, /* @__PURE__ */ createElement2(SelectValue, null)), /* @__PURE__ */ createElement2(SelectContent, null, /* @__PURE__ */ createElement2(SelectItem, { value: AUTO }, t("engineAuto")), engines.map((engine) => /* @__PURE__ */ createElement2(SelectItem, { key: idOf(engine), value: idOf(engine) }, engine.label)), gone && /* @__PURE__ */ createElement2(SelectItem, { value: idOf(gone), disabled: true }, t("engineGone", { engine: gone.label }))))), engines.map((engine) => {
       const consent = consentRequest2(user, "voice", engine);
-      return /* @__PURE__ */ createElement4("div", { key: idOf(engine), className: "space-y-4" }, engines.length > 1 && /* @__PURE__ */ createElement4("h4", { className: "text-[12px] font-medium text-muted-foreground" }, engine.label), /* @__PURE__ */ createElement4(SlotKeyed, { name: "voice.engine", entryKey: engine.engineId }), /* @__PURE__ */ createElement4(AccountRow, { key: user, user, engine }), consent && consent.decision !== "ask" && /* @__PURE__ */ createElement4("div", { className: "flex items-center justify-between gap-6" }, /* @__PURE__ */ createElement4("p", { role: "status", className: "min-w-0 text-[13px] leading-snug" }, t(consent.decision === "refused" ? "consentRefused" : "consentGranted", { engine: engine.label })), /* @__PURE__ */ createElement4(Button2, { type: "button", variant: "outline", size: "sm", className: "h-7 shrink-0 text-[12px]", onClick: () => {
+      return /* @__PURE__ */ createElement2("div", { key: idOf(engine), className: "space-y-4" }, engines.length > 1 && /* @__PURE__ */ createElement2("h4", { className: "text-[12px] font-medium text-muted-foreground" }, engine.label), /* @__PURE__ */ createElement2(SlotKeyed, { name: "voice.engine", entryKey: engine.engineId }), /* @__PURE__ */ createElement2(AccountRow, { key: user, user, engine }), consent && consent.decision !== "ask" && /* @__PURE__ */ createElement2("div", { className: "flex items-center justify-between gap-6" }, /* @__PURE__ */ createElement2("p", { role: "status", className: "min-w-0 text-[13px] leading-snug" }, t(consent.decision === "refused" ? "consentRefused" : "consentGranted", { engine: engine.label })), /* @__PURE__ */ createElement2(Button, { type: "button", variant: "outline", size: "sm", className: "h-7 shrink-0 text-[12px]", onClick: () => {
         consent.decide(null);
       } }, t("consentAgain"))));
     })));
@@ -3646,7 +3327,7 @@ function settingsOf(choiceChanged) {
 var PLUGIN = "call";
 function apply(ctx) {
   ctx.effect(() => installPackageStyles(PLUGIN, styles_default));
-  registerDefaultOccupant(ctx, "call.bubble", scopedToPackage(PLUGIN, CallBubble));
+  registerDefaultOccupant(ctx, "call.bubble", scopedToPackage(PLUGIN, CallBubble), { bubble: { frame: "none" } });
   ctx.effect(() => {
     const { control, choiceChanged, dispose } = createCallControl(ctx.realtime);
     const leave = registerCallControl(control);

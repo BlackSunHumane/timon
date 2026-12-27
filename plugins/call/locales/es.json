@@ -17,21 +17,6 @@
   "consentRefused": "{engine} no está permitido en tus llamadas",
   "consentGranted": "{engine} está permitido en tus llamadas",
   "consentAgain": "Volver a preguntar",
-  "mute": "Silenciar el micrófono",
-  "unmute": "Volver a activar el micrófono",
-  "openConversation": "Abrir la conversación",
-  "restart": "Llamar de nuevo",
-  "phase": {
-    "connecting": "Conectando…",
-    "reconnecting": "Reconectando…",
-    "ended": "Llamada finalizada"
-  },
-  "activity": {
-    "listening": "Escuchando",
-    "hearing": "Te oye",
-    "working": "Trabajando en ello",
-    "speaking": "Hablando"
-  },
   "didNotCatch": "No te he entendido. ¿Puedes repetirlo?",
   "noWrittenAnswer": "El agente terminó sin una respuesta escrita.",
   "stillLoading": "La conversación aún se está cargando. Inténtalo de nuevo en un momento.",

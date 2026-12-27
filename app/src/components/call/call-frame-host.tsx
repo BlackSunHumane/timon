@@ -1,31 +1,30 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactElement } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { confirmAction } from '@/components/confirm-dialog/confirm-dialog-context';
 import { PluginBoundary } from '@/lib/plugin-host/plugin-boundary';
-import { clientPluginHolds } from '@/lib/plugin-host/plugin-permissions';
-import { useSlotEntries } from '@/lib/plugin-host/render';
 import { desktopBridge } from '@/lib/desktop';
 import { t } from '@/lib/i18n';
 import { coverNativeViews } from '@/lib/native-view-cover';
-import { CallBubbleSlot } from '@/lib/voice/bubble';
+import { CallBubbleSlot, useCallBubbles, type BubbleFall } from '@/lib/voice/bubble';
 import { CALL_BUBBLE_SLOT, type CallBubbleContext } from '@/lib/voice/contract';
 import { callDock, subscribeCallDock } from '@/lib/voice/dock';
 import {
-  frameSize, isInside, keepInside, readPlace, shownSize, snap, storePlace, toPlace, toPoint, type Bounds, type Box, type Place, type Point,
+  isInside, readSpot, sphereSize, storeSpot, toPlace, toPoint, windowSize, type Bounds, type Box, type Spot,
 } from '@/lib/voice/frame-position';
 import { callConsentAsk, callFrame, hangUpCall, hearCall, mountCallStage, subscribeCall, type CallFrame } from '@/lib/voice/lease';
 import { cn } from '@/lib/utils';
+import { CallGuard } from './call-guard';
+import { CallGuardSphere } from './call-guard-sphere';
 import { CallGuardStrip, GUARD_STRIP_H } from './call-guard-strip';
+import { useAskedFor, useCallHold, useCovered } from './use-call-hold';
 import { VoiceConsentCard } from './voice-consent-card';
 
-const ARROWS: Record<string, Point> = {
-  ArrowLeft: { left: -1, top: 0 }, ArrowRight: { left: 1, top: 0 }, ArrowUp: { left: 0, top: -1 }, ArrowDown: { left: 0, top: 1 },
-};
-const STEP_PX = 16;
 /** The pages change under the frame without an event for it. */
 const COVER_LOOK_MS = 500;
+/** How far around the sphere its controls may lie. */
+const CONTROLS_REACH = 130;
 
 /** The part of the window a person sees and the app paints: no on-screen keyboard, no pinned browser, no title band. */
 function measureBounds(): Bounds {
@@ -104,9 +103,7 @@ function useDockBox(frame: CallFrame, bounds: Bounds, minHeight: number): Box | 
  * included. While the frame is over one, the browser shows its last picture
  * instead, as it does under a dialog.
  */
-function useCoverBrowser(box: Box): void {
-  const at = useRef(box);
-  at.current = box;
+function useCoverBrowser(at: { readonly current: Box }, reach: number): void {
   useEffect(() => {
     if (!desktopBridge()?.browser) return;
     let release: (() => void) | null = null;
@@ -114,7 +111,7 @@ function useCoverBrowser(box: Box): void {
       const mine = at.current;
       const over = Array.from(document.querySelectorAll('[data-browser-chrome]')).some((chrome) => {
         const r = (chrome.closest('[data-island]') ?? chrome.parentElement ?? chrome).getBoundingClientRect();
-        return r.left < mine.left + mine.width && mine.left < r.right && r.top < mine.top + mine.height && mine.top < r.bottom;
+        return r.left < mine.left + mine.width + reach && mine.left - reach < r.right && r.top < mine.top + mine.height + reach && mine.top - reach < r.bottom;
       });
       if (over) release ??= coverNativeViews();
       else { release?.(); release = null; }
@@ -122,102 +119,138 @@ function useCoverBrowser(box: Box): void {
     look();
     const timer = setInterval(look, COVER_LOOK_MS);
     return () => { clearInterval(timer); release?.(); };
-  }, []);
+  }, [at, reach]);
 }
+
+/** What a window needs of the page to be laid over it: its bar, and a line of its own. */
+const WINDOW_DOCK_H = GUARD_STRIP_H + 56;
 
 function Frame({ frame }: { frame: CallFrame }): ReactElement | null {
   const bounds = useBounds();
-  const [place, setPlace] = useState<Place>(readPlace);
-  const [dragged, setDragged] = useState<Point | null>(null);
-  const bubbles = useSlotEntries(CALL_BUBBLE_SLOT);
-  // The product's bubble knows how to draw around a place as high as the strip
-  // alone; another one is given a frame of its own rather than none.
-  const replaced = bubbles.some((entry) => !entry.fallback && clientPluginHolds(entry.pluginId, 'call:bubble'));
+  const [spot, setSpot] = useState<Spot>(readSpot);
+  const [fallen, setFallen] = useState<BubbleFall | null>(null);
+  const onFall = useCallback((to: BubbleFall) => setFallen((before) => (before === 'nothing' ? before : to)), []);
+  const { product, replacement } = useCallBubbles();
+  const { view, commands, muted, silent, levels, live: calling } = frame;
+  const empty = !view || !commands || fallen === 'nothing' || (!product && !replacement);
+  const windowed = !empty && !fallen && !!replacement && replacement.bubble?.frame !== 'none';
   // Over, the call only has something to say, which needs room: it leaves the page's place.
-  const dockBox = useDockBox(frame, bounds, !frame.live ? Infinity : replaced ? frameSize('mini', bounds, GUARD_STRIP_H).height : GUARD_STRIP_H);
-  const { view, commands } = frame;
-  const bare = !view || !commands || bubbles.length === 0;
-  const size = shownSize(frame.size, bounds);
-  const outer = frameSize(size, bounds, GUARD_STRIP_H, bare);
-  const box: Box = dockBox ? { ...dockBox, height: bare ? GUARD_STRIP_H : dockBox.height } : { ...(dragged ?? toPoint(place, bounds, outer)), ...outer };
+  const dockBox = useDockBox(frame, bounds, !calling ? Infinity : windowed ? WINDOW_DOCK_H : GUARD_STRIP_H);
   const docked = dockBox !== null;
-  const stripOnly = docked && box.height <= GUARD_STRIP_H;
-  // Floating, the window is one surface and its bar lies on it; docked, the row of the pill stays the page's.
-  const above = docked ? GUARD_STRIP_H : 0;
-  useCoverBrowser(box);
+  const kind = docked ? 'docked' : windowed ? 'window' : 'sphere';
+  const over = !calling;
 
-  const settle = (point: Point) => {
-    const next = toPlace(point, bounds, outer, place);
-    setPlace(next);
-    storePlace(next);
-  };
-  const onPointerDown = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || !event.isPrimary) return;
-    const target = event.currentTarget;
-    const from = { x: event.clientX - box.left, y: event.clientY - box.top };
-    const at = (e: globalThis.PointerEvent): Point => keepInside({ left: e.clientX - from.x, top: e.clientY - from.y }, bounds, outer);
-    const onMove = (e: globalThis.PointerEvent) => setDragged(at(e));
-    const stop = () => {
-      target.removeEventListener('pointermove', onMove);
-      target.removeEventListener('pointerup', onUp);
-      target.removeEventListener('pointercancel', stop);
-      setDragged(null);
-    };
-    const onUp = (e: globalThis.PointerEvent) => { stop(); settle(snap(at(e), bounds, outer)); };
-    try { target.setPointerCapture(event.pointerId); } catch { /* the pointer already left */ }
-    target.addEventListener('pointermove', onMove);
-    target.addEventListener('pointerup', onUp);
-    target.addEventListener('pointercancel', stop);
-  };
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    const arrow = ARROWS[event.key];
-    if (!arrow) return;
-    event.preventDefault();
-    const step = event.shiftKey ? STEP_PX * 4 : STEP_PX;
-    // Not snapped: a step shorter than the magnet would never leave the edge.
-    settle(keepInside({ left: box.left + arrow.left * step, top: box.top + arrow.top * step }, bounds, outer));
-  };
+  const width = sphereSize(spot.size, bounds);
+  const outer = windowed ? windowSize(bounds, GUARD_STRIP_H) : { width, height: width };
+  const box: Box = dockBox ?? { ...toPoint(spot.place, bounds, outer), ...outer };
+  const strip: Box = { ...box, height: GUARD_STRIP_H };
 
-  const { muted, levels } = frame;
+  const { stage, guard, live, hold, arrange } = useCallHold({
+    box, row: GUARD_STRIP_H, bounds, kind, over,
+    settle: (at, resized) => {
+      const next = { place: toPlace(at, bounds, at, spot.place), size: resized ? at.width : spot.size };
+      setSpot(next);
+      storeSpot(next);
+    },
+  });
+  const { asked, stay, onPress } = useAskedFor(hold.moved, (target) => !!stage.current?.contains(target) || target === guard.current);
+  const covered = useCovered(kind === 'sphere' && calling, live, stage);
+  useCoverBrowser(live, kind === 'sphere' ? CONTROLS_REACH : 0);
+  useEffect(() => {
+    if (kind !== 'sphere' || over) return;
+    const offs = [stage.current, guard.current].map((node) => node && hold.listen(node));
+    return () => { for (const off of offs) off?.(); };
+  }, [hold, kind, stage, guard, over]);
+
   // Kept while only the frame moves: the bubble is not painted again for a drag.
   const bubble = useMemo(() => {
     if (!view || !commands) return null;
     // The microphone's state is the core's word, not the view's.
-    const value: CallBubbleContext = { call: { ...view, muted }, commands, size, docked, levels };
-    return <CallBubbleSlot callId={frame.id} value={value} />;
-  }, [frame.id, view, commands, muted, size, docked, levels]);
+    const value: CallBubbleContext = { call: { ...view, muted }, commands, docked, levels };
+    return <CallBubbleSlot callId={frame.id} value={value} onFall={onFall} />;
+  }, [frame.id, view, commands, muted, docked, levels, onFall]);
 
-  if (!frame.live && bare) return null;
+  if (over && empty) return null;
+  const state = over ? 'ended' : muted ? 'muted' : 'open';
+  // The service first, whole: the account is the engine's word and only follows it.
+  const service = view?.engine.account ? `${frame.service} · ${view.engine.account}` : frame.service;
+  const name = view?.interlocutor.label || service;
+  const shown = asked || covered || over || empty || silent || !!view?.problem;
+  const phase = view && (view.phase === 'connecting' || view.phase === 'reconnecting') ? t(`call.guard.${view.phase}`) : null;
   return (
     <>
-      <CallGuardStrip
-        state={!frame.live ? 'ended' : muted ? 'muted' : 'open'}
-        // The service first, whole: the account is the engine's word and only follows it.
-        service={view?.engine.account ? `${frame.service} · ${view.engine.account}` : frame.service}
-        silent={frame.silent}
-        docked={docked}
-        alone={bare}
-        box={box}
-        onEnd={hangUpCall}
-        onHear={hearCall}
-        move={docked ? null : { onPointerDown, onKeyDown }}
-      />
-      {/* Under the dialogs, unlike the strip: a plugin draws here. */}
-      {!bare && createPortal(
+      <CallGuard box={kind === 'sphere' ? box : strip} through={kind !== 'window'} hostRef={guard}>
+        {kind === 'sphere' ? (
+          <CallGuardSphere
+            state={state}
+            name={name}
+            service={service}
+            line={view?.problem?.message ?? (over ? t('call.guard.ended') : phase)}
+            problem={!!view?.problem}
+            silent={silent}
+            shown={shown}
+            arrange={arrange}
+            onEnd={hangUpCall}
+            onHear={hearCall}
+            onMute={over || !commands ? null : () => commands.setMuted(!muted)}
+            onOpen={commands && commands.openConversation}
+            onRestart={over && commands ? commands.restart : null}
+            grab={over ? null : hold.down}
+            onPress={onPress}
+            stay={stay}
+          />
+        ) : (
+          <CallGuardStrip
+            state={state}
+            service={service}
+            silent={silent}
+            docked={docked}
+            width={box.width}
+            onEnd={hangUpCall}
+            onHear={hearCall}
+            move={docked ? null : { onPointerDown: hold.down, onKeyDown: hold.key }}
+          />
+        )}
+      </CallGuard>
+      {/* Under the dialogs, unlike the guard: a plugin draws here. */}
+      {(kind === 'sphere' ? !over : !empty) && createPortal(
         <section
+          ref={stage}
           aria-label={t('call.frame.label')}
-          data-timon-call-frame={size}
+          data-timon-call-frame={kind}
           className={cn(
             'fixed z-[45]',
-            // Only the pill has a place of its own there: the bubble draws over the page and lets it work.
-            stripOnly ? 'pointer-events-none' : 'overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-elev-3',
+            // The sphere, or the row of the pill: what is drawn there lets the page work around it.
+            kind === 'sphere' || (docked && box.height <= GUARD_STRIP_H)
+              ? 'pointer-events-none origin-top-left'
+              : 'overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-elev-3',
           )}
-          style={{ left: box.left, top: box.top + above, width: box.width, height: Math.max(0, box.height - above), paddingTop: GUARD_STRIP_H - above }}
+          // The window is one surface and its bar lies on it; docked, the row of the pill stays the page's.
+          style={{ paddingTop: kind === 'window' ? GUARD_STRIP_H : 0 }}
         >
           {/* The slot has its own boundaries; this one is for what is ours around them. */}
           <div className="relative h-full">
             <PluginBoundary pluginId={CALL_BUBBLE_SLOT} fallback={null}>{bubble}</PluginBoundary>
           </div>
+          {kind === 'sphere' && (
+            <button
+              type="button"
+              aria-label={t('call.guard.sphere', { name })}
+              aria-expanded={shown}
+              className={cn(
+                'pointer-events-auto absolute inset-0 cursor-grab touch-none select-none rounded-full [-webkit-app-region:no-drag] active:cursor-grabbing',
+                'outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                // Nobody draws the call: it is still there to be seen.
+                empty && 'bg-[radial-gradient(closest-side,white_12%,hsl(var(--primary))_44%,transparent_72%)]',
+              )}
+              // Keeps the caret where the person was typing.
+              onMouseDown={(event) => event.preventDefault()}
+              onPointerDown={hold.down}
+              onKeyDown={hold.key}
+              onClick={onPress}
+              {...stay}
+            />
+          )}
         </section>,
         document.body,
       )}
