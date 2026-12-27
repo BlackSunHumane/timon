@@ -142,7 +142,7 @@ test('"I tried all three" ticks them whatever the verb, unless something is deni
     'Et j\'ai testé les trois': '1,2,3', 'j\'ai essayé les trois': '1,2,3', 'Mais moi, j\'ai déjà vu les trois.': '1,2,3', // french-ok: spoken answers
     'j\'ai tout testé': '1,2,3', 'je les ai tous testés': '1,2,3', 'j\'ai corrigé les trois': '1,2,3', // french-ok: spoken answers
     'j\'ai testé la sphère': '3', // french-ok: a spoken answer
-    'je n\'ai pas testé les trois': 'unclear', 'les trois sauf la page': 'unclear', 'les trois à part la page': 'unclear', // french-ok: spoken answers
+    'je n\'ai pas testé les trois': 'unclear', 'je n\'ai pas encore testé les trois': 'unclear', 'pourquoi pas les trois ?': 'other', 'les trois sauf la page': 'unclear', 'les trois à part la page': 'unclear', // french-ok: spoken answers
     'j\'ai presque testé les trois': 'unclear', 'j\'ai testé les trois mais ça plante': 'unclear', 'j\'ai testé les deux': 'unclear', // french-ok: spoken answers
     'et pourquoi les trois': 'other', 'j\'ai testé les trois ?': 'other', // french-ok: questions back
   }, french);

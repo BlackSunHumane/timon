@@ -1013,7 +1013,10 @@ function readEvery(text, said, question, lexicon2) {
     return from >= 0 && after.slice(from + one.length).trim() !== "";
   });
   if (but || strip(rest, words2.partly).found) return { kind: "unclear", most: true };
-  if (strip(rest, words2.not).found || strip(rest, words2.recommended).found) return null;
+  if (strip(rest, words2.not).found) {
+    return number && residue(rest, words2) <= ROOM_AROUND_ALL && !asksAfterFiller(text, said, words2) ? unclear : null;
+  }
+  if (strip(rest, words2.recommended).found) return null;
   if (positions(rest, options.length, words2) || words2.cardinals.slice(1).some((variants) => strip(rest, variants).found) || strip(before, words2.cardinals[0] ?? []).found) return null;
   const labels = labelsSaid(rest, options, words2);
   const named = /* @__PURE__ */ new Set([...labels.map((hit) => hit.choice), ...wordsSaid(strip(rest, labels.map((hit) => hit.form)).rest, options, words2).choices]);
