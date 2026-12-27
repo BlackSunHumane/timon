@@ -92,6 +92,13 @@ test('an account made before this onboarding meets the welcome, then signs in, t
   assert.equal(await signedInTarget({ welcome: 'mascot', emailCodeRequired: true }, landing), '/verify-email', 'the mailed code comes first');
 });
 
+test('signing back in resumes agent creation after any required account checks', async () => {
+  const landing = async () => FIRST_RUN_PATH;
+  assert.equal(await signedInTarget({ resumeAgent: true }, landing), stepHref('agent'));
+  assert.equal(await signedInTarget({ resumeAgent: true, emailCodeRequired: true }, landing), '/verify-email');
+  assert.equal(await signedInTarget({ resumeAgent: true, welcome: 'mascot' }, landing), stepHref('mascot'));
+});
+
 test('the onboarding is reachable before any session, and the first-run gate leaves it alone', () => {
   assert.equal(pageRequiresLogin('/onboarding'), false);
   assert.equal(shouldRedirectOn401('/onboarding', '/api/ui/capabilities'), false, 'no bounce to /login from the welcome');

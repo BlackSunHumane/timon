@@ -17,7 +17,7 @@ const ICONS = { assist: ClipboardList, code: CodeXml, watch: Telescope, write: F
 const SEED_NAMES = new Set(['_main', 'timon.main']);
 
 export function AgentStep(): ReactElement {
-  const { next } = useOnboarding();
+  const { next, goTo } = useOnboarding();
   const reduced = usePrefersReducedMotion();
   const [blank] = useState(initialDraft);
   const [draft, setDraft] = useState(blank);
@@ -68,6 +68,10 @@ export function AgentStep(): ReactElement {
     setDraft({ ...draft, name });
     const result = await createMainAgent(name, creationPatch(draft));
     if (!result.ok) {
+      if (result.error === 'sessionExpired') {
+        goTo('signin');
+        return;
+      }
       setError(result.stage === 'name' ? t(`mainAgentSetup.${result.error}`) : t('onboarding.agent.configFailed', { name }));
       setBusy(false);
       return;

@@ -29,6 +29,8 @@ Some tools (Grok, Copilot CLI, Pi) cannot tell Timon whether you are signed in. 
 
 **Back** returns to the welcome screen, where you can still change the language: your account is already made, so its screen does not open again. From the agent screen, **Back** opens this list with the AI you picked still selected, **Start for free** included. At the bottom, one line says that anonymous usage statistics are sent: they are on by default, and **Turn them off** switches them off at once, with a message saying where to turn them back on (Settings › System › Privacy). Nothing has to be ticked to continue; see [Privacy and what Timon sends](../usage/privacy.md#usage-statistics).
 
+If your session expires while you’re setting up your agent, Timon asks you to sign in again. Sign in with the same account in the same tab to return to your draft.
+
 Under **What will it do?**, pick **Personal assistant**, **Code partner**, **Watch and research**, **Writer**, or keep **Custom** to describe your own task. Your choice gives your main agent working instructions and changes the accessory it holds. Every preset tells it to ask before sending, publishing or buying. The permission settings stay the same.
 
 Edit the suggested name or use **Surprise me** to draw a new name, shape and colour together. Pick from seven shapes and eight colours below the live preview. Switching jobs keeps the name and any look you picked, and so does reloading the page in the same tab. Select **Bring … to life** to open the **TIMs** page. Later, the **Avatar** tab in the agent editor lets you choose eyes, accessories and a custom colour. Switch between 2D and 3D in **Settings → Appearance → Mascot style**.

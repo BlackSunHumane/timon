@@ -90,6 +90,7 @@ async function withDom<T>(run: (dom: Dom, react: typeof import('react')) => Prom
 }
 
 type Rendered = {
+  destinations: string[];
   host: HTMLElement; calls: Call[]; nexts: () => number; react: typeof import('react'); dom: Dom;
   /** The page loaded again: a new step, the same tab's session storage. */
   reload: () => Promise<void>;
@@ -104,9 +105,10 @@ async function renderStep(run: (r: Rendered) => Promise<void>, override?: Answer
     const savedFetch = globalThis.fetch;
     globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => fake.fetcher(String(input), init)) as typeof fetch;
     let nexts = 0;
+    const destinations: string[] = [];
     const nav = {
       step: 'agent' as const, direction: 1 as const,
-      next: () => { nexts += 1; }, back: () => undefined, goTo: () => undefined,
+      next: () => { nexts += 1; }, back: () => undefined, goTo: (id: string) => { destinations.push(id); },
       setLanguage: async (tag: string) => tag, setBackHandler: () => undefined, skip: () => undefined, setOutcome: () => undefined,
     };
     const host = document.getElementById('root');
@@ -123,7 +125,7 @@ async function renderStep(run: (r: Rendered) => Promise<void>, override?: Answer
     };
     try {
       await mount();
-      await run({ host, calls: fake.calls, nexts: () => nexts, react: React, dom, reload });
+      await run({ host, calls: fake.calls, destinations, nexts: () => nexts, react: React, dom, reload });
     } finally {
       await React.act(async () => { root.unmount(); });
       globalThis.fetch = savedFetch;
@@ -241,6 +243,18 @@ test('styling the code mascot keeps only the chosen part when switching jobs', a
       await click(r, '[data-create]');
       assert.deepEqual(patchOf(r.calls)?.look, { ...expected, eyes: 'pill', acc: 'telescope' });
     });
+  }
+});
+
+test('a 401 while naming or configuring the agent leads to sign-in without completing creation', async () => {
+  for (const method of ['POST', 'PATCH']) {
+    await renderStep(async (r) => {
+      await click(r, '[data-create]');
+      assert.deepEqual(r.destinations, ['signin']);
+      assert.equal(r.host.querySelector('[data-create-hint]'), null);
+      assert.equal(r.nexts(), 0);
+      if (method === 'POST') assert.equal(patchOf(r.calls), undefined);
+    }, (call) => call.method === method ? new Response(null, { status: 401 }) : undefined);
   }
 });
 

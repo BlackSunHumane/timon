@@ -7,6 +7,7 @@
 import '@/lib/i18n-test-locales';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { t } from '@/lib/i18n';
 import type { ComponentType } from 'react';
 import type { OnboardingStepEntry } from './steps/registry';
 
@@ -258,6 +259,7 @@ test('the guard keeps the agent step closed while the service is not ready; the 
 async function renderPrepared(
   url: string,
   steps: readonly OnboardingStepEntry[],
+  session?: 'anonymous' | 'signed-in',
 ): Promise<string[]> {
   return withDom(url, async (dom, React) => {
     const { createRoot } = await import('react-dom/client');
@@ -271,6 +273,8 @@ async function renderPrepared(
       new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
     const fakeFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const path = String(input);
+      if (path === '/api/ui/auth/me') return json({ user: session === 'anonymous' ? null : { id: 'u1' }, needsSetup: false });
+      if (session) return json({}, 401);
       if (path === '/api/ui/capabilities') return json({ firstRun: !configured });
       if (path === '/api/ui/doctor') {
         return json({ platform: 'linux', supervisor: 'systemd-user', linux: null, binaries: [], blockers: [], desktop: false });
@@ -304,6 +308,14 @@ async function renderPrepared(
       for (let i = 0; i < 8; i += 1) {
         await React.act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
       }
+      if (session === 'anonymous') {
+        assert.ok(host.querySelector('[data-onboarding-signin] input[type="password"]'));
+        assert.ok(host.textContent?.includes(t('loginPage.sessionExpired')));
+        assert.equal(dom.window.location.search, '?step=signin&from=agent');
+      } else if (session === 'signed-in') {
+        assert.equal(dom.window.location.search, '?step=agent');
+        assert.ok(host.textContent?.includes(t('onboarding.preparation.gate.waitTitle')));
+      }
       return events;
     } finally {
       await React.act(async () => { root.unmount(); });
@@ -326,7 +338,14 @@ test('a stand-in that opens another screen starts no background install', async 
   assert.deepEqual(events, ['left:#login'], 'nothing asked of the daemon from a page about to unload');
 });
 
-// Last: the page's store is shared by the module, and this one starts it.
+test('a service 401 on the agent step opens sign-in only when the session is gone', async () => {
+  const { ONBOARDING_STEPS } = await import('./steps/registry');
+  for (const session of ['anonymous', 'signed-in'] as const) {
+    await renderPrepared('http://localhost/onboarding?step=agent', ONBOARDING_STEPS, session);
+  }
+});
+
+// Last: the page's store is shared by the module, and this one finishes preparation.
 test('a stand-in agent step leaves only once the service is installed and the configuration written', async () => {
   const events = await renderPrepared('http://localhost/onboarding?step=agent', await standIns());
   const install = events.indexOf('install-service');
