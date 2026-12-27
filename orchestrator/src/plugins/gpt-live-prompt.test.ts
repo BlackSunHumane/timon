@@ -48,3 +48,8 @@ test('the voice prompt forbids claiming work it did not delegate, and expects un
   assert.match(DEFAULT_INSTRUCTIONS, /Never say you are looking, checking or doing something unless you delegate it/);
   assert.match(DEFAULT_INSTRUCTIONS, /results can reach you without you asking/);
 });
+
+test('the voice tells the news of a job once, and never answers from it alone', () => {
+  assert.match(DEFAULT_INSTRUCTIONS, /news of a job that has just finished, stopped or waits for the user: say it once/);
+  assert.match(DEFAULT_INSTRUCTIONS, /Asked what is finished or where the work stands, delegate\./);
+});

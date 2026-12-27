@@ -32,6 +32,19 @@
     "working": "作業中",
     "speaking": "発話中"
   },
+  "news": {
+    "sentence": "{news}。",
+    "done": "{jobs}が完了しました",
+    "merged": "{jobs}が完了し、マージされました",
+    "blocked": "{jobs}が止まっています",
+    "failed": "{jobs}が失敗しました",
+    "needsDecision": "{jobs}には判断が必要です",
+    "needsPerson": "{jobs}があなたの対応を待っています",
+    "others": "{count, plural, other {ほか#件の作業}}",
+    "untitled": "{count, plural, other {この会話の作業#件}}",
+    "again": "すでにお伝えした件についてです。",
+    "muted": "わかりました。この通話が終わるまで、作業のお知らせはしません。"
+  },
   "didNotCatch": "聞き取れませんでした。もう一度お願いします。",
   "noWrittenAnswer": "エージェントは文章での回答なしで完了しました。",
   "stillLoading": "会話を読み込んでいます。少し待ってからもう一度お試しください。",

@@ -32,6 +32,19 @@
     "working": "Arbeitet daran",
     "speaking": "Spricht"
   },
+  "news": {
+    "sentence": "{news}.",
+    "done": "{jobs} {count, plural, one {ist} other {sind}} fertig",
+    "merged": "{jobs} {count, plural, one {ist} other {sind}} fertig und zusammengeführt",
+    "blocked": "{jobs} {count, plural, one {ist} other {sind}} blockiert",
+    "failed": "{jobs} {count, plural, one {ist} other {sind}} fehlgeschlagen",
+    "needsDecision": "{jobs} {count, plural, one {braucht} other {brauchen}} eine Entscheidung",
+    "needsPerson": "{jobs} {count, plural, one {wartet} other {warten}} auf dich",
+    "others": "{count, plural, one {eine weitere Aufgabe} other {# weitere Aufgaben}}",
+    "untitled": "{count, plural, one {eine Aufgabe aus diesem Gespräch} other {# Aufgaben aus diesem Gespräch}}",
+    "again": "Zu dem, was ich dir schon gesagt habe:",
+    "muted": "In Ordnung, bis zum Ende des Anrufs melde ich keine Aufgaben mehr."
+  },
   "didNotCatch": "Das habe ich nicht verstanden. Kannst du es wiederholen?",
   "noWrittenAnswer": "Der Agent hat ohne schriftliche Antwort abgeschlossen.",
   "stillLoading": "Die Unterhaltung wird noch geladen. Versuche es gleich noch einmal.",

@@ -12,11 +12,15 @@ import {
 } from '@timon/system';
 import { firstReopening, planAccounts, whenText, type Attempt } from './accounts.js';
 import {
-  closeIdle, emptyTranscript, flushAll, journalAnchored, startRelay, takeDelegation, TURN_GAP_MS, type Step, type VoiceTurn,
+  closeIdle, emptyTranscript, endRelay, flushAll, journalAnchored, startRelay, takeDelegation, TURN_GAP_MS, type Step, type VoiceTurn,
 } from './bridge.js';
-import { closeCall, expectAnswer, openCall, readHistory, tellConversation, tellHidden, tellPlayback, watchCall, type CallEnd, type History } from './daemon.js';
+import {
+  closeCall, expectAnswer, muteNews, openCall, readHistory, takeNews, tellConversation, tellHidden, tellPlayback, watchCall,
+  type CallEnd, type History,
+} from './daemon.js';
 import type { ChosenEngine } from './engine.js';
 import { createHearing } from './hearing.js';
+import { createCallNews } from './news.js';
 import { createRequests } from './requests.js';
 import { t } from './strings.js';
 import { createThread, type Thread } from './thread.js';
@@ -35,6 +39,8 @@ const BRIEF = [
   'You listen and you speak. The agent does the work: pass on every request as the person said it, and never claim to have done something yourself.',
   'Until its answer reaches you, say only that it is on it. When it does, say it faithfully and briefly: the person has it in writing.',
   'Answer yourself only small talk, or a question about what was just said.',
+  'You may also be given the news of a job that has just finished, stopped or waits for the person: say it in one short sentence, once.',
+  'Asked what is finished or where the work stands, pass the question on: only the agent knows. Asked to stop telling such news, just agree: it is taken care of.',
 ].join('\n');
 
 const newTurnId = (): string => `v_${crypto.randomUUID().replace(/-/g, '')}`;
@@ -152,9 +158,21 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
   const say = (utterance: VoiceUtterance) => {
     if (over()) return;
     if (!session) { early.push(utterance); return; }
+    news.speaking();
     void session.say(utterance).catch(() => { console.warn('[call] the engine could not say what it was given'); });
   };
   const notice = (text: string) => { say({ id: `notice-${notices += 1}`, kind: 'notice', text }); };
+  const news = createCallNews({
+    busy: () => state !== 'live' || !session || ['hearing', 'speaking'].includes(activity()),
+    answering: () => pending.size > 0,
+    take: async () => (callId ? takeNews(callId, t('news.again')) : []),
+    mute: () => { if (callId) muteNews(callId); },
+    say(text) {
+      apply(endRelay(transcript));
+      say({ id: `news-${notices += 1}`, kind: 'note', text });
+    },
+    muted: () => host.told(t('news.muted')),
+  });
   const requests = createRequests(thread, {
     delegated: (ids) => host.event({ type: 'delegated', ids }),
     changed: () => host.turnsChanged(),
@@ -197,7 +215,8 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     if (seen.has(id)) return;
     seen.add(id);
     const { state: next, request, context, consumed, over: said } = takeDelegation(transcript, announced ?? '');
-    if (request) {
+    const settled = !!request && news.settles(request);
+    if (request && !settled) {
       requestProblem = null;
       pending.set(id, t('noWrittenAnswer'));
     }
@@ -208,12 +227,12 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
       notice(t('didNotCatch'));
       return;
     }
-    if (requests.add({ id, text: request, context, consumed, over: said })) return;
+    if (!settled && requests.add({ id, text: request, context, consumed, over: said })) return;
     pending.delete(id);
     thread.write(consumed);
     apply(journalAnchored(transcript));
     host.turnsChanged();
-    notice(t('tooMany'));
+    notice(t(settled ? 'news.muted' : 'tooMany'));
     paint();
   };
   const answered = (utterance: VoiceUtterance, said: boolean) => {
@@ -222,6 +241,7 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     if (requestProblem?.id === utterance.id) requestProblem = null;
     // What the voice says next is the agent's text read aloud: the thread has it already.
     if (written) apply(startRelay(transcript));
+    news.speaking();
     if (!said) say(utterance);
     paint();
   };
@@ -250,6 +270,7 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     switch (event.type) {
       case 'heard':
         heardAt = Date.now();
+        news.heard(event.turnId, event.text);
         apply(hear(transcript, event));
         return;
       case 'spoken':
@@ -312,6 +333,7 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     if (step.state !== transcript) apply(step);
     else if (liveTurns(transcript, now).speaking !== onScreen.speaking) show(liveTurns(transcript, now));
     else paint();
+    news.tick();
   };
   const finish = () => {
     if (over()) return;
@@ -406,7 +428,10 @@ export function createSession(engine: ChosenEngine, start: CallInterlocutor, hos
     if (over()) { if (opened) closeCall(opened); return; }
     if (!opened) { fail('unavailable', t('notOpened')); held.release(); return; }
     callId = opened;
-    void watchCall(opened, { event: ({ utterance, said }) => answered(utterance, said), ended: daemonEnded }, watching.signal);
+    void watchCall(opened, {
+      event: (event) => { if (event.type === 'news') news.arrived(); else answered(event.utterance, event.said); },
+      ended: daemonEnded,
+    }, watching.signal);
     document.addEventListener('visibilitychange', onVisibility);
     // Locked while the call was opening.
     if (document.visibilityState === 'hidden') tellHidden(opened, true);

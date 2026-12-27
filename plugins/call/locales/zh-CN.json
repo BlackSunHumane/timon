@@ -32,6 +32,19 @@
     "working": "正在处理",
     "speaking": "正在说话"
   },
+  "news": {
+    "sentence": "{news}。",
+    "done": "{jobs}已完成",
+    "merged": "{jobs}已完成并合并",
+    "blocked": "{jobs}遇到阻碍",
+    "failed": "{jobs}失败了",
+    "needsDecision": "{jobs}需要做出决定",
+    "needsPerson": "{jobs}在等你处理",
+    "others": "{count, plural, other {另外 # 项任务}}",
+    "untitled": "{count, plural, other {本次对话的 # 项任务}}",
+    "again": "关于我刚才说过的事:",
+    "muted": "好的,通话结束前不再播报任务消息。"
+  },
   "didNotCatch": "我没听清,可以再说一遍吗?",
   "noWrittenAnswer": "智能体已完成,但没有书面回复。",
   "stillLoading": "对话仍在加载,请稍后再试。",

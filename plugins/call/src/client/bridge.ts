@@ -280,6 +280,13 @@ export function startRelay(state: VoiceTranscript): Step {
   return { state: { ...step.state, relaying: true }, journal: step.journal };
 }
 
+/** The voice is about to say something the thread does not hold: its words show
+ *  as its own, even right after an answer it read aloud. */
+export function endRelay(state: VoiceTranscript): Step {
+  const step = close(state, 'voice');
+  return { state: { ...step.state, relaying: false }, journal: step.journal };
+}
+
 /** A short answer only shows as one once it is followed by silence. Both then
  *  go on screen, and are journaled as any answered turn. */
 function publishAnswered(state: VoiceTranscript, now: number): VoiceTranscript {

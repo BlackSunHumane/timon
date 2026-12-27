@@ -32,6 +32,19 @@
     "working": "Au travail",
     "speaking": "Parle"
   },
+  "news": {
+    "sentence": "{news}.",
+    "done": "c’est terminé pour {jobs}",
+    "merged": "c’est terminé et fusionné pour {jobs}",
+    "blocked": "c’est bloqué pour {jobs}",
+    "failed": "c’est un échec pour {jobs}",
+    "needsDecision": "il faut une décision pour {jobs}",
+    "needsPerson": "on vous attend pour {jobs}",
+    "others": "{count, plural, one {un autre travail} other {# autres travaux}}",
+    "untitled": "{count, plural, one {un travail de cette conversation} other {# travaux de cette conversation}}",
+    "again": "À propos de ce que je vous ai déjà annoncé :",
+    "muted": "D’accord, je n’annonce plus rien jusqu’à la fin de l’appel."
+  },
   "didNotCatch": "Je n’ai pas compris. Pouvez-vous répéter ?",
   "noWrittenAnswer": "L'agent a terminé sans réponse écrite.",
   "stillLoading": "La conversation est encore en cours de chargement. Réessayez dans un instant.",

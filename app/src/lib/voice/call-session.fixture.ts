@@ -77,6 +77,10 @@ export function puppet(over: Partial<VoiceEngine> = {}) {
   };
 }
 
+/** The package is bundled once per test file: every reader of its sources asks for the same ones. */
+export const callSources = () =>
+  packageSources('call', ['client/control', 'client/bridge', 'client/noises', 'client/hearing', 'client/accounts', 'client/news']);
+
 /** `make`: an engine whose code needs the browser installed first. */
 export async function callRig(t: TestContext, make: VoiceEngine | (() => Promise<VoiceEngine>), opts: {
   /** The daemon's answers that are not the ordinary ones. */
@@ -163,7 +167,7 @@ export async function callRig(t: TestContext, make: VoiceEngine | (() => Promise
   const toast = t.mock.method(kit.toast, 'error', (message: unknown) => { toasts.push(String(message)); return 0; });
   const infos: string[] = [];
   t.mock.method(kit.toast, 'info', (message: unknown) => { infos.push(String(message)); return 0; });
-  const { createCallControl } = (await packageSources('call', ['client/control', 'client/bridge', 'client/noises', 'client/hearing', 'client/accounts']))['client/control'] as unknown as {
+  const { createCallControl } = (await callSources())['client/control'] as unknown as {
     createCallControl(): { control: CallControl; choiceChanged(): void; dispose(): void };
   };
   const { control, choiceChanged, dispose } = createCallControl();

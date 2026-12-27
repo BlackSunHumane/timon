@@ -32,6 +32,19 @@
     "working": "Al lavoro",
     "speaking": "Sta parlando"
   },
+  "news": {
+    "sentence": "{news}.",
+    "done": "il lavoro è finito per {jobs}",
+    "merged": "il lavoro è finito e integrato per {jobs}",
+    "blocked": "il lavoro è bloccato per {jobs}",
+    "failed": "il lavoro non è riuscito per {jobs}",
+    "needsDecision": "serve una decisione per {jobs}",
+    "needsPerson": "si aspetta te per {jobs}",
+    "others": "{count, plural, one {un’altra attività} other {altre # attività}}",
+    "untitled": "{count, plural, one {un’attività di questa conversazione} other {# attività di questa conversazione}}",
+    "again": "A proposito di quello che ti ho già detto:",
+    "muted": "Va bene, non annuncio più nulla fino alla fine della chiamata."
+  },
   "didNotCatch": "Non ho capito. Puoi ripetere?",
   "noWrittenAnswer": "L’agente ha terminato senza una risposta scritta.",
   "stillLoading": "La conversazione è ancora in caricamento. Riprova tra un momento.",

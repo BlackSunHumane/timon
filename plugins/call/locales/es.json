@@ -32,6 +32,19 @@
     "working": "Trabajando en ello",
     "speaking": "Hablando"
   },
+  "news": {
+    "sentence": "{news}.",
+    "done": "{jobs} {count, plural, one {ha terminado} other {han terminado}}",
+    "merged": "{jobs} {count, plural, one {ha terminado} other {han terminado}}, con la fusión hecha",
+    "blocked": "hay un bloqueo en {jobs}",
+    "failed": "{jobs} {count, plural, one {ha fallado} other {han fallado}}",
+    "needsDecision": "{jobs} {count, plural, one {necesita} other {necesitan}} una decisión",
+    "needsPerson": "{jobs} {count, plural, one {te espera} other {te esperan}}",
+    "others": "{count, plural, one {otra tarea} other {# tareas más}}",
+    "untitled": "{count, plural, one {una tarea de esta conversación} other {# tareas de esta conversación}}",
+    "again": "Sobre lo que ya te he dicho:",
+    "muted": "De acuerdo, no anunciaré más tareas hasta el final de la llamada."
+  },
   "didNotCatch": "No te he entendido. ¿Puedes repetirlo?",
   "noWrittenAnswer": "El agente terminó sin una respuesta escrita.",
   "stillLoading": "La conversación aún se está cargando. Inténtalo de nuevo en un momento.",

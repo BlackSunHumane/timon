@@ -32,6 +32,19 @@
     "working": "Pracuje nad tym",
     "speaking": "Mówi"
   },
+  "news": {
+    "sentence": "{news}.",
+    "done": "zakończono: {jobs}",
+    "merged": "zakończono i scalono: {jobs}",
+    "blocked": "zablokowane: {jobs}",
+    "failed": "nie powiodło się: {jobs}",
+    "needsDecision": "potrzebna decyzja: {jobs}",
+    "needsPerson": "czeka na ciebie: {jobs}",
+    "others": "{count, plural, one {jeszcze jedno zadanie} few {jeszcze # zadania} many {jeszcze # zadań} other {jeszcze # zadania}}",
+    "untitled": "{count, plural, one {zadanie z tej rozmowy} few {# zadania z tej rozmowy} many {# zadań z tej rozmowy} other {# zadania z tej rozmowy}}",
+    "again": "W sprawie, o której była już mowa:",
+    "muted": "Dobrze, do końca rozmowy nie będzie więcej wiadomości o zadaniach."
+  },
   "didNotCatch": "Nie zrozumiałem. Czy możesz powtórzyć?",
   "noWrittenAnswer": "Agent zakończył bez pisemnej odpowiedzi.",
   "stillLoading": "Rozmowa wciąż się wczytuje. Spróbuj ponownie za chwilę.",

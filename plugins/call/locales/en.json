@@ -32,6 +32,19 @@
     "working": "Working on it",
     "speaking": "Speaking"
   },
+  "news": {
+    "sentence": "{news}.",
+    "done": "{jobs} {count, plural, one {is} other {are}} finished",
+    "merged": "{jobs} {count, plural, one {is} other {are}} finished and merged",
+    "blocked": "{jobs} {count, plural, one {is} other {are}} blocked",
+    "failed": "{jobs} {count, plural, one {has} other {have}} failed",
+    "needsDecision": "{jobs} {count, plural, one {needs} other {need}} a decision",
+    "needsPerson": "{jobs} {count, plural, one {is} other {are}} waiting for you",
+    "others": "{count, plural, one {another job} other {# other jobs}}",
+    "untitled": "{count, plural, one {a job from this conversation} other {# jobs from this conversation}}",
+    "again": "About what I already told you:",
+    "muted": "OK, no more job news until the end of the call."
+  },
   "didNotCatch": "I did not catch that. Could you say it again?",
   "noWrittenAnswer": "The agent finished without a written answer.",
   "stillLoading": "The conversation is still loading. Try again in a moment.",
