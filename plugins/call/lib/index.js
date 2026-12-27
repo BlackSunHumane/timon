@@ -301,6 +301,67 @@ function createCalls(deps) {
   return { start, expect, bring, turnEnded, poll, setHidden, stop, engineEnded, dispose };
 }
 
+// src/playback.ts
+var AudioRoute = schema((z) => z.enum(["default", "speakerphone", "earpiece", "wired", "bluetooth", "usb", "other"]));
+var SphereReport = schema((z) => z.object({
+  images: z.number().int().min(0).max(1e8),
+  fps: z.number().min(0).max(1e3),
+  worstMs: z.number().min(0).max(864e5),
+  slowShare: z.number().min(0).max(1),
+  rung: z.number().int().min(0).max(20),
+  targetFps: z.number().min(0).max(1e3),
+  drawMs: z.number().min(0).max(864e5),
+  longTasks: z.number().int().min(0).max(1e8).nullable(),
+  longTaskMs: z.number().min(0).max(864e5).nullable()
+}).strict());
+var PlaybackReport = schema((z) => z.object({
+  when: z.enum(["anomaly", "end"]),
+  verdict: z.enum(["nothing_received", "received_not_played", "played"]),
+  refusal: z.enum(["NotAllowedError", "NotSupportedError", "other"]).nullable(),
+  attached: z.boolean(),
+  paused: z.boolean(),
+  muted: z.boolean(),
+  silenced: z.boolean(),
+  readyState: z.number().int().min(0).max(4),
+  advancing: z.boolean(),
+  trackMuted: z.boolean(),
+  bytes: z.number().int().min(0).max(1e12),
+  energy: z.number().min(0).max(1e9).nullable(),
+  spoke: z.boolean(),
+  blocked: z.boolean(),
+  seconds: z.number().int().min(0).max(86400),
+  mic: AudioRoute(),
+  inputs: z.array(AudioRoute()).max(12),
+  sink: z.enum(["default", "chosen"]),
+  visibility: z.enum(["visible", "hidden"]),
+  /** Null when the sphere never drew. */
+  sphere: SphereReport().nullable(),
+  /** What went on while the page was off screen, over all such periods. */
+  hidden: z.object({
+    periods: z.number().int().min(1).max(1e4),
+    seconds: z.number().int().min(0).max(86400),
+    /** Longest time the page ran nothing: large when the phone froze it. */
+    longestGap: z.number().int().min(0).max(86400),
+    /** Sound received from the network and played by the player meanwhile. */
+    bytes: z.number().int().min(0).max(1e12),
+    energy: z.number().min(0).max(1e9).nullable(),
+    playedSeconds: z.number().int().min(0).max(86400),
+    micMuted: z.boolean()
+  }).strict().optional()
+}).strict());
+var REPORTS_PER_MINUTE = 10;
+function createPlaybackLog() {
+  const reports = /* @__PURE__ */ new Map();
+  return (userId, report) => {
+    const now = Date.now();
+    const seen = reports.get(userId);
+    const window = seen && now - seen.since < 6e4 ? seen : { since: now, count: 0 };
+    window.count += 1;
+    reports.set(userId, window);
+    if (window.count <= REPORTS_PER_MINUTE) console.info(`[call] playback: ${JSON.stringify(report)}`);
+  };
+}
+
 // src/routes.ts
 var GPT_LIVE_SETTING = "TIMON_GPT_LIVE_ENABLED";
 var GPT_LIVE = { pluginId: "gpt-live", engineId: "gpt-live" };
@@ -415,6 +476,11 @@ function registerRoutes(router, calls) {
   }));
   router.delete("/api/call/:id", guarded((req, res, userId) => {
     calls.stop(userId, callId(req));
+    res.status(204).end();
+  }));
+  const logPlayback = createPlaybackLog();
+  router.post("/api/call/diagnostics", guarded((req, res, userId) => {
+    logPlayback(userId, valid(PlaybackReport().safeParse(req.body ?? {}), "not a playback report"));
     res.status(204).end();
   }));
   router.post("/api/missions/:id/voice-transcript", (req, res) => {

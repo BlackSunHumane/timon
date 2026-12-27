@@ -82,7 +82,8 @@ export function registerEngineRoutes(router: Router, voice: CodexVoice, ownsCall
     const parsed = SayBody().safeParse(req.body ?? {});
     if (!parsed.success) { res.status(400).json(apiError('gpt_live_session_invalid', 'a text (4000 characters max) and a kind are required')); return; }
     try {
-      await voice.speak(call.userId, call.id, parsed.data.text, parsed.data.kind === 'note' ? 'note' : 'answer');
+      // Every kind is said, as when the daemon brings it (`calls.ts`, `say`).
+      await voice.speak(call.userId, call.id, parsed.data.text, 'answer');
       res.status(204).end();
     } catch (error) {
       refuse(res, error);

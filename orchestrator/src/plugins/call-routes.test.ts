@@ -98,6 +98,7 @@ const ROUTES: Array<[string, string, unknown?]> = [
   ['GET', `/api/call/${ID}/events`],
   ['POST', `/api/call/${ID}/visibility`, { hidden: true }],
   ['DELETE', `/api/call/${ID}`],
+  ['POST', '/api/call/diagnostics', {}],
 ];
 
 test('an anonymous caller, the daemon, an agent and an account without the right are refused everywhere', async () => {
@@ -132,7 +133,7 @@ test('the owner drives the call; another account, superadmin included, finds non
   assert.equal(started.status, 201);
   const url = `/api/call/${started.json?.callId as string}`;
 
-  for (const [method, path, body] of ROUTES.slice(2)) {
+  for (const [method, path, body] of ROUTES.filter(([, path]) => path.includes(ID))) {
     const res = await call(method, path.replace(`/api/call/${ID}`, url), { cookie: admin, body: path.endsWith('requests') ? asks('private-mission') : body });
     assert.deepEqual([res.status, res.json?.code], [404, 'call_not_found'], `${method} ${path}`);
   }
@@ -170,6 +171,33 @@ test('a request is answered from a mission the caller may read, and from no othe
     events: [{ seq: 1, type: 'utterance', utterance: { id: 'r1', kind: 'answer', text: 'All green.' }, said: false }], ended: null,
   });
   await call('DELETE', url, { cookie: eve.cookie });
+});
+
+test('a playback report is logged for a signed-in person, content-free and bounded', async (t) => {
+  const info = t.mock.method(console, 'info', () => {});
+  const sphere = { images: 1_800, fps: 58.7, worstMs: 420, slowShare: 0.031, rung: 1, targetFps: 60, drawMs: 1.24, longTasks: 3, longTaskMs: 610 };
+  const hidden = { periods: 2, seconds: 95, longestGap: 61, bytes: 380_000, energy: 1.2, playedSeconds: 94, micMuted: false };
+  const report = {
+    when: 'end', verdict: 'received_not_played', refusal: 'NotAllowedError',
+    attached: true, paused: true, muted: false, silenced: false, readyState: 4, advancing: false,
+    trackMuted: false, bytes: 4_200, energy: 0.4, spoke: true, blocked: true, seconds: 12,
+    mic: 'speakerphone', inputs: ['speakerphone', 'bluetooth'], sink: 'default', visibility: 'visible', sphere: null,
+  };
+  const post = async (extra: Record<string, unknown> = {}) =>
+    (await call('POST', '/api/call/diagnostics', { cookie: admin, body: { ...report, ...extra } })).status;
+  // Nothing that could carry speech: an extra key or a free label is refused, at every level.
+  for (const wrong of [
+    { transcript: 'hello' }, { mic: 'Jane’s headphones' }, { sphere: { ...sphere, note: 'hello' } }, { sphere: { fps: 60 } },
+    { hidden: { ...hidden, said: 'hello' } }, { hidden: { ...hidden, micMuted: 'no' } },
+  ]) assert.equal(await post(wrong), 400, JSON.stringify(wrong));
+  assert.equal(info.mock.callCount(), 0);
+
+  for (const extra of [{}, { sphere }, { sphere: { ...sphere, longTasks: null, longTaskMs: null } }, { hidden }]) {
+    assert.equal(await post(extra), 204);
+    assert.equal(info.mock.calls.at(-1)?.arguments[0], `[call] playback: ${JSON.stringify({ ...report, ...extra })}`);
+  }
+  for (let i = 0; i < 20; i += 1) assert.equal(await post(), 204);
+  assert.equal(info.mock.callCount(), 10);
 });
 
 test('a spoken turn is written into the mission history, without waking its agent', async () => {

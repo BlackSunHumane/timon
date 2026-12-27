@@ -10,6 +10,7 @@
 import type { Request, Response, Router } from 'express';
 import type { Calls, Conversation } from './calls.js';
 import { callFailed, callInvalid, callNotFound, CallError, missionNotFound } from './errors.js';
+import { createPlaybackLog, PlaybackReport } from './playback.js';
 import { schema, timon } from './timon.js';
 
 const GPT_LIVE_SETTING = 'TIMON_GPT_LIVE_ENABLED';
@@ -146,6 +147,12 @@ export function registerRoutes(router: Router, calls: Calls): void {
 
   router.delete('/api/call/:id', guarded((req, res, userId) => {
     calls.stop(userId, callId(req));
+    res.status(204).end();
+  }));
+
+  const logPlayback = createPlaybackLog();
+  router.post('/api/call/diagnostics', guarded((req, res, userId) => {
+    logPlayback(userId, valid(PlaybackReport().safeParse(req.body ?? {}), 'not a playback report'));
     res.status(204).end();
   }));
 

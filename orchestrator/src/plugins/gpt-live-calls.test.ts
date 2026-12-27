@@ -191,8 +191,9 @@ test('what the call package brings is said, or refused so the page may say it', 
   assert.equal(await r.voice.say(callId, { text: 'Read me as I am.', kind: 'notice' }), true);
   assert.equal(await r.voice.say(callId, { text: 'Typed meanwhile.', kind: 'note' }), true);
   assert.equal(await r.voice.say('another', { text: 'x', kind: 'answer' }), false);
-  assert.deepEqual(r.sent('thread/realtime/appendSpeech').map((params) => params.text), ['All green.', 'Read me as I am.']);
-  assert.deepEqual(r.sent('thread/realtime/appendText').map((params) => params.text), ['Typed meanwhile.']);
+  // The answer to a typed message is a note: said like the others, or nobody hears it.
+  assert.deepEqual(r.sent('thread/realtime/appendSpeech').map((params) => params.text), ['All green.', 'Read me as I am.', 'Typed meanwhile.']);
+  assert.deepEqual(r.sent('thread/realtime/appendText'), []);
   assert.throws(() => r.voice.setHidden('bob', callId, true), { name: 'VoiceError' });
   assert.throws(() => r.voice.delegatedAt('bob', callId, 'h1'), { name: 'VoiceError' });
   r.voice.stop('ada', callId);

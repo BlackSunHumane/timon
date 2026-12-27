@@ -436,12 +436,16 @@ export function createCodexVoice(deps: CodexVoiceDeps) {
     await push(owned(userId, callId), text, kind);
   }
 
-  /** What the call package brings, page frozen or not. `false`: the voice did not take it. */
-  async function say(callId: string, { text, kind }: { text: string; kind: 'answer' | 'note' | 'notice' }): Promise<boolean> {
+  /**
+   * What the call package brings, page frozen or not. `false`: the voice did not
+   * take it. A note is said too: given as mere context, this voice keeps it to
+   * itself, and the person would never hear the answer to what they typed.
+   */
+  async function say(callId: string, { text }: { text: string; kind: 'answer' | 'note' | 'notice' }): Promise<boolean> {
     const call = calls.get(callId);
     if (!call || call.ended) return false;
     try {
-      await push(call, text, kind === 'note' ? 'note' : 'answer');
+      await push(call, text, 'answer');
       return true;
     } catch {
       console.warn('[gpt-live] the voice did not take an answer');

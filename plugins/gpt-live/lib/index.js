@@ -1023,11 +1023,11 @@ function createCodexVoice(deps) {
   async function speak(userId, callId2, text, kind) {
     await push(owned(userId, callId2), text, kind);
   }
-  async function say(callId2, { text, kind }) {
+  async function say(callId2, { text }) {
     const call = calls.get(callId2);
     if (!call || call.ended) return false;
     try {
-      await push(call, text, kind === "note" ? "note" : "answer");
+      await push(call, text, "answer");
       return true;
     } catch {
       console.warn("[gpt-live] the voice did not take an answer");
@@ -1474,7 +1474,7 @@ function registerEngineRoutes(router, voice, ownsCall) {
       return;
     }
     try {
-      await voice.speak(call.userId, call.id, parsed.data.text, parsed.data.kind === "note" ? "note" : "answer");
+      await voice.speak(call.userId, call.id, parsed.data.text, "answer");
       res.status(204).end();
     } catch (error) {
       refuse(res, error);
