@@ -167,8 +167,8 @@ function parseStrict(body) {
   if (parsed.success) return { ok: true, value: parsed.data.strict_agent };
   return { ok: false, error: `strict_agent: ${parsed.error.issues[0]?.message ?? "invalid"}` };
 }
-function strictRefusal(agent, taskType) {
-  const refusal = timon.routines.routineStrictRefusal({ agent_name: agent, task_type: taskType });
+function strictRefusal(agent, taskType, project) {
+  const refusal = timon.routines.routineStrictRefusal({ agent_name: agent, task_type: taskType, project });
   return refusal ? timon.kit.apiError("routine_strict_agent_refused", refusal, { detail: refusal }) : null;
 }
 function hasExtras(extras) {
@@ -222,7 +222,7 @@ function registerRoutes(app) {
   registerActivationCard({
     permissions: [ROUTINES_PERMISSION, TASK_PERMISSION],
     visible,
-    refusal: (req, row) => taskRefusal(req, row.agent_name) ?? (row.strict_agent === 1 ? strictRefusal(row.agent_name, row.task_type) : null)
+    refusal: (req, row) => taskRefusal(req, row.agent_name) ?? (row.strict_agent === 1 ? strictRefusal(row.agent_name, row.task_type, row.project) : null)
   });
   app.get("/api/backup/status", (req, res) => {
     if (!backupOperator(req, res)) return;
@@ -276,7 +276,7 @@ function registerRoutes(app) {
       res.status(403).json(refused);
       return;
     }
-    const unroutable = strict.value === true ? strictRefusal(body.agent_name, body.task_type) : null;
+    const unroutable = strict.value === true ? strictRefusal(body.agent_name, body.task_type, body.project ?? null) : null;
     if (unroutable) {
       res.status(400).json(unroutable);
       return;
@@ -356,7 +356,7 @@ function registerRoutes(app) {
         return;
       }
       const willBeStrict = fields.strict_agent ?? r.strict_agent === 1;
-      const unroutable = willBeStrict ? strictRefusal(fields.agent_name ?? r.agent_name, fields.task_type ?? r.task_type) : null;
+      const unroutable = willBeStrict ? strictRefusal(fields.agent_name ?? r.agent_name, fields.task_type ?? r.task_type, fields.project ?? r.project) : null;
       if (unroutable) {
         res.status(400).json(unroutable);
         return;
