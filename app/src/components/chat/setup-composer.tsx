@@ -48,7 +48,8 @@ export function SetupComposerCard({ text, onText, placeholder, canSend, onSend, 
         }}
         className="max-h-40 min-h-[2.75rem] w-full resize-none bg-transparent px-1 text-[14px] leading-relaxed outline-none placeholder:text-muted-foreground [@media_(pointer:coarse)]:text-[16px]"
       />
-      <div className="flex items-center gap-2">
+      {/* As tall with the model menu as without: the card does not grow when the conversation takes over. */}
+      <div className="flex min-h-[37px] items-center gap-2">
         {children}
         <Button
           type="button"

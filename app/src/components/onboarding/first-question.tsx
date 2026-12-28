@@ -107,7 +107,7 @@ export function FirstQuestionView({ agent, missionId = null, facts, answer, onAn
   };
   return (
     <div data-first-question={answer ? 'answered' : 'asked'} className="flex min-h-0 flex-1 flex-col bg-background">
-      <div className="min-h-0 flex-1 overflow-y-auto px-[14px] pb-12 pt-3 md:pt-6">
+      <div className="min-h-0 flex-1 overflow-y-auto px-[14px] pb-12 pt-3 md:pt-[34px]">
         {answer && <div className={`${SETUP_COMPOSER_COLUMN} flex flex-col gap-4`}><AnsweredThread agent={agent} name={name} answer={answer} /></div>}
       </div>
       <ComposerStack compact={false} wide={false} setup>
