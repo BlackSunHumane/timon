@@ -2472,6 +2472,7 @@
       "addApart": "+ Another value for a project, an agent or a plugin",
       "delete": "Delete this secret",
       "close": "Close",
+      "expand": "Open the full page",
       "search": "Search",
       "pick": "Pick a secret to see who can use it."
     },
