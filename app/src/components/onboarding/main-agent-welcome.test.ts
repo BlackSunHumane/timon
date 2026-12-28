@@ -389,7 +389,7 @@ test('a reload keeps the question while it waits, and never sends an answer agai
   await renderWelcome({ named: true, status: 'pending', chat: 'ok' }, async ({ host, calls, props }) => {
     assert.equal(starts(calls), 1, 'the first visit\'s');
     assert.equal(props()?.missionId, 'mission-1');
-    assert.equal(host.querySelector('[data-first-question]'), null, 'the conversation shows its own thread');
+    assert.ok(!host.querySelector('[data-first-question]'), 'the conversation shows its own thread');
   }, { mounts: 2 });
 });
 
@@ -399,7 +399,7 @@ test('a question answered in another tab gives way to the same conversation', as
     await settle(react, 2700);
     assert.equal(props()?.missionId, 'mission-1');
     assert.deepEqual(posts(calls).map((p) => p.answer), [undefined], 'joined, not answered twice');
-    assert.equal(host.querySelector('[data-ask-form] input:not([disabled])'), null);
+    assert.ok(!host.querySelector('[data-ask-form] input:not([disabled])'));
   });
 });
 

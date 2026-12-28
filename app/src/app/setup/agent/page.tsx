@@ -45,10 +45,9 @@ import { fetchCapabilities } from '@/lib/capabilities';
 import { SetupEscape } from './setup-escape';
 import { SlotRegion } from '@/lib/plugin-host/render';
 
-const loadChat = () => import('@/app/chat/chat-client');
 // Loaded on demand: the provider step comes first, and the chat is only
 // fetched once the first question is on screen.
-const ChatClient = dynamic(() => loadChat().then((m) => m.ChatClient), { ssr: false });
+const ChatClient = dynamic(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
 
 /** "Your AIs" was passed in this tab: a reload on the name form does not show it again. */
 const PROVIDERS_KEY = 'timon.setup.providers';
@@ -84,7 +83,7 @@ export default function MainAgentSetupPage() {
   const chat = useSetupChat({ leave: onLeave, statusFailure: 'unnamed' });
   const { stage } = chat;
   const asking = stage.kind === 'question';
-  useEffect(() => { if (asking) void loadChat().catch(() => { /* fetched again when it is shown */ }); }, [asking]);
+  useEffect(() => { if (asking) void import('@/app/chat/chat-client').catch(() => { /* fetched again when it is shown */ }); }, [asking]);
   const [providersDone, setProvidersDone] = useState(false);
   const [name, setName] = useState('');
   // The picture is chosen with the name: the conversation no longer asks for it.
