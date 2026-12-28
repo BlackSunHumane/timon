@@ -255,3 +255,16 @@ test('an application sent earlier shows as sent when the step comes back', async
     ? Response.json({ state: 'subscribed', email: 'boss@agency.example', error: null, at: 1 })
     : undefined));
 });
+
+test('the account made earlier in the same page gives the form its address, though the page first read none', async () => {
+  let made = false;
+  await renderStep(async (r) => {
+    const { refreshMe } = await import('@/hooks/use-me');
+    await r.react.act(async () => { await refreshMe(); });
+    made = true;
+  }, (c) => (c.url === '/api/ui/auth/me' && !made ? Response.json({ user: null, needsSetup: true }) : undefined));
+  await renderStep(async (r) => {
+    await openPanel(r);
+    assert.equal(q<HTMLInputElement>(panel(), '[name="email"]').value, 'boss@agency.example');
+  });
+});

@@ -14,7 +14,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { AgencyApplicationSheet } from '@/components/agency-application/agency-application-sheet';
 import { Button } from '@/components/ui/button';
-import { useMe } from '@/hooks/use-me';
+import { refreshMe, useMe } from '@/hooks/use-me';
 import { loadAgencyOffer, loadUsageKind, saveUsageKind, type AgencyOfferView, type UsageKind } from '@/lib/agency-offer';
 import { t } from '@/lib/i18n';
 import { useOnboarding } from '../onboarding-context';
@@ -31,6 +31,8 @@ export function UsageKindStep(): ReactElement {
   // An answer given earlier (Back, a reload) shows as it stands, and so does an application.
   useEffect(() => {
     let live = true;
+    // The page read the account before it was made: the form needs its address.
+    void refreshMe().catch(() => undefined);
     loadUsageKind().then((kind) => { if (live && kind) setUsage((current) => current ?? kind); }).catch(() => undefined);
     loadAgencyOffer().then((view) => { if (live) setOffer((current) => current ?? view); }).catch(() => undefined);
     return () => { live = false; };
