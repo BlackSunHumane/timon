@@ -25,7 +25,7 @@ import { CommandToRun } from '@/components/command-to-run';
 import { SlotSingle, useSlotEntries } from '@/lib/plugin-host/render';
 import { PROVIDER_CLI_SLOT } from '@/lib/plugin-host/slots';
 import {
-  checkProviderClis, fetchProviderCliInstall, fetchProviderClis, otherCopyNotice, providerCliState, startProviderCliInstall,
+  checkProviderClis, fetchProviderCliInstall, fetchProviderClis, otherCopyNotice, providerCliState, ProviderCliError, startProviderCliInstall,
   type InstallJob, type ProviderCli, type ProviderCliList,
 } from '@/lib/provider-clis';
 import { copyToClipboard } from '@/lib/clipboard';
@@ -42,6 +42,8 @@ import { ProviderCliRows } from './provider-cli-rows';
 
 /** How often a running install is read: often enough for a console to feel live. */
 const POLL_MS = 1000;
+/** Reads missed in a row before an install is said to be lost: a daemon that restarts takes a few seconds. */
+const MAX_MISSED = 15;
 
 type HostProps = {
   /** Arranges the product's rows; a plugin that takes the slot never sees it. */
@@ -93,14 +95,33 @@ export function ProviderCliCards({ mode, only, disabled = false, onBackends, ren
   useEffect(() => {
     if (!runningKey) return;
     let stopped = false;
+    const missed = new Map<string, number>();
     const timer = setInterval(() => {
       void Promise.all(runningKey.split(',').map(async (name) => {
         try {
           const job = await fetchProviderCliInstall(name);
           if (stopped) return;
+          missed.delete(name);
           setJobs((prev) => ({ ...prev, [name]: job }));
           if (job.state !== 'running') await load(fetchProviderClis);
-        } catch { /* the next tick asks again */ }
+        } catch (error) {
+          if (stopped) return;
+          // The daemon keeps its jobs in memory: once restarted it knows none (404), and waiting
+          // for this one would spin forever. Any other miss is asked again, for a while.
+          const count = (missed.get(name) ?? 0) + 1;
+          missed.set(name, count);
+          const forgotten = error instanceof ProviderCliError && error.status === 404;
+          if (!forgotten && count < MAX_MISSED) return;
+          setJobs((prev) => {
+            const job = prev[name];
+            return job?.state !== 'running' ? prev : {
+              ...prev,
+              [name]: { ...job, state: 'failed', finishedAt: Date.now(), result: { ok: false, command: null, reason: t('providerClis.interrupted') } },
+            };
+          });
+          // It may have finished all the same: the list says so.
+          if (forgotten) await load(fetchProviderClis);
+        }
       }));
     }, POLL_MS);
     return () => { stopped = true; clearInterval(timer); };

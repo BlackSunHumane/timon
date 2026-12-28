@@ -19,6 +19,12 @@ import { t } from '@/lib/i18n';
 
 const POLL_MS = 1000;
 
+/**
+ * The flow on screen for each sign-in. The daemon joins a second start to the first: one that was
+ * closed before its answer came must not cancel the flow the next one is now showing.
+ */
+const onScreen = new Map<string, symbol>();
+
 export function HostSignInDialog({ backend, name, kind, open, onOpenChange, onDone }: {
   /** The backend whose host sign-in this is (`claude`). */
   backend: string;
@@ -62,6 +68,9 @@ function HostFlow({ backend, name, kind, onClose, onDone }: {
 
   useEffect(() => {
     let alive = true;
+    const key = `${backend}/${kind}`;
+    const self = Symbol(key);
+    onScreen.set(key, self);
     let timer: ReturnType<typeof setTimeout> | null = null;
     const settle = (next: AccountLogin | null) => {
       setLogin(next);
@@ -86,7 +95,7 @@ function HostFlow({ backend, name, kind, onClose, onDone }: {
       .then((started) => {
         // Closed before the daemon answered: the flow exists now, stop it.
         if (!alive) {
-          if (!isLoginOver(started)) void cancelHostFlow(backend, kind).catch(() => {});
+          if (!onScreen.has(key) && !isLoginOver(started)) void cancelHostFlow(backend, kind).catch(() => {});
           return;
         }
         settle(started);
@@ -96,6 +105,7 @@ function HostFlow({ backend, name, kind, onClose, onDone }: {
       });
     return () => {
       alive = false;
+      if (onScreen.get(key) === self) onScreen.delete(key);
       if (timer) clearTimeout(timer);
       // A flow left open would hold the CLI until its time runs out.
       if (latest.current && !isLoginOver(latest.current)) void cancelHostFlow(backend, kind).catch(() => {});

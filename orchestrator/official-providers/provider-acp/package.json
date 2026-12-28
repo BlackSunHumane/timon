@@ -160,7 +160,11 @@
           "signInCommand": "agy",
           "setupCard": {
             "label": "Antigravity",
-            "order": 8
+            "order": 8,
+            "featured": {
+              "label": "Google Gemini",
+              "order": 4
+            }
           },
           "installDocs": "https://antigravity.google/docs/getting-started?tab=cli",
           "updateCheck": {}

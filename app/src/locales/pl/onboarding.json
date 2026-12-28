@@ -57,7 +57,8 @@
       "offline": "Agent nie odpowie, dopóki AI nie będzie dostępna.",
       "skip": "Kontynuuj bez AI",
       "saving": "Zapisywanie wyboru…",
-      "saveFailed": "Nie udało się zapisać wyboru. Spróbuj ponownie."
+      "saveFailed": "Nie udało się zapisać wyboru. Spróbuj ponownie.",
+      "cannotCheck": "Timon nie może sprawdzić tego logowania. Gdy skończysz, użyj przycisku poniżej."
     },
     "agent": {
       "title": "Czym się zajmie?",

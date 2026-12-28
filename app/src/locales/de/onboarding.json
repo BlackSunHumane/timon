@@ -57,7 +57,8 @@
       "offline": "Dein Agent antwortet erst, wenn eine KI verfügbar ist.",
       "skip": "Ohne KI fortfahren",
       "saving": "Auswahl wird gespeichert…",
-      "saveFailed": "Auswahl konnte nicht gespeichert werden. Versuche es erneut."
+      "saveFailed": "Auswahl konnte nicht gespeichert werden. Versuche es erneut.",
+      "cannotCheck": "Timon kann diese Anmeldung nicht prüfen. Wenn du fertig bist, nutze die Schaltfläche unten."
     },
     "agent": {
       "title": "Was soll dein Agent tun?",

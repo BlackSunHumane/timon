@@ -228,6 +228,12 @@ export type SetupBackend = {
   /** What signs in. Built on the resolved path once installed: a terminal opened
    *  before the install does not have the new PATH, and a bare `claude` fails there. */
   signInCommand: string;
+  /** The provider declares a sign-in. `false` (opencode): installed is enough, there is nothing to sign in to first. */
+  signInNeeded: boolean;
+  /** One of the few AIs "Choose your AI" shows first: the name the public knows it by, and its place; `null` for the others. */
+  featured: { label: string; order: number } | null;
+  /** Only some versions are supported: until `version` is known, nobody can say this copy runs. */
+  versionBound: boolean;
   /** What to type once that command runs, when the CLI does not sign in by itself (`/login`). */
   signInThen: string | null;
   /** A fresh install can seed its main agent on it: the providers the onboarding's chat can start on. */
@@ -246,6 +252,8 @@ type ProviderCli = {
   installDocs: string | undefined;
   installer: boolean;
   seedsMainAgent: boolean;
+  featured: { label: string; order: number } | null;
+  versionBound: boolean;
 };
 
 /**
@@ -267,6 +275,8 @@ export function providerClis(): ProviderCli[] {
       installDocs: declared.installDocs,
       installer: binary.standaloneInstaller !== undefined,
       seedsMainAgent: declared.seedsMainAgent === true,
+      featured: declared.setupCard.featured ?? null,
+      versionBound: declared.updateCheck?.supportedMajor !== undefined,
     }];
   });
 }
@@ -323,6 +333,9 @@ export function setupBackends(
       installCommand: plan?.display ?? null,
       installDocs: cli.installDocs ?? null,
       signInCommand: signInLine([invocation(programPath, program, platform), ...rest].join(' '), cli.signInEnv, platform),
+      signInNeeded: cli.signInCommand !== undefined,
+      featured: cli.featured,
+      versionBound: cli.versionBound,
       signInThen: cli.signInThen ?? null,
       seedsMainAgent: cli.seedsMainAgent,
       host: path ? hostSignInView(cli.provider) : null,

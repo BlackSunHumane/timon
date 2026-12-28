@@ -251,7 +251,7 @@ test('a 401 while naming or configuring the agent leads to sign-in without compl
     await renderStep(async (r) => {
       await click(r, '[data-create]');
       assert.deepEqual(r.destinations, ['signin']);
-      assert.equal(r.host.querySelector('[data-create-hint]'), null);
+      assert.ok(!r.host.querySelector('[data-create-hint]'));
       assert.equal(r.nexts(), 0);
       if (method === 'POST') assert.equal(patchOf(r.calls), undefined);
     }, (call) => call.method === method ? new Response(null, { status: 401 }) : undefined);

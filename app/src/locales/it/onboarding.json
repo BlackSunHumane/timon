@@ -57,7 +57,8 @@
       "offline": "Il tuo agente non risponderà finché non sarà disponibile un’IA.",
       "skip": "Continua senza IA",
       "saving": "Salvataggio della scelta…",
-      "saveFailed": "Impossibile salvare la scelta. Riprova."
+      "saveFailed": "Impossibile salvare la scelta. Riprova.",
+      "cannotCheck": "Timon non può verificare questo accesso. Quando hai finito, usa il pulsante qui sotto."
     },
     "agent": {
       "title": "Cosa farà?",

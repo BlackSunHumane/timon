@@ -238,6 +238,23 @@
       "continue": "Continuar",
       "needOne": "Instale e entre no Claude, Codex, Grok ou Copilot para continuar.",
       "anyway": "Continuar mesmo assim"
-    }
+    },
+    "rows": {
+      "searching": "Procurando…",
+      "installAndSignIn": "Instalar e entrar",
+      "installedNotFound": "Instalado, mas o Timon não encontra o programa: reinicie o Timon ou defina o caminho na página do provedor.",
+      "signInOutcome": {
+        "terminal": "Digitado no terminal do Timon: pressione Enter nele e conclua no navegador. O Timon verifica novamente quando você voltar.",
+        "copied": "Comando copiado: cole-o em um terminal deste computador, pressione Enter e conclua no navegador. O Timon verifica novamente quando você voltar.",
+        "failed": "O Timon não conseguiu copiar o comando: execute-o você mesmo em um terminal deste computador."
+      },
+      "signInCommand": "O comando para entrar:",
+      "installWait": "Instalando: isso pode levar alguns minutos. Mantenha esta página aberta.",
+      "installedReady": "{name} está instalado. Não é preciso entrar em nenhuma conta.",
+      "pageOpened": "Instale pela página que acabou de abrir. O Timon verifica novamente quando você voltar.",
+      "notYet": "O Timon acabou de verificar: ainda não está pronto.",
+      "checking": "Verificando…"
+    },
+    "interrupted": "O Timon perdeu o acompanhamento desta instalação. Tente novamente."
   }
 }

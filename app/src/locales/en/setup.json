@@ -249,7 +249,13 @@
         "copied": "Command copied: paste it into a terminal on this machine, press Enter and finish in your browser. Timon checks again when you come back.",
         "failed": "Timon could not copy the command: run it yourself in a terminal on this machine."
       },
-      "signInCommand": "The sign-in command:"
-    }
+      "signInCommand": "The sign-in command:",
+      "installWait": "Installing: this can take a few minutes. Keep this page open.",
+      "installedReady": "{name} is installed. There is nothing to sign in to.",
+      "pageOpened": "Install it from the page that just opened. Timon checks again when you come back.",
+      "notYet": "Timon just checked: it is not ready yet.",
+      "checking": "Checking…"
+    },
+    "interrupted": "Timon lost track of this installation. Try again."
   }
 }

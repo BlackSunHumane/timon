@@ -61,7 +61,8 @@
       "saveFailed": "Couldn’t save your choice. Try again.",
       "telemetry": "Timon sends anonymous usage statistics. {turnOff}",
       "telemetryTurnOff": "Turn them off",
-      "telemetryOff": "Usage statistics are off. Turn them back on in {settingsPath}."
+      "telemetryOff": "Usage statistics are off. Turn them back on in {settingsPath}.",
+      "cannotCheck": "Timon cannot check this sign-in. Once you are done, use the button below."
     },
     "agent": {
       "title": "What will it do?",

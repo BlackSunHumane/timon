@@ -57,7 +57,8 @@
       "offline": "Je agent antwoordt pas als er een AI beschikbaar is.",
       "skip": "Doorgaan zonder AI",
       "saving": "Keuze opslaan…",
-      "saveFailed": "Opslaan mislukt. Probeer het opnieuw."
+      "saveFailed": "Opslaan mislukt. Probeer het opnieuw.",
+      "cannotCheck": "Timon kan deze aanmelding niet controleren. Gebruik de knop hieronder als je klaar bent."
     },
     "agent": {
       "title": "Wat gaat je agent doen?",
