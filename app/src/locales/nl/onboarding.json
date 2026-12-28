@@ -60,6 +60,34 @@
       "saveFailed": "Opslaan mislukt. Probeer het opnieuw.",
       "cannotCheck": "Timon kan deze aanmelding niet controleren. Gebruik de knop hieronder als je klaar bent."
     },
+    "usage": {
+      "title": "Voor wie gebruik je Timon?",
+      "optional": "Optioneel",
+      "solo": {
+        "title": "Voor mezelf",
+        "description": "Mijn eigen projecten en dagelijkse werk."
+      },
+      "team": {
+        "title": "Voor mijn team of bedrijf",
+        "description": "Meerdere mensen, gedeelde agents en projecten."
+      },
+      "agency": {
+        "title": "Voor mijn bureau of mijn klanten",
+        "description": "Ik bouw en beheer agents voor klanten.",
+        "badge": "Partnerprogramma"
+      },
+      "offer": {
+        "title": "Gemaakt voor bureaus",
+        "early": "Vroege toegang tot het aanbod voor bureaus en een directe lijn met het team",
+        "partners": "Een plek in het partnerprogramma",
+        "apply": "Aanmelden voor het partnerprogramma",
+        "sent": "Aanmelding verstuurd",
+        "waiting": "Aanmelding geregistreerd: Timon verstuurt ze zodra het online is.",
+        "notice": "Je kunt ze altijd intrekken in {settingsPath}.",
+        "refused": "Je aanmelding is geweigerd. Controleer ze en meld je opnieuw aan."
+      },
+      "failed": "Je antwoord kon niet worden opgeslagen. Probeer het opnieuw."
+    },
     "agent": {
       "title": "Wat gaat je agent doen?",
       "presets": {

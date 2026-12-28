@@ -125,7 +125,7 @@ None of this travels with usage statistics, and turning them off does not change
 
 ## The partner program application
 
-**Settings › License** and **Settings › Profile** ask an optional question, **Who do you use Timon for?** Answer **For my agency or my clients** and you can apply to the partner program there, with the same form as on the website. Nothing is sent unless you fill it in and tick the box yourself; it is a consent of its own, separate from usage statistics, so it is sent even when statistics are off.
+Setup, **Settings › License** and **Settings › Profile** ask an optional question, **Who do you use Timon for?** Answer **For my agency or my clients** and you can apply to the partner program there, with the same form as on the website. Nothing is sent unless you fill it in and tick the box yourself; it is a consent of its own, separate from usage statistics, so it is sent even when statistics are off.
 
 When you apply, Timon sends the Timon team, and nothing else:
 

@@ -60,6 +60,34 @@
       "saveFailed": "Impossibile salvare la scelta. Riprova.",
       "cannotCheck": "Timon non può verificare questo accesso. Quando hai finito, usa il pulsante qui sotto."
     },
+    "usage": {
+      "title": "Per chi usi Timon?",
+      "optional": "Facoltativo",
+      "solo": {
+        "title": "Per me",
+        "description": "I miei progetti e il mio lavoro quotidiano."
+      },
+      "team": {
+        "title": "Per il mio team o la mia azienda",
+        "description": "Più persone, agenti e progetti condivisi."
+      },
+      "agency": {
+        "title": "Per la mia agenzia o i miei clienti",
+        "description": "Creo e gestisco agenti per i clienti.",
+        "badge": "Programma partner"
+      },
+      "offer": {
+        "title": "Pensato per le agenzie",
+        "early": "Accesso anticipato alle offerte per agenzie e una linea diretta con il team",
+        "partners": "Un posto nel programma partner",
+        "apply": "Candidati al programma partner",
+        "sent": "Candidatura inviata",
+        "waiting": "Candidatura registrata: Timon la invia appena è online.",
+        "notice": "Puoi ritirarla in qualsiasi momento in {settingsPath}.",
+        "refused": "La tua candidatura è stata rifiutata. Controllala e candidati di nuovo."
+      },
+      "failed": "Non è stato possibile salvare la tua risposta. Riprova."
+    },
     "agent": {
       "title": "Cosa farà?",
       "presets": {

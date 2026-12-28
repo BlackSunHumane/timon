@@ -105,6 +105,7 @@ async function renderShell(
       { id: 'splash', Component: plain('splash') },
       { id: 'account', Component: WithSubView },
       { id: 'llm', Component: Llm },
+      { id: 'profile', Component: plain('profile') },
       { id: 'agent', Component: plain('agent') },
     ] as const;
 
@@ -144,12 +145,14 @@ test('"Continue" walks the steps; the dots and the address follow', async () => 
     await click(host.querySelector('[data-next]'));
     assert.equal(shown(host), 'account');
     assert.equal(styleToggle(host), null, 'only on the welcome: the mascot step has its own');
-    assert.deepEqual(dots(host), ['current', 'todo', 'todo']);
+    assert.deepEqual(dots(host), ['current', 'todo', 'todo', 'todo']);
     assert.equal(dom.window.location.search, '?step=account');
     await click(host.querySelector('[data-next]'));
     await click(host.querySelector('[data-next]'));
+    assert.equal(shown(host), 'profile');
+    await click(host.querySelector('[data-next]'));
     assert.equal(shown(host), 'agent');
-    assert.deepEqual(dots(host), ['done', 'done', 'current']);
+    assert.deepEqual(dots(host), ['done', 'done', 'done', 'current']);
     finished = 0;
     await click(host.querySelector('[data-next]'));
     assert.equal(finished, 1, 'creating the agent leaves for the TIMs page');
@@ -168,7 +171,7 @@ test('old URLs resume without showing the splash', async () => {
     assert.equal(shown(host), 'account');
   });
   await renderShell('http://localhost/onboarding?step=profile', async (host) => {
-    assert.equal(shown(host), 'agent');
+    assert.equal(shown(host), 'profile');
   });
 });
 
@@ -181,7 +184,7 @@ test('with no account, every address past the account opens the account; with on
     '?step=llm': { none: 'account', made: 'llm' },
     '?step=llm&from=welcome': { none: 'account', made: 'llm' },
     '?step=agent': { none: 'account', made: 'agent' },
-    '?step=profile': { none: 'account', made: 'agent' },
+    '?step=profile': { none: 'account', made: 'profile' },
     // `null`: the onboarding is left for the welcome.
     '?step=discover': { none: 'account', made: null },
     '?step=chat': { none: 'account', made: null },
@@ -195,15 +198,17 @@ test('with no account, every address past the account opens the account; with on
         assert.equal(finished, step === null ? 1 : 0, `${search} · ${account}`);
         if (account !== 'none' || step !== 'account') return;
         if (search !== '?step=background') assert.equal(dom.window.location.search, '?step=account', 'a reload opens the same');
-        assert.deepEqual(dots(host), ['current', 'todo', 'todo'], 'the whole flow is ahead, even from the welcome\'s address');
+        assert.deepEqual(dots(host), ['current', 'todo', 'todo', 'todo'], 'the whole flow is ahead, even from the welcome\'s address');
       }, 'open', account);
     }
   }
 });
 
-test('Back from a resumed agent goes to the AI and then the language choice', async () => {
+test('Back from a resumed agent goes to the question, the AI and then the language choice', async () => {
   await renderShell('http://localhost/onboarding?step=agent', async (host, click) => {
     assert.equal(shown(host), 'agent');
+    await click(backButton(host));
+    assert.equal(shown(host), 'profile');
     await click(backButton(host));
     assert.equal(shown(host), 'llm');
     await click(backButton(host));
@@ -243,11 +248,13 @@ test('the guard keeps the agent step closed while the service is not ready; the 
     assert.equal(shown(host), 'llm', 'the AI step needs no service');
     assert.ok(host.querySelector('[data-companion]'), 'the preparation goes on beside the first pass');
     await click(host.querySelector('[data-next]'));
+    assert.equal(shown(host), 'profile', 'nor does the question');
+    await click(host.querySelector('[data-next]'));
     assert.equal(shown(host), null, 'the agent step is not mounted');
     assert.equal(host.querySelector('[data-gate]')?.getAttribute('data-gate'), 'agent');
-    assert.deepEqual(dots(host), ['done', 'done', 'current'], 'the frame stays: dots and "Back"');
+    assert.deepEqual(dots(host), ['done', 'done', 'done', 'current'], 'the frame stays: dots and "Back"');
     await click(backButton(host));
-    assert.equal(shown(host), 'llm', '"Back" still leaves a closed step');
+    assert.equal(shown(host), 'profile', '"Back" still leaves a closed step');
   }, 'closed');
 });
 
@@ -367,6 +374,7 @@ test('the funnel hears each screen once per display, and how it was left', async
     await click(host.querySelector('[data-next]'));
     await click(host.querySelector('[data-next]'));
     await click(host.querySelector('[data-next]'));
+    await click(host.querySelector('[data-next]'));
     assert.equal(shown(host), 'agent');
     await click(host.querySelector('[data-next]'));
   });
@@ -376,6 +384,7 @@ test('the funnel hears each screen once per display, and how it was left', async
     'splash viewed', 'splash completed',
     'account viewed', 'account completed',
     'llm viewed', 'llm completed {"llmChoice":"local","connection":"unknown"}',
+    'profile viewed', 'profile completed',
     'agent viewed', 'agent completed',
   ]);
 });

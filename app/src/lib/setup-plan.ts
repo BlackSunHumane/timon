@@ -447,8 +447,8 @@ export function serviceReady(phase: ServicePhase): boolean {
  * `serviceHandoverNeeded` documents). It is no longer a step: it opens after
  * the agent step, which only lets the reader through once the service is ready.
  *
- * Every step before it only reads the machine or writes an account or a CLI
- * login, which any daemon of this home serves alike.
+ * Every step before it only reads the machine or writes an account, a CLI
+ * login or an answer, which any daemon of this home serves alike.
  *
  * A stand-in agent step (`/setup/agent?from=onboarding` until the agent step
  * ships) is guarded too, on purpose: it is not mounted — so it does not
@@ -471,7 +471,7 @@ export function stepNeedsService(step: string): boolean {
  * screen would ask again behind the reader's back.
  */
 export function preparationStarts(step: string, stays: boolean): boolean {
-  return stays && (step === 'account' || step === 'llm' || stepNeedsService(step));
+  return stays && (step === 'account' || step === 'llm' || step === 'profile' || stepNeedsService(step));
 }
 
 /** How often the preparation asks again while the daemon waits for an account. */

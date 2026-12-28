@@ -6,7 +6,12 @@
  * their ids, so the order can be tested without rendering anything.
  */
 
-export const ONBOARDING_STEP_IDS = ['splash', 'account', 'llm', 'agent'] as const;
+/**
+ * `profile` asks who the person uses Timon for (`steps/usage-kind.tsx`). It
+ * keeps the id of the screen that carried the question before, so its address
+ * and its name in the usage statistics stay the same.
+ */
+export const ONBOARDING_STEP_IDS = ['splash', 'account', 'llm', 'profile', 'agent'] as const;
 
 /**
  * Steps outside that order, for an account made before the new onboarding
@@ -93,7 +98,6 @@ export function stepFromSearch(search: string): OnboardingStepId | 'welcome' {
   const asked = new URLSearchParams(search).get('step');
   // A tab can outlive an upgrade. Resume after the removed screen.
   if (asked === 'background') return 'account';
-  if (asked === 'profile') return 'agent';
   if (asked === 'discover' || asked === 'chat') return 'welcome';
   return isOnboardingStepId(asked) ? asked : 'splash';
 }
