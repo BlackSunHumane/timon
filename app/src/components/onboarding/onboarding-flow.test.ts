@@ -17,15 +17,17 @@ import {
 } from './onboarding-flow';
 import { signedInTarget } from './welcome-landing';
 
-test('the agent finishes the four screens, Back skips the completed account', () => {
-  assert.deepEqual(ONBOARDING_STEP_IDS, ['splash', 'account', 'llm', 'agent']);
+test('the agent finishes the five screens, Back skips the completed account', () => {
+  assert.deepEqual(ONBOARDING_STEP_IDS, ['splash', 'account', 'llm', 'profile', 'agent']);
   assert.equal(nextStep('splash'), 'account');
   assert.equal(nextStep('account'), 'llm');
-  assert.equal(nextStep('llm'), 'agent');
+  assert.equal(nextStep('llm'), 'profile', 'who Timon is for: past the AI, before the agent');
+  assert.equal(nextStep('profile'), 'agent');
   assert.equal(nextStep('agent'), null);
   assert.equal(isLastStep('agent'), true);
   assert.equal(isLastStep('signin'), false);
-  assert.equal(previousStep('agent'), 'llm');
+  assert.equal(previousStep('agent'), 'profile');
+  assert.equal(previousStep('profile'), 'llm');
   assert.equal(previousStep('llm'), 'splash');
   assert.equal(previousStep('account'), 'splash');
   assert.equal(previousStep('splash'), null);
@@ -33,7 +35,7 @@ test('the agent finishes the four screens, Back skips the completed account', ()
 
 test('removed addresses resume at the next screen or the agent welcome', () => {
   assert.equal(stepFromSearch('?step=background'), 'account');
-  assert.equal(stepFromSearch('?step=profile'), 'agent');
+  assert.equal(stepFromSearch('?step=profile'), 'profile', 'the screen that asks who Timon is for is back at its address');
   assert.equal(stepFromSearch('?step=discover'), 'welcome');
   assert.equal(stepFromSearch('?step=chat'), 'welcome');
 });
@@ -48,16 +50,16 @@ test('the background install starts on the account step, which lives in the onbo
   const { ONBOARDING_STEPS } = await import('./steps/registry');
   const { preparationStarts } = await import('@/lib/setup-plan');
   const starts = ONBOARDING_STEPS.filter((entry) => preparationStarts(entry.id, entry.leavesPage !== true)).map((entry) => entry.id);
-  assert.deepEqual(starts, ['account', 'llm', 'agent']);
+  assert.deepEqual(starts, ['account', 'llm', 'profile', 'agent']);
   assert.ok(ONBOARDING_STEPS.every((entry) => entry.leavesPage !== true), 'no stand-in left');
 });
 
 test('the dots and Back cover the account through the agent', () => {
-  assert.deepEqual(DOTTED_STEPS, ['account', 'llm', 'agent']);
+  assert.deepEqual(DOTTED_STEPS, ['account', 'llm', 'profile', 'agent']);
   assert.equal(progressDots('splash'), null);
-  assert.deepEqual(progressDots('account'), ['current', 'todo', 'todo']);
-  assert.deepEqual(progressDots('llm'), ['done', 'current', 'todo']);
-  assert.deepEqual(progressDots('agent'), ['done', 'done', 'current']);
+  assert.deepEqual(progressDots('account'), ['current', 'todo', 'todo', 'todo']);
+  assert.deepEqual(progressDots('llm'), ['done', 'current', 'todo', 'todo']);
+  assert.deepEqual(progressDots('agent'), ['done', 'done', 'done', 'current']);
   assert.deepEqual(ONBOARDING_STEP_IDS.filter(canGoBack), DOTTED_STEPS);
 });
 

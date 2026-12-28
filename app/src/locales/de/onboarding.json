@@ -60,6 +60,34 @@
       "saveFailed": "Auswahl konnte nicht gespeichert werden. Versuche es erneut.",
       "cannotCheck": "Timon kann diese Anmeldung nicht prüfen. Wenn du fertig bist, nutze die Schaltfläche unten."
     },
+    "usage": {
+      "title": "Für wen nutzt du Timon?",
+      "optional": "Optional",
+      "solo": {
+        "title": "Für mich",
+        "description": "Meine eigenen Projekte und meine tägliche Arbeit."
+      },
+      "team": {
+        "title": "Für mein Team oder Unternehmen",
+        "description": "Mehrere Personen, gemeinsame Agenten und Projekte."
+      },
+      "agency": {
+        "title": "Für meine Agentur oder meine Kunden",
+        "description": "Ich baue und betreibe Agenten für Kunden.",
+        "badge": "Partnerprogramm"
+      },
+      "offer": {
+        "title": "Gemacht für Agenturen",
+        "early": "Früher Zugang zu den Agenturangeboten und ein direkter Draht zum Team",
+        "partners": "Ein Platz im Partnerprogramm",
+        "apply": "Für das Partnerprogramm bewerben",
+        "sent": "Bewerbung gesendet",
+        "waiting": "Bewerbung gespeichert: Timon sendet sie, sobald es online ist.",
+        "notice": "Du kannst sie jederzeit unter {settingsPath} zurückziehen.",
+        "refused": "Deine Bewerbung wurde abgelehnt. Prüfe sie und bewirb dich erneut."
+      },
+      "failed": "Deine Antwort konnte nicht gespeichert werden. Versuche es noch einmal."
+    },
     "agent": {
       "title": "Was soll dein Agent tun?",
       "presets": {
