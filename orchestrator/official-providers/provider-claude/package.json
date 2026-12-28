@@ -74,11 +74,7 @@
           ],
           "setupCard": {
             "label": "Claude",
-            "order": 2,
-            "featured": {
-              "label": "Claude",
-              "order": 1
-            }
+            "order": 2
           },
           "modelBrands": [
             {

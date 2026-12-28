@@ -18,10 +18,6 @@ If your provider speaks neither, there are three ways forward:
 
 Adding or removing a backend is reserved to a superadmin, and to a person: a backend decides where the prompts of every mission run on it are sent, so an agent is refused even when its account is a superadmin's.
 
-## Ollama on this computer
-
-Timon detects the Ollama program on the computer running its service. Start Ollama on its default port (11434) and download a model that supports tools and the Responses API. Timon uses the Codex CLI to run the agent against that local endpoint. This requires neither a ChatGPT account nor an Ollama Cloud key. Choose a downloaded model to keep prompts local. Models marked as cloud models run on an external service.
-
 ## From Settings
 
 Open **Settings → AI models → Providers**, choose **Add a provider**, then **Compatible endpoint**.

@@ -119,8 +119,7 @@ export function streamingExec(
       settled = true;
       clearTimeout(timer);
       log.flush();
-      // Read on screen as the reason of a failure: without the installer's colours.
-      resolve({ ...result, stdout: result.stdout.replace(ANSI, ''), stderr: result.stderr.replace(ANSI, '') });
+      resolve(result);
     };
     const timer = setTimeout(() => {
       const minutes = Math.round((opts.timeoutMs ?? INSTALL_TIMEOUT_MS) / 60_000);

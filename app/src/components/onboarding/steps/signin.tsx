@@ -26,7 +26,6 @@ import { landAfterSignin } from '../welcome-landing';
 
 export function SigninStep(): ReactElement {
   const ids = useId();
-  const [resumeAgent] = useState(() => new URLSearchParams(window.location.search).get('from') === 'agent');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [shown, setShown] = useState(false);
@@ -37,10 +36,10 @@ export function SigninStep(): ReactElement {
   useEffect(() => {
     let alive = true;
     void fetchMe().then((me) => {
-      if (alive && me.user) void landAfterSignin({ ...me, resumeAgent });
+      if (alive && me.user) void landAfterSignin(me);
     });
     return () => { alive = false; };
-  }, [resumeAgent]);
+  }, []);
 
   const submit = useCallback(async (event: FormEvent): Promise<void> => {
     event.preventDefault();
@@ -60,12 +59,12 @@ export function SigninStep(): ReactElement {
       setPassword('');
       // Signed in now: the funnel's event goes with the new session.
       reportOnboardingScreen('signin', 'completed');
-      await landAfterSignin({ ...await fetchMe(), resumeAgent });
+      await landAfterSignin(await fetchMe());
     } catch (error) {
       setMessage(error instanceof TypeError ? t('emailCode.unreachable') : (error as Error).message);
       setBusy(false);
     }
-  }, [busy, email, password, resumeAgent]);
+  }, [busy, email, password]);
 
   if (resetting) {
     return (
@@ -84,9 +83,7 @@ export function SigninStep(): ReactElement {
     <div className="flex w-full max-w-[400px] flex-col items-center text-center" data-onboarding-signin="">
       <BrandLogo className="h-12" alt="Timon" />
       <h1 className="mt-6 text-[28px] font-bold leading-tight tracking-[-0.02em]">{t('onboarding.signin.title')}</h1>
-      <p className="mt-1.5 text-sm leading-snug text-muted-foreground">
-        {resumeAgent ? t('loginPage.sessionExpired') : t('onboarding.signin.subtitle')}
-      </p>
+      <p className="mt-1.5 text-sm leading-snug text-muted-foreground">{t('onboarding.signin.subtitle')}</p>
       <form noValidate aria-busy={busy} className="mt-[18px] flex w-full flex-col gap-2.5 text-left" onSubmit={(e) => { void submit(e); }}>
         <div>
           <Label htmlFor={`${ids}-email`} className="mb-1.5 ml-0.5 block text-[12.5px] font-semibold text-muted-foreground">

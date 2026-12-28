@@ -1,7 +1,6 @@
 {
   "chatSurface": {
     "activeState": {
-      "failed": "échec",
       "thinking": "réfléchit",
       "needs_action": "vous attend",
       "done": "terminé",
