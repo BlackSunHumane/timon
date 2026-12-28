@@ -117,8 +117,8 @@ function parseStrict(body: unknown): { ok: true; value: boolean | undefined } | 
  * (an orchestrator of the project is accepted, the holder of another role is
  * not): refused at the save rather than blocked at every tick.
  */
-function strictRefusal(agent: string, taskType: TaskType | undefined): ApiErrorBody | null {
-  const refusal = timon.routines.routineStrictRefusal({ agent_name: agent, task_type: taskType });
+function strictRefusal(agent: string, taskType: TaskType | undefined, project: string | null): ApiErrorBody | null {
+  const refusal = timon.routines.routineStrictRefusal({ agent_name: agent, task_type: taskType, project });
   return refusal ? timon.kit.apiError('routine_strict_agent_refused', refusal, { detail: refusal }) : null;
 }
 
@@ -189,7 +189,7 @@ export function registerRoutes(app: Router): void {
     permissions: [ROUTINES_PERMISSION, TASK_PERMISSION],
     visible,
     refusal: (req, row) => taskRefusal(req, row.agent_name)
-      ?? (row.strict_agent === 1 ? strictRefusal(row.agent_name, row.task_type) : null),
+      ?? (row.strict_agent === 1 ? strictRefusal(row.agent_name, row.task_type, row.project) : null),
   });
 
   app.get('/api/backup/status', (req, res) => {
@@ -241,7 +241,8 @@ export function registerRoutes(app: Router): void {
     if (!strict.ok) { res.status(400).json({ error: strict.error }); return; }
     const refused = taskRefusal(req, body.agent_name);
     if (refused) { res.status(403).json(refused); return; }
-    const unroutable = strict.value === true ? strictRefusal(body.agent_name, body.task_type as TaskType | undefined) : null;
+    const unroutable = strict.value === true
+      ? strictRefusal(body.agent_name, body.task_type as TaskType | undefined, body.project ?? null) : null;
     if (unroutable) { res.status(400).json(unroutable); return; }
     const widening = extrasWidening(req, extras.value, body.agent_name, null);
     if (widening) { timon.identity.rejectOverride(req, res, 'routine.override_denied', `agent:${body.agent_name}`, widening); return; }
@@ -310,7 +311,9 @@ export function registerRoutes(app: Router): void {
       const refused = taskRefusal(req, fields.agent_name ?? r.agent_name);
       if (refused) { res.status(403).json(refused); return; }
       const willBeStrict = fields.strict_agent ?? r.strict_agent === 1;
-      const unroutable = willBeStrict ? strictRefusal(fields.agent_name ?? r.agent_name, fields.task_type ?? r.task_type) : null;
+      // Merged as the save merges it: a null project keeps the stored one.
+      const unroutable = willBeStrict
+        ? strictRefusal(fields.agent_name ?? r.agent_name, fields.task_type ?? r.task_type, fields.project ?? r.project) : null;
       if (unroutable) { res.status(400).json(unroutable); return; }
     }
     // A routine handed to another agent carries its extras there: they are
