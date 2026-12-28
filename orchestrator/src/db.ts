@@ -1514,6 +1514,15 @@ db.exec(`CREATE TABLE IF NOT EXISTS backend_group_cooldowns (
   PRIMARY KEY (backend, quota_group)
 )`);
 
+// Which quota group each model belongs to, as the last usage reading of its backend said
+// (`backends/quota-groups.ts`). Persisted for the same reason as the cooldowns: right after
+// a restart no usage was read yet, and a limit hit then would sideline the whole backend.
+db.exec(`CREATE TABLE IF NOT EXISTS backend_quota_groups (
+  backend TEXT PRIMARY KEY,
+  model_groups TEXT NOT NULL,
+  noted_at INTEGER NOT NULL
+)`);
+
 // fallback everywhere: the coder runs on a large model and must fall back to another
 // large model, whereas a review can make do with a small one. And the orchestrator has
 // its own fallback — it is the one that receives every alert; if it falls the project
@@ -6591,6 +6600,13 @@ const getBackendGroupCooldownStmt = db.prepare(`SELECT * FROM backend_group_cool
 const listBackendGroupCooldownsStmt = db.prepare(`SELECT * FROM backend_group_cooldowns ORDER BY until DESC`);
 const clearBackendGroupCooldownStmt = db.prepare(`DELETE FROM backend_group_cooldowns WHERE backend = ? AND quota_group = ?`);
 const clearBackendGroupCooldownsStmt = db.prepare(`DELETE FROM backend_group_cooldowns WHERE backend = ?`);
+const setBackendQuotaGroupsStmt = db.prepare(
+  `INSERT INTO backend_quota_groups (backend, model_groups, noted_at) VALUES (?, ?, ?)
+   ON CONFLICT(backend) DO UPDATE SET model_groups = excluded.model_groups, noted_at = excluded.noted_at`,
+);
+const getBackendQuotaGroupsStmt = db.prepare(`SELECT model_groups FROM backend_quota_groups WHERE backend = ?`);
+const clearBackendQuotaGroupsStmt = db.prepare(`DELETE FROM backend_quota_groups WHERE backend = ?`);
+const clearAllBackendQuotaGroupsStmt = db.prepare(`DELETE FROM backend_quota_groups`);
 
 /** Scope of a fallback rule within a series. `'*'` applies to every task type not
  *  named explicitly; `'orchestrator'` targets the pilot mission and NEVER inherits
@@ -8919,6 +8935,19 @@ export const dbApi = {
   /** Every group exclusion of one backend: a sign-in or a manual reset speaks for the whole account. */
   clearBackendGroupCooldowns(backend: string): void {
     clearBackendGroupCooldownsStmt.run(backend);
+  },
+  /** The model → quota group pairs of a backend's last usage reading (`backends/quota-groups.ts`). */
+  setBackendQuotaGroups(backend: string, modelGroups: [model: string, group: string][]): void {
+    setBackendQuotaGroupsStmt.run(backend, JSON.stringify(modelGroups), Date.now());
+  },
+  getBackendQuotaGroups(backend: string): [model: string, group: string][] {
+    const row = getBackendQuotaGroupsStmt.get(backend) as { model_groups: string } | undefined;
+    return row ? JSON.parse(row.model_groups) as [string, string][] : [];
+  },
+  /** Without a backend, every mapping goes. */
+  clearBackendQuotaGroups(backend?: string): void {
+    if (backend === undefined) clearAllBackendQuotaGroupsStmt.run();
+    else clearBackendQuotaGroupsStmt.run(backend);
   },
 
   // ── missions ───────────────────────────────────────────────────────────────
