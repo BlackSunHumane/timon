@@ -41,7 +41,6 @@ import {
   accountStateHint,
   CatalogTargetProvider,
   catalogPending,
-  guardedFreeModel,
   isPickable,
   refreshBackendCatalogIfStale,
   useBackendCatalog,
@@ -245,7 +244,7 @@ function PickerCore({
             <BackendLimitsBadge catalog={catalog} backend={opened.id} className="px-1 py-0 text-[9px] normal-case tracking-normal" />
           )}
           {/* A provider that settles its own tool uses, as the old grid said it (6/6). */}
-          {!searching && opened?.selfManagedPermissions && !guardedFreeModel(opened, value?.backend === opened.id ? value.model : opened.defaultModel ?? '') && (
+          {!searching && opened?.selfManagedPermissions && (
             <SelfPermissionsChip className="px-1 py-0 text-[9px] normal-case tracking-normal" />
           )}
           {/* A provider written from its vendor's documentation says so before it is picked. */}

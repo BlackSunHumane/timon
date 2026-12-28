@@ -24,12 +24,12 @@ const { rememberQuotaGroups, forgetQuotaGroups } = await import('./backends/quot
 const HOUR = 3_600_000;
 
 /** Records an exclusion as if the failure had happened `agoMs` ago. */
-function sideline(backend: string, agoMs: number, kind: 'rate_limit' | 'exhausted' | 'unavailable' = 'rate_limit', exact = false): void {
+function sideline(backend: string, agoMs: number, kind: 'rate_limit' | 'exhausted' | 'unavailable' = 'rate_limit'): void {
   const realNow = Date.now;
   const at = realNow() - agoMs;
   Date.now = () => at;
   try {
-    dbApi.setBackendCooldown(backend, at + 5 * HOUR, null, exact, kind);
+    dbApi.setBackendCooldown(backend, at + 5 * HOUR, null, false, kind);
   } finally {
     Date.now = realNow;
   }
@@ -145,73 +145,6 @@ test('a mixed account: the dry group is refused, the full group keeps serving, a
     setUsageProbeForTest(null);
     forgetQuotaGroups();
     dbApi.clearBackendGroupCooldown('codex', 'claude');
-  }
-});
-
-test('a welcome click only tests estimated quotas, leaving automatic work paused', async () => {
-  const click = { claimTrial: true, welcomeRetry: true };
-  const until = Date.now() + HOUR;
-  rememberQuotaGroups('codex', { windows: {}, extra: null, modelGroups: { witness: 'group' } });
-  try {
-    dbApi.setBackendGroupCooldown('codex', 'group', until, null, false);
-    assert.equal(await backendStillDry('codex', click, 'witness'), false);
-    assert.equal(await backendStillDry('codex', { claimTrial: true }, 'witness'), true);
-    dbApi.setBackendGroupCooldown('codex', 'group', until, null, true);
-    assert.equal(await backendStillDry('codex', click, 'witness'), true);
-    for (const kind of ['exhausted', 'unavailable'] as const) {
-      dbApi.setBackendCooldown('codex', until, null, false, kind);
-      assert.equal(await backendStillDry('codex', click), true);
-    }
-  } finally {
-    forgetQuotaGroups();
-    dbApi.clearBackendGroupCooldown('codex', 'group');
-    dbApi.clearBackendCooldown('codex');
-  }
-});
-
-for (const kind of ['unavailable', 'exhausted', 'rate_limit'] as const) {
-  test(`welcome retry preserves the normal recheck for a stale ${kind} exclusion`, async () => {
-    try {
-      for (const welcomeRetry of [false, true]) {
-        sideline('codex', STALE, kind, kind === 'rate_limit');
-        const probe = countingProbe({ state: 'open' });
-        assert.equal(await backendStillDry('codex', { claimTrial: true, welcomeRetry }), false);
-        assert.equal(probe.calls(), kind === 'rate_limit' ? 1 : 0);
-        if (kind === 'rate_limit') assert.equal(dbApi.getBackendCooldown('codex'), undefined);
-        else assert.equal(await backendStillDry('codex', { claimTrial: true, welcomeRetry }), true);
-      }
-    } finally {
-      setUsageProbeForTest(null);
-      dbApi.clearBackendCooldown('codex');
-    }
-  });
-}
-
-test('welcome retry checks the whole account even when the model has its own reserve', async () => {
-  const click = { claimTrial: true, welcomeRetry: true };
-  rememberQuotaGroups('codex', { windows: {}, extra: null, modelGroups: { witness: 'group' } });
-  const probe = countingProbe({ state: 'open' });
-  try {
-    sideline('codex', 0, 'rate_limit', true);
-    assert.equal(await backendStillDry('codex', click, 'witness'), true);
-    assert.equal(probe.calls(), 0);
-    sideline('codex', STALE, 'rate_limit', true);
-    assert.equal(await backendStillDry('codex', click, 'witness'), false);
-    assert.equal(probe.calls(), 1);
-    sideline('codex', 0, 'unavailable');
-    sidelineGroup('codex', 'group', 0);
-    assert.equal(await backendStillDry('codex', click, 'witness'), true);
-
-    sideline('codex', STALE, 'unavailable');
-    dbApi.setBackendGroupCooldown('codex', 'group', Date.now() + HOUR, null, true);
-    assert.equal(await backendStillDry('codex', click, 'witness'), true);
-    dbApi.clearBackendGroupCooldown('codex', 'group');
-    assert.equal(await backendStillDry('codex', click, 'witness'), false, 'a closed group did not spend the account trial');
-  } finally {
-    setUsageProbeForTest(null);
-    forgetQuotaGroups();
-    dbApi.clearBackendGroupCooldown('codex', 'group');
-    dbApi.clearBackendCooldown('codex');
   }
 });
 

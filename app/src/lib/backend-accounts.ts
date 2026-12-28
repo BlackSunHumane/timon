@@ -37,9 +37,7 @@ export type LoginState = 'starting' | 'waiting' | 'verifying' | 'connected' | 'f
 
 export type LoginFailure =
   | 'expired' | 'cancelled' | 'code_rejected' | 'duplicate' | 'mismatch'
-  | 'not_signed_in' | 'cli_failed' | 'cli_missing' | 'unsupported' | 'not_saved'
-  /** Set here, not by the daemon: it no longer has the flow this screen was showing. */
-  | 'lost';
+  | 'not_signed_in' | 'cli_failed' | 'cli_missing' | 'unsupported' | 'not_saved';
 
 export type AccountLogin = {
   accountId: string;

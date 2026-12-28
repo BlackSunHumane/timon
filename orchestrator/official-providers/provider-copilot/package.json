@@ -70,11 +70,7 @@
           },
           "setupCard": {
             "label": "Copilot",
-            "order": 4,
-            "featured": {
-              "label": "GitHub Copilot",
-              "order": 3
-            }
+            "order": 4
           },
           "modelBrands": [
             {

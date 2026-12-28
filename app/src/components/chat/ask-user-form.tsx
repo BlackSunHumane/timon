@@ -70,8 +70,7 @@ export function AskUserForm({
   state: AskFormState;
   busy: boolean;
   onSubmit: () => void;
-  /** Absent: a question with nothing to cancel, no agent waits on it. */
-  onCancel?: () => void;
+  onCancel: () => void;
   /** "The agent has a question:" above the form. */
   preamble?: boolean;
 }) {
@@ -239,7 +238,7 @@ export function AskUserForm({
             <Button size="sm" disabled={busy || !canAdvance} onClick={advance} className="h-7 gap-1.5" data-ask-action={isLast ? 'submit' : 'next'}>
               {isLast ? t('chatPage.askSubmit') : t('chatPage.askNext')}
             </Button>
-            {onCancel && <Button
+            <Button
               size="sm"
               variant="flat"
               disabled={busy}
@@ -247,7 +246,7 @@ export function AskUserForm({
               className="h-7 gap-1.5 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
             >
               {t('common.cancel')}
-            </Button>}
+            </Button>
           </>
         ) : (
           <span

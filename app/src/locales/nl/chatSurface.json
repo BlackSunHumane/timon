@@ -1,6 +1,5 @@
 {
   "chatSurface": {
-    "activeState": { "failed": "mislukt" },
     "permission": "toestemming",
     "permissionToUse": "De agent vraagt toestemming om {tool} te gebruiken",
     "waitingCard": {

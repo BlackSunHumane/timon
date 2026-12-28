@@ -469,25 +469,6 @@ export function isBackendCoolingDownFor(backend: string | null | undefined, mode
   return true;
 }
 
-/** When the usage window of `backend` reopens (epoch ms), only when the provider
- *  said so and it is still ahead: `null` for an estimate, which is not a promise
- *  to show, and for a backend sidelined for another reason. */
-export function exactReopening(backend: string | null | undefined, model?: string | null): number | null {
-  const name = asBackendName(backend);
-  if (!name) return null;
-  const group = quotaGroupOf(name, model);
-  const row = dbApi.getBackendCooldown(name);
-  const groupRow = group ? dbApi.getBackendGroupCooldown(name, group) : undefined;
-  const closed = [
-    ...(row?.kind === 'rate_limit' ? [row] : []),
-    ...(groupRow ? [groupRow] : []),
-  ].filter((window) => window.until > Date.now());
-  // Both closed: the later one, and none when either is only estimated.
-  return closed.length && closed.every((window) => window.exact === 1)
-    ? Math.max(...closed.map((window) => window.until))
-    : null;
-}
-
 /** A backend (or account instance) sidelined right now, as `timon health` and the
  *  backend catalogue show it. */
 export type ActiveBackendCooldown = {

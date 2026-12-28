@@ -5,7 +5,6 @@ import { RotateCw } from 'lucide-react';
 import Link from 'next/link';
 import { desktopBridge } from '@/lib/desktop';
 import { useCapabilities } from '@/lib/capabilities';
-import { canOfferSetupRestart } from '@/lib/first-run-gate';
 import { t } from '@/lib/i18n';
 
 /** Read the shell's live state so navigation/reloads cannot lose a deferred restart. */
@@ -50,7 +49,7 @@ export function SetupRestartBanner() {
     }
   }
 
-  if (!hasBridge && canOfferSetupRestart(caps)) {
+  if (!hasBridge && caps?.restartOnboarding === true) {
     return (
       <div className="bg-[#111111] px-4 py-3 text-white">
         <div className="flex items-center gap-6">
