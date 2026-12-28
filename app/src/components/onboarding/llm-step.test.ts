@@ -237,6 +237,7 @@ async function mountStep(server: Server, run: (ui: {
         steps: [
           { id: 'splash', Component: plain('splash') },
           { id: 'llm', Component: LlmStep },
+          { id: 'profile', Component: plain('profile') },
           { id: 'agent', Component: plain('agent') },
         ],
         // Exercise the AI choices independently of service installation at the agent step.
@@ -289,7 +290,7 @@ test('a new user without any AI sees what to install, no free offer, and can go 
     assert.doesNotMatch(ui.text(), /free|DeepSeek/i);
     assert.match(ui.text(), /won’t answer/);
     await ui.click(ui.$('[data-anyway]'));
-    await ui.until(() => !!ui.$('[data-step="agent"]'), 'agent');
+    await ui.until(() => !!ui.$('[data-step="profile"]'), 'the next step');
     assert.equal(server.patch, undefined);
   });
 });
@@ -307,7 +308,7 @@ test('one list selects the connected AI, folds missing tools and keeps Ollama wi
     await ui.click(ui.$('[data-more]'));
     assert.ok(ui.$('[data-provider-row="pi"]'));
     await ui.click(ui.$('[data-continue]'));
-    await ui.until(() => !!ui.$('[data-step="agent"]'), 'agent');
+    await ui.until(() => !!ui.$('[data-step="profile"]'), 'the next step');
     assert.deepEqual(server.patch, { backend: 'claude', model: 'sonnet', permission_mode: 'auto' });
   });
 });
@@ -333,7 +334,7 @@ test('the person can say an AI that cannot tell is signed in, and take it back',
     assert.ok(ui.$('[data-anyway]'));
     await ui.click(ui.$('[data-unproven="grok"]'));
     await ui.click(ui.$('[data-continue]'));
-    await ui.until(() => !!ui.$('[data-step="agent"]'), 'agent');
+    await ui.until(() => !!ui.$('[data-step="profile"]'), 'the next step');
     assert.deepEqual(server.patch, { backend: 'grok', model: null, permission_mode: 'auto' });
   });
 });
@@ -370,10 +371,10 @@ test('OpenCode already there says the model it will run, and is saved like any o
     await ui.click(ui.$('[data-continue]'));
     await ui.until(() => !!ui.$('[role=alert]'), 'a refused write');
     assert.match(ui.text(), /save your choice/);
-    assert.equal(ui.$('[data-step="agent"]'), null, 'it never advances silently');
+    assert.equal(ui.$('[data-step="profile"]'), null, 'it never advances silently');
     server.refuseSave = false;
     await ui.click(ui.$('[data-continue]'));
-    await ui.until(() => !!ui.$('[data-step="agent"]'), 'agent');
+    await ui.until(() => !!ui.$('[data-step="profile"]'), 'the next step');
     assert.deepEqual(server.patch, { backend: 'opencode', model: 'opencode/some-model', permission_mode: 'acceptEdits' });
   });
 });
@@ -406,20 +407,20 @@ test('reopened after a failure, the AI that failed is not selected and says so',
   }, from);
 });
 
-test('Back from the agent step shows the AI picked before, OpenCode included, for that account only', async () => {
+test('Back from the next step shows the AI picked before, OpenCode included, for that account only', async () => {
   const back = async (server: Server, pickIt: string, then: (ui: { $: (selector: string) => Element | null }) => void): Promise<void> => {
     await mountStep(server, async (ui) => {
       await ui.until(() => !!ui.$(pickIt), pickIt);
       await ui.click(ui.$(pickIt));
-      if (!ui.$('[data-step="agent"]') && ui.$('[data-continue]')) await ui.click(ui.$('[data-continue]'));
-      await ui.until(() => !!ui.$('[data-step="agent"]'), 'agent');
+      if (!ui.$('[data-step="profile"]') && ui.$('[data-continue]')) await ui.click(ui.$('[data-continue]'));
+      await ui.until(() => !!ui.$('[data-step="profile"]'), 'the next step');
       await ui.click(backButton());
       await ui.until(() => !!ui.$('[data-continue]'), 'the earlier choice');
       then(ui);
       // The instance was reset: another account, nothing chosen.
       if (server.user !== 'u1') return;
       await ui.click(ui.$('[data-continue]'));
-      await ui.until(() => !!ui.$('[data-step="agent"]'), 'agent again');
+      await ui.until(() => !!ui.$('[data-step="profile"]'), 'the next step again');
       server.user = 'u2';
       await ui.click(backButton());
       await ui.until(() => !!ui.$('[data-anyway], [data-continue]'), 'a first visit');
