@@ -256,3 +256,13 @@ test('a newer copy the daemon does not run: the card names it and stops offering
   assert.equal(npmCard.installable, true);
   assert.match(npmCard.installCommand ?? '', /^npm install -g /);
 });
+
+test('the four AIs shown first are declared by their providers, under the names the public knows', () => {
+  const cards = setupBackends('linux', () => null, () => null, NO_VERSION);
+  assert.deepEqual(cards.flatMap((card) => (card.featured ? [[card.featured.order, card.featured.label, card.name]] : [])).sort(), [
+    [1, 'Claude', 'claude'], [2, 'ChatGPT', 'codex'], [3, 'GitHub Copilot', 'copilot'], [4, 'Google Gemini', 'agy'],
+  ]);
+  // OpenCode declares no sign-in: the screen must not send the person to one.
+  assert.deepEqual(cards.filter((card) => !card.signInNeeded).map((card) => card.name), ['opencode']);
+  assert.ok(cards.find((card) => card.name === 'opencode')?.versionBound);
+});
