@@ -34,7 +34,7 @@ const { seedBundledSkills } = await import('./skills.js');
 seedBundledSkills();
 
 /** What each launch was given: its backend, its grants, its mode and its first message. */
-const launches: Array<{ backend: string | undefined; allowed: readonly string[]; mode: string | undefined; message: string }> = [];
+const launches: Array<{ backend: string | undefined; allowed: readonly string[]; mode: string | undefined; message: string; resume: string | null | undefined }> = [];
 
 type Result = { subtype: string; is_error: boolean; result?: string; error?: string; api_error_status?: number };
 const OK: Result = { subtype: 'success', is_error: false, result: 'ok' };
@@ -55,7 +55,7 @@ const dialect: Dialect = {
   sessionResumable: true, sessionStore: 'global', permissionModel: 'mcp-bridge', rateLimitReporting: 'none', hostedConnectors: false,
   async buildSpawn(opts) {
     const { backend } = opts.cfg;
-    launches.push({ backend, allowed: [...(opts.cfg.allowed_tools ?? [])], mode: opts.cfg.permission_mode, message: opts.message });
+    launches.push({ backend, allowed: [...(opts.cfg.allowed_tools ?? [])], mode: opts.cfg.permission_mode, message: opts.message, resume: opts.resumeSession });
     return { cmd: WITNESS_CLI, args: ['-e', script(firstTurn.get(backend ?? '') ?? OK)], cwd: opts.cfg.cwd, initialStdin: null };
   },
   writeUserInput(proc, text) { proc.stdin.write(`${text.replace(/\n/g, ' ')}\n`); },
@@ -150,6 +150,7 @@ test('a dead welcome is come back to, and starts over on a click, on the preset 
   const again = await startSetupChat({ ownerUserId: admin.id, locale: 'fr', restart: true }, { firstTurnMs: 5_000 });
   assert.equal(again.resumed, false);
   assert.match(launches.at(-1)!.message, /They picked choice 2/, 'from the same answer');
+  assert.equal(launches.at(-1)!.resume ?? null, null, 'in a session of its own');
   assert.notEqual(again.missionId, dead);
   const launch = launches.at(-1)!;
   assert.ok(launch.allowed.includes('WebSearch'));

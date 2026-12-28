@@ -319,6 +319,8 @@ async function spawnSetupChat(
         welcomeRetry: input.retry && index === 0,
         presentation: turn.presentation,
         openingEvents: firstAnswerEvents(answer),
+        // Never the session of a welcome that died: the model would read the brief and the answer twice.
+        explicitResume: null,
         // Owner BEFORE the child starts: its API token is issued from this row.
         ownerUserId: input.ownerUserId,
         // What its first result needs, for this mission alone: no permission card before the person has seen it work.
