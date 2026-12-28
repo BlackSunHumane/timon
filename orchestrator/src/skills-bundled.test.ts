@@ -168,7 +168,7 @@ test('the main agent welcome starts from the answer Timon collected, nothing the
   rmSync(skillDir('timon-main-agent-setup'), { recursive: true, force: true });
   seedBundledSkills();
   const content = getSkill('timon-main-agent-setup')!.content;
-  assert.match(content, /<!-- timon-bundled-version: 18 -->/);
+  assert.match(content, /<!-- timon-bundled-version: 19 -->/);
   assert.ok(!content.includes('Which language do you speak?'), 'the language was chosen on the first screen');
   assert.ok(!content.includes('setup_request_avatar'), 'the look exists already');
   assert.ok(!content.includes('onboarding_profile_set'), 'the profile was chosen on the onboarding screens');
@@ -236,7 +236,7 @@ test('each preset names the question it was asked, then delivers; the end of the
 
   // Order: the detail, the result, then the character and the end.
   const order = content.slice(content.indexOf('## The conversation, in this order'), content.indexOf('## The five presets'));
-  const at = ['`question`', '`chat_post_message`', '`setup_set_soul`', '`setup_finish`'].map((name) => order.indexOf(name));
+  const at = ['`question`', '**The first result.**', '`setup_set_soul`', '`setup_finish`'].map((name) => order.indexOf(name));
   assert.ok(at.every((index) => index > 0), 'every step is named');
   assert.deepEqual([...at].sort((a, b) => a - b), at);
   assert.match(order, /`setup_finish` with `tour: false`, once/);
@@ -245,8 +245,13 @@ test('each preset names the question it was asked, then delivers; the end of the
   assert.match(order, /ONE call to `question`, with one open\s+question, WITHOUT `options`/);
   assert.match(order, /ask nothing\. Never a second\s+detail/);
   // The result was read twice: posted, then written again as the last text of the turn.
-  assert.match(order, /ONE\s+`chat_post_message`/);
-  assert.match(order, /never write it\s+again as text, neither whole,\s+nor shortened, nor reworded/);
+  assert.match(order, /Never write it again, neither whole, nor\s+shortened, nor reworded/);
+  // Posted by a tool, it shows nothing before its last word: it is written, and read as it comes.
+  assert.match(order, /Write it as your plain answer/);
+  assert.match(order, /Never put\s+it in `chat_post_message` nor in the `message` of a card/);
+  // The free model wrote the whole text in its thoughts first, unseen.
+  assert.match(order, /Never draft it in your\s+thoughts/);
+  assert.equal(content.match(/chat_post_message/g)?.length, 1, 'named only to be ruled out');
   assert.match(order, /one short sentence at most, which offers to adjust the result\s+and repeats nothing of it/);
   assert.match(content, /Never call `setup_finish` again/);
   assert.match(content, /Never call `setup_finish` before they answered the detail you asked, if any/);
@@ -313,11 +318,11 @@ test('an install seeded with the previous welcome gets the new one at the next b
   rmSync(skillDir(id), { recursive: true, force: true });
   seedBundledSkills();
   const current = getSkill(id)!.content;
-  upsertSkill(id, current.replace('timon-bundled-version: 18', 'timon-bundled-version: 17').replace('1. **Their answer.**', '1. **Your one question.**'));
+  upsertSkill(id, current.replace('timon-bundled-version: 19', 'timon-bundled-version: 18').replace('Write it as your plain answer', 'Deliver it with ONE `chat_post_message`'));
   seedBundledSkills();
   const reseeded = getSkill(id)!.content;
-  assert.match(reseeded, /<!-- timon-bundled-version: 18 -->/);
-  assert.ok(reseeded.includes('1. **Their answer.**'));
+  assert.match(reseeded, /<!-- timon-bundled-version: 19 -->/);
+  assert.ok(reseeded.includes('Write it as your plain answer'));
 });
 
 test('the tour skips its pitch and profile question when the setup asked them', async () => {
