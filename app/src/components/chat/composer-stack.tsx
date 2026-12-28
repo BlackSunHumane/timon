@@ -28,17 +28,17 @@ export const SETUP_COMPOSER_COLUMN = 'mx-auto w-full max-w-2xl';
  * content scrolling inside it; past that, the stack itself scrolls.
  *
  * The dense composer of a multichat cell has no tab to slip under: its last
- * floor keeps its own rounded foot. Neither has the setup composer, a plain
- * card: there the stack is as wide as it and stops short of it, or the last
- * floor would cover the field.
+ * floor keeps its own rounded foot. The setup composer has no tab either, but
+ * its card is opaque and painted over the stack: the last floor slips under
+ * the card itself.
  */
 export function ComposerStack({ compact, wide, setup = false, children }: { compact: boolean; wide: boolean; setup?: boolean; children: ReactNode }) {
   return (
     <div
-      data-composer-stack={compact || setup ? 'loose' : 'docked'}
+      data-composer-stack={compact ? 'loose' : 'docked'}
       className={cn(
         'relative z-10 flex min-h-0 shrink flex-col',
-        setup ? 'has-[.composer-tray]:mb-2' : compact ? 'px-1.5' : 'px-[var(--chat-pad,0.375rem)]',
+        !setup && (compact ? 'px-1.5' : 'px-[var(--chat-pad,0.375rem)]'),
       )}
     >
       <div className={cn('flex min-h-0 w-full flex-col', setup ? SETUP_COMPOSER_COLUMN : !compact && composerColumnClass(wide))}>

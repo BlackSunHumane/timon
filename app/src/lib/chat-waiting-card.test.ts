@@ -184,15 +184,18 @@ const stack = () => Array.from(document.querySelectorAll<HTMLElement>('[data-com
   .map((card) => `${card.dataset.waitingCard}:${card.dataset.waitingDock}`);
 const header = (id: string) => document.querySelector<HTMLButtonElement>(`[data-waiting-card="${id}"] button[aria-expanded]`)!;
 
-test('in the first conversation the card has the message box\'s width and stops above it', async () => {
+test('in the first conversation the card has the message box\'s width and slips under it', async () => {
   const { SETUP_COMPOSER_COLUMN } = await import('../components/chat/composer-stack');
   const column = (el: Element | null | undefined) => SETUP_COMPOSER_COLUMN.split(' ').every((name) => el?.classList.contains(name));
   await withChat(thread(says('hello'), asks('q1')), async (chat) => {
     const composer = document.querySelector('[data-setup-composer]');
     assert.ok(column(composer), 'the message box');
     assert.ok(column(chat.dock()!.closest('.composer-stack')!.parentElement), 'the stack');
-    // 'docked' slips the last card under a header tab, which this message box does not have.
-    assert.equal(chat.dock()!.closest('[data-composer-stack]')!.getAttribute('data-composer-stack'), 'loose');
+    assert.equal(chat.dock()!.closest('[data-composer-stack]')!.getAttribute('data-composer-stack'), 'docked');
+    // 'docked' runs the last card 1rem below the message box's top: painted under it, or it covers the field.
+    const stackEl = chat.dock()!.closest('[data-composer-stack]')!;
+    assert.ok(stackEl.compareDocumentPosition(composer!) & Node.DOCUMENT_POSITION_FOLLOWING, 'the message box comes after');
+    for (const name of ['relative', 'z-10', 'bg-card']) assert.ok(composer!.classList.contains(name), name);
   }, undefined, { setup: true, chromeComplet: true });
   await withChat(thread(says('hello'), asks('q1')), async (chat) => {
     assert.equal(chat.dock()!.closest('[data-composer-stack]')!.getAttribute('data-composer-stack'), 'docked');
