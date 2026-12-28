@@ -583,6 +583,78 @@ test('a dry group redirects its model, an open group of the same account does no
   }
 });
 
+/** Claude reports two reserves and only `claude` is dry, for the time of `body`. */
+async function withDryClaudeGroup(resetsAt: number, body: () => Promise<void>): Promise<void> {
+  for (const b of ['claude', 'codex', 'grok']) clearBackendCooldown(b);
+  rememberQuotaGroups('claude', {
+    windows: {},
+    extra: null,
+    modelGroups: { opus: 'claude', haiku: 'other' },
+  });
+  noteBackendRateLimit('claude', hit({ resetsAt }), 'opus');
+  assert.equal(dbApi.getBackendCooldown('claude'), undefined, 'the group alone is dry');
+  try {
+    await body();
+  } finally {
+    forgetQuotaGroups();
+    clearBackendCooldown('claude');
+    setBackendBinaryAvailabilityForTest(() => true);
+  }
+}
+
+test('a dry quota group moves the pilot and the tasks of its models, and leaves a pilot of the other group', () =>
+  withDryClaudeGroup(Date.now() + 3600_000, async () => {
+    const { switchSeriesToFallback } = await import('./backend-fallback.js');
+    const seed = (pilotModel: string) => {
+      const pilot = randomUUID();
+      dbApi.createMission(pilot, 'a.main', 'pilot');
+      dbApi.setMissionLlmOverrides(pilot, 'claude', pilotModel);
+      dbApi.finishMission(pilot, 'failed', 1, 'rate_limit');
+      const [open, dry] = [randomUUID(), randomUUID()];
+      // The first task of the type is on the open group: the dry one speaks for the type.
+      dbApi.createTask(open, 'slice 1', 'a.coder', {
+        creatorMissionId: pilot, type: 'code', backendOverride: 'claude', modelOverride: 'haiku',
+      });
+      dbApi.createTask(dry, 'slice 2', 'a.coder', {
+        creatorMissionId: pilot, type: 'code', backendOverride: 'claude', modelOverride: 'opus',
+      });
+      return { pilot, dry, seriesId: dbApi.seriesIdForMission(pilot)! };
+    };
+
+    const stopped = seed('opus');
+    await switchSeriesToFallback(stopped.seriesId, { pilotMissionId: stopped.pilot, respawnDeadPilot: false });
+    assert.equal(dbApi.getMission(stopped.pilot)?.backend_override, 'codex', 'the pilot leaves its dry group');
+    const moved = dbApi.getTask(stopped.dry);
+    assert.equal(moved?.backend_override, 'codex');
+    assert.equal(moved?.model_override, 'gpt-5.6-sol', 'the equivalent of the dry model, not of the open one');
+
+    const healthy = seed('haiku');
+    await switchSeriesToFallback(healthy.seriesId, { pilotMissionId: healthy.pilot, respawnDeadPilot: false });
+    assert.equal(dbApi.getMission(healthy.pilot)?.backend_override, 'claude', 'its own group still serves');
+    assert.equal(dbApi.getTask(healthy.dry)?.backend_override, 'codex');
+  }));
+
+test('a pilot stranded by its quota group alone alerts its owner with the reopening of that group', async () => {
+  const { messageDateTime } = await import('./message-dates.js');
+  const { quietWindow, waitUntil } = await import('../tests/helpers/wait-until.js');
+  const resetsAt = Date.now() + 3 * 3600_000;
+  await withDryClaudeGroup(resetsAt, async () => {
+    setBackendBinaryAvailabilityForTest((b) => b === 'claude');
+    const alerts = (seriesId: string) => dbApi.listNotifications({ limit: 500 })
+      .filter((n) => n.title.startsWith('Orchestrator stopped') && (n.body ?? '').includes(seriesId));
+    const strand = (seriesId: string, fromModel: string) => assert.equal(
+      fallbackFor('claude', { seriesId, scope: 'orchestrator', fromModel, missionOwnerUserId: null }), null);
+    strand('0penopen-series', 'haiku');
+    strand('dryydryy-series', 'opus');
+    await waitUntil(() => alerts('dryydryy-series').length > 0, 'the stranded-pilot alert');
+    await quietWindow();
+    const [alert] = alerts('dryydryy-series');
+    assert.ok(alert!.body!.includes(messageDateTime(resetsAt)), alert!.body!);
+    assert.match(alert!.body!, /which is out of quota/);
+    assert.deepEqual(alerts('0penopen-series'), [], 'the open group strands nothing');
+  });
+});
+
 test('a fallback target that is installed but signed out is skipped: one signed-in provider means no fallback (rc.8, 20/10/2026)', async () => {
   const { setProviderSignInForTest, resetProviderSignInForTest } = await import('./backends/sign-in-state.js');
   clearBackendCooldown('claude');

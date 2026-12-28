@@ -2447,12 +2447,15 @@ function launchFailureCause(err: unknown): InterruptionReason | null {
  */
 export class BackendExhaustedError extends Error {
   readonly backend: string;
-  constructor(backend: string) {
+  /** The model refused: the exclusion may cover its quota group alone. */
+  readonly model: string | null;
+  constructor(backend: string, model: string | null = null) {
     // "No quota" only when the provider said so: a breaker cooldown is not a quota (TIM-0111).
     const why = cooldownReason(backend);
     super(`backend ${backend} ${why === 'out of quota' ? 'has no quota' : `is ${why}`} — turn refused before spawn`);
     this.name = 'BackendExhaustedError';
     this.backend = backend;
+    this.model = model;
   }
 }
 
@@ -3109,7 +3112,7 @@ async function spawnTurn(args: {
     // with no credit, circuit breaker): we record that cause rather than
     // flattening all three into a usage limit.
     dbApi.setMissionInterrupted(missionId, interruptionForCooldown(cfg.backend));
-    throw new BackendExhaustedError(cfg.backend ?? 'unknown');
+    throw new BackendExhaustedError(cfg.backend ?? 'unknown', cfg.model ?? null);
   }
   // The mode the backend really honours: one that declares its supported modes
   // (`PermissionStrategy.supportedModes`) runs an `auto` it leaves out in
@@ -3865,7 +3868,7 @@ export async function sendToAgent(
         && await backendStillDry(live.backend.name, { claimTrial: !live.turnActive, welcomeRetry }, modelOfAgent(live))) {
         if (live.turnActive) return 'turn_in_flight';
         dbApi.setMissionInterrupted(missionId, interruptionForCooldown(live.backend.name));
-        throw new BackendExhaustedError(live.backend.name);
+        throw new BackendExhaustedError(live.backend.name, modelOfAgent(live));
       }
       // The re-test may have awaited a usage probe: the process can have
       // exited meanwhile, and a message written to a dead session is lost.
@@ -4934,8 +4937,8 @@ export async function switchMissionBackend(
   // is, with no notice to take back. Not claiming the trial slot: the spawn
   // this leads to claims it (cf. `backendStillDry`).
   const targetLaunch = resolveLaunchBackend(backend, m.owner_user_id);
-  if (await backendStillDry(targetLaunch.backend, { claimTrial: false }, missionModel(cfg, m))) {
-    throw new BackendExhaustedError(targetLaunch.backend);
+  if (await backendStillDry(targetLaunch.backend, { claimTrial: false }, model)) {
+    throw new BackendExhaustedError(targetLaunch.backend, model);
   }
   // Same place, same reason (#567): a folder gone for good must refuse
   // before the live process is stopped, its backend's scratch folders

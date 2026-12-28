@@ -232,6 +232,49 @@ test('welcome retry checks the whole account even when the model has its own res
   }
 });
 
+/** Codex reports two reserves for the time of `body`; every exclusion is lifted after it. */
+async function withCodexGroups(body: () => Promise<void>): Promise<void> {
+  rememberQuotaGroups('codex', {
+    windows: {},
+    extra: null,
+    modelGroups: { 'gpt-5.6-sol': 'gpt', 'claude-opus-5-5': 'claude' },
+  });
+  try {
+    await body();
+  } finally {
+    setUsageProbeForTest(null);
+    forgetQuotaGroups();
+    dbApi.clearBackendCooldown('codex');
+    dbApi.clearBackendGroupCooldowns('codex');
+  }
+}
+
+test('a whole-backend exclusion refuses a model whose own quota group is open', () => withCodexGroups(async () => {
+  for (const kind of ['exhausted', 'unavailable', 'rate_limit'] as const) {
+    countingProbe({ state: 'open' });
+    sideline('codex', 10_000, kind);
+    assert.equal(await backendStillDry('codex', { claimTrial: true }, 'gpt-5.6-sol'), true, kind);
+  }
+  // Past the interval it is re-tested as a whole backend: the probe lifts a quota row...
+  sideline('codex', STALE);
+  const probe = countingProbe({ state: 'open' });
+  assert.equal(await backendStillDry('codex', { claimTrial: true }, 'gpt-5.6-sol'), false);
+  assert.equal(probe.calls(), 1);
+  assert.equal(dbApi.getBackendCooldown('codex'), undefined);
+  // ...and only one spawn at a time tests a 402.
+  sideline('codex', STALE, 'exhausted');
+  assert.equal(await backendStillDry('codex', { claimTrial: true }, 'gpt-5.6-sol'), false);
+  assert.equal(await backendStillDry('codex', { claimTrial: true }, 'gpt-5.6-sol'), true);
+}));
+
+test('a spawn its dry group refuses leaves the trial of the whole backend to the next one', () => withCodexGroups(async () => {
+  countingProbe(null);
+  sideline('codex', STALE, 'exhausted');
+  sidelineGroup('codex', 'claude', 10_000);
+  assert.equal(await backendStillDry('codex', { claimTrial: true }, 'claude-opus-5-5'), true, 'its group is dry');
+  assert.equal(await backendStillDry('codex', { claimTrial: true }, 'gpt-5.6-sol'), false, 'the trial is still free');
+}));
+
 test('no exclusion recorded: nothing is asked', async () => {
   dbApi.clearBackendCooldown('codex');
   const probe = countingProbe({ state: 'open' });
@@ -393,6 +436,30 @@ test('redirectIfStillDry: an exclusion the probe disproves redirects nowhere', a
     assert.equal(calls, 1, 'an unanswered probe is not asked again before the interval');
     assert.ok(dbApi.getBackendCooldown(instance), 'no answer lifts nothing');
     dbApi.clearBackendCooldown(instance);
+  });
+
+  test('sweep: each dry quota group is asked on its own, and freed once open', async () => {
+    sidelineGroup(instance, 'claude', STALE);
+    sidelineGroup(instance, 'gpt', STALE);
+    const resetsAt = Date.now() + 40 * 60_000;
+    const asked: (string | null)[] = [];
+    setUsageProbeForTest(async (_name, group) => {
+      asked.push(group);
+      return group === 'claude' ? { state: 'open' } : { state: 'dry', resetsAt, window: 'gpt_five_hour' };
+    });
+    try {
+      await sweepQuotaCooldowns();
+      assert.deepEqual(asked.sort(), ['claude', 'gpt'], 'one group does not silence the other');
+      assert.equal(dbApi.getBackendGroupCooldown(instance, 'claude'), undefined);
+      assert.equal(dbApi.getBackendGroupCooldown(instance, 'gpt')?.until, resetsAt);
+
+      // A group left without an answer is not asked again before the interval.
+      sidelineGroup(instance, 'claude', STALE);
+      await sweepQuotaCooldowns();
+      assert.equal(asked.length, 2);
+    } finally {
+      dbApi.clearBackendGroupCooldowns(instance);
+    }
   });
 
   test('sweep: sign-in and breaker exclusions are never settled by a usage probe', async () => {

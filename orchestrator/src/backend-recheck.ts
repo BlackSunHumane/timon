@@ -41,15 +41,19 @@ export const RECHECK_INTERVAL_MS = 2 * 60_000;
  *  a provider endpoint (copilot spawns its CLI to answer). */
 const PROBE_TIMEOUT_MS = 10_000;
 
-/** Last trial spawn allowed per backend, in ms epoch. In memory on purpose: a
+/** What a test is about: a whole backend, or one quota group of its account. The
+ *  maps below are keyed by it, so the groups of one account never share a slot. */
+const testKey = (name: BackendName, group: string | null): string => (group ? `${name}\u0000${group}` : name);
+
+/** Last trial spawn allowed per `testKey`, in ms epoch. In memory on purpose: a
  *  restart that forgets it costs one extra attempt, nothing more. */
 const lastTrial = new Map<string, number>();
 
-/** Probe running per backend: a spawn and the sweep asking at the same moment
+/** Probe running per `testKey`: a spawn and the sweep asking at the same moment
  *  share one request instead of hitting the provider twice. */
 const inflight = new Map<string, Promise<UsageVerdict | null>>();
 
-/** Last probe started per backend, whoever asked. Only the sweep reads it: a
+/** Last probe started per `testKey`, whoever asked. Only the sweep reads it: a
  *  spawn keeps its own rule (a probe with no answer leaves room for a trial). */
 const lastProbe = new Map<string, number>();
 
@@ -129,10 +133,10 @@ let probe: Probe = probeUsage;
 /** One in-flight probe per (backend, group), so a spawn and the sweep asking for
  *  the same reserve share one request instead of hitting the provider twice. */
 function probeOnce(name: BackendName, group: string | null): Promise<UsageVerdict | null> {
-  const key = group ? `${name}\u0000${group}` : name;
+  const key = testKey(name, group);
   const running = inflight.get(key);
   if (running) return running;
-  lastProbe.set(name, Date.now());
+  lastProbe.set(key, Date.now());
   const pending = probe(name, group).catch(() => null).finally(() => inflight.delete(key));
   inflight.set(key, pending);
   return pending;
@@ -146,16 +150,18 @@ export function setUsageProbeForTest(fn: Probe | null): void {
   inflight.clear();
 }
 
-type Recheck = { welcomeRetry?: boolean; trials?: { key: string; reason: string }[] };
+/** What re-testing one exclusion found: nothing left to hold a spawn back, a quota
+ *  still closed, or no answer at all, which only a trial spawn can give. */
+type Standing = 'open' | 'dry' | 'untested';
 
 /**
  * True when `backend` must NOT be spawned right now — the only question a
  * spawn path may ask about a sidelined backend.
  *
- * `model`, when known, narrows the question to that model's quota group: a dry
- * group refuses only that group, the account's other reserves keep serving. A
- * model with no known group falls back to the account-wide verdict, exactly as
- * before groups existed.
+ * A whole-backend exclusion (402, circuit breaker, sign-in, a limit nobody could
+ * place in a group) refuses every model. Past it, `model`, when known, adds its
+ * own quota group: a dry group refuses only that group, the account's other
+ * reserves keep serving. Same order as `isBackendCoolingDownFor`.
  *
  * `claimTrial`: the caller is the spawn itself (`spawnTurn`, a message to a
  * live session) and takes the trial slot when it goes ahead without a probe
@@ -169,50 +175,55 @@ export async function backendStillDry(
 ): Promise<boolean> {
   const name = asBackendName(backend);
   if (!name) return false;
+  const account = await accountStanding(name, opts.welcomeRetry);
+  if (account === 'dry') return true;
   const group = quotaGroupOf(name, model);
-  const check: Recheck = { welcomeRetry: opts.welcomeRetry, trials: opts.claimTrial ? [] : undefined };
-  // The welcome checks both scopes: a model's reserve cannot overrule a
-  // provider restriction on the account. Keep automatic routing group-local.
-  if ((!group || opts.welcomeRetry) && await accountStillDry(name, check)) return true;
-  if (group && await groupStillDry(name, group, check)) return true;
+  const reserve = group ? await groupStanding(name, group, opts.welcomeRetry) : 'open';
+  if (reserve === 'dry') return true;
+  if (!opts.claimTrial) return false;
 
-  // Claim only once both scopes allow the spawn. A refusal by one must not
-  // spend the other's trial, even when several callers shared a probe.
-  if (check.trials?.length) {
-    const now = Date.now();
-    if (check.trials.some(({ key }) => now - (lastTrial.get(key) ?? 0) < RECHECK_INTERVAL_MS)) return true;
-    for (const { key, reason } of check.trials) {
-      lastTrial.set(key, now);
-      console.log(`[fallback] backend ${name} ${reason}, nothing to ask — this spawn is the test`);
-    }
-  }
+  // Claimed only once both let the spawn go: a slot taken for a spawn the other
+  // one refuses would hold the next two minutes for nothing.
+  const untested: string[] = [];
+  if (account === 'untested') untested.push(testKey(name, null));
+  if (reserve === 'untested') untested.push(testKey(name, group));
+  if (untested.length === 0) return false;
+  // Spawns that waited on the same probe all reach here: the first one takes the trial.
+  const now = Date.now();
+  if (untested.some((key) => now - (lastTrial.get(key) ?? 0) < RECHECK_INTERVAL_MS)) return true;
+  for (const key of untested) lastTrial.set(key, now);
+  console.log(
+    `[fallback] backend ${name}${reserve === 'untested' ? ` group ${group}` : ''}: `
+    + 'sidelined, nothing to ask — this spawn is the test',
+  );
   return false;
 }
 
-async function accountStillDry(name: BackendName, check: Recheck): Promise<boolean> {
+/** Re-tests the exclusion of the whole backend, if there is one. */
+async function accountStanding(name: BackendName, welcomeRetry?: boolean): Promise<Standing> {
   const row = dbApi.getBackendCooldown(name);
-  if (!row) return false;
+  if (!row) return 'open';
   const now = Date.now();
   if (row.until <= now) {
     dbApi.clearBackendCooldown(name);
-    return false;
+    return 'open';
   }
   // A click can test an estimate without taking the automatic trial slot.
   // All other failures keep their usual probe or trial after the interval.
-  if (check.welcomeRetry && row.kind === 'rate_limit' && !row.exact) return false;
-  if (now - Math.max(row.noted_at, lastTrial.get(name) ?? 0) < RECHECK_INTERVAL_MS) return true;
+  if (welcomeRetry && row.kind === 'rate_limit' && !row.exact) return 'open';
+  if (now - Math.max(row.noted_at, lastTrial.get(testKey(name, null)) ?? 0) < RECHECK_INTERVAL_MS) return 'dry';
 
   if (row.kind === 'rate_limit') {
     const verdict = await probeOnce(name, null);
     // The registry may have moved while the probe ran: a turn that succeeded
     // cleared it, or a fresh failure re-recorded it. Its newest state wins.
     const current = dbApi.getBackendCooldown(name);
-    if (!current) return false;
-    if (current.noted_at !== row.noted_at) return current.until > Date.now();
+    if (!current) return 'open';
+    if (current.noted_at !== row.noted_at) return current.until > Date.now() ? 'dry' : 'open';
     if (verdict?.state === 'open') {
       dbApi.clearBackendCooldown(name);
       console.log(`[fallback] backend ${name}: usage probe shows its quota open — exclusion lifted`);
-      return false;
+      return 'open';
     }
     if (verdict?.state === 'dry') {
       // Kept for display: the provider's reset time replaces the estimate.
@@ -221,41 +232,35 @@ async function accountStillDry(name: BackendName, check: Recheck): Promise<boole
         `[fallback] backend ${name}: usage probe confirms ${verdict.window} full ` +
         `— sidelined until ${messageTime(verdict.resetsAt)}`,
       );
-      return true;
+      return 'dry';
     }
   }
-
-  check.trials?.push({ key: name, reason: `sidelined as ${row.kind}` });
-  return false;
+  return 'untested';
 }
 
-/** A group row only ever records a quota exclusion on one reserve. */
-async function groupStillDry(
-  name: BackendName,
-  group: string,
-  check: Recheck,
-): Promise<boolean> {
-  const key = `${name}\u0000${group}`;
+/** The group twin of `accountStanding`: a quota exclusion on ONE reserve of an
+ *  account, always a quota window. */
+async function groupStanding(name: BackendName, group: string, welcomeRetry?: boolean): Promise<Standing> {
   const row = dbApi.getBackendGroupCooldown(name, group);
-  if (!row) return false;
+  if (!row) return 'open';
   const now = Date.now();
   if (row.until <= now) {
     dbApi.clearBackendGroupCooldown(name, group);
-    return false;
+    return 'open';
   }
-  if (check.welcomeRetry && !row.exact) return false;
-  if (now - Math.max(row.noted_at, lastTrial.get(key) ?? 0) < RECHECK_INTERVAL_MS) return true;
+  if (welcomeRetry && !row.exact) return 'open';
+  if (now - Math.max(row.noted_at, lastTrial.get(testKey(name, group)) ?? 0) < RECHECK_INTERVAL_MS) return 'dry';
 
   const verdict = await probeOnce(name, group);
   // The registry may have moved while the probe ran: a turn that succeeded
   // cleared it, or a fresh failure re-recorded it. Its newest state wins.
   const current = dbApi.getBackendGroupCooldown(name, group);
-  if (!current) return false;
-  if (current.noted_at !== row.noted_at) return current.until > Date.now();
+  if (!current) return 'open';
+  if (current.noted_at !== row.noted_at) return current.until > Date.now() ? 'dry' : 'open';
   if (verdict?.state === 'open') {
     dbApi.clearBackendGroupCooldown(name, group);
     console.log(`[fallback] backend ${name} group ${group}: usage probe shows its quota open — exclusion lifted`);
-    return false;
+    return 'open';
   }
   if (verdict?.state === 'dry') {
     // Kept for display: the provider's reset time replaces the estimate.
@@ -264,11 +269,9 @@ async function groupStillDry(
       `[fallback] backend ${name} group ${group}: usage probe confirms ${verdict.window} full ` +
       `— sidelined until ${messageTime(verdict.resetsAt)}`,
     );
-    return true;
+    return 'dry';
   }
-
-  check.trials?.push({ key, reason: `group ${group}: sidelined` });
-  return false;
+  return 'untested';
 }
 
 /** Gap between two sweeps of the quota exclusions. */
@@ -297,8 +300,9 @@ let sweeping: Promise<void> | null = null;
  * "Out of quota" — kept its estimated 5 h exclusion while the quota widget,
  * reading the same probe, showed it open.
  *
- * Only `rate_limit` rows: a 402 or an open breaker are not settled by a usage
- * window (cf. `backendStillDry`). A sweep that is still running when the next
+ * Quota groups included, each on its own clock: one group's probe must not
+ * silence the next. Of the whole-backend rows, only `rate_limit` ones: a 402 or
+ * an open breaker are not settled by a usage window (cf. `accountStanding`). A sweep that is still running when the next
  * one is due is joined, not doubled.
  */
 export function sweepQuotaCooldowns(): Promise<void> {
@@ -308,20 +312,23 @@ export function sweepQuotaCooldowns(): Promise<void> {
 
 async function runSweep(): Promise<void> {
   const now = Date.now();
-  const due: BackendName[] = [];
-  for (const row of dbApi.listBackendCooldowns()) {
-    if (row.kind !== 'rate_limit' || row.until <= now) continue;
+  const due: { name: BackendName; group: string | null }[] = [];
+  const consider = (row: { backend: string; until: number; noted_at: number }, group: string | null): void => {
+    if (row.until <= now) return;
     const name = asBackendName(row.backend);
-    if (!name || !hasUsageProbe(name)) continue;
-    if (now - Math.max(row.noted_at, lastProbe.get(name) ?? 0) < RECHECK_INTERVAL_MS) continue;
-    due.push(name);
-  }
+    if (!name || !hasUsageProbe(name)) return;
+    if (now - Math.max(row.noted_at, lastProbe.get(testKey(name, group)) ?? 0) < RECHECK_INTERVAL_MS) return;
+    due.push({ name, group });
+  };
+  for (const row of dbApi.listBackendCooldowns()) if (row.kind === 'rate_limit') consider(row, null);
+  for (const row of dbApi.listBackendGroupCooldowns()) consider(row, row.quota_group);
   const worker = async (): Promise<void> => {
-    for (let name = due.shift(); name; name = due.shift()) {
+    for (let next = due.shift(); next; next = due.shift()) {
+      const { name, group } = next;
       try {
-        await backendStillDry(name, { claimTrial: false });
+        await (group ? groupStanding(name, group) : accountStanding(name));
       } catch (err) {
-        console.warn(`[fallback] backend ${name}: quota re-check failed: ${(err as Error).message}`);
+        console.warn(`[fallback] backend ${name}${group ? ` group ${group}` : ''}: quota re-check failed: ${(err as Error).message}`);
       }
     }
   };

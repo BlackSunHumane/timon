@@ -79,7 +79,7 @@ import { isMirrorTask } from './task-mirror.js';
 import { liveTaskHolder } from './task-launch-guard.js';
 import { worktreeIsDetaching } from './worktree-service.js';
 import {
-  backendResumeRoute, cooldownReason, fallbackFor, interruptionForCooldown, noteBackendRateLimit, redirectTaskSpawn, switchSeriesToFallback,
+  backendResumeRoute, cooldownReason, fallbackFor, holdingCooldowns, interruptionForCooldown, noteBackendRateLimit, redirectTaskSpawn, switchSeriesToFallback,
 } from './backend-fallback.js';
 import { hasPoolMiss, llmPool, notePoolMiss } from './backend-pool.js';
 import { BackendAccountError, launchObstacle, ProviderSignedOutError } from './backends/account-launch.js';
@@ -2543,7 +2543,7 @@ async function dispatchTick(tick: DispatchWaitTick): Promise<void> {
       // the task's requeue budget and ended in a block nothing lifts (TIM-0134).
       if (err instanceof BackendExhaustedError) {
         spawnFailures.delete(taskId);
-        blockOnRefusedSpawn(task, err.backend);
+        blockOnRefusedSpawn(task, err.backend, err.model);
         continue;
       }
       // The provider has no sign-in to launch on, now recorded: the next tick
@@ -2687,9 +2687,9 @@ function blockOnUnusableAccount(task: TaskRow, backend: string | null, err: Back
 
 /** The block a spawn refused by the quota guard leads to. Leaves the same way as a
  *  mission that died of it: `requeueBackendBlockedTasks`, or the series moving. */
-function blockOnRefusedSpawn(task: TaskRow, backend: string): void {
+function blockOnRefusedSpawn(task: TaskRow, backend: string, model: string | null): void {
   const reason = interruptionForCooldown(backend);
-  const exact = reason === 'rate_limit' ? exactQuotaReopening(backend) : null;
+  const exact = reason === 'rate_limit' ? exactQuotaReopening(backend, model) : null;
   const detail = exact ? { rateLimitType: exact.window, resetsAt: exact.until } : undefined;
   const outcome = dbApi.setTaskInterrupted(
     task.id,
@@ -2883,11 +2883,17 @@ type QualifiedDeath = {
   quotaResetsAt: number | null;
 };
 
-/** The exact reopening the registry holds for a quota window on `backend`. */
-function exactQuotaReopening(backend: string | null | undefined, now = Date.now()): { until: number; window: string | null } | null {
-  const row = backend ? dbApi.getBackendCooldown(backend) : undefined;
-  if (row?.kind !== 'rate_limit' || row.until <= now || row.exact !== 1) return null;
-  return { until: row.until, window: row.quota_window };
+/** The exact reopening the registry holds for a quota window on `backend`, or on the
+ *  quota group of `model` there. The later one when it holds both: until then the
+ *  other still refuses the model. */
+function exactQuotaReopening(
+  backend: string | null | undefined,
+  model: string | null,
+): { until: number; window: string | null } | null {
+  const [latest] = holdingCooldowns(backend, model)
+    .filter((c) => c.kind === 'rate_limit' && c.exact)
+    .sort((a, b) => b.until - a.until);
+  return latest ? { until: latest.until, window: latest.window } : null;
 }
 
 /**
@@ -2898,8 +2904,8 @@ function exactQuotaReopening(backend: string | null | undefined, now = Date.now(
  * reaper finalises a stuck mission with no idea what the stream said. Those
  * causes replay the task after 2 min and count against its budget, so the retries
  * fell before the reopening. They become `rate_limit` when the mission's stream
- * says so, or when its backend is sidelined by a quota window right now: a replay
- * could only be refused at spawn, or fall on the same limit.
+ * says so, or when a quota window sidelines its backend, or its model's quota
+ * group there, right now: a replay could only be refused at spawn, or fall on the same limit.
  *
  * The exclusion alone proves nothing about THIS death (TODO #724): a real crash
  * reads the same, and a spawn can still start during an exclusion when the usage
@@ -2932,8 +2938,7 @@ function qualifyMissionDeath(
       kind: 'rate_limit', window: quota.rateLimitType, resetsAt: quota.resetsAt, source: 'event', pending: false,
     }, model);
   }
-  const row = backend ? dbApi.getBackendCooldown(backend) : undefined;
-  const sidelined = row?.kind === 'rate_limit' && row.until > Date.now();
+  const sidelined = holdingCooldowns(backend, model).some((c) => c.kind === 'rate_limit');
   const requalifiable = sidelined && (guessed === 'killed' || guessed === 'timeout' || guessed === 'crash');
   if (requalifiable && !quota) {
     if ((task.blind_quota_deaths ?? 0) >= MAX_BLIND_QUOTA_DEATHS) {
@@ -2948,7 +2953,7 @@ function qualifyMissionDeath(
   const reason = requalifiable ? 'rate_limit' : guessed;
   if (reason !== 'rate_limit') return { reason, detail: undefined, quotaResetsAt: null };
   const announced = quota?.resetsAt && quota.resetsAt > Date.now() ? quota.resetsAt : null;
-  const exact = exactQuotaReopening(backend);
+  const exact = exactQuotaReopening(backend, model);
   const quotaResetsAt = announced ?? exact?.until ?? null;
   return {
     reason,

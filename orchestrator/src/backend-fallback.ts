@@ -493,6 +493,44 @@ export function exactReopening(backend: string | null | undefined, model?: strin
     : null;
 }
 
+/** An exclusion that holds a model back right now. */
+type HoldingCooldown = {
+  /** The quota group it is limited to, null when it covers the whole backend. */
+  group: string | null;
+  kind: string;
+  window: string | null;
+  until: number;
+  /** True when `until` comes from the provider, false when estimated. */
+  exact: boolean;
+  notedAt: number;
+};
+
+/** What `isBackendCoolingDownFor` answers from, for a caller that needs the reason or
+ *  the time: the whole-backend exclusion first, then the one of the model's quota
+ *  group. Empty when nothing holds the model. Read-only: expired rows are left out. */
+export function holdingCooldowns(backend: string | null | undefined, model?: string | null): HoldingCooldown[] {
+  const name = asBackendName(backend);
+  if (!name) return [];
+  const now = Date.now();
+  const holding: HoldingCooldown[] = [];
+  const whole = dbApi.getBackendCooldown(name);
+  if (whole && whole.until > now) {
+    holding.push({
+      group: null, kind: whole.kind, window: whole.quota_window,
+      until: whole.until, exact: whole.exact === 1, notedAt: whole.noted_at,
+    });
+  }
+  const group = quotaGroupOf(name, model);
+  const reserve = group ? dbApi.getBackendGroupCooldown(name, group) : undefined;
+  if (reserve && reserve.until > now) {
+    holding.push({
+      group, kind: 'rate_limit', window: reserve.quota_window,
+      until: reserve.until, exact: reserve.exact === 1, notedAt: reserve.noted_at,
+    });
+  }
+  return holding;
+}
+
 /** A backend (or account instance) sidelined right now, as `timon health` and the
  *  backend catalogue show it. */
 export type ActiveBackendCooldown = {
@@ -733,7 +771,7 @@ export function fallbackFor(
         && !providerSignedOut(backend)
         && !launchObstacle(backend, scopeOwner(scope)),
     });
-    if (!picked && pilot && scope) alertPilotStranded(from, scope.seriesId, scopeOwner(scope) ?? null);
+    if (!picked && pilot && scope) alertPilotStranded(from, scope.fromModel, scope.seriesId, scopeOwner(scope) ?? null);
     return picked;
   }
   // An account is a choice of subscription (TODO #52): for a task, only a
@@ -770,7 +808,7 @@ export function fallbackFor(
 
   const global = globalTarget();
   if (global) return global;
-  if (pilot && scope) alertPilotStranded(from, scope.seriesId, owner ?? null);
+  if (pilot && scope) alertPilotStranded(from, scope.fromModel, scope.seriesId, owner ?? null);
   return null;
 }
 
@@ -786,7 +824,7 @@ function runsRemotely(name: string | null | undefined): boolean {
   }
 }
 
-/** Last alert raised per dry backend and recipient, keyed to the end of its
+/** Last alert raised per dry backend (or quota group of it) and recipient, keyed to the end of its
  *  exclusion: one alert per outage and per owner, however many wakes, chats and
  *  tasks ask in between. Per owner because one account can be assigned to
  *  several users, each with a pilot of their own stranded on it. */
@@ -797,13 +835,21 @@ const strandedAlerts = new Map<string, number>();
  * return of the series waits behind it. So its owner is told once, urgently,
  * with the gestures that unblock it — a log line nobody reads is how the
  * 31/10/2026 outage went unnoticed. Raised only while `from` really is
- * sidelined: a rule posted by hand on a healthy pilot strands nothing.
+ * sidelined for the pilot's model: a rule posted by hand on a healthy pilot
+ * strands nothing.
  */
-function alertPilotStranded(from: string | null | undefined, seriesId: string | null, ownerUserId: string | null): void {
-  const name = asBackendName(from) ?? from;
-  if (!name || !isBackendCoolingDown(name)) return;
-  const until = dbApi.getBackendCooldown(name)?.until ?? 0;
-  const key = `${name}\u0000${ownerUserId ?? ''}`;
+function alertPilotStranded(
+  from: string | null | undefined,
+  fromModel: string | null | undefined,
+  seriesId: string | null,
+  ownerUserId: string | null,
+): void {
+  const name = asBackendName(from);
+  const holding = holdingCooldowns(name, fromModel);
+  if (!name || holding.length === 0) return;
+  // The pilot resumes once nothing holds it any more.
+  const until = Math.max(...holding.map((c) => c.until));
+  const key = `${name}\u0000${holding[0]!.group ?? ''}\u0000${ownerUserId ?? ''}`;
   if (strandedAlerts.get(key) === until) return;
   strandedAlerts.set(key, until);
   const { backend } = splitBackendInstance(name);
@@ -982,9 +1028,9 @@ export function backendResumeRoute(
   // workable fallback is where that spawn goes.
   if (fallbackFor(backend, cascadeScope(source, scope), taskOverride)) return 'fallback';
   if (reopenedAt != null && !obstacle) {
-    const name = asBackendName(source);
-    const row = name ? dbApi.getBackendCooldown(name) : undefined;
-    if (row?.kind === 'rate_limit' && row.exact !== 1 && row.noted_at <= reopenedAt) return 'reopened';
+    const outdated = holdingCooldowns(source, scope?.fromModel)
+      .every((c) => c.kind === 'rate_limit' && !c.exact && c.notedAt <= reopenedAt);
+    if (outdated) return 'reopened';
   }
   return null;
 }
@@ -1098,14 +1144,19 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
   };
 
   // The pilot moves only when a rule asked for it (`--scope orchestrator`) or
-  // when its OWN backend is dry — on the automatic path too. A task whose
+  // when its OWN backend is dry for its model — on the automatic path too. A task whose
   // backend ran out (codex on the reviews) says nothing about the orchestrator
   // on claude: `switchMissionBackend` replays the transcript on a LIVE mission,
   // and doing that to a healthy pilot swaps the actor out from under itself,
   // mid-plan, for nothing (2026-10-07: claude-opus-5-5 → claude-fable-5-5).
   const pilotGoverned = pilotIsGoverned(
     opts.ruleScope,
-    pilot ? isBackendCoolingDown(effective(pilot.backend_override, pilot.agent_name)) : false,
+    pilot
+      ? isBackendCoolingDownFor(
+          effective(pilot.backend_override, pilot.agent_name),
+          effectiveModel(pilot.model_override, pilot.agent_name),
+        )
+      : false,
   );
 
   if (pilotGoverned) await refreshPoolQuota('orchestrator');
@@ -1237,10 +1288,13 @@ async function switchSeriesNow(seriesId: string, opts: SeriesSwitchOptions): Pro
     const planGroup = t.plan_group ?? null;
     keys.set(`${t.type}\u0000${planGroup ?? ''}`, { type: t.type, planGroup });
   }
-  const isDry = (t: (typeof tasks)[number]): boolean => isBackendCoolingDown(fallbackSource(
-    effective(t.backend_override, t.agent_name),
-    { seriesId, scope: t.type, ownerUserId: t.owner_user_id ?? null },
-  ));
+  const isDry = (t: (typeof tasks)[number]): boolean => isBackendCoolingDownFor(
+    fallbackSource(
+      effective(t.backend_override, t.agent_name),
+      { seriesId, scope: t.type, ownerUserId: t.owner_user_id ?? null },
+    ),
+    effectiveModel(t.model_override, t.agent_name),
+  );
   const movesOfSeries = seriesMoves.get(seriesId) ?? new Map<string, string>();
   for (const [key, { type, planGroup }] of keys) {
     if (!governs(type, planGroup)) continue;
