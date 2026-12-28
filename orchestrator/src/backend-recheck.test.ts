@@ -110,6 +110,23 @@ test('usageVerdict: a model group is judged alone, the account other groups do n
   );
 });
 
+test('usageVerdict: a window with no reset time is open while there is quota left, and says nothing once full', () => {
+  const now = Date.parse('2026-10-18T15:30:00Z');
+  const group = 'Claude and GPT models';
+  const free = { utilization: 0, resets_at: null, group };
+  const dryGemini = { utilization: 100, resets_at: '2026-10-18T15:40:00Z', group: 'Gemini Models' };
+  assert.deepEqual(usageVerdict({ windows: { [group]: free, 'Gemini Models': dryGemini }, extra: null }, now, group), { state: 'open' });
+  assert.deepEqual(usageVerdict({ windows: { [group]: free }, extra: null }, now), { state: 'open' });
+  // Full with no known reopening: neither open, nor dry until an instant nobody gave.
+  const full = { ...free, utilization: 100 };
+  assert.equal(usageVerdict({ windows: { [group]: full }, extra: null }, now, group), null);
+  // Another window of the group that does state its reset decides.
+  assert.deepEqual(
+    usageVerdict({ windows: { weekly: full, daily: { ...full, resets_at: '2026-10-18T15:40:00Z' } }, extra: null }, now, group),
+    { state: 'dry', resetsAt: Date.parse('2026-10-18T15:40:00Z'), window: 'daily' },
+  );
+});
+
 /** Sidelines ONE quota group, as if a hit had been recorded `agoMs` ago. */
 function sidelineGroup(backend: string, group: string, agoMs: number): void {
   const realNow = Date.now;

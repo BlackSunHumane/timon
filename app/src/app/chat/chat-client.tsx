@@ -2276,7 +2276,7 @@ export function ChatClient({
         }
         if (view.kind !== 'ok') return;
         const rec = body as {
-          windows?: Record<string, { utilization: number; resets_at: string } | null>;
+          windows?: Record<string, { utilization: number; resets_at: string | null } | null>;
           extra?: {
             is_enabled: boolean;
             utilization: number;
@@ -2294,13 +2294,13 @@ export function ChatClient({
         setLiveStats((s) => {
           const merge = (
             cur: RateLimitInfo | undefined,
-            src: { utilization: number; resets_at: string } | null,
+            src: { utilization: number; resets_at: string | null } | null,
           ): RateLimitInfo | undefined => {
             if (!src) return cur;
             // Existing rateLimits.resetsAt is encoded in seconds (the
             // status line multiplies by 1000 before formatting). The
             // OAuth endpoint returns ISO-8601 — convert to seconds.
-            const ms = Date.parse(src.resets_at);
+            const ms = src.resets_at ? Date.parse(src.resets_at) : Number.NaN;
             const resetsAt = Number.isFinite(ms)
               ? Math.floor(ms / 1000)
               : cur?.resetsAt ?? 0;

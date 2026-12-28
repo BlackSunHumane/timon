@@ -74,6 +74,10 @@ function overageAvailable(extra: AccountUsage['extra']): boolean {
  * (no window reported). A window counts as full at 100 % with a reset still
  * ahead; the latest such reset is when the account reopens.
  *
+ * A full window with no reset time says nothing either: it is not open, and
+ * there is no instant to sideline the account until. The caller then falls back
+ * to a trial spawn, as with a probe that gave no answer.
+ *
  * A full window on an account whose billed overage is available also says
  * nothing: the provider may serve the next turn from that credit, and only a
  * spawn can tell. Calling it dry kept an account that had just bought credit
@@ -86,17 +90,19 @@ function overageAvailable(extra: AccountUsage['extra']): boolean {
  */
 export function usageVerdict(usage: AccountUsage, now = Date.now(), group?: string | null): UsageVerdict | null {
   let known = false;
+  let undatedFull = false;
   let dry: { resetsAt: number; window: string } | null = null;
   for (const [window, w] of Object.entries(usage.windows)) {
     if (!w) continue;
     if (group && w.group && w.group !== group) continue;
     known = true;
-    const resetsAt = Date.parse(w.resets_at);
+    if (w.utilization >= 100 && w.resets_at === null) undatedFull = true;
+    const resetsAt = w.resets_at ? Date.parse(w.resets_at) : Number.NaN;
     if (w.utilization < 100 || !Number.isFinite(resetsAt) || resetsAt <= now) continue;
     if (!dry || resetsAt > dry.resetsAt) dry = { resetsAt, window };
   }
   if (dry) return overageAvailable(usage.extra) ? null : { state: 'dry', ...dry };
-  return known ? { state: 'open' } : null;
+  return known && !undatedFull ? { state: 'open' } : null;
 }
 
 type Probe = (backend: BackendName, group: string | null) => Promise<UsageVerdict | null>;
