@@ -7,10 +7,12 @@
  */
 import { ArrowUp, Mic, MicOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { SETUP_COMPOSER_COLUMN } from '@/components/chat/composer-stack';
 import { LlmMenu } from '@/components/chat/llm-menu';
 import { BrandMark } from '@/components/brand-mark';
 import { modelLabel, useBackendCatalog } from '@/lib/backends';
 import { t } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 import type { ChatComposerValue } from './composer';
 
 export function SetupComposer({ value }: { value: ChatComposerValue }) {
@@ -25,7 +27,7 @@ export function SetupComposer({ value }: { value: ChatComposerValue }) {
   const effort = missionReasoningEffort ?? pendingReasoningEffort ?? null;
   const canSend = input.trim().length > 0 && !thinking;
   return (
-    <div data-setup-composer className="mx-auto mb-4 flex w-full max-w-2xl flex-col gap-2 rounded-2xl bg-card p-3 shadow-elev-2">
+    <div data-setup-composer className={cn(SETUP_COMPOSER_COLUMN, 'mb-4 flex flex-col gap-2 rounded-2xl bg-card p-3 shadow-elev-2')}>
       <textarea
         ref={taRef}
         value={input}

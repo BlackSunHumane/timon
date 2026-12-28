@@ -6922,7 +6922,7 @@ export function ChatClient({
               wherever the reader is in the thread; then what is running: the
               queue, the tool in flight, and what the pilot still waits for
               (the same hook as the rail's card). */}
-          <ComposerStack compact={dense} wide={larg}>
+          <ComposerStack compact={dense} wide={larg} setup={setup}>
             {!readOnly && waitingCards.map((m, i) => (
               <WaitingCardDock
                 key={m.id}
