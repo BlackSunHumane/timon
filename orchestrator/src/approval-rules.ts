@@ -414,7 +414,7 @@ const KIND_RULES = new Map([
   ['NotebookEdit', ['edit', 'delete', 'move']], ['Read', ['read']], ['WebFetch', ['fetch']],
 ]);
 /** ACP kinds a call of an MCP tool can never be: a title that looks like a tool's name is not one there. */
-const NOT_MCP_KINDS = new Set(['execute', 'edit', 'delete', 'move']);
+export const NOT_MCP_KINDS: ReadonlySet<string> = new Set(['execute', 'edit', 'delete', 'move']);
 /** Words that run the next one as the command: a refusal looks past them. */
 const RUN_PREFIXES = new Set([
   'env', 'exec', 'command', 'builtin', 'nohup', 'time', 'nice', 'sudo', 'doas', 'call', 'start', 'start-process',
