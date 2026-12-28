@@ -346,7 +346,7 @@ test('after an install, the phase is what service-status says', () => {
 
 test('the agent step is the service step, and only it: the welcome that follows is no longer a step', () => {
   assert.deepEqual([...SERVICE_STEPS], ['agent']);
-  for (const step of ['splash', 'account', 'llm']) assert.equal(stepNeedsService(step), false, step);
+  for (const step of ['splash', 'account', 'llm', 'profile']) assert.equal(stepNeedsService(step), false, step);
   assert.equal(stepNeedsService('agent'), true);
   // Ready = registered, running, portable or already configured — never "still installing".
   assert.deepEqual(
@@ -360,13 +360,13 @@ test('the preparation starts past the welcome, and the card steps aside on the s
   assert.equal(preparationStarts('account', true), true);
   for (const step of ['signin', 'mascot']) assert.equal(preparationStarts(step, true), false, `${step}: an install that already runs`);
   assert.equal(preparationVisible('account', false, true), false, 'not before it started');
-  for (const step of ['account', 'llm']) assert.equal(preparationVisible(step, true, true), true, step);
+  for (const step of ['account', 'llm', 'profile']) assert.equal(preparationVisible(step, true, true), true, step);
   for (const step of ['splash', 'agent', 'signin', 'mascot']) assert.equal(preparationVisible(step, true, true), false, step);
 });
 
 test('the wait for an account is asked again on a timer, only while it waits and on a page that stays', () => {
   assert.ok(ACCOUNT_POLL_MS >= 2000, 'a slow beat: four reads per round');
-  for (const step of ['account', 'llm', 'agent']) assert.equal(pollsForAccount('account', step, true), true, step);
+  for (const step of ['account', 'llm', 'profile', 'agent']) assert.equal(pollsForAccount('account', step, true), true, step);
   assert.equal(pollsForAccount('account', 'splash', true), false, 'not before the welcome is passed');
   assert.equal(pollsForAccount('account', 'agent', false), false, 'not on a page about to unload');
   for (const phase of ['checking', 'missing', 'installing', 'installed', 'running', 'failed', 'configured'] as ServicePhase[]) {
@@ -376,7 +376,7 @@ test('the wait for an account is asked again on a timer, only while it waits and
 
 test('a stand-in that leaves the page starts nothing and shows no card', () => {
   // An install started on a page about to unload: a prompt nobody answers, a refusal lost with the page.
-  for (const step of ['account', 'llm', 'agent']) {
+  for (const step of ['account', 'llm', 'profile', 'agent']) {
     assert.equal(preparationStarts(step, false), false, step);
     assert.equal(preparationVisible(step, true, false), false, step);
   }

@@ -64,6 +64,34 @@
       "telemetryOff": "Usage statistics are off. Turn them back on in {settingsPath}.",
       "cannotCheck": "Timon cannot check this sign-in. Once you are done, use the button below."
     },
+    "usage": {
+      "title": "Who do you use Timon for?",
+      "optional": "Optional",
+      "solo": {
+        "title": "For me",
+        "description": "My own projects and daily work."
+      },
+      "team": {
+        "title": "For my team or company",
+        "description": "Several people, shared agents and projects."
+      },
+      "agency": {
+        "title": "For my agency or my clients",
+        "description": "I build and run agents for clients.",
+        "badge": "Partner program"
+      },
+      "offer": {
+        "title": "Built for agencies",
+        "early": "Early access to the agency offers and a direct line to the team",
+        "partners": "A place in the partner program",
+        "apply": "Apply to the partner program",
+        "sent": "Application sent",
+        "waiting": "Application recorded: Timon sends it as soon as it is online.",
+        "notice": "You can withdraw it anytime in {settingsPath}.",
+        "refused": "Your application was refused. Check it and apply again."
+      },
+      "failed": "Your answer could not be saved. Try again."
+    },
     "agent": {
       "title": "What will it do?",
       "presets": {

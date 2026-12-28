@@ -26,6 +26,7 @@ import { LlmStep } from './llm';
 import { MascotStep } from './mascot';
 import { SigninStep } from './signin';
 import { SplashStep } from './splash';
+import { UsageKindStep } from './usage-kind';
 
 export type OnboardingStepEntry = {
   id: OnboardingStepId;
@@ -38,6 +39,7 @@ export const ONBOARDING_STEPS: readonly OnboardingStepEntry[] = [
   { id: 'splash', Component: SplashStep },
   { id: 'account', Component: AccountStep },
   { id: 'llm', Component: LlmStep },
+  { id: 'profile', Component: UsageKindStep },
   { id: 'agent', Component: AgentStep },
   // Outside the order: the upgrade welcome of an account made before this onboarding (`RETURNING_STEP_IDS`).
   { id: 'signin', Component: SigninStep },

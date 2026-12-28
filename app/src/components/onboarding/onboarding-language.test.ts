@@ -18,6 +18,7 @@ const STEP_HEADINGS = [
   'onboarding.splash.title', 'onboarding.splash.subtitle', 'onboarding.splash.hint',
   'onboarding.account.title', 'onboarding.account.subtitle', 'onboarding.account.privacy',
   'onboarding.llm.title', 'onboarding.llm.subtitle',
+  'onboarding.usage.title', 'onboarding.usage.optional',
   'onboarding.agent.title', 'onboarding.agent.presets.assist', 'onboarding.agent.presets.code',
   'onboarding.agent.presets.watch', 'onboarding.agent.presets.write', 'onboarding.agent.presets.custom',
   'onboarding.signin.title', 'onboarding.signin.subtitle',

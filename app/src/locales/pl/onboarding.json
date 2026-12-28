@@ -60,6 +60,34 @@
       "saveFailed": "Nie udało się zapisać wyboru. Spróbuj ponownie.",
       "cannotCheck": "Timon nie może sprawdzić tego logowania. Gdy skończysz, użyj przycisku poniżej."
     },
+    "usage": {
+      "title": "Dla kogo używasz Timona?",
+      "optional": "Opcjonalnie",
+      "solo": {
+        "title": "Dla siebie",
+        "description": "Moje własne projekty i codzienna praca."
+      },
+      "team": {
+        "title": "Dla mojego zespołu lub firmy",
+        "description": "Kilka osób, wspólni agenci i projekty."
+      },
+      "agency": {
+        "title": "Dla mojej agencji lub moich klientów",
+        "description": "Tworzę i prowadzę agentów dla klientów.",
+        "badge": "Program partnerski"
+      },
+      "offer": {
+        "title": "Stworzone dla agencji",
+        "early": "Wczesny dostęp do ofert dla agencji i bezpośredni kontakt z zespołem",
+        "partners": "Miejsce w programie partnerskim",
+        "apply": "Zgłoś się do programu partnerskiego",
+        "sent": "Zgłoszenie wysłane",
+        "waiting": "Zgłoszenie zapisane: Timon wyśle je, gdy tylko będzie online.",
+        "notice": "Możesz je wycofać w dowolnej chwili w {settingsPath}.",
+        "refused": "Twoje zgłoszenie zostało odrzucone. Sprawdź je i zgłoś się ponownie."
+      },
+      "failed": "Nie udało się zapisać twojej odpowiedzi. Spróbuj ponownie."
+    },
     "agent": {
       "title": "Czym się zajmie?",
       "presets": {
