@@ -2445,7 +2445,7 @@ export class BackendExhaustedError extends Error {
   readonly backend: string;
   /** The model refused: the exclusion may cover its quota group alone. */
   readonly model: string | null;
-  constructor(backend: string, model: string | null) {
+  constructor(backend: string, model: string | null = null) {
     // "No quota" only when the provider said so: a breaker cooldown is not a quota (TIM-0111).
     const why = cooldownReason(backend);
     super(`backend ${backend} ${why === 'out of quota' ? 'has no quota' : `is ${why}`} — turn refused before spawn`);
