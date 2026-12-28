@@ -2,7 +2,7 @@ import '@/lib/i18n-test-locales';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getLocale, setLocale, t } from '@/lib/i18n';
-import type { ProviderCli } from '@/lib/provider-clis';
+import type { InstallJob, ProviderCli } from '@/lib/provider-clis';
 import { waitUntil } from '@/lib/test-wait';
 import { formatList } from '@/lib/intl';
 import { startingMode } from './ai-setup';
@@ -16,8 +16,17 @@ function cli(name: string, over: Partial<ProviderCli> = {}): ProviderCli {
   };
 }
 
-const openCode = cli('opencode', { label: 'OpenCode', seedsMainAgent: false });
-const connected = cli('claude', { label: 'Claude Code', path: '/bin/claude', signedIn: true });
+const openCode = cli('opencode', { label: 'OpenCode', seedsMainAgent: false, signInNeeded: false, versionBound: true });
+/** What the daemon says of the four AIs shown first. */
+const FEATURED = { claude: { label: 'Claude', order: 1 }, codex: { label: 'ChatGPT', order: 2 }, copilot: { label: 'GitHub Copilot', order: 3 }, agy: { label: 'Google Gemini', order: 4 } };
+const connected = cli('claude', { label: 'Claude Code', path: '/bin/claude', signedIn: true, featured: FEATURED.claude });
+/** The daemon's order, nothing installed. */
+const NOTHING: ProviderCli[] = [
+  cli('claude', { label: 'Claude Code', featured: FEATURED.claude }), cli('codex', { label: 'Codex', featured: FEATURED.codex }), cli('grok', { label: 'Grok' }),
+  cli('agy', { label: 'Antigravity', featured: FEATURED.agy }), cli('copilot', { label: 'Copilot CLI', featured: FEATURED.copilot }), openCode,
+  cli('hermes-acp', { label: 'Hermes', installable: false, installCommand: null, installDocs: 'https://hermes.invalid/docs' }),
+];
+const codexMissing = cli('codex', { label: 'Codex', featured: FEATURED.codex });
 const grok = cli('grok', { label: 'Grok', path: '/bin/grok' });
 const backend = (id: string, models: string[] = []) => ({
   id, label: id, defaultModel: models[0] ?? null, models: models.map((slug) => ({ slug, label: slug })),
@@ -30,13 +39,14 @@ test('confirmed connections first, unknown and signed-out CLIs never qualify', (
     const choices = aiChoices(list, inventory, null);
     assert.equal(choices.selected, undefined);
     assert.equal(choices.ready, undefined);
-    assert.equal(choices.installed, list.length > 1);
     assert.equal(choices.rows.length, list.length, 'OpenCode is a row like the others');
   }
   const state = aiChoices([cli('pi'), grok, connected, openCode], inventory, 'pi');
-  assert.deepEqual(state.rows.map((c) => c.name), ['claude', 'grok', 'pi', 'opencode']);
+  assert.deepEqual(state.rows.map((c) => c.name), ['claude', 'pi', 'grok', 'opencode'], 'the featured ones, then the daemon’s order');
   assert.equal(state.selected, 'claude');
   assert.equal(aiChoices([{ ...connected, unsupportedVersion: true }], inventory, null).selected, undefined);
+  assert.deepEqual(aiChoices(NOTHING, inventory, null).rows.slice(0, 4).map((c) => [c.label, c.program]),
+    [['Claude', 'Claude Code'], ['ChatGPT', 'Codex'], ['GitHub Copilot', 'Copilot CLI'], ['Google Gemini', 'Antigravity']]);
   assert.deepEqual(llmOutcome(state.picks.get('claude')!, 'connected'), { llmChoice: 'plan', backend: 'claude', connection: 'ok' });
   assert.equal(llmOutcome({ backend: '/private/path', model: null }, 'connected').backend, undefined);
   assert.equal(skipOutcome(null).failureCode, 'unreachable');
@@ -143,6 +153,7 @@ test('an AI that just failed is never preselected, connected or not', () => {
 
 type Server = { list: ProviderCli[]; requests: number;
   noOllama?: boolean;
+  job?: InstallJob;
   /** What the version check answers. */
   checked?: ProviderCli[];
   /** The signed-in account; none (nothing is remembered) unless a test says so. */
@@ -181,6 +192,10 @@ async function mountStep(server: Server, run: (ui: {
     if (url === '/api/ui/backends/provider-clis') {
       server.requests += 1;
       return Response.json({ backends: server.list, jobs: {}, updateCheck: true });
+    }
+    if (/\/provider-clis\/[^/]+\/install$/.test(url)) {
+      if (init?.method === 'POST') server.job = { name: url.split('/').at(-2)!, command: 'install', state: 'running', startedAt: 1, finishedAt: null, lines: [], dropped: 0, result: null };
+      return Response.json({ job: server.job });
     }
     if (url === '/api/ui/backends/provider-clis/check') return Response.json({ backends: server.checked ?? server.list, jobs: {}, updateCheck: true });
     if (url === '/api/ui/backends/catalog') return Response.json({ backends: [
@@ -250,17 +265,27 @@ async function mountStep(server: Server, run: (ui: {
   }
 }
 
+const shownRows = (): (string | null)[] =>
+  Array.from(document.querySelectorAll('[data-provider-row]')).map((row) => row.getAttribute('data-provider-row'));
 const backButton = (): Element | null =>
   Array.from(document.querySelectorAll('button')).find((b) => b.textContent === t('onboarding.back')) ?? null;
 
 test('a new user without any AI sees what to install, no free offer, and can go on', async () => {
-  const server: Server = { list: [cli('pi'), openCode], noOllama: true, requests: 0 };
+  const server: Server = { list: NOTHING, noOllama: true, requests: 0 };
   await mountStep(server, async (ui) => {
     await ui.until(() => !!ui.$('[data-anyway]'), 'a way on');
-    assert.ok(ui.$('[data-provider-row="pi"]'));
-    assert.ok(ui.$('[data-provider-row="opencode"]'));
+    assert.deepEqual(shownRows(), ['claude', 'codex', 'copilot', 'agy']);
+    assert.match(ui.$('[data-provider-row="codex"]')!.textContent!, /ChatGPT/);
+    assert.equal(ui.$('[data-provider-row="codex"] [data-provider-program]')?.textContent, 'Codex');
+    assert.ok(!ui.$('[data-ollama]'));
+    await ui.click(ui.$('[data-more]'));
+    assert.deepEqual(shownRows(), ['claude', 'codex', 'copilot', 'agy', 'grok', 'opencode', 'hermes-acp']);
     assert.ok(ui.$('[data-ollama]'));
-    assert.equal(ui.$('[data-more]'), null);
+    // A vendor's page opened from the list: the row waits for the person, folded list or not.
+    await ui.click(ui.$('section[aria-label="Hermes"] a'));
+    await ui.click(ui.$('[data-more]'));
+    assert.deepEqual(shownRows(), ['claude', 'codex', 'copilot', 'agy', 'hermes-acp']);
+    assert.match(ui.$('section[aria-label="Hermes"]')!.textContent!, /page that just opened/);
     assert.doesNotMatch(ui.text(), /free|DeepSeek/i);
     assert.match(ui.text(), /won’t answer/);
     await ui.click(ui.$('[data-anyway]'));
@@ -270,7 +295,7 @@ test('a new user without any AI sees what to install, no free offer, and can go 
 });
 
 test('one list selects the connected AI, folds missing tools and keeps Ollama without a model unselected', async () => {
-  const server: Server = { list: [grok, connected, cli('pi'), openCode], requests: 0 };
+  const server: Server = { list: [grok, connected, codexMissing, cli('pi'), openCode], requests: 0 };
   await mountStep(server, async (ui) => {
     await ui.until(() => !!ui.$('[data-continue]'), 'ready');
     assert.match(ui.$('h1')!.textContent!, /AI/);
@@ -278,7 +303,7 @@ test('one list selects the connected AI, folds missing tools and keeps Ollama wi
     assert.ok(ui.$('[data-provider-row="claude"] [aria-pressed=true]'));
     assert.equal(ui.$('[data-ollama] a'), null);
     assert.match(ui.$('[data-ollama]')!.textContent!, /Installed/);
-    assert.equal(ui.$('[data-provider-row="pi"]'), null);
+    assert.deepEqual(shownRows(), ['claude', 'codex', 'grok'], 'the featured ones, then what this machine has');
     await ui.click(ui.$('[data-more]'));
     assert.ok(ui.$('[data-provider-row="pi"]'));
     await ui.click(ui.$('[data-continue]'));
@@ -313,12 +338,34 @@ test('the person can say an AI that cannot tell is signed in, and take it back',
   });
 });
 
+test('an AI installed from the list keeps its place, and OpenCode asks for no sign-in', async () => {
+  const server: Server = { list: NOTHING, requests: 0 };
+  await mountStep(server, async (ui) => {
+    await ui.until(() => !!ui.$('[data-more]'), 'the list');
+    await ui.click(ui.$('[data-more]'));
+    const row = () => ui.$('section[aria-label="OpenCode"]');
+    assert.equal(row()?.querySelector('button')?.textContent, 'Install');
+    await ui.click(row()?.querySelector('button'));
+    assert.match(row()!.textContent!, /Installing: this can take a few minutes/, 'said before the daemon answers');
+    const before = shownRows();
+    server.list = NOTHING.map((entry) => entry.name === 'opencode' ? { ...entry, path: '/bin/opencode', version: '1.19.6' } : entry);
+    server.job = { ...server.job!, state: 'succeeded', finishedAt: 2, result: { ok: true, command: null, reason: null } };
+    await ui.until(() => /OpenCode is installed/.test(row()?.textContent ?? ''), 'what happened');
+    assert.deepEqual(shownRows(), before, 'no row moved');
+    assert.doesNotMatch(row()!.textContent!, /Sign in|signed in|copied/);
+    await ui.until(() => row()?.querySelector('button')?.textContent === 'Select', 'the one gesture left');
+    await ui.click(row()?.querySelector('button'));
+    assert.match(ui.$('[data-model]')!.textContent!, /will use opencode\/some-model/);
+    assert.ok(ui.$('[data-continue]'));
+  });
+});
+
 test('OpenCode already there says the model it will run, and is saved like any other', async () => {
   const server: Server = { list: [{ ...openCode, path: '/bin/opencode', version: '1.19.6' }], requests: 0, refuseSave: true };
   await mountStep(server, async (ui) => {
-    await ui.until(() => !!ui.$('[data-unproven="opencode"]'), 'its second way');
-    assert.equal(ui.$('[data-model]'), null);
-    await ui.click(ui.$('[data-unproven="opencode"]'));
+    await ui.until(() => !!ui.$('[data-provider-row="opencode"] [aria-pressed=false]'), 'nothing to sign in to: it is chosen at once');
+    assert.ok(!ui.$('[data-model]'));
+    await ui.click(ui.$('[data-provider-row="opencode"] [aria-pressed=false]'));
     assert.match(ui.$('[data-model]')!.textContent!, /will use opencode\/some-model/);
     await ui.click(ui.$('[data-continue]'));
     await ui.until(() => !!ui.$('[role=alert]'), 'a refused write');
@@ -336,7 +383,7 @@ test('OpenCode 2 is never offered, even when its version is known late', async (
   const server: Server = { list: [late], checked: [{ ...late, version: '2.6.7', unsupportedVersion: true }], requests: 0 };
   await mountStep(server, async (ui) => {
     await ui.until(() => /2\.6\.7/.test(ui.text()), 'the version it cannot run');
-    assert.equal(ui.$('[data-unproven]'), null);
+    assert.ok(!ui.$('[data-provider-row="opencode"] [aria-pressed]'));
     assert.ok(ui.$('[data-anyway]'));
   });
 });
@@ -379,7 +426,7 @@ test('Back from the agent step shows the AI picked before, OpenCode included, fo
       assert.equal(ui.$('[data-provider-row="opencode"] [aria-pressed=true]'), null);
     });
   };
-  await back({ list: [{ ...openCode, path: '/bin/opencode', version: '1.19.6' }], requests: 0, user: 'u1' }, '[data-unproven="opencode"]', (ui) => {
+  await back({ list: [{ ...openCode, path: '/bin/opencode', version: '1.19.6' }], requests: 0, user: 'u1' }, '[data-provider-row="opencode"] [aria-pressed=false]', (ui) => {
     assert.ok(ui.$('[data-provider-row="opencode"] [aria-pressed=true]'), 'a choice made before is kept');
   });
   await back({ list: [connected, codexRow, openCode], requests: 0, user: 'u1' }, '[data-provider-row="codex"] [aria-pressed=false]', (ui) => {

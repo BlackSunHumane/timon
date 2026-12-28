@@ -15,7 +15,6 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchCapabilities } from '@/lib/capabilities';
-import { OPENCODE_BACKEND } from '@/lib/backends';
 import { armAutoTour } from '@/lib/guided-tour';
 import { getLocale, t } from '@/lib/i18n';
 import { formatMsgTime } from '@/lib/message-time';
@@ -27,7 +26,7 @@ import {
   readLimit, SILENT_AFTER_MS, setupTrouble, type SetupChatSignal, type SetupMissionState, type SetupTrouble,
 } from './setup-trouble';
 import { MAIN_AGENT_STATUS_PATH, type Fetcher } from './agent-create';
-import { openCodeCli } from './ai-setup';
+import { clisWithVersions } from './ai-setup';
 
 export const SETUP_CHAT_PATH = '/api/ui/setup/main-agent/chat';
 /** How often the step reads the daemon while the conversation runs. */
@@ -214,10 +213,11 @@ export function useSetupChat(opts: {
         const failure = startFailure(body);
         // The endpoint withholds driver errors. A confirmed incompatible CLI
         // explains why the session cannot start. Keep more specific errors.
-        if (failure?.reason === 'unknown' && failure.cli === OPENCODE_BACKEND) {
-          const cli = await openCodeCli().catch(() => undefined);
+        if (failure?.reason === 'unknown' && failure.cli) {
+          const cli = (await clisWithVersions().catch(() => [])).find((entry) => entry.name === failure.cli);
           if (leavingRef.current) return;
-          if (cli?.unsupportedVersion) failure.reason = 'freeRules';
+          // Runs without a sign-in, so on free models: the rules Timon imposes there are what this version does not load.
+          if (cli?.unsupportedVersion && cli.signInNeeded === false) failure.reason = 'freeRules';
         }
         setStage({ kind: 'unavailable', agent: agentHint ?? '', ...(failure ? { failure } : {}) });
         return;

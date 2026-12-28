@@ -50,7 +50,7 @@ test('the mode is frozen with a warning only when the backend ignores it', async
 
     const { managesOwnPermissions } = await import('@/lib/backends');
     const catalog = { defaultBackend: 'opencode', backends: [{
-      id: 'opencode', label: 'OpenCode', models: [], defaultModel: null, selfManagedPermissions: true,
+      id: 'opencode', label: 'OpenCode', models: [], defaultModel: 'opencode/deepseek-v4.1-flash-free', selfManagedPermissions: true,
     }] };
     for (const [model, ignored] of [
       ['opencode/deepseek-v4.1-flash-free', false], ['opencode/paid', true],

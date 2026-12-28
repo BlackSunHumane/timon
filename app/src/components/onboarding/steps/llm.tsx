@@ -7,14 +7,15 @@ import { BrandMark } from '@/components/brand-mark';
 import { AgentMascotHost } from '@/components/mascot/agent-mascot';
 import type { AgentLook } from '@/components/mascot/agent-look';
 import { ProviderCliCards } from '@/components/provider-cli/provider-cli-cards';
-import { OPENCODE_BACKEND } from '@/lib/backends';
+import { InstallPageNotice } from '@/components/provider-cli/provider-cli-rows';
 import type { ProviderCli } from '@/lib/provider-clis';
+import type { ProviderCliRowPainter, ProviderCliRowsProgress } from '@/components/provider-cli/provider-cli-row-order';
 import { t } from '@/lib/i18n';
 import {
   aiChoices, EMPTY_INVENTORY, llmOutcome, modelName, OLLAMA_DOWNLOAD_URL, OLLAMA_NAME, skipOutcome,
   type AiPick, type Inventory, type PreviousAi,
 } from '../llm-choice';
-import { openCodeCli, readInventory, readPreviousAi, rememberAi, saveChoice, startingMode } from '../ai-setup';
+import { clisWithVersions, readInventory, readPreviousAi, rememberAi, saveChoice, startingMode, versionPending } from '../ai-setup';
 import { useOnboarding, useOnboardingBack } from '../onboarding-context';
 import { reopenedFromWelcome } from '../onboarding-flow';
 import { TelemetryNotice } from '../telemetry-notice';
@@ -44,12 +45,11 @@ export function LlmStep(): ReactElement {
   const onBackends = useCallback((answer: ProviderCli[] | null) => setList(answer), []);
 
   useEffect(() => {
-    if (!list) return;
-    const openCode = list.find((cli) => cli.name === OPENCODE_BACKEND);
-    if (!openCode?.path || openCode.version || openCode.unsupportedVersion) return;
-    void openCodeCli(list).then((checked) => {
-      if (checked?.unsupportedVersion) {
-        setList((current) => current === list ? list.map((cli) => cli === openCode ? checked : cli) : current);
+    if (!list?.some(versionPending)) return;
+    void clisWithVersions(list).then((checked) => {
+      const refused = checked.filter((cli) => cli.unsupportedVersion && !list.find(({ name }) => name === cli.name)?.unsupportedVersion);
+      if (refused.length) {
+        setList((current) => current === list ? list.map((cli) => refused.find(({ name }) => name === cli.name) ?? cli) : current);
       }
     });
   }, [list]);
@@ -74,7 +74,7 @@ export function LlmStep(): ReactElement {
   // Nothing is selected before the earlier choice is known: the selection would jump.
   const known = previous && inventory ? inventory : EMPTY_INVENTORY;
   const { local } = known;
-  const { rows, picks, unproven, selected, ready, failed, installed } = aiChoices(list ?? [], known, preferred, previous);
+  const { rows, picks, unproven, selected, ready, failed } = aiChoices(list ?? [], known, preferred, previous);
   const loaded = !!previous && (list === null || (!!list && !!inventory));
 
   async function choose(pick: AiPick, kind: 'connected' | 'unproven' | 'local') {
@@ -97,8 +97,8 @@ export function LlmStep(): ReactElement {
     }
   }
 
-  const select = (name: string, label: string) => (
-    <Button type="button" size="sm" variant={selected === name ? 'secondary' : 'ghost'}
+  const select = (name: string, label: string, primary = false) => (
+    <Button type="button" size="sm" variant={selected === name ? 'secondary' : primary ? 'default' : 'ghost'}
       aria-pressed={selected === name} aria-label={t('onboarding.llm.choose', { name: label })}
       disabled={saving} onClick={() => {
         // An unproven AI is let go by a second click: its row gets "Sign in" back.
@@ -115,7 +115,7 @@ export function LlmStep(): ReactElement {
     <p data-just-failed={row} className="pb-2 pl-[52px] pr-2 text-xs text-warning">{t('onboarding.llm.justFailed', { name: label })}</p>
   );
 
-  const localSection = (
+  const localSection = (openPage: (name: string) => void) => (
     <section aria-label={OLLAMA_NAME} data-ollama className="flex items-center gap-3 rounded-xl p-2 hover:bg-muted/50">
       <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background">
         <BrandMark brand="ollama" className="size-4" />
@@ -130,17 +130,83 @@ export function LlmStep(): ReactElement {
       </span>
       {local.pick && select(OLLAMA_NAME, OLLAMA_NAME)}
       {!local.installed && (
-        <a href={OLLAMA_DOWNLOAD_URL} target="_blank" rel="noreferrer noopener"
+        <a href={OLLAMA_DOWNLOAD_URL} target="_blank" rel="noreferrer noopener" onClick={() => openPage(OLLAMA_NAME)}
           className="inline-flex h-8 items-center gap-1 rounded-md bg-secondary px-3 text-xs font-medium text-secondary-foreground hover:bg-secondary/80">
           {t('providerClis.install')}<ExternalLink className="size-3" aria-hidden />
         </a>
       )}
     </section>
   );
-  const localRow = <>{localSection}{justFailed(OLLAMA_NAME, OLLAMA_NAME)}</>;
+  const localRow = ({ openPage, opened, rechecked }: ProviderCliRowsProgress) => (
+    <>
+      {localSection(openPage)}
+      {!local.installed && opened.has(OLLAMA_NAME) && <InstallPageNotice rechecked={rechecked.has(OLLAMA_NAME)} />}
+      {justFailed(OLLAMA_NAME, OLLAMA_NAME)}
+    </>
+  );
   const model = modelName(ready, known.backends);
-  const showAll = loaded && !installed && !local.installed && !picks.size;
-  const more = !showAll && (!local.installed || rows.some((cli) => !cli.path));
+
+  /** One AI: its row, and under it what the person can still do with it. */
+  const aiRow = (row: ProviderCliRowPainter, cli: ProviderCli, handedOver: ReadonlySet<string>, first: boolean) => {
+    const canPick = picks.has(cli.name) || selected === cli.name;
+    // Nothing to sign in to: once installed, choosing it is the only gesture left.
+    const pickOnly = unproven.has(cli.name) && cli.signInNeeded === false;
+    const waiting = handedOver.has(cli.name);
+    return (
+      <Fragment key={cli.name}>
+        {row(cli, canPick || pickOnly ? select(cli.name, cli.label, pickOnly && first) : undefined, first)}
+        {justFailed(cli.name, cli.label)}
+        {selected === cli.name && unproven.has(cli.name) && model && (
+          <p data-model className="pb-2 pl-[52px] pr-2 text-xs text-muted-foreground">{t('onboarding.llm.model', { model })}</p>
+        )}
+        {unproven.has(cli.name) && !pickOnly && selected !== cli.name && (
+          <div className="pb-2 pl-[52px] pr-2">
+            {/* Without this line the person comes back to a row that never changes. */}
+            {waiting && <p className="pb-1 text-xs">{t('onboarding.llm.cannotCheck')}</p>}
+            <button type="button" disabled={saving} data-unproven={cli.name}
+              className={waiting
+                ? 'inline-flex h-8 items-center rounded-md bg-secondary px-3 text-xs font-medium text-secondary-foreground hover:bg-secondary/80'
+                : 'block text-left text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline'}
+              onClick={() => { setPreferred(cli.name); setSaveFailed(false); }}>
+              {t('onboarding.llm.unproven', { name: cli.label })}
+            </button>
+          </div>
+        )}
+      </Fragment>
+    );
+  };
+
+  /** The featured AIs, then the ones this machine has or is getting; the rest waits behind "See more". */
+  const arrange = (row: ProviderCliRowPainter, progress: ProviderCliRowsProgress) => {
+    const featured = rows.filter((cli) => cli.featured);
+    const others = rows.filter((cli) => !cli.featured);
+    const inSight = (cli: ProviderCli) => !!cli.path || progress.active.has(cli.name) || failed === cli.name;
+    const localInSight = local.installed || progress.opened.has(OLLAMA_NAME) || failed === OLLAMA_NAME;
+    // An older daemon features none: nothing to fold the others behind.
+    const showAll = expanded || featured.length === 0;
+    const first = ready ? undefined : rows.find((cli) => cli.path && !picks.has(cli.name) && !cli.unsupportedVersion)?.name;
+    const paint = (cli: ProviderCli) => aiRow(row, cli, progress.handedOver, cli.name === first);
+    return (
+      <>
+        {featured.map(paint)}
+        <div ref={moreRows} className="scroll-mb-12">
+          {others.filter((cli) => showAll || inSight(cli)).map(paint)}
+          {(showAll || localInSight) && localRow(progress)}
+        </div>
+        {featured.length > 0 && !(localInSight && others.every(inSight)) && (
+          // Held at the bottom of the list: on a small screen it was cut, and nothing said there was more.
+          // It covers the list's own padding (`p-1.5`), so no row shows through under it.
+          <div className="sticky -bottom-1.5 -mx-1.5 -mb-1.5 bg-card p-1.5">
+            <button type="button" className="flex w-full items-center justify-center gap-1 rounded-xl py-2.5 text-sm font-medium hover:bg-muted"
+              aria-expanded={expanded} onClick={() => setExpanded(!expanded)} data-more>
+              {expanded ? t('onboarding.llm.less') : t('onboarding.llm.more')}
+              <ChevronDown className={expanded ? 'size-4 rotate-180' : 'size-4'} aria-hidden />
+            </button>
+          </div>
+        )}
+      </>
+    );
+  };
 
   return (
     <section className="flex max-h-full min-h-0 w-[min(520px,100%)] flex-col items-center gap-3 px-3 text-center" data-llm-step>
@@ -155,48 +221,7 @@ export function LlmStep(): ReactElement {
         <h1 className="text-[clamp(28px,5vh,38px)] font-bold leading-tight tracking-tight">{t('onboarding.llm.title')}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t('onboarding.llm.subtitle')}</p>
       </div>
-      <ProviderCliCards mode="onboarding" disabled={saving} onBackends={onBackends} renderRows={(row) => (
-        <>
-          {rows.filter((cli) => picks.has(cli.name)).map((cli) => (
-            <Fragment key={cli.name}>{row(cli, select(cli.name, cli.label))}{justFailed(cli.name, cli.label)}</Fragment>
-          ))}
-          {local.pick && localRow}
-          {rows.filter((cli) => cli.path && !picks.has(cli.name)).map((cli, i) => (
-            <Fragment key={cli.name}>
-              {row(cli, selected === cli.name ? select(cli.name, cli.label) : undefined, !ready && i === 0)}
-              {justFailed(cli.name, cli.label)}
-              {selected === cli.name && model && (
-                <p data-model className="pb-2 pl-[52px] pr-2 text-xs text-muted-foreground">{t('onboarding.llm.model', { model })}</p>
-              )}
-              {unproven.has(cli.name) && selected !== cli.name && (
-                <button type="button" disabled={saving} data-unproven={cli.name}
-                  className="mb-2 ml-[52px] block text-left text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                  onClick={() => { setPreferred(cli.name); setSaveFailed(false); }}>
-                  {t('onboarding.llm.unproven', { name: cli.label })}
-                </button>
-              )}
-            </Fragment>
-          ))}
-          {local.installed && !local.pick && localRow}
-          {(showAll || expanded) && (
-            <div ref={moreRows} className="scroll-mb-12">
-              {rows.filter((cli) => !cli.path).map((cli) => row(cli))}
-              {!local.installed && localRow}
-            </div>
-          )}
-          {more && (
-            // Held at the bottom of the list: on a small screen it was cut, and nothing said there was more.
-            // It covers the list's own padding (`p-1.5`), so no row shows through under it.
-            <div className="sticky -bottom-1.5 -mx-1.5 -mb-1.5 bg-card p-1.5">
-              <button type="button" className="flex w-full items-center justify-center gap-1 rounded-xl py-2.5 text-sm font-medium hover:bg-muted"
-                aria-expanded={expanded} onClick={() => setExpanded(!expanded)} data-more>
-                {expanded ? t('onboarding.llm.less') : t('onboarding.llm.more')}
-                <ChevronDown className={expanded ? 'size-4 rotate-180' : 'size-4'} aria-hidden />
-              </button>
-            </div>
-          )}
-        </>
-      )} />
+      <ProviderCliCards mode="onboarding" disabled={saving} onBackends={onBackends} renderRows={arrange} />
       {loaded && (
         <div className="flex shrink-0 flex-col items-center gap-2" aria-live="polite">
           {saveFailed && <p role="alert" className="text-sm text-destructive">{t('onboarding.llm.saveFailed')}</p>}

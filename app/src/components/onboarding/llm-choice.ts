@@ -57,7 +57,12 @@ function failedRow(failed: string | null, clis: ProviderCli[], inventory: Invent
   return clis.find((cli) => pickFor(cli, inventory)?.backend === failed)?.name;
 }
 
+const featuredOrder = (cli: ProviderCli): number => cli.featured?.order ?? Number.MAX_SAFE_INTEGER;
+
 /**
+ * `rows`: the featured AIs first, under the names the public knows, then the others in the daemon's
+ * order. Never by what is installed or connected: a row that moves when its install ends is lost.
+ *
  * `preferred`: the row clicked in this visit, `null` for one let go,
  * `undefined` before any click: the earlier choice stands.
  */
@@ -77,13 +82,14 @@ export function aiChoices(
   if (inventory.local.pick) picks.set(OLLAMA_NAME, inventory.local.pick);
   const failed = failedRow(previous.failed, clis, inventory);
   const wanted = preferred === undefined ? previous.chosen : preferred;
+  const rows = [...clis]
+    .sort((a, b) => featuredOrder(a) - featuredOrder(b))
+    .map((cli) => (cli.featured ? { ...cli, label: cli.featured.label, program: cli.label } : cli));
   const pickOf = (row: string): AiPick | undefined => picks.get(row) ?? unproven.get(row);
   // The AI that just failed is never the one offered first; a click still chooses it.
-  const selected = wanted && pickOf(wanted) ? wanted : [...picks.keys()].find((row) => row !== failed);
+  const selected = wanted && pickOf(wanted) ? wanted : [...rows.map((cli) => cli.name), OLLAMA_NAME].find((row) => picks.has(row) && row !== failed);
   const ready = selected ? pickOf(selected) : undefined;
-  const rows = [...clis]
-    .sort((a, b) => Number(picks.has(b.name)) - Number(picks.has(a.name)) || Number(!!b.path) - Number(!!a.path));
-  return { picks, unproven, selected, ready, rows, failed, installed: rows.some((cli) => !!cli.path) };
+  return { picks, unproven, selected, ready, rows, failed };
 }
 
 /** The name of the model a pick runs, as the model picker shows it. */

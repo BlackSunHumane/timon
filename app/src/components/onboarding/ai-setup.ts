@@ -1,4 +1,4 @@
-import { defaultPermissionModeFor, OPENCODE_BACKEND, supportedPermissionModesFor, type CatalogBackend } from '@/lib/backends';
+import { defaultPermissionModeFor, supportedPermissionModesFor, type CatalogBackend } from '@/lib/backends';
 import { fetchBinaries } from '@/lib/backend-binaries';
 import { checkProviderClis, fetchProviderClis, type ProviderCli } from '@/lib/provider-clis';
 import { MAIN_AGENT_STATUS_PATH, agentConfigPath, loadMainAgent } from './agent-create';
@@ -44,13 +44,16 @@ export async function readInventory(signal: AbortSignal): Promise<Inventory> {
   return { binaries, backends, local: localChoice(backends, binaries, models) };
 }
 
-/** OpenCode, its version known. The first list starts the version check in the background: wait
- * for it, since Timon does not run a 2.x copy, even when the machine has only just started. */
-export async function openCodeCli(list?: ProviderCli[]): Promise<ProviderCli | undefined> {
-  const installed = (list ?? (await fetchProviderClis()).backends).find((cli) => cli.name === OPENCODE_BACKEND);
-  if (!installed?.path || installed.version || installed.unsupportedVersion) return installed;
-  const checked = await checkProviderClis().catch(() => null);
-  return checked?.backends.find((cli) => cli.name === OPENCODE_BACKEND) ?? installed;
+/** Installed, of a program Timon runs only in some versions, and which one is not known yet. */
+export const versionPending = (cli: ProviderCli): boolean =>
+  cli.versionBound === true && cli.path !== null && !cli.version && !cli.unsupportedVersion;
+
+/** The CLIs, the versions that decide known. The first list starts the version check in the background: wait
+ * for it, since Timon does not run every version (OpenCode 2.x), even when the machine has only just started. */
+export async function clisWithVersions(list?: ProviderCli[]): Promise<ProviderCli[]> {
+  const current = list ?? (await fetchProviderClis()).backends;
+  if (!current.some(versionPending)) return current;
+  return (await checkProviderClis().catch(() => null))?.backends ?? current;
 }
 
 /** The mode the agent starts in on `pick`: the product's default there, never bypass. */

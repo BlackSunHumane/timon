@@ -61,7 +61,8 @@
       "saveFailed": "Impossible d’enregistrer votre choix. Réessayez.",
       "telemetry": "Timon envoie des statistiques d’usage anonymes. {turnOff}",
       "telemetryTurnOff": "Les désactiver",
-      "telemetryOff": "Statistiques d’usage désactivées. Réactivez-les dans {settingsPath}."
+      "telemetryOff": "Statistiques d’usage désactivées. Réactivez-les dans {settingsPath}.",
+      "cannotCheck": "Timon ne peut pas vérifier cette connexion. Quand vous avez terminé, utilisez le bouton ci-dessous."
     },
     "agent": {
       "title": "Que va-t-il faire ?",

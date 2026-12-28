@@ -57,7 +57,8 @@
       "offline": "在 AI 可用之前，智能体无法回复。",
       "skip": "不使用 AI 并继续",
       "saving": "正在保存选择…",
-      "saveFailed": "无法保存选择，请重试。"
+      "saveFailed": "无法保存选择，请重试。",
+      "cannotCheck": "Timon 无法检查此登录。完成后，请使用下方按钮。"
     },
     "agent": {
       "title": "它将做什么？",

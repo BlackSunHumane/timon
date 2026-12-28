@@ -13,7 +13,21 @@ import type { ProviderCli } from '@/lib/provider-clis';
 
 /** Paints one row; `action` replaces its gesture, `primary` puts that gesture forward. */
 export type ProviderCliRowPainter = (cli: ProviderCli, action?: ReactNode, primary?: boolean) => ReactNode;
-export type ProviderCliRowOrder = (row: ProviderCliRowPainter) => ReactNode;
+
+/** What the person started from the rows, so that the step never folds away a row that has something to say. */
+export type ProviderCliRowsProgress = {
+  /** Rows being installed, or saying how an install or a sign-in went. */
+  active: ReadonlySet<string>;
+  /** Rows whose sign-in was handed to a terminal: Timon waits for the person. */
+  handedOver: ReadonlySet<string>;
+  /** Rows whose vendor page was opened to install by hand. */
+  opened: ReadonlySet<string>;
+  /** Rows looked at again since that gesture. */
+  rechecked: ReadonlySet<string>;
+  /** The vendor's page of `name` was opened: look again when the person comes back. */
+  openPage: (name: string) => void;
+};
+export type ProviderCliRowOrder = (row: ProviderCliRowPainter, progress: ProviderCliRowsProgress) => ReactNode;
 
 const RowOrderContext = createContext<ProviderCliRowOrder | null>(null);
 

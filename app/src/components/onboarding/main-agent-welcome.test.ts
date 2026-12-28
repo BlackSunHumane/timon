@@ -368,7 +368,7 @@ test('an AI to sign in to keeps the tool cards; a reason this app does not know 
 });
 
 test('a refused welcome on OpenCode 2 explains the missing rules without recommending an update', async () => {
-  const clis = [{ name: 'opencode', path: 'opencode', version: '2.6.7', unsupportedVersion: true }];
+  const clis = [{ name: 'opencode', path: 'opencode', version: '2.6.7', unsupportedVersion: true, signInNeeded: false }];
   const failure = { ai: 'OpenCode', reason: 'unknown', cli: 'opencode' };
   await renderWelcome({ named: true, status: 'pending', chat: 'refused', clis, failure }, async ({ host }) => {
     const text = host.querySelector('[role="alert"]')?.textContent ?? '';

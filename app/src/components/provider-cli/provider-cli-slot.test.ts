@@ -37,7 +37,7 @@ async function mount(server: Server, plugins: unknown[] = []) {
     Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
   };
   for (const key of ['window', 'self', 'document', 'navigator', 'HTMLElement', 'HTMLInputElement', 'HTMLButtonElement', 'Element', 'Node',
-    'MutationObserver', 'CustomEvent', 'Event', 'KeyboardEvent', 'MouseEvent', 'FocusEvent', 'DocumentFragment'] as const) {
+    'MutationObserver', 'CustomEvent', 'Event', 'KeyboardEvent', 'MouseEvent', 'FocusEvent', 'DocumentFragment', 'NodeFilter'] as const) {
     install(key, (dom.window as unknown as Record<string, unknown>)[key]);
   }
   install('getComputedStyle', dom.window.getComputedStyle.bind(dom.window));
@@ -235,6 +235,8 @@ test('Sign in types the command in Timon\'s terminal when the view has one, and 
     await m.until(() => document.body.textContent?.includes('Command copied') === true, 'the copy outcome');
     assert.deepEqual(copied, [signInCommand]);
     assert.equal(typed.length, 1);
+    // The command stays on screen: a silent copy looked like a button that does nothing.
+    assert.equal(document.querySelector('section[aria-label="Claude"] code')?.textContent, signInCommand);
   } finally {
     window.removeEventListener('timon:terminal-open', terminal);
     await m.unmount();
@@ -341,6 +343,62 @@ test('onboarding: an install that succeeded but left no program to find gives th
     assert.doesNotMatch(row()?.textContent ?? '', /cannot find the program/);
   } finally {
     window.removeEventListener('timon:terminal-open', terminal);
+    await m.unmount();
+  }
+});
+
+test('onboarding: an install the daemon forgot stops waiting, says so, and can be started again', async () => {
+  const server: Server = { list: [cli('codex', { label: 'Codex' })], job: null, posts: [] };
+  const m = await mount(server);
+  const row = () => document.querySelector('section[aria-label="Codex"]');
+  try {
+    await m.render(m.React.createElement(m.cards.ProviderCliCards, { mode: 'onboarding' }));
+    await m.until(() => row()?.querySelector('button') != null, 'the row');
+    await m.click(row()?.querySelector('button'));
+    await m.until(() => row()?.getAttribute('data-state') === 'installing', 'the install running');
+    assert.match(row()?.textContent ?? '', /this can take a few minutes/);
+    // The daemon restarted: its jobs lived in memory.
+    server.job = null;
+    await m.until(() => /lost track of this installation/.test(row()?.textContent ?? ''), 'the end of the wait', 5_000);
+    assert.equal(row()?.querySelector('button')?.textContent, 'Install and sign in');
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('onboarding: once installed, an AI Timon signs in itself opens its dialog, not a terminal', async () => {
+  const server: Server = { list: [cli('claude', { label: 'Claude' })], job: null, posts: [] };
+  const m = await mount(server);
+  const row = () => document.querySelector('section[aria-label="Claude"]');
+  const copied: string[] = [];
+  Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => { copied.push(text); } } });
+  try {
+    await m.render(m.React.createElement(m.cards.ProviderCliCards, { mode: 'onboarding' }));
+    await m.until(() => row()?.querySelector('button') != null, 'the row');
+    await m.click(row()?.querySelector('button'));
+    server.list = [cli('claude', { label: 'Claude', path: '/bin/claude', signedIn: false, host: { backend: 'claude', browser: true, kept: false, tokenOnly: false } as NonNullable<ProviderCli['host']> })];
+    server.job = { ...server.job!, state: 'succeeded', finishedAt: 2, result: { ok: true, command: null, reason: null } };
+    await m.until(() => document.querySelector('[data-host-sign-in="login"]') !== null, 'the sign-in dialog', 5_000);
+    assert.deepEqual(copied, []);
+  } finally {
+    await m.unmount();
+  }
+});
+
+test('onboarding: two sign-ins asked for together open one dialog after the other', async () => {
+  const inApp = (name: string) => cli(name, { path: `/bin/${name}`, signedIn: false, host: { backend: name, browser: true, kept: false } as NonNullable<ProviderCli['host']> });
+  const m = await mount({ list: [inApp('claude'), inApp('codex')], job: null, posts: [] });
+  const titles = () => Array.from(document.querySelectorAll('[role="dialog"] h2')).map((title) => title.textContent);
+  try {
+    await m.render(m.React.createElement(m.cards.ProviderCliCards, { mode: 'onboarding' }));
+    await m.until(() => m.cardCount() === 2, 'the rows');
+    for (const name of ['codex', 'claude']) await m.click(document.querySelector(`section[aria-label="${name}"] button`));
+    assert.equal(titles().length, 1);
+    assert.match(titles()[0] ?? '', /codex/);
+    await m.click(Array.from(document.querySelectorAll('[role="dialog"] button')).at(-1));
+    await m.until(() => /claude/.test(titles()[0] ?? ''), 'the next one');
+    assert.equal(titles().length, 1);
+  } finally {
     await m.unmount();
   }
 });
