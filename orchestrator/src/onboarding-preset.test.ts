@@ -51,7 +51,7 @@ test('a preset grants exact names only, and nothing beyond its first result', ()
 test('every Timon tool a branch calls before the end of the welcome needs no card', () => {
   seedBundledSkills();
   const skill = getSkill('timon-main-agent-setup')!.content;
-  const shared = ['chat_post_message', 'setup_set_soul', 'setup_finish'];
+  const shared = ['setup_set_soul', 'setup_finish'];
   for (const preset of ONBOARDING_PRESETS) {
     const from = skill.indexOf(`### \`${preset}\``);
     assert.ok(from > 0, `${preset} has its branch`);
