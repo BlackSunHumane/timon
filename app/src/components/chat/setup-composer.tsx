@@ -27,7 +27,8 @@ export function SetupComposer({ value }: { value: ChatComposerValue }) {
   const effort = missionReasoningEffort ?? pendingReasoningEffort ?? null;
   const canSend = input.trim().length > 0 && !thinking;
   return (
-    <div data-setup-composer className={cn(SETUP_COMPOSER_COLUMN, 'mb-4 flex flex-col gap-2 rounded-2xl bg-card p-3 shadow-elev-2')}>
+    // Over the stack (`relative z-10`, as the usual composer): its last floor runs under this card.
+    <div data-setup-composer className={cn(SETUP_COMPOSER_COLUMN, 'relative z-10 mb-4 flex shrink-0 flex-col gap-2 rounded-2xl bg-card p-3 shadow-elev-2')}>
       <textarea
         ref={taRef}
         value={input}
