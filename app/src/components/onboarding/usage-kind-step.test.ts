@@ -97,6 +97,8 @@ async function renderStep(run: (r: Rendered) => Promise<void>, override?: Answer
       await run({ host, calls: fake.calls, left, react: React, dom });
     } finally {
       await React.act(async () => { root.unmount(); });
+      // An open panel hands the focus back on a timer: it must find this window still there.
+      await settle(React);
       globalThis.fetch = savedFetch;
       }
   });
