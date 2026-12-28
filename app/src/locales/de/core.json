@@ -3254,7 +3254,44 @@
     "voiceStop": "Diktat stoppen",
     "send": "Senden",
     "toTour": "Schauen wir uns in Timon um…",
-    "starting": "Dein Assistent wird geweckt…",
+    "answerKept": "Deine Antwort ist gespeichert. Sie wird gesendet, sobald eine KI bereit ist.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Hallo {name}!",
+      "helloPlain": "Hallo!",
+      "assist": {
+        "question": "Womit fangen wir an?",
+        "week": "Meine Woche planen",
+        "list": "Eine chaotische To-do-Liste sortieren",
+        "meeting": "Ein Meeting vorbereiten"
+      },
+      "code": {
+        "question": "Welches Projekt sehen wir uns an?",
+        "demo": "Das Demoprojekt",
+        "demoHint": "Ein winziges Projekt, um mir bei der Arbeit zuzusehen",
+        "folder": "Ein Ordner auf meinem Computer",
+        "folderHint": "Du gibst mir den Pfad",
+        "page": "Ich habe noch kein Projekt: Lass uns eine kleine Webseite erstellen"
+      },
+      "watch": {
+        "question": "Welches Thema soll ich für dich verfolgen?",
+        "ai": "Künstliche Intelligenz im Beruf",
+        "news": "Neuigkeiten aus meiner Branche",
+        "competitors": "Meine Konkurrenz"
+      },
+      "write": {
+        "question": "Was schreiben wir?",
+        "email": "Eine heikle E-Mail",
+        "post": "Einen LinkedIn-Beitrag",
+        "minutes": "Das Protokoll eines Meetings"
+      },
+      "custom": {
+        "question": "Was kann ich für dich tun?",
+        "email": "Eine E-Mail schreiben",
+        "week": "Meine Woche organisieren",
+        "show": "Zeig mir, was du kannst"
+      }
+    },
     "name": {
       "title": "Wie soll dein Assistent heißen?",
       "submit": "Lerne deinen Assistenten kennen",

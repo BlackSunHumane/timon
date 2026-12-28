@@ -3254,7 +3254,44 @@
     "voiceStop": "Dictee stoppen",
     "send": "Versturen",
     "toTour": "Laten we even rondkijken in Timon…",
-    "starting": "Je assistent wordt gewekt…",
+    "answerKept": "Je antwoord is bewaard. Het wordt verstuurd zodra er een AI klaar is.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Hallo {name}!",
+      "helloPlain": "Hallo!",
+      "assist": {
+        "question": "Waar beginnen we mee?",
+        "week": "Mijn week plannen",
+        "list": "Een rommelige takenlijst ordenen",
+        "meeting": "Een vergadering voorbereiden"
+      },
+      "code": {
+        "question": "Welk project bekijken we?",
+        "demo": "Het demoproject",
+        "demoHint": "Een piepklein project om mij aan het werk te zien",
+        "folder": "Een map op mijn computer",
+        "folderHint": "Je geeft me het pad",
+        "page": "Ik heb nog geen project: laten we een kleine webpagina maken"
+      },
+      "watch": {
+        "question": "Welk onderwerp zal ik voor je volgen?",
+        "ai": "Kunstmatige intelligentie op het werk",
+        "news": "Het nieuws uit mijn vakgebied",
+        "competitors": "Mijn concurrenten"
+      },
+      "write": {
+        "question": "Wat schrijven we?",
+        "email": "Een lastige e-mail",
+        "post": "Een LinkedIn-bericht",
+        "minutes": "Het verslag van een vergadering"
+      },
+      "custom": {
+        "question": "Wat kan ik voor je doen?",
+        "email": "Een e-mail schrijven",
+        "week": "Mijn week organiseren",
+        "show": "Laat me zien wat je kunt"
+      }
+    },
     "name": {
       "title": "Hoe moet je assistent heten?",
       "submit": "Maak kennis met je assistent",

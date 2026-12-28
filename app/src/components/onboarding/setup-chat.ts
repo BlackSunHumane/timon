@@ -7,6 +7,11 @@
  * and on `/setup/agent`, the repair screen, which draws its own forms (the AIs,
  * the name) in front of it.
  *
+ * It opens on a question Timon asks itself (`first-answer.ts`): the agent starts
+ * with the answer, which the daemon keeps. An answer already there, on a reload
+ * or in a second tab, is never asked for again; one no AI could take waits, and
+ * leaves by itself once the AI it needs is ready.
+ *
  * The conversation needs a named agent: an install that reaches the page
  * without one (the gate, an onboarding left half-way) goes back to the agent
  * step. Ending it does not leave the page: the conversation stays where it is,
@@ -17,7 +22,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchCapabilities } from '@/lib/capabilities';
 import { armAutoTour } from '@/lib/guided-tour';
 import { getLocale, t } from '@/lib/i18n';
+import { carryEarlyDraft, draftKey } from '@/lib/composer-draft';
 import { formatMsgTime } from '@/lib/message-time';
+import { fetchProviderClis, readyForSetupChat, type ProviderCli } from '@/lib/provider-clis';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
 import { AI_STEP_FROM_WELCOME } from './onboarding-flow';
 import { forgetResume, markWelcomeLimited, markWelcomeSkipped, readResume, RESUME_KEY, setupEntry, welcomeLimited, type MainAgentStatus } from './setup-entry';
@@ -27,6 +34,7 @@ import {
 } from './setup-trouble';
 import { MAIN_AGENT_STATUS_PATH, type Fetcher } from './agent-create';
 import { clisWithVersions } from './ai-setup';
+import { answerSent, keepSending, readSending, type FirstAnswer, type FirstQuestionFacts } from './first-answer';
 
 export const SETUP_CHAT_PATH = '/api/ui/setup/main-agent/chat';
 /** How often the step reads the daemon while the conversation runs. */
@@ -115,8 +123,12 @@ const browserFetch: Fetcher = (input, init) => fetch(input, init);
 
 export type ChatStepStage =
   | { kind: 'loading' }
-  | { kind: 'starting' }
-  | { kind: 'chat'; agent: string; missionId: string }
+  /** Timon's own question is on screen, no model runs. */
+  | { kind: 'question'; agent: string }
+  /** The agent starts on the answer. */
+  | { kind: 'starting'; agent: string }
+  /** `opened`: started from this page, whose own drawing of the answer stays until the thread is painted. */
+  | { kind: 'chat'; agent: string; missionId: string; opened?: true }
   | { kind: 'unavailable'; agent: string; failure?: SetupChatFailure }
   | { kind: 'unnamed' };
 
@@ -132,8 +144,10 @@ export type SetupChat = {
   stage: ChatStepStage;
   /** The daemon's last word on the step: the team recruited, the tour chosen. */
   status: MainAgentStatus | null;
-  /** The agent's first words are on screen. */
-  spoke: boolean;
+  /** What the first question is made of, and the answer once given; `null` until the daemon answered. */
+  first: FirstQuestionFacts | null;
+  /** The conversation is painted: what the page drew in its place can go. */
+  threadShown: boolean;
   /** `null` while the conversation runs; set once the agent ended the welcome. */
   leaving: { tour: boolean } | null;
   trouble: SetupTrouble;
@@ -141,13 +155,27 @@ export type SetupChat = {
   skipError: boolean;
   /** The reader skipped the welcome: the daemon answered the step and stopped the conversation. */
   skipped: boolean;
+  onThreadShown: () => void;
   onAgentSpoke: () => void;
   onSetupTrouble: (signal: SetupChatSignal) => void;
-  start: (agentHint: string | null) => Promise<void>;
+  /** The person's answer to the first question: the agent starts on it. */
+  answer: (answer: FirstAnswer) => Promise<void>;
+  /** Where the welcome stands, read afresh: the agent was just named. */
+  enter: () => Promise<void>;
+  /** A conversation that stopped starts over, from the same answer. */
+  restart: () => Promise<void>;
   /** After a usage limit: the same conversation goes on, on the same AI. */
   retry: () => Promise<void>;
   skip: () => Promise<void>;
 };
+
+const NO_FACTS: FirstQuestionFacts = { preset: 'custom', firstName: null, answer: null };
+
+/** The AI that failed can start now; any of them when the daemon could not name it. */
+function repaired(failure: SetupChatFailure | undefined, clis: readonly ProviderCli[]): boolean {
+  const failed = clis.filter((cli) => cli.name === failure?.cli);
+  return readyForSetupChat(failed.length > 0 ? failed : clis);
+}
 
 export function useSetupChat(opts: {
   fetcher?: Fetcher;
@@ -171,6 +199,8 @@ export function useSetupChat(opts: {
   const shown = opts.shown ?? true;
   const [stage, setStage] = useState<ChatStepStage>({ kind: 'loading' });
   const [status, setStatus] = useState<MainAgentStatus | null>(null);
+  const [first, setFirst] = useState<FirstQuestionFacts | null>(null);
+  const [threadShown, setThreadShown] = useState(false);
   const [spoke, setSpoke] = useState(false);
   const [leaving, setLeaving] = useState<{ tour: boolean } | null>(null);
   const [chatSignal, setChatSignal] = useState<SetupChatSignal | null>(null);
@@ -187,28 +217,40 @@ export function useSetupChat(opts: {
   const stageRef = useRef(stage);
   stageRef.current = stage;
 
+  const onThreadShown = useCallback(() => setThreadShown(true), []);
   const onAgentSpoke = useCallback(() => setSpoke(true), []);
   const onSetupTrouble = useCallback((signal: SetupChatSignal) => {
     // A dead mission outranks a refused tool: only it offers to start over.
     setChatSignal((prev) => (prev === 'ended' || prev === 'spawn_failed' ? prev : signal));
   }, []);
 
-  const open = useCallback(async (agentHint: string | null, retry: boolean): Promise<void> => {
-    setStage({ kind: 'starting' });
+  const open = useCallback(async (agentHint: string, how: { retry?: true; restart?: true } = {}): Promise<void> => {
+    setStage({ kind: 'starting', agent: agentHint });
     // A restart is a new conversation: nothing of the previous one's trouble carries over.
+    setThreadShown(false);
     setSpoke(false);
     setChatSignal(null);
     setMission(null);
     setPollFailures(0);
     setWaitedLong(false);
+    // Sent again until the daemon says it has it: a launch that fails keeps it there.
+    const sending = readSending();
     try {
       const res = await fetcherRef.current(SETUP_CHAT_PATH, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ locale: getLocale(), ...(retry ? { retry } : {}) }),
+        body: JSON.stringify({ locale: getLocale(), ...how, ...(sending ? { answer: sending } : {}) }),
       });
-      const body = await res.json().catch(() => ({})) as { mission_id?: unknown; agent?: unknown };
+      const body = await res.json().catch(() => ({})) as { mission_id?: unknown; agent?: unknown; error?: unknown };
+      if (res.ok || body.error === 'chat_unavailable') answerSent();
       if (leavingRef.current) return;
+      // Nothing to start on, or an answer it cannot take: the question again, what was typed still in its card.
+      if (body.error === 'answer_needed' || (sending && body.error === 'invalid_request')) {
+        answerSent();
+        setFirst((now) => ({ ...(now ?? NO_FACTS), answer: null }));
+        setStage({ kind: 'question', agent: agentHint });
+        return;
+      }
       if (!res.ok || typeof body.mission_id !== 'string' || typeof body.agent !== 'string') {
         const failure = startFailure(body);
         // The endpoint withholds driver errors. A confirmed incompatible CLI
@@ -219,19 +261,34 @@ export function useSetupChat(opts: {
           // Runs without a sign-in, so on free models: the rules Timon imposes there are what this version does not load.
           if (cli?.unsupportedVersion && cli.signInNeeded === false) failure.reason = 'freeRules';
         }
-        setStage({ kind: 'unavailable', agent: agentHint ?? '', ...(failure ? { failure } : {}) });
+        setStage({ kind: 'unavailable', agent: agentHint, ...(failure ? { failure } : {}) });
         return;
       }
       try { machineScopedStorage(sessionStorage).setItem(RESUME_KEY, JSON.stringify({ agent: body.agent, missionId: body.mission_id })); } catch { /* private mode */ }
-      setStage({ kind: 'chat', agent: body.agent, missionId: body.mission_id });
+      // What was typed below while it started goes on in its message box.
+      carryEarlyDraft(draftKey(body.agent), draftKey(body.agent, body.mission_id));
+      setStage({ kind: 'chat', agent: body.agent, missionId: body.mission_id, opened: true });
     } catch {
-      if (!leavingRef.current) setStage({ kind: 'unavailable', agent: agentHint ?? '' });
+      if (!leavingRef.current) setStage({ kind: 'unavailable', agent: agentHint });
     }
   }, []);
-  const start = useCallback((agentHint: string | null) => open(agentHint, false), [open]);
+  const answer = useCallback(async (given: FirstAnswer): Promise<void> => {
+    const current = stageRef.current;
+    if (current.kind !== 'question') return;
+    keepSending(given);
+    setFirst((now) => ({ ...(now ?? NO_FACTS), answer: given }));
+    await open(current.agent);
+  }, [open]);
+  const enterRef = useRef<() => Promise<void>>(async () => {});
   const retry = useCallback(async (): Promise<void> => {
     const current = stageRef.current;
-    if (current.kind === 'chat' || current.kind === 'unavailable') await open(current.agent, true);
+    // The daemon did not even say where the welcome stands: that is what is read again.
+    if (current.kind === 'unavailable' && !current.agent) { setStage({ kind: 'loading' }); await enterRef.current(); return; }
+    if (current.kind === 'chat' || current.kind === 'unavailable') await open(current.agent, { retry: true });
+  }, [open]);
+  const restart = useCallback(async (): Promise<void> => {
+    const current = stageRef.current;
+    if (current.kind === 'chat') await open(current.agent, { restart: true });
   }, [open]);
 
   const finish = useCallback((next: MainAgentStatus) => {
@@ -243,7 +300,7 @@ export function useSetupChat(opts: {
     setTimeout(() => leaveRef.current('finished'), LEAVE_DELAY_MS);
   }, []);
 
-  // Where are we: a conversation already open (a reload), a named agent whose chat never started, or no agent yet.
+  // Where are we: a conversation already open (a reload), a named agent whose question waits or whose answer does, or no agent yet.
   const enter = useCallback(async (): Promise<void> => {
     try {
       const res = await fetcherRef.current(MAIN_AGENT_STATUS_PATH, { cache: 'no-store' });
@@ -252,14 +309,19 @@ export function useSetupChat(opts: {
       const entry = chatStepEntry(current, await knownResume(fetcherRef.current));
       setStatus(current);
       if (entry.kind === 'done') { leavingRef.current = true; leaveRef.current('done'); return; }
-      if (entry.kind === 'startChat') { void start(entry.agent); return; }
-      setStage(entry);
+      const facts = current.first ?? NO_FACTS;
+      const given = facts.answer ?? readSending();
+      setFirst({ ...facts, answer: given });
+      if (entry.kind !== 'startChat') { setStage(entry); return; }
+      if (given) void open(entry.agent);
+      else setStage({ kind: 'question', agent: entry.agent });
     } catch {
       // The daemon did not answer: the start says it the way a refused start does, unless the caller has a form for it.
       setStage(statusFailure.current === 'unnamed' ? { kind: 'unnamed' } : { kind: 'unavailable', agent: '' });
     }
-  }, [start]);
-  // Once per mount, and only once on screen: the start above is the one a mission costs.
+  }, [open]);
+  enterRef.current = enter;
+  // Once per mount, and only once on screen: an answer that waits starts a mission.
   const entered = useRef(false);
   useEffect(() => {
     if (!shown || entered.current) return;
@@ -307,21 +369,44 @@ export function useSetupChat(opts: {
   }, [missionId, enter]);
 
   // The agent ends the step by itself; meanwhile the daemon's status brings the team it recruits.
-  const chatOpen = stage.kind === 'chat';
+  // Before that, it tells a question left on screen that another tab answered it.
+  const watched = stage.kind === 'chat' || stage.kind === 'question' ? stage.kind : null;
   useEffect(() => {
-    if (!chatOpen) return;
+    if (!watched) return;
+    let live = true;
     const timer = setInterval(() => {
       void fetcherRef.current(MAIN_AGENT_STATUS_PATH, { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() as Promise<MainAgentStatus> : null))
         .then((next) => {
-          if (!next) return;
+          if (!next || !live) return;
           setStatus(next);
-          if (next.status === 'complete') { clearInterval(timer); finish(next); }
+          if (next.status === 'complete') { clearInterval(timer); finish(next); return; }
+          const current = stageRef.current;
+          if (current.kind === 'question' && next.first?.answer) { setFirst(next.first); void open(current.agent); }
         })
         .catch(() => { /* next tick */ });
     }, POLL_MS);
-    return () => clearInterval(timer);
-  }, [chatOpen, finish]);
+    return () => { live = false; clearInterval(timer); };
+  }, [watched, finish, open]);
+
+  // The answer waits for an AI to be installed or signed in: it leaves when that is done, here or in a terminal.
+  const waiting = stage.kind === 'unavailable' && first?.answer && repairedByCards(stage.failure) ? stage : null;
+  useEffect(() => {
+    if (!waiting) return;
+    let live = true;
+    // Ready from the start, it is not what was missing: the person's own "Try again" is.
+    let wasMissing = false;
+    const read = (): void => {
+      void fetchProviderClis().then(({ backends }) => {
+        if (!live) return;
+        if (!repaired(waiting.failure, backends)) wasMissing = true;
+        else if (wasMissing) { live = false; void open(waiting.agent, { retry: true }); }
+      }).catch(() => { /* next tick */ });
+    };
+    read();
+    const timer = setInterval(read, POLL_MS);
+    return () => { live = false; clearInterval(timer); };
+  }, [waiting, open]);
 
   const skip = useCallback(async (): Promise<void> => {
     if (leavingRef.current) return;
@@ -346,5 +431,8 @@ export function useSetupChat(opts: {
     })
     : { level: 'quiet' as const };
 
-  return { stage, status, spoke, leaving, trouble, busy, skipError, skipped, onAgentSpoke, onSetupTrouble, start, retry, skip };
+  return {
+    stage, status, first, threadShown, leaving, trouble, busy, skipError, skipped,
+    onThreadShown, onAgentSpoke, onSetupTrouble, answer, enter, restart, retry, skip,
+  };
 }

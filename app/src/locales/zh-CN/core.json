@@ -3320,7 +3320,44 @@
     "voiceStop": "停止语音输入",
     "send": "发送",
     "toTour": "来看看 Timon 吧…",
-    "starting": "正在启动你的助手…",
+    "answerKept": "你的回答已保存，AI 就绪后会立即发送。",
+    "first": {
+      "asked": "{hello}{question}",
+      "hello": "你好，{name}！",
+      "helloPlain": "你好！",
+      "assist": {
+        "question": "我们从什么开始？",
+        "week": "规划我的一周",
+        "list": "整理一份杂乱的待办清单",
+        "meeting": "准备一次会议"
+      },
+      "code": {
+        "question": "我们来看哪个项目？",
+        "demo": "演示项目",
+        "demoHint": "一个很小的项目，看看我如何工作",
+        "folder": "我电脑上的文件夹",
+        "folderHint": "你告诉我它的路径",
+        "page": "我还没有项目：来做一个小网页吧"
+      },
+      "watch": {
+        "question": "你想让我关注什么话题？",
+        "ai": "工作中的人工智能",
+        "news": "我所在行业的动态",
+        "competitors": "我的竞争对手"
+      },
+      "write": {
+        "question": "我们来写什么？",
+        "email": "一封不好写的邮件",
+        "post": "一篇 LinkedIn 帖子",
+        "minutes": "一份会议纪要"
+      },
+      "custom": {
+        "question": "我能为你做什么？",
+        "email": "写一封邮件",
+        "week": "安排我的一周",
+        "show": "让我看看你能做什么"
+      }
+    },
     "name": {
       "title": "你想给助手取什么名字？",
       "submit": "认识你的助手",

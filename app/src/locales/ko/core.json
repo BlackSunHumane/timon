@@ -3254,7 +3254,44 @@
     "voiceStop": "받아쓰기 중지",
     "send": "보내기",
     "toTour": "Timon을 둘러봅시다…",
-    "starting": "어시스턴트를 깨우는 중…",
+    "answerKept": "답변이 저장되었습니다. AI가 준비되는 대로 전송됩니다.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "{name}님, 안녕하세요!",
+      "helloPlain": "안녕하세요!",
+      "assist": {
+        "question": "무엇부터 시작할까요?",
+        "week": "이번 주 계획 세우기",
+        "list": "뒤섞인 할 일 목록 정리하기",
+        "meeting": "회의 준비하기"
+      },
+      "code": {
+        "question": "어떤 프로젝트를 살펴볼까요?",
+        "demo": "데모 프로젝트",
+        "demoHint": "제가 일하는 모습을 볼 수 있는 아주 작은 프로젝트",
+        "folder": "내 컴퓨터의 폴더",
+        "folderHint": "경로를 알려 주세요",
+        "page": "아직 프로젝트가 없으니 작은 웹 페이지 만들기"
+      },
+      "watch": {
+        "question": "어떤 주제를 지켜볼까요?",
+        "ai": "업무에서의 인공지능",
+        "news": "내 업계 소식",
+        "competitors": "경쟁사"
+      },
+      "write": {
+        "question": "무엇을 써 볼까요?",
+        "email": "조심스러운 이메일",
+        "post": "LinkedIn 게시물",
+        "minutes": "회의록"
+      },
+      "custom": {
+        "question": "무엇을 도와드릴까요?",
+        "email": "이메일 쓰기",
+        "week": "이번 주 정리하기",
+        "show": "할 수 있는 일을 보여 주세요"
+      }
+    },
     "name": {
       "title": "어시스턴트의 이름을 무엇으로 할까요?",
       "submit": "어시스턴트 만나기",

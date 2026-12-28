@@ -3254,7 +3254,44 @@
     "voiceStop": "Parar o ditado",
     "send": "Enviar",
     "toTour": "Vamos dar uma olhada no Timon…",
-    "starting": "Acordando o seu assistente…",
+    "answerKept": "Sua resposta está guardada. Ela será enviada assim que uma IA estiver pronta.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Olá, {name}!",
+      "helloPlain": "Olá!",
+      "assist": {
+        "question": "Por onde começamos?",
+        "week": "Planejar minha semana",
+        "list": "Organizar uma lista de tarefas bagunçada",
+        "meeting": "Preparar uma reunião"
+      },
+      "code": {
+        "question": "Qual projeto vamos ver?",
+        "demo": "O projeto de demonstração",
+        "demoHint": "Um projeto minúsculo para me ver trabalhar",
+        "folder": "Uma pasta do meu computador",
+        "folderHint": "Você me passa o caminho",
+        "page": "Ainda não tenho projeto: vamos criar uma pequena página web"
+      },
+      "watch": {
+        "question": "Que assunto você quer que eu acompanhe?",
+        "ai": "Inteligência artificial no trabalho",
+        "news": "As novidades da minha área",
+        "competitors": "Meus concorrentes"
+      },
+      "write": {
+        "question": "O que vamos escrever?",
+        "email": "Um e-mail delicado",
+        "post": "Um post no LinkedIn",
+        "minutes": "A ata de uma reunião"
+      },
+      "custom": {
+        "question": "O que posso fazer por você?",
+        "email": "Escrever um e-mail",
+        "week": "Organizar minha semana",
+        "show": "Mostre o que você sabe fazer"
+      }
+    },
     "name": {
       "title": "Como o seu assistente deve se chamar?",
       "submit": "Conhecer o seu assistente",

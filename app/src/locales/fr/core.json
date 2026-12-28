@@ -3853,7 +3853,44 @@
     "voiceStop": "Arrêter la dictée",
     "send": "Envoyer",
     "toTour": "On fait le tour de Timon…",
-    "starting": "Réveil de votre assistant…",
+    "answerKept": "Votre réponse est gardée. Elle partira dès qu’une IA sera prête.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Bonjour {name} !",
+      "helloPlain": "Bonjour !",
+      "assist": {
+        "question": "Par quoi commençons-nous ?",
+        "week": "Planifier ma semaine",
+        "list": "Trier une liste de tâches en vrac",
+        "meeting": "Préparer une réunion"
+      },
+      "code": {
+        "question": "Quel projet regardons-nous ?",
+        "demo": "Le projet de démonstration",
+        "demoHint": "Un tout petit projet pour me voir travailler",
+        "folder": "Un dossier de mon ordinateur",
+        "folderHint": "Vous me donnez son chemin",
+        "page": "Je n’ai pas encore de projet : créons une petite page web"
+      },
+      "watch": {
+        "question": "Quel sujet voulez-vous que je suive pour vous ?",
+        "ai": "L’intelligence artificielle au travail",
+        "news": "L’actualité de mon métier",
+        "competitors": "Mes concurrents"
+      },
+      "write": {
+        "question": "Qu’écrivons-nous ?",
+        "email": "Un e-mail délicat",
+        "post": "Un post LinkedIn",
+        "minutes": "Le compte rendu d’une réunion"
+      },
+      "custom": {
+        "question": "Que puis-je faire pour vous ?",
+        "email": "Écrire un e-mail",
+        "week": "Organiser ma semaine",
+        "show": "Montrez-moi ce que vous savez faire"
+      }
+    },
     "name": {
       "title": "Comment voulez-vous appeler votre assistant ?",
       "submit": "Faire sa connaissance",

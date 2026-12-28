@@ -13,9 +13,8 @@
  *
  * Then two moments. First ONE field: the name, asked before the chat so the rename
  * has no live mission to meet (the daemon refuses to move a running agent).
- * Then the chat itself, alone on screen: the agent speaks first, asks for a
- * picture (a card in the conversation) and a few words on its character, and
- * ends the step by itself (`setup_finish`).
+ * Then the chat itself, alone on screen: a first question Timon asks itself,
+ * then the agent, which starts on the answer and ends the step by itself (`setup_finish`).
  *
  * Nothing here asks the person to write what a model can ask for. The product's
  * menus are drawn but inert: they are what the person is about to get.
@@ -24,7 +23,7 @@
  * the conversation goes well, put forward when it fails — a refused tool left a
  * tester with no card, no `setup_finish`, and a gate that sent every page back here.
  */
-import { Component, Suspense, useCallback, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Component, Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { ArrowRight, ImagePlus, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -40,14 +39,16 @@ import { readyForSetupChat } from '@/lib/provider-clis';
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
 import { openedFromOnboarding } from '@/components/onboarding/onboarding-flow';
 import { chooseAnotherAi, repairedByCards, startFailureMessage, useSetupChat, type SetupLeave } from '@/components/onboarding/setup-chat';
+import { WelcomeOpening } from '@/components/onboarding/first-question';
 import { setupLanding } from './setup-landing';
 import { fetchCapabilities } from '@/lib/capabilities';
 import { SetupEscape } from './setup-escape';
 import { SlotRegion } from '@/lib/plugin-host/render';
 
+const loadChat = () => import('@/app/chat/chat-client');
 // Loaded on demand: the provider step comes first, and the chat is only
-// fetched at the chat stage, under the loader that hides it until the agent speaks.
-const ChatClient = dynamic(() => import('@/app/chat/chat-client').then((m) => m.ChatClient), { ssr: false });
+// fetched once the first question is on screen.
+const ChatClient = dynamic(() => loadChat().then((m) => m.ChatClient), { ssr: false });
 
 /** "Your AIs" was passed in this tab: a reload on the name form does not show it again. */
 const PROVIDERS_KEY = 'timon.setup.providers';
@@ -82,6 +83,8 @@ export default function MainAgentSetupPage() {
   // a daemon that does not answer leaves the reader on the forms, which have a way forward of their own.
   const chat = useSetupChat({ leave: onLeave, statusFailure: 'unnamed' });
   const { stage } = chat;
+  const asking = stage.kind === 'question';
+  useEffect(() => { if (asking) void loadChat().catch(() => { /* fetched again when it is shown */ }); }, [asking]);
   const [providersDone, setProvidersDone] = useState(false);
   const [name, setName] = useState('');
   // The picture is chosen with the name: the conversation no longer asks for it.
@@ -119,7 +122,7 @@ export default function MainAgentSetupPage() {
         setError(t(`mainAgentSetup.${NAME_ERRORS.has(body.error ?? '') ? body.error : 'failed'}`));
         return;
       }
-      await chat.start(body.name);
+      await chat.enter();
     } catch {
       setError(t('mainAgentSetup.failed'));
     } finally {
@@ -143,7 +146,7 @@ export default function MainAgentSetupPage() {
       busy={busy}
       error={skipError}
       onSkip={skip}
-      onRestart={() => { if (stage.kind === 'chat') void chat.start(stage.agent); }}
+      onRestart={() => void chat.restart()}
       onRetry={() => void chat.retry()}
       onChooseAi={() => chooseAnotherAi()}
     />
@@ -157,9 +160,7 @@ export default function MainAgentSetupPage() {
     </div>
   );
 
-  if (stage.kind === 'starting') return <><SetupLoader />{escape}</>;
-
-  if (stage.kind === 'chat') {
+  if (stage.kind === 'question' || stage.kind === 'starting' || stage.kind === 'chat') {
     return (
       <div data-setup-chat className="relative top-[var(--timon-vvt,0px)] flex h-[var(--timon-vvh,100dvh)] w-full flex-col bg-background">
         {/* What the person is about to get: drawn, not clickable. The real top
@@ -170,13 +171,16 @@ export default function MainAgentSetupPage() {
         </div>
         <main className="timon-island-backdrop flex min-h-0 flex-1 pb-[var(--timon-island-gap)] pl-[var(--timon-nav-w)] pr-[var(--timon-island-gap)]">
           <div className="timon-island relative min-w-0 flex-1 overflow-hidden">
-            <Suspense fallback={null}>
-              {/* Keyed on the mission: a restarted conversation starts from an empty thread. */}
-              <ChatClient key={stage.missionId} forcedAgent={stage.agent} forcedMission={stage.missionId} compact chromeComplet setup onAgentSpoke={chat.onAgentSpoke} onSetupTrouble={chat.onSetupTrouble} />
-            </Suspense>
+            {stage.kind === 'chat' && (
+              <Suspense fallback={null}>
+                {/* Keyed on the mission: a restarted conversation starts from an empty thread. */}
+                <ChatClient key={stage.missionId} forcedAgent={stage.agent} forcedMission={stage.missionId} compact chromeComplet setup onThreadShown={chat.onThreadShown} onAgentSpoke={chat.onAgentSpoke} onSetupTrouble={chat.onSetupTrouble} />
+              </Suspense>
+            )}
+            {!exiting && <WelcomeOpening chat={chat} />}
           </div>
         </main>
-        {(!chat.spoke || exiting) && <SetupLoader label={exiting ? t('setupChat.toTour') : undefined} />}
+        {exiting && <SetupLoader label={t('setupChat.toTour')} />}
         {!exiting && escape}
       </div>
     );
@@ -221,6 +225,7 @@ export default function MainAgentSetupPage() {
               ? startFailureMessage(stage.failure)
               : t('setupChat.unavailable.body', { settingsPath: settingsPath('models') })}
           </p>
+          {chat.first?.answer && <p data-answer-kept className="max-w-lg leading-relaxed text-muted-foreground">{t('setupChat.answerKept')}</p>}
           {repairedByCards(stage.failure) && (
             <div className="space-y-3">
               {!stage.failure && <p className="text-sm font-medium">{t('setupChat.troubleshoot.title')}</p>}
@@ -306,12 +311,12 @@ export default function MainAgentSetupPage() {
   );
 }
 
-/** Opaque, over everything: the agent loads its skill and finds a backend that answers. */
-function SetupLoader({ label }: { label?: string } = {}): ReactNode {
+/** Opaque, over everything: the welcome is over, the app loads. */
+function SetupLoader({ label }: { label: string }): ReactNode {
   return (
     <div role="status" aria-live="polite" className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-background">
       <Loader2 className="size-8 animate-spin text-primary" aria-hidden />
-      <p className="text-sm text-muted-foreground">{label ?? t('setupChat.starting')}</p>
+      <p className="text-sm text-muted-foreground">{label}</p>
     </div>
   );
 }

@@ -1,9 +1,9 @@
 /**
  * The main agent's welcome on the TIMs page: which chat the page shows, where
  * the conversation resumes, and the welcome rendered (jsdom) against a fake
- * daemon and a fake conversation — the setup mission starts once, on the named
- * agent, and a reload finds it instead of starting another; the loader lifts on
- * the agent's first words; its end releases the app without leaving the page
+ * daemon and a fake conversation — the first question is asked without a model,
+ * the setup mission starts once, on the answer, and a reload finds it instead of
+ * starting another; an answer no AI took waits and leaves by itself; its end releases the app without leaving the page
  * and keeps the conversation on screen; an unnamed agent goes back to the agent
  * step; a start refused offers to try again; skipping hands back the plain chat.
  * A later visit reopens the welcome as it ended while it is the TIM's latest
@@ -72,7 +72,14 @@ async function withDom<T>(run: (dom: Dom, react: typeof import('react')) => Prom
   }
 }
 
+type Answer = { question: string; options: string[]; choice?: string; text?: string };
+const GIVEN: Answer = { question: 'Hello Camille! What are we writing?', options: ['A delicate email', 'A LinkedIn post', 'The minutes of a meeting'], choice: 'A LinkedIn post' };
+
 type DaemonState = {
+  /** What it holds of the first question; `GIVEN` when absent (the welcome starts at once), `null` while it waits. */
+  answer?: Answer | null;
+  /** The next starts never reach it. */
+  unreachable?: boolean;
   named: boolean; status: 'pending' | 'complete'; tour?: boolean; chat: 'ok' | 'refused'; skip?: boolean;
   /** What a refused start says of the AI. */
   failure?: { ai: string; reason: string; cli?: string; resets_at?: number };
@@ -91,19 +98,23 @@ type DaemonState = {
 
 function daemon(state: DaemonState): { calls: Call[]; fetcher: (input: string, init?: RequestInit) => Promise<Response> } {
   const calls: Call[] = [];
+  const held = (): Answer | null => (state.answer === undefined ? GIVEN : state.answer);
   return {
     calls,
     fetcher: async (input, init) => {
       const call: Call = { url: input, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : undefined };
       calls.push(call);
       if (call.url === '/api/ui/setup/main-agent' && call.method === 'GET') {
-        return Response.json({ status: state.status, available: true, name: 'nova', named: state.named, tour: state.tour ?? true, team: [] });
+        return Response.json({ status: state.status, available: true, name: 'nova', named: state.named, tour: state.tour ?? true, team: [], first: { preset: 'write', firstName: 'Camille', answer: held() } });
       }
       if (call.url === '/api/ui/setup/main-agent' && call.method === 'POST') {
         state.status = 'complete';
         return Response.json({ status: 'complete' });
       }
       if (call.url === '/api/ui/setup/main-agent/chat') {
+        if (state.unreachable) throw new TypeError('Failed to fetch');
+        state.answer = (call.body as { answer?: Answer }).answer ?? held();
+        if (!state.answer) return Response.json({ error: 'answer_needed' }, { status: 409 });
         return state.chat === 'ok' ? Response.json({ mission_id: state.opens ?? 'mission-1', agent: 'nova' }, { status: 201 }) : Response.json({ error: 'chat_unavailable', failure: state.failure }, { status: 503 });
       }
       if (state.clis && call.url === '/api/ui/backends/provider-clis') return Response.json({ backends: state.clis, jobs: {}, updateCheck: true });
@@ -185,7 +196,7 @@ async function renderWelcome(state: DaemonState, run: (r: Rendered) => Promise<v
 const settle = (react: typeof import('react'), ms = 30): Promise<void> => react.act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 const starts = (calls: readonly Call[]): number => calls.filter((c) => c.method === 'POST' && c.url === '/api/ui/setup/main-agent/chat').length;
 
-test('the welcome starts once on the named agent, speaks first, and its end keeps the conversation on the page', async () => {
+test('the welcome starts once on the named agent, from the answer, and its end keeps the conversation on the page', async () => {
   await renderWelcome({ named: true, status: 'pending', chat: 'ok' }, async ({ host, calls, react, props, missions, released, state }) => {
     assert.equal(starts(calls), 1, 'one setup mission');
     const conversation = props();
@@ -194,12 +205,13 @@ test('the welcome starts once on the named agent, speaks first, and its end keep
     assert.equal(conversation.missionId, 'mission-1');
     assert.deepEqual(missions(), ['mission-1'], 'the page learns which conversation to keep');
     assert.ok(host.querySelector('[data-fake-conversation="mission-1"]'));
-    assert.ok(host.querySelector('[role="status"]'), 'a loader until the agent speaks');
+    assert.ok(host.querySelector('[data-first-answer]')?.textContent?.includes(GIVEN.question), 'the answer, until the thread shows it');
+    assert.ok(host.querySelector('[data-first-working]'), 'and the agent at work');
     assert.equal(host.querySelector('[data-welcome-escape]')?.getAttribute('data-welcome-escape'), 'quiet');
     assert.ok(host.textContent?.includes('Skip the welcome'));
 
-    await react.act(async () => { conversation.onAgentSpoke(); });
-    assert.ok(!host.querySelector('[role="status"]'), 'the loader lifts on its first words');
+    await react.act(async () => { conversation.onThreadShown(); });
+    assert.ok(!host.querySelector('[data-first-question]') && !host.querySelector('[role="status"]'), 'the conversation takes the place');
 
     // `setup_finish {tour: true}`: the tour is armed, the app released, the conversation stays.
     state.status = 'complete';
@@ -317,6 +329,131 @@ test('a start refused offers to try again, and trying again opens the conversati
     await react.act(async () => { retry.click(); });
     await settle(react);
     assert.equal(props()?.missionId, 'mission-1');
+  });
+});
+
+const click = (react: typeof import('react'), el: Element | null | undefined): Promise<void> => {
+  assert.ok(el);
+  return react.act(async () => { (el as HTMLElement).click(); });
+};
+const type = (react: typeof import('react'), field: HTMLTextAreaElement | null, text: string): Promise<void> => react.act(async () => {
+  assert.ok(field);
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field) as object, 'value')!.set!.call(field, text);
+  field.dispatchEvent(new window.Event('input', { bubbles: true }));
+});
+const choice = (host: HTMLElement, label: string): Element | undefined =>
+  Array.from(host.querySelectorAll('[data-ask-form] label')).find((el) => el.textContent?.includes(label))?.querySelector('input') ?? undefined;
+const composer = (host: HTMLElement): HTMLTextAreaElement | null => host.querySelector('[data-setup-composer] textarea');
+const posts = (calls: readonly Call[]) => calls.filter((c) => c.method === 'POST' && c.url === '/api/ui/setup/main-agent/chat').map((c) => c.body as { answer?: Answer; retry?: boolean; restart?: boolean });
+
+test('the first question is on screen without a start; the choice starts the agent and shows at once', async () => {
+  await renderWelcome({ named: true, status: 'pending', chat: 'ok', answer: null }, async ({ host, calls, react, props, state }) => {
+    assert.equal(host.querySelector('[data-first-question]')?.getAttribute('data-first-question'), 'asked');
+    assert.ok(host.querySelector('[data-ask-form]')?.textContent?.includes('Hello Camille! What are we writing?'));
+    assert.equal(host.querySelectorAll('[data-ask-form] input[type="radio"]').length, 3);
+    assert.equal(starts(calls), 0, 'no model runs');
+    assert.equal(buttonNamed(host, 'Cancel'), undefined, 'nothing to cancel');
+    assert.ok(composer(host) && !composer(host)!.disabled, 'the message box is ready');
+    assert.ok(buttonNamed(host, 'Skip the welcome'));
+
+    await click(react, choice(host, 'A LinkedIn post'));
+    await click(react, host.querySelector('[data-ask-action="submit"]'));
+    await settle(react);
+    assert.deepEqual(posts(calls).map((p) => p.answer), [GIVEN]);
+    assert.ok(host.querySelector('[data-first-answer]')?.textContent?.includes('A LinkedIn post'));
+    assert.ok(host.querySelector('[data-first-working]'));
+    assert.equal(props()?.missionId, 'mission-1');
+    assert.deepEqual(state.answer, GIVEN);
+  });
+});
+
+test('words typed in the message box answer it, and what follows waits in the conversation\'s own box', async () => {
+  await renderWelcome({ named: true, status: 'pending', chat: 'ok', answer: null }, async ({ host, calls, react }) => {
+    const { draftKey, loadDraft } = await import('@/lib/composer-draft');
+    await type(react, composer(host), 'A birthday speech');
+    await click(react, host.querySelector('[data-setup-composer] button[aria-label="Send"]'));
+    assert.equal(composer(host)?.value, '');
+    await settle(react);
+    const { choice: _none, ...question } = GIVEN;
+    assert.deepEqual(posts(calls).map((p) => p.answer), [{ ...question, text: 'A birthday speech' }]);
+    await type(react, composer(host), 'and short');
+    assert.equal(loadDraft(draftKey('nova', 'mission-1')), 'and short');
+  });
+});
+
+test('a reload keeps the question while it waits, and never sends an answer again', async () => {
+  await renderWelcome({ named: true, status: 'pending', chat: 'ok', answer: null }, async ({ host, calls }) => {
+    assert.equal(host.querySelectorAll('[data-ask-form]').length, 1);
+    assert.equal(starts(calls), 0);
+  }, { mounts: 2 });
+  await renderWelcome({ named: true, status: 'pending', chat: 'ok' }, async ({ host, calls, props }) => {
+    assert.equal(starts(calls), 1, 'the first visit\'s');
+    assert.equal(props()?.missionId, 'mission-1');
+    assert.equal(host.querySelector('[data-first-question]'), null, 'the conversation shows its own thread');
+  }, { mounts: 2 });
+});
+
+test('a question answered in another tab gives way to the same conversation', async () => {
+  await renderWelcome({ named: true, status: 'pending', chat: 'ok', answer: null }, async ({ host, calls, react, props, state }) => {
+    state.answer = GIVEN;
+    await settle(react, 2700);
+    assert.equal(props()?.missionId, 'mission-1');
+    assert.deepEqual(posts(calls).map((p) => p.answer), [undefined], 'joined, not answered twice');
+    assert.equal(host.querySelector('[data-ask-form] input:not([disabled])'), null);
+  });
+});
+
+test('a daemon out of reach loses no answer: kept by the tab, through a reload, and sent when it is back', async () => {
+  const state: DaemonState = { named: true, status: 'pending', chat: 'ok', answer: null };
+  await renderWelcome(state, async ({ host, calls, react, props }) => {
+    state.unreachable = true;
+    await click(react, choice(host, 'A LinkedIn post'));
+    await click(react, host.querySelector('[data-ask-action="submit"]'));
+    await settle(react);
+    assert.ok(host.querySelector('[data-answer-kept]'));
+    const { readSending } = await import('./first-answer');
+    assert.deepEqual(readSending(), GIVEN);
+    state.unreachable = false;
+    await click(react, buttonNamed(host, 'Try again'));
+    await settle(react);
+    assert.deepEqual(posts(calls).map((p) => p.answer), [GIVEN, GIVEN]);
+    assert.equal(props()?.missionId, 'mission-1');
+    assert.equal(readSending(), null, 'the daemon has it');
+  });
+});
+
+test('no AI ready: the answer is kept, and leaves by itself once the AI is signed in', async () => {
+  const card = (signedIn: boolean) => ({
+    name: 'codex', label: 'Codex', brand: null, path: '/bin/codex', bundled: false, signedIn, installable: true, installCommand: null, installDocs: null,
+    signInCommand: 'codex login', signInThen: null, seedsMainAgent: true, version: null, latest: null, updateAvailable: false, unsupportedVersion: false,
+  });
+  const state: DaemonState = {
+    named: true, status: 'pending', chat: 'refused', answer: null, clis: [card(false)], failure: { ai: 'Codex', reason: 'signed_out', cli: 'codex' },
+  };
+  await renderWelcome(state, async ({ host, calls, react, props }) => {
+    await click(react, choice(host, 'A LinkedIn post'));
+    await click(react, host.querySelector('[data-ask-action="submit"]'));
+    await settle(react);
+    assert.equal(host.querySelector('[data-answer-kept]')?.textContent, 'Your answer is kept. It will be sent as soon as an AI is ready.');
+    await settle(react, 2700);
+    assert.equal(starts(calls), 1, 'nothing is tried while it is not');
+    state.clis = [card(true)];
+    state.chat = 'ok';
+    await settle(react, 2700);
+    assert.equal(props()?.missionId, 'mission-1');
+    assert.equal(starts(calls), 2);
+    assert.deepEqual(state.answer, GIVEN);
+  });
+});
+
+test('a conversation that died starts over on a click, from the same answer', async () => {
+  await renderWelcome({ named: true, status: 'pending', chat: 'ok', ended: true }, async ({ host, calls, react, state, props }) => {
+    state.opens = 'mission-2';
+    state.ended = false;
+    await click(react, buttonNamed(host, 'Restart the conversation'));
+    await settle(react);
+    assert.deepEqual(posts(calls).map((p) => p.restart), [undefined, true]);
+    assert.equal(props()?.missionId, 'mission-2');
   });
 });
 
