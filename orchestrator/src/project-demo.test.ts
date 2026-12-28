@@ -58,8 +58,10 @@ test('the main agent\'s fence opens the demo: the welcome reads it right after c
     { ...config(), host: { ...config().host, isolation: { ...config().host.isolation, filesystem: 'auto' } } },
     { timonHome: TIMON_HOME, cwd: ONBOARDING_WORKSPACE_DIR, agentCwd: ONBOARDING_WORKSPACE_DIR, platform: 'linux' },
   );
-  const opened = policy.rw.filter((dir) => dir !== '/' && (cwd === dir || cwd.startsWith(join(dir, sep))));
-  assert.ok(opened.includes(realpathSync(ONBOARDING_WORKSPACE_DIR)), policy.rw.join(', '));
+  // `.native`, as the fence resolves its paths: a Windows short name (`RUNNER~1`) is spelled out only by it.
+  const demo = realpathSync.native(cwd);
+  const opened = policy.rw.filter((dir) => dir !== '/' && (demo === dir || demo.startsWith(join(dir, sep))));
+  assert.ok(opened.includes(realpathSync.native(ONBOARDING_WORKSPACE_DIR)), policy.rw.join(', '));
 });
 
 test('a second call returns the existing project and leaves the files alone', () => {
