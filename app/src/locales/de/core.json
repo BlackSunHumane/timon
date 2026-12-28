@@ -3138,7 +3138,8 @@
     },
     "failure": {
       "expired": "Die Anmeldung hat zu lange gedauert und wurde gestoppt. Beginne von vorn.",
-      "cancelled": "Die Anmeldung wurde abgebrochen.",
+      "cancelled": "Diese Anmeldung wurde in einem anderen Timon-Fenster oder -Tab gestoppt. Beginne von vorn.",
+      "lost": "Timon hat diese Anmeldung nicht mehr: Sie wurde anderswo neu gestartet, oder Timon wurde neu gestartet. Beginne von vorn.",
       "code_rejected": "Der Anbieter hat diesen Code abgelehnt. Beginne von vorn und füge den Code der neuen Seite ein.",
       "duplicate": "Dieses Abo ist auf diesem Rechner bereits unter einem anderen Konto angemeldet.",
       "mismatch": "Dieses Konto gehört {identity}: Melde dich mit diesem Abo an oder füge ein anderes Konto hinzu.",

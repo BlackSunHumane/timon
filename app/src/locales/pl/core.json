@@ -3138,7 +3138,8 @@
     },
     "failure": {
       "expired": "Logowanie trwało zbyt długo i zostało przerwane. Zacznij od nowa.",
-      "cancelled": "Logowanie zostało anulowane.",
+      "cancelled": "To logowanie zostało zatrzymane w innym oknie lub karcie Timon. Zacznij od nowa.",
+      "lost": "Timon nie ma już tego logowania: rozpoczęto je ponownie gdzie indziej albo Timon uruchomił się ponownie. Zacznij od nowa.",
       "code_rejected": "Dostawca odrzucił ten kod. Zacznij od nowa i wklej kod z nowej strony.",
       "duplicate": "Ta subskrypcja jest już zalogowana pod innym kontem na tej maszynie.",
       "mismatch": "To konto należy do {identity}: zaloguj się tą subskrypcją lub dodaj inne konto.",

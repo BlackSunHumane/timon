@@ -3138,7 +3138,8 @@
     },
     "failure": {
       "expired": "L’accesso ha richiesto troppo tempo ed è stato interrotto. Ricomincia.",
-      "cancelled": "L’accesso è stato annullato.",
+      "cancelled": "Questo accesso è stato interrotto da un’altra finestra o scheda di Timon. Ricomincia.",
+      "lost": "Timon non ha più questo accesso: è stato riavviato altrove, oppure Timon si è riavviato. Ricomincia.",
       "code_rejected": "Il provider ha rifiutato quel codice. Ricomincia e incolla il codice della nuova pagina.",
       "duplicate": "Questo abbonamento è già connesso con un altro account su questa macchina.",
       "mismatch": "Questo account appartiene a {identity}: accedi con quell’abbonamento, oppure aggiungi un altro account.",

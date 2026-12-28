@@ -3138,7 +3138,8 @@
     },
     "failure": {
       "expired": "De aanmelding duurde te lang en is gestopt. Begin opnieuw.",
-      "cancelled": "De aanmelding is geannuleerd.",
+      "cancelled": "Deze aanmelding is gestopt vanuit een ander venster of tabblad van Timon. Begin opnieuw.",
+      "lost": "Timon heeft deze aanmelding niet meer: ze is elders opnieuw gestart, of Timon is herstart. Begin opnieuw.",
       "code_rejected": "De provider weigerde die code. Begin opnieuw en plak de code van de nieuwe pagina.",
       "duplicate": "Dit abonnement is op deze machine al onder een ander account aangemeld.",
       "mismatch": "Dit account hoort bij {identity}: meld je aan met dat abonnement, of voeg een ander account toe.",

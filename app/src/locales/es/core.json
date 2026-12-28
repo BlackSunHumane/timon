@@ -3138,7 +3138,8 @@
     },
     "failure": {
       "expired": "El inicio de sesión tardó demasiado y se detuvo. Empieza de nuevo.",
-      "cancelled": "Se canceló el inicio de sesión.",
+      "cancelled": "Este inicio de sesión se detuvo desde otra ventana o pestaña de Timon. Empieza de nuevo.",
+      "lost": "Timon ya no tiene este inicio de sesión: se volvió a iniciar en otro lugar o Timon se reinició. Empieza de nuevo.",
       "code_rejected": "El proveedor rechazó ese código. Empieza de nuevo y pega el código de la nueva página.",
       "duplicate": "Esta suscripción ya tiene sesión iniciada con otra cuenta en este equipo.",
       "mismatch": "Esta cuenta pertenece a {identity}: inicia sesión con esa suscripción o añade otra cuenta.",
