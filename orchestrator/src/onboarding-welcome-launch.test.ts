@@ -1,6 +1,7 @@
 /**
  * The welcome as it is launched, on a witness CLI: what its mission is granted
- * for the preset, and what a reload, a dead mission and a skip make of it.
+ * for the preset, the answer it starts on, and what a reload, a dead mission and
+ * a skip make of it.
  */
 import { createTestAccount } from '../tests/helpers/accounts.js';
 import './test-home.js';
@@ -26,6 +27,7 @@ const { MAIN_AGENT_KEY } = await import('./main-agent.js');
 const { TEAM_STATE_KEY } = await import('./onboarding-team-state.js');
 const { forgetMainAgentAiChoice, forgetWelcome, mainAgentAiChosen } = await import('./onboarding-ai-choice.js');
 const { mainAgentOnboardingPending, noteMainAgentAiChoice, skipMainAgent } = await import('./onboarding-main-agent.js');
+const { firstAnswer, forgetFirstAnswer } = await import('./onboarding-first-answer.js');
 const { SETUP_CHANNEL, SetupChatFailed, setupChatMission, startSetupChat, stopSetupChat } = await import('./onboarding-main-agent-chat.js');
 
 const { seedBundledSkills } = await import('./skills.js');
@@ -96,17 +98,32 @@ async function until(check: () => boolean, what: string): Promise<void> {
   }
 }
 
-const start = () => startSetupChat({ ownerUserId: admin.id, locale: 'fr' }, { firstTurnMs: 5_000 });
+const ANSWER = { question: 'Bonjour Camille ! Quel projet regardons-nous ?', options: ['Le projet de démonstration', 'Un dossier'], choice: 'Un dossier', text: '~/code/app' }; // french-ok: what a French reader answered
+const start = (more: { restart?: boolean } = {}) =>
+  startSetupChat({ ownerUserId: admin.id, locale: 'fr', answer: ANSWER, ...more }, { firstTurnMs: 5_000 });
+/** A page that knows no answer: a reload, or a second tab. */
+const reopen = (more: { retry?: boolean } = {}) => startSetupChat({ ownerUserId: admin.id, locale: 'fr', ...more }, { firstTurnMs: 5_000 });
 const PROJECT = ['mcp__timon__project_create', 'mcp__timon__project_demo_create'];
 
 test('the welcome is launched with the tools of its preset, in the agent\'s own mode, and reopened by a reload', async () => {
   assert.equal(mainAgentOnboardingPending(), true);
   patchAgentConfig(AGENT, { directives: 'Onboarding preset: code\nYou pair on code.' });
+  await assert.rejects(reopen(), /answer_needed/);
+  assert.equal(launches.length, 0, 'no model before the person answered');
   const first = await start();
   assert.equal(first.resumed, false);
   const launch = launches.at(-1)!;
-  assert.match(launch.message, /Your one question/, 'the first turn is the skill, expanded');
+  assert.match(launch.message, /Their answer/, 'the first turn is the skill, expanded');
   assert.match(launch.message, /Your preset is `code`/);
+  assert.match(launch.message, /They picked choice 2: "Un dossier"/);
+  assert.match(launch.message, /~\/code\/app/);
+  // The thread opens on the card and its answer, before the instruction it hides.
+  const [asked, given, ...rest] = dbApi.listEvents(first.missionId);
+  assert.deepEqual([asked?.type, given?.type], ['permission_request', 'permission_resolved']);
+  assert.equal((JSON.parse(asked!.payload) as { input: { questions: Array<{ question: string }> } }).input.questions[0]?.question, ANSWER.question);
+  assert.deepEqual((JSON.parse(given!.payload) as { decision: { updatedInput: { answers: unknown } } }).decision.updatedInput.answers,
+    { [ANSWER.question]: { choice: ANSWER.choice, text: ANSWER.text } });
+  assert.ok(rest.some((e) => e.type === 'user'));
   assert.equal(launch.mode, 'auto', 'the welcome never widens the permission mode');
   for (const tool of PROJECT) assert.ok(launch.allowed.includes(tool), tool);
   assert.equal(launch.allowed.includes('WebSearch'), false);
@@ -116,19 +133,23 @@ test('the welcome is launched with the tools of its preset, in the agent\'s own 
   assert.equal(missionToolRules('welcome-plain', AGENT).allowed.some((t) => PROJECT.includes(t)), false);
 
   const count = launches.length;
-  const reload = await start();
-  assert.deepEqual(reload, { missionId: first.missionId, agent: AGENT, resumed: true });
+  // A reload, and a second tab whose own answer comes late.
+  for (const again of [await reopen(), await start()]) assert.deepEqual(again, { missionId: first.missionId, agent: AGENT, resumed: true });
   assert.equal(launches.length, count, 'a reload launches nothing');
 });
 
-test('a dead welcome starts over, on the preset as it reads now', async () => {
+test('a dead welcome is come back to, and starts over on a click, on the preset as it reads now', async () => {
   const dead = (await start()).missionId;
   killAgent(dead, { source: 'test' });
   await until(() => !isRunning(dead), 'the end of the mission');
   assert.equal(mainAgentOnboardingPending(), true, 'a dead mission does not answer the step');
   patchAgentConfig(AGENT, { directives: 'Onboarding preset: watch\nYou follow topics.' });
-  const again = await start();
+  const count = launches.length;
+  assert.deepEqual(await reopen(), { missionId: dead, agent: AGENT, resumed: true });
+  assert.equal(launches.length, count, 'a reload never sends the answer a second time');
+  const again = await startSetupChat({ ownerUserId: admin.id, locale: 'fr', restart: true }, { firstTurnMs: 5_000 });
   assert.equal(again.resumed, false);
+  assert.match(launches.at(-1)!.message, /They picked choice 2/, 'from the same answer');
   assert.notEqual(again.missionId, dead);
   const launch = launches.at(-1)!;
   assert.ok(launch.allowed.includes('WebSearch'));
@@ -142,6 +163,7 @@ async function fresh(t: TestContext, model: string | null | undefined, first: Re
   await until(() => !open.some(isRunning), 'the end of the open welcomes');
   forgetMainAgentAiChoice();
   forgetWelcome();
+  forgetFirstAnswer();
   for (const backend of ['welcome-launch', 'claude']) clearBackendCooldown(backend);
   firstTurn.clear();
   firstTurn.set('welcome-launch', first);
@@ -171,7 +193,9 @@ test('an AI the person chose is never replaced when its first turn fails, with o
     clearBackendCooldown('welcome-launch');
     await until(() => !dbApi.listRunningMissions().some((m) => isRunning(m.id)), 'the end of the failed welcome');
     firstTurn.set('welcome-launch', OK);
-    assert.equal((await start()).resumed, false);
+    assert.deepEqual(firstAnswer(admin.id), ANSWER, 'the answer outlives the failure');
+    assert.equal((await reopen({ retry: true })).resumed, false);
+    assert.match(launches.at(-1)!.message, /They picked choice 2/, 'and leaves with the next start');
     assert.deepEqual(chosen(), before);
     assert.deepEqual(ran(), ['welcome-launch', 'welcome-launch'], 'no other AI met the person');
   }
@@ -205,7 +229,7 @@ const limitOf = (id: string) => {
   assert.ok(mission);
   return missionUsageLimit(mission, getTurnState(id)?.turnActive ?? false);
 };
-const retry = () => startSetupChat({ ownerUserId: admin.id, locale: 'fr', retry: true }, { firstTurnMs: 5_000 });
+const retry = () => startSetupChat({ ownerUserId: admin.id, locale: 'fr', retry: true, answer: ANSWER }, { firstTurnMs: 5_000 });
 const liveWelcomes = () => dbApi.listRunningMissions().filter((m) => m.source_channel === SETUP_CHANNEL).map((m) => m.id);
 /** What the "Choose your AI" step does. */
 async function choose(backend: string): Promise<void> {
@@ -353,7 +377,7 @@ test('another interruption is no limit, and a conversation Timon itself moved is
   // Dead of it: started over, as before.
   killAgent(missionId, { source: 'test' });
   await until(() => !isRunning(missionId), 'the end of the mission');
-  assert.equal((await start()).resumed, false);
+  assert.equal((await start({ restart: true })).resumed, false);
 
   await fresh(t, undefined, OK);
   const seeded = (await start()).missionId;
@@ -368,6 +392,7 @@ test('a skipped welcome closes the step: its mission may not finish it a second 
   const { missionId } = await start();
   assert.equal(setupChatMission(dbApi.getMission(missionId)).ok, true);
   skipMainAgent();
+  assert.equal(firstAnswer(admin.id), null, 'nothing waits for a welcome that is over');
   assert.deepEqual(setupChatMission(dbApi.getMission(missionId)), { ok: false, reason: 'step_not_pending' });
   await assert.rejects(start(), /step_not_pending/);
   assert.equal(mainAgentAiChosen(), false, 'the conversation goes on as a plain one, fallbacks included');

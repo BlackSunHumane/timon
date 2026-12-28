@@ -164,11 +164,11 @@ test('the onboarding skill asks for the language first, as free text', async () 
   assert.match(content.slice(language), /`question`\s+WITHOUT\s+`options`/);
 });
 
-test('the main agent welcome starts from the onboarding: one question first, nothing the onboarding asked', async () => {
+test('the main agent welcome starts from the answer Timon collected, nothing the onboarding asked', async () => {
   rmSync(skillDir('timon-main-agent-setup'), { recursive: true, force: true });
   seedBundledSkills();
   const content = getSkill('timon-main-agent-setup')!.content;
-  assert.match(content, /<!-- timon-bundled-version: 17 -->/);
+  assert.match(content, /<!-- timon-bundled-version: 18 -->/);
   assert.ok(!content.includes('Which language do you speak?'), 'the language was chosen on the first screen');
   assert.ok(!content.includes('setup_request_avatar'), 'the look exists already');
   assert.ok(!content.includes('onboarding_profile_set'), 'the profile was chosen on the onboarding screens');
@@ -176,11 +176,15 @@ test('the main agent welcome starts from the onboarding: one question first, not
   assert.match(content, /Never ask what the onboarding already asked:[^.]*who they are\./);
   assert.match(content, /"Always speak <language> with the user"/);
   assert.match(content, /the TIMs page/);
-  assert.match(content, /Nothing before it: no text, no other\s+tool call/);
+  // Timon asked the question: the model starts on the answer, and greets nobody twice.
+  assert.match(content, /1\. \*\*Their answer\.\*\* It is in your brief/);
+  assert.match(content, /never ask it again, never greet them,\s+never repeat their answer/);
+  assert.match(content, /You never offer these first\./);
+  assert.ok(!content.includes('Hello <first name>'), 'the greeting is not the model\'s any more');
   assert.match(content, /never assume another/);
   assert.match(content, /Never present Timon/);
-  // The former opening asked "what now?" twice, in text then in the card.
-  assert.match(content, /never write it as text too,\s+and leave `message` empty/);
+  // A question in text then in the card reads twice.
+  assert.match(content, /never write it\s+as text too, and leave `message` empty/);
   assert.ok(!content.includes('what do you want to do now'), 'the generic opening is gone');
 });
 
@@ -194,7 +198,7 @@ test('the welcome speaks one register from start to end, the formal one in Frenc
   assert.match(content, /names\s+the language and the register/);
 });
 
-test('each preset asks its own question once, then delivers; the end of the welcome never delays the result', async () => {
+test('each preset names the question it was asked, then delivers; the end of the welcome never delays the result', async () => {
   rmSync(skillDir('timon-main-agent-setup'), { recursive: true, force: true });
   seedBundledSkills();
   const content = getSkill('timon-main-agent-setup')!.content;
@@ -209,7 +213,7 @@ test('each preset asks its own question once, then delivers; the end of the welc
   };
   for (const [preset, opening] of Object.entries(openings)) {
     const text = branch(preset);
-    assert.equal(text.match(/^- Question,/gm)?.length, 1, `${preset}: one question`);
+    assert.equal(text.match(/^- They were asked,/gm)?.length, 1, `${preset}: one question`);
     assert.match(text, opening);
     assert.match(text, /First result:/, `${preset}: a first result`);
   }
@@ -224,14 +228,13 @@ test('each preset asks its own question once, then delivers; the end of the welc
   };
   for (const [preset, labels] of Object.entries(choices)) {
     const text = branch(preset);
-    const question = text.slice(text.indexOf('- Question,'), text.indexOf('\n- ', text.indexOf('- Question,') + 1));
-    assert.match(question, /^- Question, with three options:/, preset);
+    const question = text.slice(text.indexOf('- They were asked,'), text.indexOf('\n- ', text.indexOf('- They were asked,') + 1));
+    assert.match(question, /^- They were asked, with three options:/, preset);
     assert.deepEqual([...question.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1]!.replace(/\s+/g, ' ')), labels, preset);
   }
-  assert.match(content, /each one put in their language and register/);
-  assert.match(content, /never an "Other" choice/);
+  assert.match(content, /put in their language in the order given below/);
 
-  // Order: the question, the result, then the character and the end.
+  // Order: the detail, the result, then the character and the end.
   const order = content.slice(content.indexOf('## The conversation, in this order'), content.indexOf('## The five presets'));
   const at = ['`question`', '`chat_post_message`', '`setup_set_soul`', '`setup_finish`'].map((name) => order.indexOf(name));
   assert.ok(at.every((index) => index > 0), 'every step is named');
@@ -239,14 +242,14 @@ test('each preset asks its own question once, then delivers; the end of the welc
   assert.match(order, /`setup_finish` with `tour: false`, once/);
   // A choice too thin to work from allows one detail, asked in one go, then the result.
   assert.ok(order.indexOf('**One detail') > 0 && order.indexOf('**One detail') < order.indexOf('**The first result.**'));
-  assert.match(order, /ONE more call to `question`, with one open\s+question, WITHOUT `options`/);
+  assert.match(order, /ONE call to `question`, with one open\s+question, WITHOUT `options`/);
   assert.match(order, /ask nothing\. Never a second\s+detail/);
   // The result was read twice: posted, then written again as the last text of the turn.
   assert.match(order, /ONE\s+`chat_post_message`/);
   assert.match(order, /never write it\s+again as text, neither whole,\s+nor shortened, nor reworded/);
   assert.match(order, /one short sentence at most, which offers to adjust the result\s+and repeats nothing of it/);
   assert.match(content, /Never call `setup_finish` again/);
-  assert.match(content, /Never call `setup_finish` before they answered your question/);
+  assert.match(content, /Never call `setup_finish` before they answered the detail you asked, if any/);
   // A skipped welcome closes the tools: the agent carries on instead of trying again.
   assert.match(content, /the welcome was finished or skipped, carry on\s+without them/);
 
@@ -296,7 +299,6 @@ test('another TIM, a team or a trigger is made on request, never offered as the 
   assert.match(content, /never propose to hide pages from the menu/);
 
   const asked = content.slice(content.indexOf('## Only when they ask for it'), content.indexOf('## After setup_finish'));
-  assert.match(asked, /never your opening question/);
   assert.match(asked, /Never create anything before their yes/);
   // The TIM creates it after their yes (TODO #901); the button stays the way past the limit.
   assert.ok(asked.indexOf('**Create it**') < asked.indexOf('`setup_create_tim`'), 'the yes comes before the creation');
@@ -311,11 +313,11 @@ test('an install seeded with the previous welcome gets the new one at the next b
   rmSync(skillDir(id), { recursive: true, force: true });
   seedBundledSkills();
   const current = getSkill(id)!.content;
-  upsertSkill(id, current.replace('timon-bundled-version: 17', 'timon-bundled-version: 16').replace('1. **Your one question.**', '1. **What now, before anything else.**'));
+  upsertSkill(id, current.replace('timon-bundled-version: 18', 'timon-bundled-version: 17').replace('1. **Their answer.**', '1. **Your one question.**'));
   seedBundledSkills();
   const reseeded = getSkill(id)!.content;
-  assert.match(reseeded, /<!-- timon-bundled-version: 17 -->/);
-  assert.ok(reseeded.includes('1. **Your one question.**'));
+  assert.match(reseeded, /<!-- timon-bundled-version: 18 -->/);
+  assert.ok(reseeded.includes('1. **Their answer.**'));
 });
 
 test('the tour skips its pitch and profile question when the setup asked them', async () => {
