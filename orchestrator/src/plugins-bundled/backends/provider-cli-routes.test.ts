@@ -27,7 +27,7 @@ const { registerProviderCliRoutes } = await import('./provider-cli-routes.js');
 const { dbApi } = await import('../../db.js');
 const { SESSION_COOKIE } = await import('../../users/session.js');
 const { issueMissionApiToken } = await import('../../users/api-tokens.js');
-const { resetCliInstallsForTests } = await import('../../provider-cli-install.js');
+const { cliInstallDone, resetCliInstallsForTests } = await import('../../provider-cli-install.js');
 {
   const { mountOfficialProviders } = await import('../../../tests/helpers/official-providers.js');
   await mountOfficialProviders();
@@ -172,8 +172,8 @@ test('a CLI whose vendor gives no installer here is refused with 409: its card l
   assert.deepEqual(ran, []);
 });
 
-test('opencode 2 on the machine: the install is refused, even asked by hand, and nothing runs', async () => {
-  opencodeVersion = '2.0.0';
+test('opencode 3 on the machine: the install is refused, even asked by hand, and nothing runs', async () => {
+  opencodeVersion = '3.0.0';
   try {
     const res = await call('POST', '/api/host/provider-clis/opencode/install', { cookie: adminCookie });
     assert.equal(res.status, 409);
@@ -181,6 +181,23 @@ test('opencode 2 on the machine: the install is refused, even asked by hand, and
     assert.deepEqual(ran, []);
   } finally {
     opencodeVersion = '1.14.29';
+  }
+});
+
+test('opencode 2 on the machine: the install is accepted, no longer refused as an unsupported version', async () => {
+  resetCliInstallsForTests();
+  opencodeVersion = '2.0.0';
+  try {
+    const started = await call('POST', '/api/host/provider-clis/opencode/install', { cookie: adminCookie });
+    assert.equal(started.status, 202);
+    assert.equal((started.json as { job: { state: string } }).job.state, 'running');
+    release?.();
+    await cliInstallDone('opencode');
+  } finally {
+    opencodeVersion = '1.14.29';
+    release = null;
+    resetCliInstallsForTests();
+    ran.length = 0;
   }
 });
 

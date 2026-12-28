@@ -8,11 +8,11 @@
  * `timon.provider.backends` of the manifest:
  *  - opencode: `curl -fsSL https://opencode.ai/install | bash` (opencode.ai/docs). Its Windows
  *    options are package managers (choco, scoop, npm), and no script: Windows gets the link to the
- *    page. Product decision (29/10/2026): Timon stays on opencode 1 — installer and `updateCheck`
- *    on `opencode-ai`. opencode 2 (`https://opencode.ai/v2/install`, `@opencode/cli`) is not
- *    declared stable and its documentation does not mention `opencode acp`, which this dialect
- *    runs; the two share one binary, so `updateCheck.supportedMajor: 1`: a card that finds a 2.x
- *    offers neither install nor update, which would replace it, and the install route refuses.
+ *    page. opencode 2 (`https://opencode.ai/v2/install`, `@opencode/cli`) speaks ACP and is
+ *    supported (`updateCheck.supportedMajor: 2`): the installer and `updateCheck` stay on the
+ *    opencode 1 npm channel (`opencode-ai`), so a 2.x install is offered no downgrade, and a 3.x
+ *    install is left alone (neither install nor update, which would replace it), the install route
+ *    refusing it.
  *    `searchDirs`: `~/.opencode/bin` for that script (Git Bash included); on Windows the shims of
  *    `scoop install opencode` and `choco install opencode`, each under its default root unless the
  *    package manager was told another one. `credentialDirs`: its configuration and, apart, where

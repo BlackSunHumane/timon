@@ -91,25 +91,30 @@ test('an update is offered for the binary the daemon runs, and only for it', asy
   assert.equal(cliVersionInfo('codex', null, ON).version, null);
 });
 
-test('opencode 2 is another generation: no update offered over it, whatever the registry says', async () => {
-  assert.equal(versionCheckedClis().find((cli) => cli.name === 'opencode')?.supportedMajor, 1);
-  assert.equal(beyondSupportedMajor('2.0.0', 1), true);
-  assert.equal(beyondSupportedMajor('2.0.0-beta.3', 1), true);
-  assert.equal(beyondSupportedMajor('1.14.29', 1), false);
-  assert.equal(beyondSupportedMajor(null, 1), false);
+test('opencode 2 is supported: 2.x is not held back, 3.x is refused, 1.x keeps its update offer', async () => {
+  assert.equal(versionCheckedClis().find((cli) => cli.name === 'opencode')?.supportedMajor, 2);
+  assert.equal(beyondSupportedMajor('3.0.0', 2), true);
+  assert.equal(beyondSupportedMajor('3.0.0-beta.1', 2), true);
+  assert.equal(beyondSupportedMajor('2.0.0', 2), false);
+  assert.equal(beyondSupportedMajor('2.0.0-beta.3', 2), false);
+  assert.equal(beyondSupportedMajor('1.14.29', 2), false);
+  assert.equal(beyondSupportedMajor(null, 2), false);
   assert.equal(beyondSupportedMajor('9.0.0', undefined), false);
 
   resetCliVersionsForTests();
   const path = '/home/ann/.opencode/bin/opencode';
   await refreshCliVersions(['opencode'], { locate: () => path, copies: () => [], readVersion: async () => '2.0.1', latest: async () => '1.14.29', enabled: ON });
-  assert.deepEqual(cliVersionInfo('opencode', path, ON), { version: '2.0.1', latest: '1.14.29', updateAvailable: false, unsupportedVersion: true, otherCopy: null });
+  assert.deepEqual(cliVersionInfo('opencode', path, ON), { version: '2.0.1', latest: '1.14.29', updateAvailable: false, unsupportedVersion: false, otherCopy: null });
+  await refreshCliVersions(['opencode'], { locate: () => path, copies: () => [], readVersion: async () => '3.0.0', latest: async () => '2.6.1', enabled: ON });
+  assert.deepEqual(cliVersionInfo('opencode', path, ON), { version: '3.0.0', latest: '2.6.1', updateAvailable: false, unsupportedVersion: true, otherCopy: null });
   await refreshCliVersions(['opencode'], { locate: () => path, copies: () => [], readVersion: async () => '1.3.0', latest: async () => '1.14.29', enabled: ON });
   assert.deepEqual(cliVersionInfo('opencode', path, ON), { version: '1.3.0', latest: '1.14.29', updateAvailable: true, unsupportedVersion: false, otherCopy: null });
   // A provider that declared no bound is never held back, and is not even asked for its version here.
   let asked = false;
   assert.equal(await installedBeyondSupportedMajor('claude', '/x/claude', async () => { asked = true; return '9.0.0'; }), false);
   assert.equal(asked, false);
-  assert.equal(await installedBeyondSupportedMajor('opencode', path, async () => '2.0.0'), true);
+  assert.equal(await installedBeyondSupportedMajor('opencode', path, async () => '2.0.0'), false);
+  assert.equal(await installedBeyondSupportedMajor('opencode', path, async () => '3.0.0'), true);
 });
 
 test('Kimi Code 2 is the supported generation: a 0.x is offered it, a 2.x is not held back', async () => {

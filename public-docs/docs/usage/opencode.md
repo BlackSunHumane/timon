@@ -21,6 +21,8 @@ Timon can run agents on **opencode**, the open-source coding agent, including it
 
 3. Restart Timon. **opencode** then appears in the model selectors.
 
+Timon supports opencode 1.x, installed with the npm package above, and opencode 2.x. An installed opencode 3.x is left alone: Timon offers neither install nor update for it.
+
 Timon looks for `opencode` on the service's PATH, in the npm and Homebrew folders, and in `~/.opencode/bin`, where opencode's own install script puts it; on Windows it also looks in the Scoop (`%USERPROFILE%\scoop\shims`) and Chocolatey (`%ProgramData%\chocolatey\bin`) folders.
 
 If opencode does not appear, run `timon doctor`: it tells you whether the `opencode` binary was found. A CLI installed anywhere else may be missing from the service's PATH; set `host.binaries.opencode` to its absolute path in that case. If a mission stops with a sign-in message, run the command it names in a terminal on the machine that runs Timon, then retry.

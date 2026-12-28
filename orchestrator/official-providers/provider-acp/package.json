@@ -94,7 +94,7 @@
             "latest": {
               "npm": "opencode-ai"
             },
-            "supportedMajor": 1
+            "supportedMajor": 2
           }
         },
         {
