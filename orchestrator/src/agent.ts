@@ -5,6 +5,7 @@ import { assertAccountMayAct } from './users/account-access.js';
 import { assertMissionProjectOpen } from './users/project-work.js';
 import { noteProviderSignedIn, noteProviderSignedOut } from './backends/sign-in-state.js';
 import { assertLicensedExecution, licenseState } from './license/index.js';
+import { keepsChosenAi, SETUP_CHANNEL } from './onboarding-ai-choice.js';
 import { initializeTeamOnboarding } from './onboarding-team-state.js';
 import { missionTeamScope } from './team-scope.js';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
@@ -2043,6 +2044,8 @@ export function appendAgentLog(agentName: string, entry: unknown): void {
 }
 
 export type SpawnOptions = {
+  /** One explicit request from the setup browser. Never saved on the mission. */
+  welcomeRetry?: boolean;
   /**
    * Another machine causes the mission (`remote-origin.ts`): set by the call
    * path alone (a plugin's `remote`), never from a request body. The mark goes
@@ -2139,6 +2142,8 @@ export type SpawnOptions = {
    * generated one at the end of its first turn.
    */
   title?: string | null;
+  /** What the thread opens on, before its first turn: an exchange Timon held itself (`onboarding-first-answer.ts`). */
+  openingEvents?: ReadonlyArray<{ type: string; payload: object }>;
 };
 
 /** Effective backend of a mission: its override, otherwise the agent's config. */
@@ -2348,6 +2353,7 @@ export async function spawnAgent(
   if (opts.mcpServersOverride !== undefined) {
     dbApi.setMissionMcpOverride(missionId, opts.mcpServersOverride);
   }
+  for (const event of opts.openingEvents ?? []) dbApi.insertEvent(missionId, event.type, event.payload);
   const resumeSession = resolveSpawnResume(agentName, missionId, opts.explicitResume, opts.backendOverride, ownerUserId);
   bus.publish({ kind: 'mission_started', missionId, agent: agentName, channel: source?.channel ?? null, ownerUserId, at: Date.now() });
   try {
@@ -2355,6 +2361,7 @@ export async function spawnAgent(
       missionId, agentName, message: mission,
       images: opts.images, resumeSession, logUser: true, logMessage: opts.logMessage,
       reportUnsupportedImages: source?.channel.startsWith('plugin:'),
+      welcomeRetry: opts.welcomeRetry,
       origin: opts.origin ?? originFromSpawnSource(source),
       presentation: opts.presentation,
     });
@@ -2914,6 +2921,7 @@ export function mergeMissionSkills(skills: string[] | undefined, extraSkills: st
  * the backend's resume mechanism).
  */
 async function spawnTurn(args: {
+  welcomeRetry?: boolean;
   missionId: string;
   agentName: string;
   message: string;
@@ -3045,7 +3053,8 @@ async function spawnTurn(args: {
   // goes through cleanly.
   // The registry only records the last failure: the backend is re-tested
   // before the refusal (backend-recheck.ts), never taken at its word.
-  if (await whileTurnPrepares(missionId, () => backendStillDry(cfg.backend, { claimTrial: true }, cfg.model))) {
+  const welcomeRetry = args.welcomeRetry && missionRow?.source_channel === SETUP_CHANNEL;
+  if (await whileTurnPrepares(missionId, () => backendStillDry(cfg.backend, { claimTrial: true, welcomeRetry }, cfg.model))) {
     // The registry knows WHY this backend is sidelined (quota window, account
     // with no credit, circuit breaker): we record that cause rather than
     // flattening all three into a usage limit.
@@ -3773,7 +3782,7 @@ export async function sendToAgent(
   /** `agentCommand`: `input` is a command of the agent (native compaction).
    *  `replayContext`: a mission without a session continues from its recorded
    *  thread; only a message written in that thread asks for it (it costs quota). */
-  turn: { agentCommand?: boolean; replayContext?: boolean } = {},
+  turn: { agentCommand?: boolean; replayContext?: boolean; welcomeRetry?: boolean } = {},
 ): Promise<SendOutcome> {
   assertLicensedExecution(licenseState());
   {
@@ -3800,8 +3809,9 @@ export async function sendToAgent(
   }
   if (live) {
     if (live.backend.persistentProcess) {
+      const welcomeRetry = turn.welcomeRetry && dbApi.getMission(missionId)?.source_channel === SETUP_CHANNEL;
       if (isBackendCoolingDownFor(live.backend.name, modelOfAgent(live))
-        && await backendStillDry(live.backend.name, { claimTrial: !live.turnActive }, modelOfAgent(live))) {
+        && await backendStillDry(live.backend.name, { claimTrial: !live.turnActive, welcomeRetry }, modelOfAgent(live))) {
         if (live.turnActive) return 'turn_in_flight';
         dbApi.setMissionInterrupted(missionId, interruptionForCooldown(live.backend.name));
         throw new BackendExhaustedError(live.backend.name);
@@ -3810,7 +3820,7 @@ export async function sendToAgent(
       // exited meanwhile, and a message written to a dead session is lost.
       if (running.get(missionId) !== live) return 'no_live_process';
       if (!live.turnActive && (permissionModeStale(live) || relaunchRequested(live))) {
-        return await relaunchWithPermissionMode(live, cleaned, images, origin, presentation, logMessage);
+        return await relaunchWithPermissionMode(live, cleaned, images, origin, presentation, logMessage, welcomeRetry);
       }
       logUserInput(live, logMessage ?? cleaned, images, origin, presentation);
       live.session?.send(cleaned, images);
@@ -3878,6 +3888,7 @@ export async function sendToAgent(
     origin,
     presentation,
     agentCommand: turn.agentCommand,
+    welcomeRetry: turn.welcomeRetry,
   };
   // Two sends can wake on the same exit. Claim the session before the first
   // await in the launch, until the new process is registered in `running`.
@@ -4011,6 +4022,7 @@ async function relaunchWithPermissionMode(
   origin: UserEventOrigin | null | undefined,
   presentation: PromptPresentation | null | undefined,
   logMessage?: string,
+  welcomeRetry?: boolean,
 ): Promise<SendOutcome> {
   const missionId = live.missionId;
   const m = dbApi.getMission(missionId);
@@ -4023,6 +4035,7 @@ async function relaunchWithPermissionMode(
     if (dbApi.getMission(missionId)?.status !== 'running') dbApi.reopenMission(missionId);
     try {
       await spawnTurn({
+        welcomeRetry,
         missionId,
         agentName: m.agent_name,
         message,
@@ -4091,7 +4104,7 @@ export async function respawnWithResume(
   /** What the thread keeps instead of `message` (see `spawnTurn`'s `logMessage`). */
   logMessage?: string,
   /** Cf. `sendToAgent`. */
-  turn: { agentCommand?: boolean; replayContext?: boolean } = {},
+  turn: { agentCommand?: boolean; replayContext?: boolean; welcomeRetry?: boolean } = {},
 ): Promise<boolean> {
   if (backendSwitches.has(missionId) || compactionHook?.isActive(missionId)) return false;
   const live = running.get(missionId);
@@ -4114,6 +4127,7 @@ export async function respawnWithResume(
     origin,
     presentation,
     agentCommand: turn.agentCommand,
+    welcomeRetry: turn.welcomeRetry,
   };
   try {
     // Checked BEFORE the row is reopened or its context replayed (#567): a
@@ -5036,6 +5050,8 @@ export async function switchMissionBackend(
  * now names one. Ids only, never a token or a message body.
  */
 export type KillOrigin = {
+  /** Closing a process because its turn failed, not a deliberate stop by the user. */
+  failed?: boolean;
   /** The code path: `DELETE /api/missions/:id`, `kanban: task closed`… */
   source: string;
   /** Who asked, when a request did (`requestActor`). */
@@ -5082,14 +5098,16 @@ export function killAgent(missionId: string, origin: KillOrigin): 'killed' | 'cl
   if (!agent) {
     const m = dbApi.getMission(missionId);
     if (!m || m.status !== 'running') return abortedCompaction ? 'killed' : 'not_found';
-    const reason = dbApi.finishMission(missionId, 'terminated', 0, 'killed');
-    bus.publish({ kind: 'mission_complete', missionId, status: 'terminated', exitCode: 0, reason });
-    notifyParentOnComplete(missionId, 'terminated');
+    const status = origin.failed ? 'failed' : 'terminated';
+    const exitCode = origin.failed ? 1 : 0;
+    const reason = dbApi.finishMission(missionId, status, exitCode, origin.failed ? 'crash' : 'killed');
+    bus.publish({ kind: 'mission_complete', missionId, status, exitCode, reason });
+    notifyParentOnComplete(missionId, status);
     console.warn(`[kill] mission ${missionId.slice(0, 8)} (${m.agent_name}) had no process — row closed, ${describeKillOrigin(origin)}`);
     return abortedCompaction ? 'killed' : 'closed';
   }
   console.warn(`[kill] mission ${missionId.slice(0, 8)} (${agent.agentName}) stopped, ${describeKillOrigin(origin)}`);
-  agent.terminationIntent = 'stopped'; // deliberate stop → terminal `completed`, not `failed`
+  agent.terminationIntent = origin.failed ? 'bounced' : 'stopped';
   agent.handle.kill('SIGTERM');
   // The backend lets go of what it holds in memory for this process. The
   // per-mission folder stays: it holds codex's rollout, and the mission can
@@ -5098,6 +5116,15 @@ export function killAgent(missionId: string, origin: KillOrigin): 'killed' | 'cl
   // whose rollout had just been deleted ("no rollout found", TIM-0111).
   agent.backend.dispose?.(missionId);
   return 'killed';
+}
+
+/** `killAgent`, then the end of its process: for a caller about to start the
+ *  conversation that replaces it. `false` when the process outlived even SIGKILL. */
+export async function killAgentAndWait(missionId: string, origin: KillOrigin): Promise<boolean> {
+  const live = running.get(missionId);
+  killAgent(missionId, origin);
+  if (live) await stopProcessAndWait(live);
+  return !running.has(missionId);
 }
 
 /**
@@ -8022,6 +8049,7 @@ function fallbackRejectedChat(agent: RunningAgent): void {
   // Task and workflow runners own their retries and terminal transitions.
   if (!mission || mission.status !== 'running' || mission.task_id || mission.workflow_run_id
       || dbApi.getTaskByMission(agent.missionId)) return;
+  if (keepsChosenAi(mission)) return;
   const target = fallbackFor(agent.backend.name, {
     seriesId: dbApi.seriesIdForMission(agent.missionId) ?? agent.missionId,
     scope: 'orchestrator',

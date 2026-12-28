@@ -22,6 +22,7 @@ import { CronExpressionParser } from 'cron-parser';
 import { db, dbApi, taskProjectOf, type RoutineExtras, type RoutineRow, type TaskType } from './db.js';
 import type { ExportResult } from './export.js';
 import type { BackupReply, BackupRequest } from './backup-worker.js';
+import { BACKUP_ROUTINE_ID } from './backup-routine-id.js';
 import { backupsDir, BackupSpaceError, listBackupArchives, pruneArchives, type BackupRetention } from './backup-archives.js';
 import { config } from './config/load.js';
 import { bus } from './bus.js';
@@ -181,8 +182,7 @@ export function updateRoutine(
   return dbApi.getRoutine(id)!;
 }
 
-/** Stable id: `timon backup enable` is idempotent, not a new UUID. */
-export const BACKUP_ROUTINE_ID = 'timon-backup-nightly';
+export { BACKUP_ROUTINE_ID };
 export const BACKUP_CRON = '30 3 * * *';
 /** Default of `TIMON_BACKUP_KEEP`; the setting decides (`backupRetention`). */
 export const BACKUP_KEEP = 7;

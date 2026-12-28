@@ -126,6 +126,10 @@ function invalidate(): void {
   notify();
 }
 
+// requiredBinary is checked only when computing the profile list. Rebuild it
+// after a binary recheck without putting filesystem probes on every read.
+export { invalidate as invalidateProfileBinaries };
+
 // An account's state and its grants are not in the cache key (what a viewer
 // sees is filtered later, per request): the account store says when they move.
 onBackendAccountsChanged(invalidate);
