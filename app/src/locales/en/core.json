@@ -3684,7 +3684,8 @@
     },
     "failure": {
       "expired": "The sign-in took too long and was stopped. Start again.",
-      "cancelled": "The sign-in was cancelled.",
+      "cancelled": "This sign-in was stopped from another Timon window or tab. Start again.",
+      "lost": "Timon no longer has this sign-in: it was started again somewhere else, or Timon restarted. Start again.",
       "code_rejected": "The provider refused that code. Start again and paste the code of the new page.",
       "duplicate": "This subscription is already signed in under another account on this machine.",
       "mismatch": "This account belongs to {identity}: sign in with that subscription, or add another account.",

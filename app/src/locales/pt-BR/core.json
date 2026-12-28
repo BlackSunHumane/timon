@@ -3138,7 +3138,8 @@
     },
     "failure": {
       "expired": "O login demorou demais e foi interrompido. Comece de novo.",
-      "cancelled": "O login foi cancelado.",
+      "cancelled": "Este login foi interrompido em outra janela ou aba do Timon. Comece de novo.",
+      "lost": "O Timon não tem mais este login: ele foi reiniciado em outro lugar, ou o Timon reiniciou. Comece de novo.",
       "code_rejected": "O provedor recusou esse código. Comece de novo e cole o código da nova página.",
       "duplicate": "Esta assinatura já está conectada em outra conta neste computador.",
       "mismatch": "Esta conta pertence a {identity}: entre com essa assinatura ou adicione outra conta.",

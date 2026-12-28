@@ -168,7 +168,7 @@ test('the main agent welcome starts from the onboarding: one question first, not
   rmSync(skillDir('timon-main-agent-setup'), { recursive: true, force: true });
   seedBundledSkills();
   const content = getSkill('timon-main-agent-setup')!.content;
-  assert.match(content, /<!-- timon-bundled-version: 16 -->/);
+  assert.match(content, /<!-- timon-bundled-version: 17 -->/);
   assert.ok(!content.includes('Which language do you speak?'), 'the language was chosen on the first screen');
   assert.ok(!content.includes('setup_request_avatar'), 'the look exists already');
   assert.ok(!content.includes('onboarding_profile_set'), 'the profile was chosen on the onboarding screens');
@@ -180,7 +180,7 @@ test('the main agent welcome starts from the onboarding: one question first, not
   assert.match(content, /never assume another/);
   assert.match(content, /Never present Timon/);
   // The former opening asked "what now?" twice, in text then in the card.
-  assert.match(content, /never write it as text too, and leave `message` empty/);
+  assert.match(content, /never write it as text too,\s+and leave `message` empty/);
   assert.ok(!content.includes('what do you want to do now'), 'the generic opening is gone');
 });
 
@@ -204,7 +204,7 @@ test('each preset asks its own question once, then delivers; the end of the welc
     return content.slice(from, content.indexOf('\n##', from + 4));
   };
   const openings: Record<string, RegExp> = {
-    assist: /What do you have to do\s+this week\?/, code: /Which project shall we look\s+at\?/,
+    assist: /What shall we start\s+with\?/, code: /Which project shall we look\s+at\?/,
     watch: /What topic should I\s+follow for you\?/, write: /What are we writing\?/, custom: /What can I do for you\?/,
   };
   for (const [preset, opening] of Object.entries(openings)) {
@@ -214,15 +214,36 @@ test('each preset asks its own question once, then delivers; the end of the welc
     assert.match(text, /First result:/, `${preset}: a first result`);
   }
 
+  // The choices the maintainer settled (28/12/2026), in their order; the card adds the free text.
+  const choices: Record<string, string[]> = {
+    assist: ['Plan my week', 'Sort a jumbled to-do list', 'Prepare a meeting'],
+    code: ['The demo project', 'A folder on my computer', "I have no project yet: let's make a small web page"],
+    watch: ['Artificial intelligence at work', 'The news of my line of work', 'My competitors'],
+    write: ['A delicate email', 'A LinkedIn post', 'The minutes of a meeting'],
+    custom: ['Write an email', 'Organise my week', 'Show me what you can do'],
+  };
+  for (const [preset, labels] of Object.entries(choices)) {
+    const text = branch(preset);
+    const question = text.slice(text.indexOf('- Question,'), text.indexOf('\n- ', text.indexOf('- Question,') + 1));
+    assert.match(question, /^- Question, with three options:/, preset);
+    assert.deepEqual([...question.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1]!.replace(/\s+/g, ' ')), labels, preset);
+  }
+  assert.match(content, /each one put in their language and register/);
+  assert.match(content, /never an "Other" choice/);
+
   // Order: the question, the result, then the character and the end.
   const order = content.slice(content.indexOf('## The conversation, in this order'), content.indexOf('## The five presets'));
   const at = ['`question`', '`chat_post_message`', '`setup_set_soul`', '`setup_finish`'].map((name) => order.indexOf(name));
   assert.ok(at.every((index) => index > 0), 'every step is named');
   assert.deepEqual([...at].sort((a, b) => a - b), at);
   assert.match(order, /`setup_finish` with `tour: false`, once/);
+  // A choice too thin to work from allows one detail, asked in one go, then the result.
+  assert.ok(order.indexOf('**One detail') > 0 && order.indexOf('**One detail') < order.indexOf('**The first result.**'));
+  assert.match(order, /ONE more call to `question`, with one open\s+question, WITHOUT `options`/);
+  assert.match(order, /ask nothing\. Never a second\s+detail/);
   // The result was read twice: posted, then written again as the last text of the turn.
-  assert.match(order, /ONE `chat_post_message`/);
-  assert.match(order, /never write it\s+again as text, neither whole, nor shortened, nor reworded/);
+  assert.match(order, /ONE\s+`chat_post_message`/);
+  assert.match(order, /never write it\s+again as text, neither whole,\s+nor shortened, nor reworded/);
   assert.match(order, /one short sentence at most, which offers to adjust the result\s+and repeats nothing of it/);
   assert.match(content, /Never call `setup_finish` again/);
   assert.match(content, /Never call `setup_finish` before they answered your question/);
@@ -230,7 +251,7 @@ test('each preset asks its own question once, then delivers; the end of the welc
   assert.match(content, /the welcome was finished or skipped, carry on\s+without them/);
 
   const code = branch('code');
-  assert.match(code, /\*\*A folder of mine\*\*/);
+  assert.match(code, /\*\*A folder on\s+my computer\*\*/);
   assert.match(code, /\*\*The demo project\*\*/);
   assert.match(code, /`project_create`/);
   assert.match(code, /`project_demo_create`/);
@@ -241,6 +262,14 @@ test('each preset asks its own question once, then delivers; the end of the welc
   assert.match(content, /Before the first result, call only the tools your branch names, and no shell\s+command at all/);
   assert.ok(code.indexOf('First result:') < code.indexOf('`kanban_add`'), 'it explains before it changes anything');
   assert.ok(code.indexOf('Their yes') < code.indexOf('`kanban_add`'), 'and changes nothing without a yes');
+
+  // The web page: one card says where, and that answer is the yes.
+  const page = code.slice(code.indexOf('- The small web page:'));
+  assert.match(page, /nothing is created before their yes/);
+  assert.match(page, /\*\*Create\s+nothing for now\*\*/);
+  assert.match(page, /never replace a\s+file already there/);
+  assert.match(page, /create nothing, not even elsewhere/);
+  assert.ok(page.indexOf('ONE `question` card') < page.indexOf('`index.html`'), 'the folder is agreed before the file');
 
   const watch = branch('watch');
   assert.match(watch, /a link to its source/);
@@ -282,10 +311,10 @@ test('an install seeded with the previous welcome gets the new one at the next b
   rmSync(skillDir(id), { recursive: true, force: true });
   seedBundledSkills();
   const current = getSkill(id)!.content;
-  upsertSkill(id, current.replace('timon-bundled-version: 16', 'timon-bundled-version: 15').replace('1. **Your one question.**', '1. **What now, before anything else.**'));
+  upsertSkill(id, current.replace('timon-bundled-version: 17', 'timon-bundled-version: 16').replace('1. **Your one question.**', '1. **What now, before anything else.**'));
   seedBundledSkills();
   const reseeded = getSkill(id)!.content;
-  assert.match(reseeded, /<!-- timon-bundled-version: 16 -->/);
+  assert.match(reseeded, /<!-- timon-bundled-version: 17 -->/);
   assert.ok(reseeded.includes('1. **Your one question.**'));
 });
 

@@ -3684,7 +3684,8 @@
     },
     "failure": {
       "expired": "La connexion a pris trop de temps et a été arrêtée. Recommence.",
-      "cancelled": "La connexion a été annulée.",
+      "cancelled": "Cette connexion a été arrêtée depuis une autre fenêtre ou un autre onglet de Timon. Recommence.",
+      "lost": "Timon n’a plus cette connexion : elle a été relancée ailleurs, ou Timon a redémarré. Recommence.",
       "code_rejected": "Le fournisseur a refusé ce code. Recommence et colle le code de la nouvelle page.",
       "duplicate": "Cet abonnement est déjà connecté sous un autre compte sur cette machine.",
       "mismatch": "Ce compte appartient à {identity} : connecte-toi avec cet abonnement, ou ajoute un autre compte.",
