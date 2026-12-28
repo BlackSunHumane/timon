@@ -8,6 +8,7 @@
  * skipped "Your AIs" and the name for those installs.
  */
 import { machineScopedStorage } from '@/lib/machines/machine-storage';
+import type { FirstQuestionFacts } from './first-answer';
 
 /** The open setup conversation of this tab: a reload resumes it instead of starting another. */
 export const RESUME_KEY = 'timon.setup.chat';
@@ -22,6 +23,8 @@ export type MainAgentStatus = {
   tour?: boolean;
   /** The teammates the conversation recruited (`setup_recruit_team`). */
   team?: SetupTeammate[];
+  /** The first question, which the page asks itself, and its answer once given. Only while the step waits. */
+  first?: FirstQuestionFacts;
 };
 
 export type SetupTeammate = { name: string; role: 'coder' | 'reviewer' };

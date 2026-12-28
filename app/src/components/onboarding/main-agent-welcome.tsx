@@ -3,7 +3,8 @@
 /**
  * The main agent's welcome, on the TIMs page (the maintainer's decision of 05/11/2026,
  * docs/ONBOARDING-AGENT-CHAT.md). Right after the onboarding the person lands
- * here, the main TIM selected, and it speaks first in its own conversation:
+ * here, the main TIM selected, on a first question Timon asks itself
+ * (`first-question.tsx`); the TIM starts on the answer, in its own conversation:
  * the setup mission (origin `setup`, the authority of the `setup_*` tools),
  * whose bootstrap turn stays out of the transcript (`ChatClient setup`). The
  * skill `timon-main-agent-setup` drives it, `setup_finish` ends it, and the
@@ -12,8 +13,7 @@
  * The page decides when this replaces the plain chat (`bots-page.tsx`); this
  * module starts or resumes the conversation (`useSetupChat`) once it is on
  * screen — the page may be mounted in a hidden island tab or a background
- * window, and a mission is not spent on a welcome nobody sees — lifts the
- * loader on the agent's first words, and keeps a way out: "Skip the welcome",
+ * window, and a mission is not spent on a welcome nobody sees — and keeps a way out: "Skip the welcome",
  * quiet while it goes well, a warning when the conversation is stuck.
  *
  * A later visit, the welcome over, reopens that conversation as it ended
@@ -22,11 +22,11 @@
  */
 import { useEffect, useRef, useState, type ComponentType, type ReactElement, type RefObject } from 'react';
 import dynamic from 'next/dynamic';
-import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ProviderCliCards } from '@/components/provider-cli/provider-cli-cards';
 import { stepHref } from '@/components/onboarding/onboarding-flow';
 import { chooseAnotherAi, repairedByCards, startFailureMessage, useSetupChat, type SetupChat } from '@/components/onboarding/setup-chat';
+import { WelcomeOpening } from '@/components/onboarding/first-question';
 import { SetupLimitNotice } from '@/components/onboarding/setup-limit';
 import type { EndedWelcome } from './ended-welcome';
 import type { SetupChatSignal } from '@/components/onboarding/setup-trouble';
@@ -37,13 +37,16 @@ import { settingsPath } from '@/lib/settings-path';
 export type WelcomeConversationProps = {
   agent: string;
   missionId: string;
+  onThreadShown: () => void;
   onAgentSpoke: () => void;
   onSetupTrouble: (signal: SetupChatSignal) => void;
 };
 
+const loadChat = () => import('@/app/chat/chat-client');
+
 // Loaded on demand, like the page's own chat.
 const ProductConversation = dynamic(
-  () => import('@/app/chat/chat-client').then((m) => {
+  () => loadChat().then((m) => {
     function WelcomeConversation(props: WelcomeConversationProps): ReactElement {
       return (
         <m.ChatClient
@@ -52,6 +55,7 @@ const ProductConversation = dynamic(
           compact
           chromeComplet
           setup
+          onThreadShown={props.onThreadShown}
           onAgentSpoke={props.onAgentSpoke}
           onSetupTrouble={props.onSetupTrouble}
         />
@@ -80,6 +84,7 @@ export function EndedWelcomeView({ Conversation, welcome }: {
           key={welcome.missionId}
           agent={welcome.agent}
           missionId={welcome.missionId}
+          onThreadShown={noop}
           onAgentSpoke={noop}
           onSetupTrouble={noop}
         />
@@ -92,15 +97,6 @@ export function EndedMainAgentWelcome({ welcome }: { welcome: EndedWelcome }): R
   return <EndedWelcomeView Conversation={ProductConversation} welcome={welcome} />;
 }
 
-function Loader({ label }: { label: string }): ReactElement {
-  return (
-    <div role="status" aria-live="polite" className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-background">
-      <Loader2 className="size-8 animate-spin text-primary" aria-hidden />
-      <p className="text-sm text-muted-foreground">{label}</p>
-    </div>
-  );
-}
-
 function Unavailable({ chat, onChooseAi }: { chat: SetupChat; onChooseAi: () => void }): ReactElement {
   const failure = chat.stage.kind === 'unavailable' ? chat.stage.failure : undefined;
   return (
@@ -109,6 +105,7 @@ function Unavailable({ chat, onChooseAi }: { chat: SetupChat; onChooseAi: () => 
       <p role="alert" className="leading-relaxed text-muted-foreground">
         {failure ? startFailureMessage(failure) : t('setupChat.unavailable.body', { settingsPath: settingsPath('models') })}
       </p>
+      {chat.first?.answer && <p data-answer-kept className="leading-relaxed text-muted-foreground">{t('setupChat.answerKept')}</p>}
       {repairedByCards(failure) && (
         <div className="space-y-3">
           {!failure && <p className="text-sm font-medium">{t('setupChat.troubleshoot.title')}</p>}
@@ -141,8 +138,7 @@ function Unavailable({ chat, onChooseAi }: { chat: SetupChat; onChooseAi: () => 
 
 /** The way out, above the conversation: a quiet link while it goes well, a warning when it is stuck. */
 function WelcomeEscape({ chat, onChooseAi }: { chat: SetupChat; onChooseAi: () => void }): ReactElement {
-  const { trouble, stage } = chat;
-  const restart = (): void => { if (stage.kind === 'chat') void chat.start(stage.agent); };
+  const { trouble } = chat;
   return (
     <div data-welcome-escape={trouble.level} className="flex flex-col items-end gap-2 px-4 py-1.5">
       {trouble.level === 'quiet' ? (
@@ -173,7 +169,7 @@ function WelcomeEscape({ chat, onChooseAi }: { chat: SetupChat; onChooseAi: () =
             <Button type="button" size="sm" disabled={chat.busy} onClick={() => void chat.skip()}>{t('bots.welcomeSkip')}</Button>
             {trouble.canRestart && (
               <>
-                <Button type="button" size="sm" variant="outline" disabled={chat.busy} onClick={restart}>{t('setupChat.escape.restart')}</Button>
+                <Button type="button" size="sm" variant="outline" disabled={chat.busy} onClick={() => void chat.restart()}>{t('setupChat.escape.restart')}</Button>
                 <button type="button" disabled={chat.busy} onClick={onChooseAi} className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
                   {t('setupChat.chooseAnother')}
                 </button>
@@ -215,28 +211,31 @@ export function MainAgentWelcomeView({ Conversation, chat, onMission, onClosed, 
   if (stage.kind === 'unavailable') {
     return <div data-bots-welcome="unavailable" className="flex min-h-0 flex-1 flex-col"><Unavailable chat={chat} onChooseAi={onChooseAi} /></div>;
   }
-  if (stage.kind !== 'chat') {
-    return <div data-bots-welcome={stage.kind} className="relative flex-1"><Loader label={t('setupChat.starting')} /></div>;
+  if (stage.kind === 'loading' || stage.kind === 'unnamed') {
+    return <div data-bots-welcome={stage.kind} className="relative flex-1"><WelcomeOpening chat={chat} /></div>;
   }
   // Once the agent ended the welcome, the conversation is a plain one: no way out to offer, no warning to raise.
   const running = chat.leaving === null;
   return (
     <section
-      data-bots-welcome="chat"
+      data-bots-welcome={stage.kind}
       aria-label={t('bots.welcomeConversation', { name: stage.agent })}
       className="flex min-h-0 flex-1 flex-col"
     >
       {running && <WelcomeEscape chat={chat} onChooseAi={onChooseAi} />}
       <div className="relative flex min-h-0 flex-1 flex-col">
         {/* Keyed on the mission: a restarted conversation starts from an empty thread. */}
-        <Conversation
-          key={stage.missionId}
-          agent={stage.agent}
-          missionId={stage.missionId}
-          onAgentSpoke={chat.onAgentSpoke}
-          onSetupTrouble={chat.onSetupTrouble}
-        />
-        {running && !chat.spoke && <Loader label={t('setupChat.starting')} />}
+        {stage.kind === 'chat' && (
+          <Conversation
+            key={stage.missionId}
+            agent={stage.agent}
+            missionId={stage.missionId}
+            onThreadShown={chat.onThreadShown}
+            onAgentSpoke={chat.onAgentSpoke}
+            onSetupTrouble={chat.onSetupTrouble}
+          />
+        )}
+        {running && <WelcomeOpening chat={chat} />}
       </div>
     </section>
   );
@@ -276,6 +275,9 @@ export function MainAgentWelcome({ onMission, onClosed }: {
   const box = useRef<HTMLDivElement>(null);
   const shown = useShownOnce(box);
   const chat = useSetupChat({ shown });
+  // Fetched while the person reads the question: the conversation it leads to is there when they answer.
+  const asking = chat.stage.kind === 'question';
+  useEffect(() => { if (asking) void loadChat().catch(() => { /* fetched again when it is shown */ }); }, [asking]);
   return (
     <div ref={box} className="flex min-h-0 flex-1 flex-col">
       <MainAgentWelcomeView

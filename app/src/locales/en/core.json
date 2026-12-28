@@ -3853,7 +3853,44 @@
     "voiceStop": "Stop dictation",
     "send": "Send",
     "toTour": "Let’s take a look around Timon…",
-    "starting": "Waking your assistant up…",
+    "answerKept": "Your answer is kept. It will be sent as soon as an AI is ready.",
+    "first": {
+      "asked": "{hello} {question}",
+      "hello": "Hello {name}!",
+      "helloPlain": "Hello!",
+      "assist": {
+        "question": "What shall we start with?",
+        "week": "Plan my week",
+        "list": "Sort a jumbled to-do list",
+        "meeting": "Prepare a meeting"
+      },
+      "code": {
+        "question": "Which project shall we look at?",
+        "demo": "The demo project",
+        "demoHint": "A tiny project to see me work",
+        "folder": "A folder on my computer",
+        "folderHint": "You give me its path",
+        "page": "I have no project yet: let’s make a small web page"
+      },
+      "watch": {
+        "question": "What topic should I follow for you?",
+        "ai": "Artificial intelligence at work",
+        "news": "The news of my line of work",
+        "competitors": "My competitors"
+      },
+      "write": {
+        "question": "What are we writing?",
+        "email": "A delicate email",
+        "post": "A LinkedIn post",
+        "minutes": "The minutes of a meeting"
+      },
+      "custom": {
+        "question": "What can I do for you?",
+        "email": "Write an email",
+        "week": "Organise my week",
+        "show": "Show me what you can do"
+      }
+    },
     "name": {
       "title": "What should your assistant be called?",
       "submit": "Meet your assistant",

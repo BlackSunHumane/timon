@@ -28,8 +28,8 @@ test('a missing, unknown or misplaced line is custom', () => {
 });
 
 test('the brief names the preset the skill follows', () => {
-  const brief = (directives: string | null): string => setupBrief({ agent: 'Nova', userName: 'Camille', locale: 'fr', cwd: null, directives });
-  assert.match(brief('Onboarding preset: code\nYou pair on code.'), /Your preset is `code`: ask its question\./);
+  const brief = (directives: string | null): string => setupBrief({ agent: 'Nova', userName: 'Camille', locale: 'fr', cwd: null, directives, answer: { question: 'Q?', options: ['A'], choice: 'A' } });
+  assert.match(brief('Onboarding preset: code\nYou pair on code.'), /Your preset is `code`\./);
   assert.match(brief(null), /Your preset is `custom`/);
   assert.match(brief('Onboarding preset: pirate'), /Your preset is `custom`/);
 });

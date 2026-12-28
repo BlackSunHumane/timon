@@ -3254,7 +3254,44 @@
     "voiceStop": "音声入力を停止",
     "send": "送信",
     "toTour": "Timon を見て回りましょう…",
-    "starting": "アシスタントを起動しています…",
+    "answerKept": "回答は保存されています。AI の準備ができしだい送信されます。",
+    "first": {
+      "asked": "{hello}{question}",
+      "hello": "{name}さん、こんにちは！",
+      "helloPlain": "こんにちは！",
+      "assist": {
+        "question": "何から始めましょうか？",
+        "week": "1 週間の予定を立てる",
+        "list": "ばらばらの ToDo リストを整理する",
+        "meeting": "会議の準備をする"
+      },
+      "code": {
+        "question": "どのプロジェクトを見ましょうか？",
+        "demo": "デモプロジェクト",
+        "demoHint": "私の仕事ぶりを見るための小さなプロジェクト",
+        "folder": "自分のコンピューターのフォルダー",
+        "folderHint": "パスを教えてください",
+        "page": "まだプロジェクトがないので、小さな Web ページを作る"
+      },
+      "watch": {
+        "question": "どのトピックを追いかけましょうか？",
+        "ai": "仕事における AI",
+        "news": "自分の業界のニュース",
+        "competitors": "競合他社"
+      },
+      "write": {
+        "question": "何を書きましょうか？",
+        "email": "書きにくいメール",
+        "post": "LinkedIn の投稿",
+        "minutes": "会議の議事録"
+      },
+      "custom": {
+        "question": "何をお手伝いしましょうか？",
+        "email": "メールを書く",
+        "week": "1 週間を整理する",
+        "show": "できることを見せて"
+      }
+    },
     "name": {
       "title": "アシスタントの名前は何にしますか？",
       "submit": "アシスタントに会う",

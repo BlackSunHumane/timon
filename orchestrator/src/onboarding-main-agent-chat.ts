@@ -1,6 +1,8 @@
 /**
  * The main agent's welcome, as a conversation: right after the onboarding the
- * person lands on the TIMs page (`/bots`) and their main agent speaks first.
+ * person lands on the TIMs page (`/bots`), where Timon itself asks the first
+ * question, at once and without a model (`onboarding-first-answer.ts`). The main
+ * agent starts with the answer.
  *
  * The name, the look and the card are settled BEFORE the chat, in the
  * onboarding (`applyMainAgentName`), so the rename has nothing to meet. The
@@ -32,8 +34,9 @@ import { deliverLate } from './late-delivery.js';
 import { mainAgentName } from './main-agent.js';
 import { missionBackend, missionUsageLimit } from './mission-usage-limit.js';
 import { mainAgentAiChosen, mainAgentAiChosenAt, notedWelcome, noteWelcome, SETUP_CHANNEL } from './onboarding-ai-choice.js';
+import { firstAnswer, firstAnswerBrief, firstAnswerEvents, recordFirstAnswer, type FirstAnswer } from './onboarding-first-answer.js';
 import { mainAgentOnboardingPending, MainAgentSetupError } from './onboarding-main-agent.js';
-import { firstResultTools, onboardingPreset } from './onboarding-preset.js';
+import { firstResultTools, onboardingPreset, type OnboardingPreset } from './onboarding-preset.js';
 import { composePrompt } from './prompt-presentation.js';
 import { rateLimitFromEvent } from './rate-limit.js';
 import { expandSlashCommand } from './slash.js';
@@ -72,23 +75,36 @@ const ADDRESS: Readonly<Record<string, string>> = Object.freeze({
   es: 'informally (tuteo), never with the formal pronoun',
 });
 
+const firstNameOf = (userName: string | null | undefined): string => userName?.trim().split(/\s+/)[0] ?? '';
+
+/** What the page needs to ask the first question itself, or to show it answered. */
+export function welcomeQuestion(ownerUserId: string): { preset: OnboardingPreset; firstName: string | null; answer: FirstAnswer | null } {
+  const agent = mainAgentName();
+  return {
+    preset: onboardingPreset(agent ? loadConfig(agent).directives : null),
+    firstName: firstNameOf(dbApi.getUserById(ownerUserId)?.name) || null,
+    answer: firstAnswer(ownerUserId),
+  };
+}
+
 /**
- * The first turn's brief: what the agent knows of the person and of itself when
- * it speaks first. Plain facts, read from the account and the agent's config —
+ * The first turn's brief: what the agent knows of the person and of itself, and
+ * the answer it starts from. Plain facts, read from the account and the agent's config —
  * the skill says what to do with them. The folder is the one the agent works
  * in now, which the creation sheet may have changed: never the default to assume.
  */
 export function setupBrief(input: {
-  agent: string; userName: string | null; locale: string; cwd: string | null; directives: string | null;
+  agent: string; userName: string | null; locale: string; cwd: string | null; directives: string | null; answer: FirstAnswer;
 }): string {
-  const first = input.userName?.trim().split(/\s+/)[0] ?? '';
+  const first = firstNameOf(input.userName);
   const address = ADDRESS[input.locale.split('-')[0]?.toLowerCase() ?? ''];
   const lines = [
-    `Your name is "${input.agent}". Speak first.`,
-    first ? `The user's first name is "${first}".` : 'The user did not give a first name: greet them without one.',
+    `Your name is "${input.agent}".`,
+    first ? `The user's first name is "${first}".` : 'The user did not give a first name.',
     `Speak ${languageName(input.locale)} (\`${input.locale}\`): they chose it on the first screen.`,
-    ...(address ? [`Address them ${address}, in everything they read: your question and its options first.`] : []),
-    `Your preset is \`${onboardingPreset(input.directives)}\`: ask its question.`,
+    ...(address ? [`Address them ${address}, in everything they read.`] : []),
+    `Your preset is \`${onboardingPreset(input.directives)}\`.`,
+    firstAnswerBrief(input.answer),
     input.cwd ? `Your working folder is \`${input.cwd}\`.` : 'You have no working folder yet.',
   ];
   const directives = input.directives?.trim();
@@ -119,8 +135,7 @@ export function setupChatMission(mission: MissionRow | undefined | null, ownerUs
  * The setup conversation this account already has open with the main agent:
  * the newest one whose process still runs. A second tab, a reload that lost its
  * session storage, or the person coming back to the TIMs page later finds it
- * instead of meeting a second agent that greets them again. A conversation
- * whose process is gone is not one: starting over is what the page offers then.
+ * instead of meeting a second agent.
  */
 export function openSetupMission(
   ownerUserId: string,
@@ -139,17 +154,19 @@ function cutByLimit(mission: MissionRow): boolean {
 }
 
 /**
- * The welcome to come back to: the open one, else the one a usage limit cut. A
- * window reopens hours later, long after the idle reaper freed the process, and
- * the conversation it holds can still be resumed.
+ * The welcome to come back to: the open one, else the last one whose AI took the
+ * answer, even dead. The thread says how it ended and offers to start over: a
+ * reload never sends the first answer a second time by itself. `restart` is that
+ * click, which leaves a dead one behind, not one a usage limit cut: its window
+ * reopens hours later, and the conversation it holds can still be resumed.
  */
-function welcomeToResume(ownerUserId: string, agent: string): MissionRow | null {
+function welcomeToResume(ownerUserId: string, agent: string, restart = false): MissionRow | null {
   const open = openSetupMission(ownerUserId, agent);
   if (open) return dbApi.getMission(open) ?? null;
   const noted = notedWelcome();
-  const cut = noted ? dbApi.getMission(noted) : undefined;
-  return cut && cut.source_channel === SETUP_CHANNEL && cut.agent_name === agent && cut.owner_user_id === ownerUserId
-    && cutByLimit(cut) ? cut : null;
+  const last = noted ? dbApi.getMission(noted) : undefined;
+  return last && last.source_channel === SETUP_CHANNEL && last.agent_name === agent && last.owner_user_id === ownerUserId
+    && (!restart || cutByLimit(last)) ? last : null;
 }
 
 const backendOf = (agent: string): string => loadConfig(agent).backend ?? defaultBackendName();
@@ -169,7 +186,13 @@ function runsOnChosenAi(mission: MissionRow, agent: string): boolean {
 }
 
 type StartedChat = { missionId: string; agent: string; resumed: boolean };
-type SetupChatInput = { ownerUserId: string; locale: string; retry?: boolean };
+type SetupChatInput = {
+  ownerUserId: string; locale: string; retry?: boolean;
+  /** Start over a conversation that died, from the same answer. */
+  restart?: boolean;
+  /** What the person answered to the first question. Absent, the one already kept is used. */
+  answer?: FirstAnswer;
+};
 
 /** One start at a time per account: the page and a second tab asking together get the same conversation. */
 const starting = new Map<string, { backend: string; started: Promise<StartedChat> }>();
@@ -178,8 +201,9 @@ const starting = new Map<string, { backend: string; started: Promise<StartedChat
  * Opens the conversation, or hands back the one to come back to
  * (`welcomeToResume`, `resumed: true`): starts a mission whose first turn is the bundled skill. The skill is
  * expanded the way a typed `/command` is; the turn is marked by origin so the
- * chat can keep it out of the transcript — the user should meet an agent that
- * speaks first.
+ * chat can keep it out of the transcript, which opens on the question and its
+ * answer. Nothing starts without an answer (`answer_needed`). A second tab
+ * answering while the first one's launch is under way joins it: one answer is sent.
  *
  * Another AI chosen since replaces the conversation: the old one is stopped, then the
  * welcome starts over on the new one, from the same card. `retry` is the person asking the
@@ -194,7 +218,7 @@ export async function startSetupChat(
     if (!mainAgentOnboardingPending()) throw new MainAgentSetupError('step_not_pending');
     const agent = mainAgentName();
     if (!agent) throw new MainAgentSetupError('main_agent_unavailable');
-    const open = welcomeToResume(input.ownerUserId, agent);
+    const open = welcomeToResume(input.ownerUserId, agent, input.restart);
     if (open && runsOnChosenAi(open, agent)) {
       if (input.retry) await retryCutWelcome(open);
       return { missionId: open.id, agent, resumed: true };
@@ -204,6 +228,9 @@ export async function startSetupChat(
     if (pending?.backend === backend) return await pending.started;
     // A start on the AI chosen before: let it settle, then judge what it left.
     if (pending) { await pending.started.catch(() => null); continue; }
+    // Kept before anything is launched: whatever fails next, it is not lost.
+    if (input.answer) recordFirstAnswer(input.ownerUserId, input.answer);
+    if (!firstAnswer(input.ownerUserId)) throw new MainAgentSetupError('answer_needed');
     const started = replaceSetupChat(agent, input, opts);
     starting.set(input.ownerUserId, { backend, started });
     try {
@@ -266,6 +293,8 @@ async function spawnSetupChat(
   // Not after a choice of theirs: that AI answers, or the screen says it did not.
   const current = loadConfig(agent).backend ?? defaultBackendName();
   const others = mainAgentAiChosen() ? [] : availableSeededLlmDefaults().map((d) => d.backend).filter((b) => b !== current);
+  const answer = firstAnswer(input.ownerUserId);
+  if (!answer) throw new MainAgentSetupError('answer_needed');
   let failure: SetupChatFailed | null = null;
   for (const [index, backend] of [current, ...others].entries()) {
     // No model is written: the agent follows its backend's catalogue default at every spawn,
@@ -278,7 +307,7 @@ async function spawnSetupChat(
     // too, since the instructions it boots on may still carry the seeded `_main`.
     const owner = dbApi.getUserById(input.ownerUserId);
     const brief = setupBrief({
-      agent, userName: owner?.name ?? null, locale: input.locale, cwd: config.cwd ?? null, directives: config.directives ?? null,
+      agent, userName: owner?.name ?? null, locale: input.locale, cwd: config.cwd ?? null, directives: config.directives ?? null, answer,
     });
     const slash = await expandSlashCommand(`/${SETUP_CHAT_SKILL} ${brief}`, { cwd: config.cwd });
     const turn = composeChatTurn(slash, []);
@@ -289,6 +318,9 @@ async function spawnSetupChat(
         missionId,
         welcomeRetry: input.retry && index === 0,
         presentation: turn.presentation,
+        openingEvents: firstAnswerEvents(answer),
+        // Never the session of a welcome that died: the model would read the brief and the answer twice.
+        explicitResume: null,
         // Owner BEFORE the child starts: its API token is issued from this row.
         ownerUserId: input.ownerUserId,
         // What its first result needs, for this mission alone: no permission card before the person has seen it work.
@@ -361,9 +393,17 @@ const FIRST_TURN_MS = 60_000;
 
 export type FirstTurnOutcome = 'ok' | 'failed' | 'pending';
 
+/** A message of the model's own. A CLI words its refusals (sign-in, limit) as one too, marked by an `error` or a synthetic model. */
+function modelAnswered(type: string, payload: unknown): boolean {
+  if (type !== 'assistant') return false;
+  const { error, message } = (payload ?? {}) as { error?: unknown; message?: { model?: unknown; content?: unknown } };
+  return !error && message?.model !== '<synthetic>' && Array.isArray(message?.content) && message.content.length > 0;
+}
+
 /**
- * Watches a mission until its first turn proves the backend works: a `result`
- * that is not an error. A login refused, an error result, a turn that failed
+ * Watches a mission until its first turn proves the backend works: the first
+ * piece of an answer (the page is waiting to show it live, and the whole turn may
+ * take a minute), or a `result` that is not an error. A login refused, an error result, a turn that failed
  * or a process that died first all say it does not. Subscribe BEFORE spawning.
  * `reason` is what the stream said of a failure, `null` when it said nothing readable.
  */
@@ -375,11 +415,12 @@ export function watchFirstTurn(missionId: string, timeoutMs: number): {
   const outcome = new Promise<FirstTurnOutcome>((resolve) => { settle = resolve; });
   const listener = (ev: BusEvent): void => {
     if (!('missionId' in ev) || ev.missionId !== missionId) return;
+    if (ev.kind === 'event_delta') { done('ok'); return; }
     if (ev.kind === 'event') {
       reason = turnFailureReason(ev.type, ev.payload) ?? reason;
       if (isAuthFailureEvent(ev.type, ev.payload)) done('failed');
-      // A form card (the skill opens on a `question`) proves the model answered; the turn waits on the user.
-      else if (ev.type === 'permission_request') done('ok');
+      // A card proves the model answered; the turn waits on the user.
+      else if (ev.type === 'permission_request' || modelAnswered(ev.type, ev.payload)) done('ok');
       else if (ev.type === 'result') done((ev.payload as { is_error?: unknown } | null)?.is_error === true ? 'failed' : 'ok');
     } else if (ev.kind === 'mission_complete') done('failed');
     else if (ev.kind === 'turn_complete' && ev.outcome === 'failed') done('failed');

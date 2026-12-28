@@ -2142,6 +2142,8 @@ export type SpawnOptions = {
    * generated one at the end of its first turn.
    */
   title?: string | null;
+  /** What the thread opens on, before its first turn: an exchange Timon held itself (`onboarding-first-answer.ts`). */
+  openingEvents?: ReadonlyArray<{ type: string; payload: object }>;
 };
 
 /** Effective backend of a mission: its override, otherwise the agent's config. */
@@ -2351,6 +2353,7 @@ export async function spawnAgent(
   if (opts.mcpServersOverride !== undefined) {
     dbApi.setMissionMcpOverride(missionId, opts.mcpServersOverride);
   }
+  for (const event of opts.openingEvents ?? []) dbApi.insertEvent(missionId, event.type, event.payload);
   const resumeSession = resolveSpawnResume(agentName, missionId, opts.explicitResume, opts.backendOverride, ownerUserId);
   bus.publish({ kind: 'mission_started', missionId, agent: agentName, channel: source?.channel ?? null, ownerUserId, at: Date.now() });
   try {

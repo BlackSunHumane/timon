@@ -28,6 +28,7 @@ import { toAgentName } from './agent-name.js';
 import { dbApi } from './db.js';
 import { MAIN_AGENT_KEY, mainAgentName, setMainAgentName } from './main-agent.js';
 import { forgetMainAgentAiChoice, forgetWelcome, recordMainAgentAiChoice } from './onboarding-ai-choice.js';
+import { forgetFirstAnswer } from './onboarding-first-answer.js';
 import { readTeamState, teamOnboardingPending, writeTeamState } from './onboarding-team-state.js';
 import { ONBOARDING_WORKSPACE_DIR, agentDir } from './paths.js';
 import { isServedIconUrl } from './uploads.js';
@@ -233,6 +234,7 @@ function completeStep(): void {
   dbApi.setSetting(MAIN_AGENT_STEP_KEY, 'complete');
   forgetMainAgentAiChoice();
   forgetWelcome();
+  forgetFirstAnswer();
   closeTeamStep();
 }
 
