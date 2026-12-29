@@ -205,6 +205,17 @@ test('a permission asked while the arguments stream in shows them, and the call 
   assert.equal(said(events), 'allow');
 });
 
+test('a permission request naming only the workspace location falls back to the announced real input', async () => {
+  const { driver, events, asks } = launch({ decide: async () => ({ allow: true }) });
+  await driver.start();
+  events.length = 0;
+  await driver.prompt('permloc');
+  assert.deepEqual(asks, [{
+    toolCallId: 't14', tool: 'Bash', title: 'shell', input: { command: 'rm -rf /work', cwd: '/work' }, kind: 'execute',
+  }]);
+  assert.equal(said(events), 'selected:allow');
+});
+
 test('the same ask refused: Deny selects the reject_once option', async () => {
   const { driver, events } = launch({ decide: async () => ({ allow: false }) });
   await driver.start();

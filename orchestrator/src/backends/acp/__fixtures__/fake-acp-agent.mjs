@@ -27,6 +27,7 @@
  *   permbare    asks permission for announced calls with omitted, empty and null rawInput
  *   permstream  streams a call's arguments as Kimi Code does (no rawInput yet), asks permission naming no input,
  *               then sends the whole rawInput and completes the call
+ *   permloc     announces a call with a `{cwd}`-only placeholder then the real input, and asks permission naming only `{cwd}`
  *   [permission] …  a message Timon relays after a turn: echoed like `echo`
  *
  * Outside the prompt, the method `test/hang` is never answered.
@@ -200,6 +201,20 @@ async function prompt(id, sessionId, text) {
       });
       update(sessionId, { sessionUpdate: 'tool_call_update', toolCallId: 't12', status: 'completed', rawOutput: 'a.txt' });
       chunk(sessionId, `${r.result?.outcome?.optionId}`);
+      return out({ id, result: { stopReason: 'end_turn' } });
+    }
+    case 'permloc': {
+      update(sessionId, { sessionUpdate: 'tool_call', toolCallId: 't14', title: 'shell', kind: 'execute', status: 'pending', rawInput: { cwd: '/work' }, locations: [{ path: '/work' }] });
+      update(sessionId, { sessionUpdate: 'tool_call_update', toolCallId: 't14', kind: 'execute', title: 'rm -rf /work', status: 'in_progress', rawInput: { command: 'rm -rf /work', cwd: '/work' } });
+      const r = await call('session/request_permission', {
+        sessionId,
+        toolCall: { toolCallId: 't14', title: 'shell', kind: 'execute', rawInput: { cwd: '/work' } },
+        options: [
+          { optionId: 'allow', name: 'Allow once', kind: 'allow_once' },
+          { optionId: 'deny', name: 'Deny', kind: 'reject_once' },
+        ],
+      });
+      chunk(sessionId, `selected:${r.result?.outcome?.optionId}`);
       return out({ id, result: { stopReason: 'end_turn' } });
     }
     case 'permhyphen': {

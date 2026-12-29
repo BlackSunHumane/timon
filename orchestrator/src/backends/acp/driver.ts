@@ -29,7 +29,7 @@ import {
   type AcpPermissionResponse, type AcpRecord,
 } from './transport.js';
 import { signInAdvice, type AcpSignIn } from './auth.js';
-import { AcpEventMapper, acpInitEvent, acpUpdateSessionId, toolName } from './events.js';
+import { AcpEventMapper, acpInitEvent, acpUpdateSessionId, isLocationOnlyInput, toolName } from './events.js';
 import { acpExtensionCards, type AcpExtensionHandler } from './extensions.js';
 
 /** JSON-RPC code ACP uses for "authenticate first". */
@@ -882,7 +882,9 @@ export class AcpSessionDriver implements SessionDriver {
     const known = this.mapper.knownCall(toolCallId);
     const title = str(call.title) ?? known?.title ?? null;
     const kind = str(call.kind) ?? known?.kind ?? null;
-    const rawInput = call.rawInput ?? known?.rawInput;
+    // A request naming only a location is not the call's input: fall back to what
+    // the turn already announced (opencode 2.x sends `{cwd}` before the real args).
+    const rawInput = (isLocationOnlyInput(call.rawInput) ? undefined : call.rawInput) ?? known?.rawInput;
     const paths = callPaths(call);
     return {
       toolCallId,
